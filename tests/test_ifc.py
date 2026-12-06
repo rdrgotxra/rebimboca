@@ -46,7 +46,9 @@ def test_entity_generator_as_group(ifc_file):
     assert all(scene.color[wall] == "red" for wall in walls)
 
 
-def test_hiding_model_in_derived_does_not_affect_parent(ifc_file, other_ifc_file):
+def test_hiding_model_in_derived_does_not_affect_parent(
+    ifc_file, other_ifc_file
+):
     building = bim.Scene(ifc_file, other_ifc_file)
     maquette = building.derive()
     maquette.visible[other_ifc_file] = False

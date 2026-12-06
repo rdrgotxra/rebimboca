@@ -113,7 +113,9 @@ def test_collective_write(group_type):
     assert scene.color["b"] == "red"
 
 
-@pytest.mark.parametrize("group_type", GROUP_TYPES[:-1], ids=lambda t: t.__name__)
+@pytest.mark.parametrize(
+    "group_type", GROUP_TYPES[:-1], ids=lambda t: t.__name__
+)
 def test_collective_read_returns_only_existing(group_type):
     scene = bim.Scene()
     scene.visible["a"] = True

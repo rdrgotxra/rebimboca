@@ -4,7 +4,6 @@ import pytest
 
 import rebimboca as bim
 
-
 # --- Vertical inheritance ------------------------------------------------
 
 
@@ -161,7 +160,9 @@ def test_models_requires_ifc_file():
         bim.Scene().models = (object(),)
 
 
-def test_valid_models_pass_through_creation_derivation_and_assignment(ifc_file):
+def test_valid_models_pass_through_creation_derivation_and_assignment(
+    ifc_file,
+):
     parent = bim.Scene(ifc_file)
     child = parent.derive(ifc_file)
     child.models = (ifc_file,)

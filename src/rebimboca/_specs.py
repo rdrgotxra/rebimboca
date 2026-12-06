@@ -89,9 +89,9 @@ class _BoundMap(Mapping):
                 hash(item)
             except TypeError:
                 raise TypeError(
-                    f"{type(item).__name__} is not a valid key: use a hashable "
-                    "key or a group (list, tuple, set, frozenset, iterator, "
-                    "dict.keys(), dict.values())"
+                    f"{type(item).__name__} is not a valid key: "
+                    "use a hashable key or a group (list, tuple, set, "
+                    "frozenset, iterator, dict.keys(), dict.values())"
                 ) from None
 
         return keys

@@ -193,7 +193,9 @@ def _check(scenes, styles, reg, context):
         assert scene.models == _expected_direct(scene, "models", (), reg), (
             f"{context}: models on {name}"
         )
-        assert scene.style is reg["style"][scene], f"{context}: style on {name}"
+        assert scene.style is reg["style"][scene], (
+            f"{context}: style on {name}"
+        )
 
 
 @pytest.mark.parametrize("seed", range(SEEDS))
@@ -241,9 +243,15 @@ def test_fuzz_reaches_interesting_states():
             ):
                 saw_child_overriding = True
 
-            if parent is not None and scene not in reg["models"] and scene.models:
+            if (
+                parent is not None
+                and scene not in reg["models"]
+                and scene.models
+            ):
                 saw_inherited_models = True
 
     assert saw_style_color, "the fuzz never declared a color in a Style"
-    assert saw_child_overriding, "the fuzz never made a child override its parent"
+    assert saw_child_overriding, (
+        "the fuzz never made a child override its parent"
+    )
     assert saw_inherited_models, "the fuzz never exercised inherited models"
