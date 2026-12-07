@@ -90,7 +90,7 @@ def test_style_accepts_only_style_or_none():
 
 
 def test_style_has_no_models():
-    with pytest.raises(TypeError, match="Unknown spec"):
+    with pytest.raises(TypeError, match="Unknown .*models"):
         bim.Style(models=())
 
 

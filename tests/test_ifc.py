@@ -5,6 +5,9 @@ and that files are *Iterable* but not *Iterator*, which is what supports
 the choice of `_GROUPS`.
 """
 
+import ifcopenshell
+import pytest
+
 import rebimboca as bim
 
 
@@ -74,3 +77,26 @@ def test_file_from_entity_is_a_new_proxy(entity, ifc_file):
     assert entity.file is not ifc_file
     assert entity.file == ifc_file
     assert hash(entity.file) == hash(ifc_file)
+
+
+@pytest.mark.parametrize(
+    ("filename", "options"),
+    [
+        ("model.ifc", {}),
+        ("model.data", {"format": ".ifc"}),
+    ],
+)
+def test_open_ifc_reads_an_ifc_file(tmp_path, entity, filename, options):
+    path = tmp_path / filename
+    entity.Name = "North wall"
+    entity.file.write(path)
+
+    model = bim.open_ifc(path, **options)
+
+    assert isinstance(model, ifcopenshell.file)
+    assert model.by_type("IfcWall")[0].Name == "North wall"
+
+
+def test_open_ifc_propagates_missing_file_error(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        bim.open_ifc(tmp_path / "missing.ifc")

@@ -7,12 +7,12 @@ resolution, indexing, assignment and deletion.
 import pytest
 
 import rebimboca as bim
-from rebimboca._specs import DirectSpec
+from rebimboca._descriptors import DirectSetting
 
 GROUP_TYPES = [list, tuple, set, frozenset, iter]
 
 
-# --- DirectSpec: resolved read, local write -------------------------------
+# --- DirectSetting: resolved read, local write -------------------------------
 
 
 def test_reading_uses_default_without_declaration():
@@ -46,8 +46,8 @@ def test_declared_holds_only_what_was_declared():
     assert scene._declared == {"background": "blue"}
 
 
-def test_unknown_spec_name_raises():
-    with pytest.raises(TypeError, match="Unknown spec"):
+def test_unknown_setting_name_raises():
+    with pytest.raises(TypeError, match="Unknown .*backgroud"):
         bim.Scene(backgroud="blue")
 
 
@@ -70,10 +70,10 @@ def test_method_cannot_be_overwritten():
 
 
 def test_descriptor_as_value_is_not_validated_yet():
-    # Known gap until per-spec value validation exists: a descriptor is
+    # Known gap until per-setting value validation exists: a descriptor is
     # accepted as a value and comes back on read.
-    scene = bim.Scene(background=DirectSpec("white"))
-    assert isinstance(scene.background, DirectSpec)
+    scene = bim.Scene(background=DirectSetting("white"))
+    assert isinstance(scene.background, DirectSetting)
 
 
 def test_models_as_keyword_argument_is_rejected():
@@ -81,7 +81,7 @@ def test_models_as_keyword_argument_is_rejected():
         bim.Scene(models=())
 
 
-# --- IndexedSpec: per-key read -------------------------------------------
+# --- IndexedSetting: per-key read -------------------------------------------
 
 
 def test_missing_key_raises_key_error():
@@ -102,7 +102,7 @@ def test_false_is_a_declaration_not_absence():
     assert scene.visible["wall"] is False
 
 
-# --- IndexedSpec: collective operations ----------------------------------
+# --- IndexedSetting: collective operations ----------------------------------
 
 
 @pytest.mark.parametrize("group_type", GROUP_TYPES, ids=lambda t: t.__name__)
@@ -151,7 +151,7 @@ def test_nested_group_raises():
         scene.color[["a", ["b"]]] = "red"
 
 
-# --- IndexedSpec: integral assignment ------------------------------------
+# --- IndexedSetting: integral assignment ------------------------------------
 
 
 def test_integral_assignment_replaces_without_merge():
@@ -249,7 +249,7 @@ def test_dict_items_is_not_a_group():
         bim.Scene().color[{"a": 1}.items()] = "red"
 
 
-def test_indexed_spec_accessed_from_class_raises():
+def test_indexed_setting_accessed_from_class_raises():
     scene = bim.Scene()
     with pytest.raises(TypeError, match="mapping"):
         scene.color = type(scene).color

@@ -1,4 +1,7 @@
-from ._specs import DirectSpec, IndexedSpec
+from inspect import getattr_static
+from weakref import WeakSet
+
+from ._descriptors import DependencyLink, DirectSetting, IndexedSetting
 
 
 def _validate_models(models):
@@ -22,88 +25,71 @@ def _validate_models(models):
             )
 
 
-class _Specs:
-    background = DirectSpec("white")
-    edge = DirectSpec(True)
-    opacity = DirectSpec(1.0)
-    color = IndexedSpec({})
-    visible = IndexedSpec({})
+class _SettingSource:
+    background = DirectSetting("white")
+    edge = DirectSetting(True)
+    opacity = DirectSetting(1.0)
+    color = IndexedSetting({})
+    visible = IndexedSetting({})
 
-    def __init__(self, **specs):
+    def __init__(self, **settings):
         self._declared = {}
+        self._dependents = WeakSet()
+        self._apply_settings(**settings)
 
-        for name in specs:
-            if not isinstance(
-                getattr(type(self), name, None), (DirectSpec, IndexedSpec)
-            ):
+    def _apply_settings(self, **settings):
+        for name, value in settings.items():
+            spec = getattr(type(self), name, None)
+            if not isinstance(spec, (DirectSetting, IndexedSetting)):
                 raise TypeError(f"Unknown spec: {name!r}")
-
-        for name, value in specs.items():
-            setattr(self, name, value)
+            spec.__set__(self, value)
 
     def __setattr__(self, name, value):
-        # Private attributes are free; public ones may only be specs or
-        # properties. This turns typos into AttributeError and prevents
-        # accidental method overwriting.
         if name.startswith("_"):
             return object.__setattr__(self, name, value)
 
-        attr = getattr(type(self), name, None)
-
-        if isinstance(attr, (DirectSpec, IndexedSpec, property)):
+        attr = getattr_static(type(self), name, None)
+        if hasattr(type(attr), "__set__"):
             return object.__setattr__(self, name, value)
 
         raise AttributeError(
             f"{type(self).__name__} has no writable attribute {name!r}"
         )
 
+
+class Style(_SettingSource):
     def _sources(self):
         yield self
 
 
-class Style(_Specs):
-    pass
+class Scene(_SettingSource):
+    models = DirectSetting((), validate=_validate_models)
+    style = DependencyLink(Style)
+    _parent = DependencyLink()
 
-
-class Scene(_Specs):
-    models = DirectSpec((), validate=_validate_models)
-
-    def __init__(self, *models, style=None, _parent=None, **specs):
-        if _parent is not None and not isinstance(_parent, Scene):
-            raise TypeError("Expected a Scene or None as parent")
-
-        if "models" in specs:
+    def __init__(self, *models, style=None, _parent=None, **settings):
+        if "models" in settings:
             raise TypeError("Pass models as positional arguments")
 
+        super().__init__()
+        self._gfx_scene = None
         self._parent = _parent
         self.style = style
 
-        super().__init__(**specs)
-
+        self._apply_settings(**settings)
         if models:
             self.models = models
 
-    @property
-    def style(self):
-        return self._style
-
-    @style.setter
-    def style(self, value):
-        if value is not None and not isinstance(value, Style):
-            raise TypeError("Expected a Style or None")
-
-        self._style = value
-
-    def derive(self, *models, **specs):
-        return Scene(*models, _parent=self, **specs)
+    def derive(self, *models, **settings):
+        return Scene(*models, _parent=self, **settings)
 
     def _sources(self):
         scene = self
-
         while scene is not None:
             yield scene
 
-            if scene._style is not None:
-                yield scene._style
+            style = scene.style
+            if style is not None:
+                yield style
 
             scene = scene._parent

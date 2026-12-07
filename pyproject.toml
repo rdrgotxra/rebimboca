@@ -3,7 +3,7 @@ name = "rebimboca"
 version = "0.1.0"
 description = ""
 authors = [
-    {name = "Rodrigo Teixeira",email = "rdrgotxra@gmail.com"}
+    {name = "Rodrigo Teixeira", email = "rdrgotxra@gmail.com"}
 ]
 readme = "README.md"
 requires-python = ">=3.15,<3.16"
@@ -15,6 +15,12 @@ dependencies = [
 
 [tool.ruff]
 line-length = 79
+
+[tool.ruff.lint]
+extend-select = ["E501", "W505", "I", "N"]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 72
 
 [tool.poetry]
 packages = [{include = "rebimboca", from = "src"}]
