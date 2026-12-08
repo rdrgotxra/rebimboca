@@ -72,7 +72,7 @@ def _check(oracle, bindings, context):
             expected = oracle.resolve(name, oracle.values, "models", ())
             assert obj.models == expected, (context, name, "models")
             assert obj.style is bindings.get(oracle.styles[name]), context
-            assert obj._parent is bindings.get(oracle.parents[name]), context
+            assert obj.parent is bindings.get(oracle.parents[name]), context
 
         dependents = {
             bindings[scene]
@@ -97,7 +97,7 @@ def _create(rnd, oracle, bindings, pool):
         )
     else:
         bindings[name] = bim.Scene(
-            *models, style=bindings.get(style), _parent=bindings.get(parent)
+            *models, style=bindings.get(style), parent=bindings.get(parent)
         )
     oracle.parents[name] = parent
     oracle.styles[name] = style
@@ -130,9 +130,9 @@ def _step(rnd, oracle, bindings, pool):
             ]
             parent = rnd.choice([None, *parents])
             if parent is None:
-                del obj._parent
+                del obj.parent
             else:
-                obj._parent = bindings[parent]
+                obj.parent = bindings[parent]
             oracle.parents[scene] = parent
             return f"set {scene} parent to {parent}"
         if action == 4:

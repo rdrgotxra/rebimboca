@@ -37,7 +37,32 @@ def test_derive_creates_another_scene_with_parent():
     parent = bim.Scene()
     child = parent.derive()
     assert child is not parent
-    assert child._parent is parent
+    assert child.parent is parent
+
+
+def test_reassigning_parent_changes_inheritance_but_keeps_local_settings(
+    ifc_file, other_ifc_file
+):
+    existing = bim.Scene(ifc_file, opacity=0.25)
+    proposal = bim.Scene(other_ifc_file, opacity=0.75)
+    style = bim.Style(edge=False)
+    detail = existing.derive(style=style, background="gray")
+    assert detail.models == (ifc_file,)
+    assert detail.opacity == 0.25
+
+    detail.parent = proposal
+    assert detail.parent is proposal
+    assert detail.models == (other_ifc_file,)
+    assert detail.opacity == 0.75
+    assert detail.background == "gray"
+    assert detail.style is style
+
+    detail.parent = None
+    assert detail.parent is None
+    assert detail.models == ()
+    assert detail.opacity == 1.0
+    assert detail.background == "gray"
+    assert detail.edge is False
 
 
 # --- Transversal inheritance (Style) -------------------------------------

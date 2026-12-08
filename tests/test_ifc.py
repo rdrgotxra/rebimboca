@@ -5,10 +5,28 @@ and that files are *Iterable* but not *Iterator*, which is what supports
 the choice of `_GROUPS`.
 """
 
+import subprocess
+import sys
+from textwrap import dedent
+
 import ifcopenshell
 import pytest
 
 import rebimboca as bim
+
+
+def test_import_and_empty_models_do_not_load_ifcopenshell():
+    script = dedent("""\
+        import sys
+        import rebimboca as bim
+
+        assert "ifcopenshell" not in sys.modules
+        scene = bim.Scene()
+        assert scene.models == ()
+        scene.models = ()
+        assert "ifcopenshell" not in sys.modules
+    """)
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=5)
 
 
 def test_entity_as_individual_key(entity):
@@ -86,17 +104,17 @@ def test_file_from_entity_is_a_new_proxy(entity, ifc_file):
         ("model.data", {"format": ".ifc"}),
     ],
 )
-def test_open_ifc_reads_an_ifc_file(tmp_path, entity, filename, options):
+def test_ifc_reads_an_ifc_file(tmp_path, entity, filename, options):
     path = tmp_path / filename
     entity.Name = "North wall"
     entity.file.write(path)
 
-    model = bim.open_ifc(path, **options)
+    model = bim.ifc(path, **options)
 
     assert isinstance(model, ifcopenshell.file)
     assert model.by_type("IfcWall")[0].Name == "North wall"
 
 
-def test_open_ifc_propagates_missing_file_error(tmp_path):
+def test_ifc_propagates_missing_file_error(tmp_path):
     with pytest.raises(FileNotFoundError):
-        bim.open_ifc(tmp_path / "missing.ifc")
+        bim.ifc(tmp_path / "missing.ifc")

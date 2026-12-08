@@ -1,9 +1,6 @@
 from collections.abc import Iterator, KeysView, Mapping, ValuesView
 
 # Types that represent a selection of keys, not an individual key.
-# The list is explicit on purpose: str is iterable and hashable but is a
-# key; range is hashable too, but is not a collection of keys.
-# ItemsView is absent: it yields tuples, and a tuple is already a group.
 _KEY_GROUP_TYPES = (
     list,
     tuple,
@@ -15,14 +12,55 @@ _KEY_GROUP_TYPES = (
 )
 
 
-class DirectSetting:
-    def __init__(self, default, validate=None):
+def _validate_type(value, *types, name):
+    if not isinstance(value, types):
+        expected = " or ".join(t.__name__ for t in types)
+        raise TypeError(
+            f"{name} expects {expected}, got {type(value).__name__}"
+        )
+
+
+class Setting:
+    def __init__(self, value_type, *, default, validate=None):
+        self.value_type = (
+            value_type if isinstance(value_type, tuple) else (value_type,)
+        )
         self.default = default
         self.validate = validate
 
+        if not self.value_type or not all(
+            isinstance(t, type) for t in self.value_type
+        ):
+            raise TypeError("Expected a type or a non-empty tuple of types")
+
     def __set_name__(self, owner, name):
         self.name = name
+        self.default = self._prepare(self.default)
 
+    def _validate(self, value):
+        _validate_type(value, *self.value_type, name=self.name)
+
+        if self.validate is not None:
+            self.validate(value)
+
+    def _prepare(self, value):
+        self._validate(value)
+        return value
+
+    def _declare(self, instance, value):
+        instance._declared[self.name] = value
+        instance._on_change(self.name)
+
+    def __set__(self, instance, value):
+        self._declare(instance, self._prepare(value))
+
+    def __delete__(self, instance):
+        if self.name in instance._declared:
+            del instance._declared[self.name]
+            instance._on_change(self.name)
+
+
+class DirectSetting(Setting):
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
@@ -33,22 +71,14 @@ class DirectSetting:
 
         return self.default
 
-    def __set__(self, instance, value):
-        if self.validate is not None:
-            self.validate(value)
 
-        instance._declared[self.name] = value
-
-    def __delete__(self, instance):
-        instance._declared.pop(self.name, None)
-
-
-class IndexedSetting:
-    def __init__(self, default):
-        self.default = default
-
-    def __set_name__(self, owner, name):
-        self.name = name
+class IndexedSetting(Setting):
+    def __init__(self, value_type, *, default=None, validate=None):
+        super().__init__(
+            value_type,
+            default={} if default is None else default,
+            validate=validate,
+        )
 
     def __get__(self, instance, owner=None):
         if instance is None:
@@ -56,70 +86,81 @@ class IndexedSetting:
 
         return _BoundMapping(instance, self)
 
-    def __set__(self, instance, value):
-        if not isinstance(value, Mapping):
-            raise TypeError(f"{self.name} expects a mapping")
+    def _prepare(self, value):
+        _validate_type(value, Mapping, name=self.name)
 
         if isinstance(value, _BoundMapping):
             declared = value._resolve()
         else:
             declared = dict(value)
+
         if any(isinstance(key, _KEY_GROUP_TYPES) for key in declared):
             raise TypeError("Expected individual keys")
 
-        instance._declared[self.name] = declared
+        for item in declared.values():
+            self._validate(item)
 
-    def __delete__(self, instance):
-        instance._declared.pop(self.name, None)
+        return declared
 
 
 class DependencyLink:
-    """A reference to another object that also registers the dependent.
+    """A directed, acyclic dependency between two objects."""
 
-    `scene.style = style` stores the style and adds the scene to
-    `style._dependents`; replacing or clearing the reference removes it.
-    """
-
-    def __init__(self, target_type=None):
-        self.target_type = target_type
+    def __init__(self, value_type=None):
+        self.value_type = value_type
 
     def __set_name__(self, owner, name):
         self.name = name
-        if self.target_type is None:
-            self.target_type = owner
+        if self.value_type is None:
+            self.value_type = owner
 
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
 
-        return instance.__dict__.get(self.name)
+        return instance._dependencies.get(self.name)
 
     def __set__(self, instance, value):
-        if value is not None and not isinstance(value, self.target_type):
-            raise TypeError(
-                f"{self.name} expects {self.target_type.__name__} or None"
-            )
+        _validate_type(value, self.value_type, type(None), name=self.name)
 
-        previous = instance.__dict__.get(self.name)
+        dependencies = instance._dependencies
+        previous = dependencies.get(self.name)
+
         if previous is value:
             return
 
-        # Walk the chain from the new value: reaching instance means a cycle.
-        link = value
-        while link is not None:
-            if link is instance:
-                raise ValueError(f"{self.name} would create a cycle")
-            link = link.__dict__.get(self.name)
+        if value is not None:
+            self._check_cycle(instance, value)
+            dependencies[self.name] = value
+            value._dependents.add(instance)
+        else:
+            dependencies.pop(self.name, None)
 
-        if previous is not None:
+        if previous is not None and not any(
+            v is previous for v in dependencies.values()
+        ):
             previous._dependents.discard(instance)
 
-        instance.__dict__[self.name] = value
-        if value is not None:
-            value._dependents.add(instance)
+        instance._on_change(self.name)
 
     def __delete__(self, instance):
         self.__set__(instance, None)
+
+    def _check_cycle(self, instance, value):
+        pending = [value]
+        visited = set()
+
+        while pending:
+            source = pending.pop()
+
+            if source is instance:
+                raise ValueError(f"{self.name} would create a cycle")
+
+            if id(source) in visited:
+                continue
+
+            visited.add(id(source))
+            pending.extend(source._dependencies.values())
 
 
 class _BoundMapping(Mapping):
@@ -129,6 +170,7 @@ class _BoundMapping(Mapping):
 
     def _keys(self, key):
         keys = tuple(key) if isinstance(key, _KEY_GROUP_TYPES) else (key,)
+
         if any(isinstance(item, _KEY_GROUP_TYPES) for item in keys):
             raise TypeError("Expected individual keys, not nested groups")
 
@@ -160,17 +202,29 @@ class _BoundMapping(Mapping):
         return self._setting.default[key]
 
     def __setitem__(self, key, value):
-        declared = dict.fromkeys(self._keys(key), value)
-        if declared:
-            local = self._instance._declared.setdefault(self._setting.name, {})
-            local.update(declared)
+        keys = self._keys(key)
+
+        if not keys:
+            return
+
+        self._setting._validate(value)
+
+        name = self._setting.name
+        local = self._instance._declared.setdefault(name, {})
+        local.update(dict.fromkeys(keys, value))
+        self._instance._on_change(name)
 
     def __delitem__(self, key):
         keys = dict.fromkeys(self._keys(key))
-        local = self._instance._declared.get(self._setting.name, {})
+        name = self._setting.name
+        local = self._instance._declared.get(name, {})
+        previous_size = len(local)
 
         for item in keys:
             local.pop(item, None)
+
+        if len(local) != previous_size:
+            self._instance._on_change(name)
 
     def _resolve(self):
         result = dict(self._setting.default)
@@ -182,7 +236,6 @@ class _BoundMapping(Mapping):
         return result
 
     def __contains__(self, key):
-        # A group is a selection, not an individual mapping key.
         if isinstance(key, _KEY_GROUP_TYPES):
             return False
 

@@ -1,22 +1,20 @@
 from inspect import getattr_static
 from weakref import WeakSet
 
-from ._descriptors import DependencyLink, DirectSetting, IndexedSetting
+from ._descriptors import (
+    DependencyLink,
+    DirectSetting,
+    IndexedSetting,
+    Setting,
+)
 
 
 def _validate_models(models):
-    """Storage contract for models: a tuple of IFC files.
+    """Validate the IFC files in a nonempty models tuple."""
+    if not models:
+        return
 
-    The import stays inside the function so that importing rebimboca
-    does not load ifcopenshell.
-    """
     import ifcopenshell
-
-    if not isinstance(models, tuple):
-        raise TypeError(
-            "models expects a tuple of ifcopenshell.file, "
-            f"got {type(models).__name__}"
-        )
 
     for model in models:
         if not isinstance(model, ifcopenshell.file):
@@ -26,23 +24,27 @@ def _validate_models(models):
 
 
 class _SettingSource:
-    background = DirectSetting("white")
-    edge = DirectSetting(True)
-    opacity = DirectSetting(1.0)
-    color = IndexedSetting({})
-    visible = IndexedSetting({})
+    background = DirectSetting(object, default="white")
+    edge = DirectSetting(bool, default=True)
+    opacity = DirectSetting((int, float), default=1.0)
+    color = IndexedSetting(object)
+    visible = IndexedSetting(object)
 
     def __init__(self, **settings):
         self._declared = {}
+        self._dependencies = {}
         self._dependents = WeakSet()
         self._apply_settings(**settings)
 
     def _apply_settings(self, **settings):
         for name, value in settings.items():
-            spec = getattr(type(self), name, None)
-            if not isinstance(spec, (DirectSetting, IndexedSetting)):
-                raise TypeError(f"Unknown spec: {name!r}")
-            spec.__set__(self, value)
+            setting = getattr(type(self), name, None)
+            if not isinstance(setting, Setting):
+                raise TypeError(f"Unknown setting: {name!r}")
+            setting.__set__(self, value)
+
+    def _on_change(self, name):
+        pass
 
     def __setattr__(self, name, value):
         if name.startswith("_"):
@@ -63,17 +65,24 @@ class Style(_SettingSource):
 
 
 class Scene(_SettingSource):
-    models = DirectSetting((), validate=_validate_models)
-    style = DependencyLink(Style)
-    _parent = DependencyLink()
+    """Models and settings for a visualization.
 
-    def __init__(self, *models, style=None, _parent=None, **settings):
+    Set `parent` to choose the scene to inherit from, or set it to
+    `None` to remove the link. Local settings and style stay unchanged.
+    """
+
+    models = DirectSetting(tuple, default=(), validate=_validate_models)
+    style = DependencyLink(Style)
+    parent = DependencyLink()
+
+    def __init__(self, *models, style=None, parent=None, **settings):
         if "models" in settings:
             raise TypeError("Pass models as positional arguments")
 
         super().__init__()
-        self._gfx_scene = None
-        self._parent = _parent
+        self._viewport = None
+        self._free_camera = None
+        self.parent = parent
         self.style = style
 
         self._apply_settings(**settings)
@@ -81,7 +90,27 @@ class Scene(_SettingSource):
             self.models = models
 
     def derive(self, *models, **settings):
-        return Scene(*models, _parent=self, **settings)
+        return Scene(*models, parent=self, **settings)
+
+    def show(self):
+        """Open or refresh a viewport using the application's loop."""
+        from ._viewport import Viewport
+
+        viewport = self._viewport
+        if viewport is not None and not viewport.closed:
+            viewport.set_background(self.background)
+            return
+
+        viewport = Viewport(self.background, camera=self._free_camera)
+        self._viewport = viewport
+        self._free_camera = viewport.camera
+        viewport.show()
+
+    def close(self):
+        """Close the viewport and keep the scene and camera intact."""
+        if self._viewport is not None:
+            self._viewport.close()
+            self._viewport = None
 
     def _sources(self):
         scene = self
@@ -92,4 +121,4 @@ class Scene(_SettingSource):
             if style is not None:
                 yield style
 
-            scene = scene._parent
+            scene = scene.parent

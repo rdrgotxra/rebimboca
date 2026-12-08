@@ -1,9 +1,9 @@
 from ._scene import Scene, Style
 
-__all__ = ["Scene", "Style", "open_ifc"]
+__all__ = ["Scene", "Style", "ifc", "show"]
 
 
-def open_ifc(path, format=None):
+def ifc(path, format=None):
     """Open an IFC file with ifcopenshell.
 
     The format is guessed from the extension when omitted. The import
@@ -13,3 +13,16 @@ def open_ifc(path, format=None):
     import ifcopenshell
 
     return ifcopenshell.open(path, format)
+
+
+def show(*scenes):
+    """Show the scenes together using the same event loop."""
+    if not scenes:
+        return
+
+    for scene in scenes:
+        scene.show()
+
+    from rendercanvas.auto import loop
+
+    loop.run()

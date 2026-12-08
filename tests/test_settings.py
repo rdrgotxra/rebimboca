@@ -7,12 +7,107 @@ resolution, indexing, assignment and deletion.
 import pytest
 
 import rebimboca as bim
-from rebimboca._descriptors import DirectSetting
+from rebimboca._descriptors import (
+    DirectSetting,
+    IndexedSetting,
+    _validate_type,
+)
 
 GROUP_TYPES = [list, tuple, set, frozenset, iter]
 
 
-# --- DirectSetting: resolved read, local write -------------------------------
+def test_validate_type():
+    _validate_type(False, bool, name="edge")
+    _validate_type(0.5, int, float, name="opacity")
+    _validate_type(None, str, type(None), name="color")
+
+    with pytest.raises(
+        TypeError, match="^opacity expects int or float, got str$"
+    ):
+        _validate_type("0.5", int, float, name="opacity")
+
+
+@pytest.mark.parametrize(
+    ("name", "valid", "invalid", "expected"),
+    [("edge", False, 1, "bool"), ("opacity", 0.5, "0.5", "int or float")],
+)
+def test_invalid_setting_preserves_value_without_notification(
+    name, valid, invalid, expected
+):
+    scene = bim.Scene(**{name: valid})
+    changes = []
+    scene._on_change = changes.append
+
+    with pytest.raises(TypeError, match=f"{name} expects {expected}"):
+        setattr(scene, name, invalid)
+
+    assert getattr(scene, name) == valid
+    assert not changes
+
+
+@pytest.mark.parametrize(
+    ("descriptor", "expected"),
+    [
+        (DirectSetting(bool, default=1), "setting expects bool"),
+        (IndexedSetting(str, default={"wall": 1}), "setting expects str"),
+        (IndexedSetting(str, default=[]), "setting expects Mapping"),
+    ],
+)
+def test_invalid_defaults_fail_when_descriptors_are_bound(
+    descriptor, expected
+):
+    with pytest.raises(TypeError, match=expected):
+        type("Example", (), {"setting": descriptor})
+
+
+@pytest.mark.parametrize("value_type", [None, (), (str, "not a type")])
+def test_setting_requires_a_type_or_nonempty_tuple(value_type):
+    with pytest.raises(TypeError, match="Expected a type"):
+        DirectSetting(value_type, default="blue")
+
+
+def test_valid_defaults_are_prepared_without_declaring_values():
+    default = {"wall": "blue"}
+    validated = []
+
+    class Example(bim.Scene):
+        edge = DirectSetting(bool, default=False, validate=validated.append)
+        color = IndexedSetting(str, default=default, validate=validated.append)
+        empty_a = IndexedSetting(str)
+        empty_b = IndexedSetting(str)
+
+    default["wall"] = "red"
+    scene = Example()
+
+    assert validated == [False, "blue"]
+    assert scene.edge is False
+    assert dict(scene.color) == {"wall": "blue"}
+    assert scene._declared == {}
+    assert Example.empty_a.default is not Example.empty_b.default
+
+
+def test_direct_validation_does_not_transform_or_notify_on_failure():
+    def validate(value):
+        if not value:
+            raise ValueError("Label must not be empty")
+        return value.upper()
+
+    class Example(bim.Scene):
+        label = DirectSetting(str, default="default", validate=validate)
+
+    scene = Example(label="wall")
+    changes = []
+    scene._on_change = changes.append
+    scene.label = "wall"
+    scene.label = "wall"
+    with pytest.raises(ValueError, match="Label must not be empty"):
+        scene.label = ""
+
+    assert scene.label == "wall"
+    assert changes == ["label", "label"]
+
+
+# DirectSetting: resolved read, local write
 
 
 def test_reading_uses_default_without_declaration():
@@ -69,10 +164,8 @@ def test_method_cannot_be_overwritten():
         scene.derive = 3
 
 
-def test_descriptor_as_value_is_not_validated_yet():
-    # Known gap until per-setting value validation exists: a descriptor is
-    # accepted as a value and comes back on read.
-    scene = bim.Scene(background=DirectSetting("white"))
+def test_unrestricted_setting_preserves_assigned_value():
+    scene = bim.Scene(background=DirectSetting(str, default="white"))
     assert isinstance(scene.background, DirectSetting)
 
 
@@ -81,7 +174,14 @@ def test_models_as_keyword_argument_is_rejected():
         bim.Scene(models=())
 
 
-# --- IndexedSetting: per-key read -------------------------------------------
+def test_colors_keep_alternative_representations():
+    rgb = (0.5, 0.75, 1.0)
+    scene = bim.Scene(background=rgb, color={"wall": rgb})
+    assert scene.background == rgb
+    assert scene.color["wall"] == rgb
+
+
+# IndexedSetting: per-key read
 
 
 def test_missing_key_raises_key_error():
@@ -102,7 +202,33 @@ def test_false_is_a_declaration_not_absence():
     assert scene.visible["wall"] is False
 
 
-# --- IndexedSetting: collective operations ----------------------------------
+# IndexedSetting: collective operations
+
+
+def test_collective_operations_validate_and_notify_once():
+    validated = []
+
+    class Example(bim.Scene):
+        color = IndexedSetting(str, validate=validated.append)
+
+    scene = Example()
+    changes = []
+    scene._on_change = lambda name: changes.append((name, dict(scene.color)))
+
+    scene.color[[]] = 123
+    del scene.color[[]]
+    assert not validated and not changes
+
+    for _ in range(2):
+        scene.color[["wall", "roof"]] = "red"
+    with pytest.raises(TypeError, match="color expects str"):
+        scene.color[["wall", "roof"]] = 123
+    del scene.color[["wall", "roof", "missing"]]
+
+    assert validated == ["red", "red"]
+    assert changes == [("color", {"wall": "red", "roof": "red"})] * 2 + [
+        ("color", {})
+    ]
 
 
 @pytest.mark.parametrize("group_type", GROUP_TYPES, ids=lambda t: t.__name__)
@@ -151,7 +277,37 @@ def test_nested_group_raises():
         scene.color[["a", ["b"]]] = "red"
 
 
-# --- IndexedSetting: integral assignment ------------------------------------
+# IndexedSetting: integral assignment
+
+
+@pytest.mark.parametrize(
+    ("invalid", "error", "message"),
+    [(1, TypeError, "color expects str"), ("", ValueError, "Empty color")],
+)
+def test_invalid_mapping_preserves_declaration(invalid, error, message):
+    def validate(value):
+        if not value:
+            raise ValueError("Empty color")
+
+    class Example(bim.Scene):
+        color = IndexedSetting(str, validate=validate)
+
+    scene = Example(color={"wall": "red"})
+    changes = []
+    scene._on_change = changes.append
+
+    with pytest.raises(error, match=message):
+        scene.color = {"wall": "blue", "roof": invalid}
+    assert dict(scene.color) == {"wall": "red"}
+    assert not changes
+
+
+def test_integral_assignment_shallow_copies_mapping():
+    value = [0.5, 0.75, 1.0]
+    colors = {"wall": value}
+    scene = bim.Scene(color=colors)
+    colors["wall"] = "red"
+    assert scene.color["wall"] is value
 
 
 def test_integral_assignment_replaces_without_merge():
@@ -170,7 +326,7 @@ def test_integral_assignment_rejects_tuple_key_as_group():
 
 
 def test_non_mapping_assignment_raises():
-    with pytest.raises(TypeError, match="mapping"):
+    with pytest.raises(TypeError, match="expects Mapping"):
         bim.Scene().color = ["a", "b"]
 
 
@@ -206,7 +362,20 @@ def test_delete_missing_key_does_not_remove_inheritance():
     assert child.color["a"] == "red"
 
 
-# --- Mapping interface ---------------------------------------------------
+def test_deleting_local_declarations_restores_nearest_source():
+    parent = bim.Scene(background="gray", color={"wall": "red"})
+    style = bim.Style(background="black", color={"wall": "blue"})
+    child = parent.derive(style=style, background="white")
+    child.color["wall"] = "green"
+
+    del child.background
+    del child.color["wall"]
+
+    assert child.background == "black"
+    assert dict(child.color) == {"wall": "blue"}
+
+
+# Mapping interface
 
 
 def test_mapping_interface():
@@ -251,11 +420,11 @@ def test_dict_items_is_not_a_group():
 
 def test_indexed_setting_accessed_from_class_raises():
     scene = bim.Scene()
-    with pytest.raises(TypeError, match="mapping"):
+    with pytest.raises(TypeError, match="expects Mapping"):
         scene.color = type(scene).color
 
 
-# --- _BoundMap: dynamic link and materialization -------------------------
+# _BoundMapping: dynamic link and materialization
 
 
 def test_bound_map_obtained_before_reflects_changes():
