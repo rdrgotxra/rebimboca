@@ -104,17 +104,17 @@ def test_file_from_entity_is_a_new_proxy(entity, ifc_file):
         ("model.data", {"format": ".ifc"}),
     ],
 )
-def test_ifc_reads_an_ifc_file(tmp_path, entity, filename, options):
+def test_open_reads_an_ifc_file(tmp_path, entity, filename, options):
     path = tmp_path / filename
     entity.Name = "North wall"
     entity.file.write(path)
 
-    model = bim.ifc(path, **options)
+    model = bim.open(path, **options)
 
     assert isinstance(model, ifcopenshell.file)
     assert model.by_type("IfcWall")[0].Name == "North wall"
 
 
-def test_ifc_propagates_missing_file_error(tmp_path):
+def test_open_propagates_missing_file_error(tmp_path):
     with pytest.raises(FileNotFoundError):
-        bim.ifc(tmp_path / "missing.ifc")
+        bim.open(tmp_path / "missing.ifc")

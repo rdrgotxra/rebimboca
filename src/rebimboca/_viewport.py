@@ -9,7 +9,7 @@ class Viewport:
         self._background = gfx.Background.from_color(background)
         self._scene.add(self._background)
 
-        self._canvas = RenderCanvas(size=(800, 600), title="Rebimboca")
+        self._canvas = RenderCanvas(size=(400, 400), title="Rebimboca")
         try:
             self._renderer = gfx.WgpuRenderer(self._canvas)
         except Exception:
@@ -20,8 +20,16 @@ class Viewport:
     def closed(self):
         return self._canvas.get_closed()
 
+    @property
+    def output(self):
+        """Return a displayable canvas when the backend supplies one."""
+        if callable(getattr(self._canvas, "_repr_mimebundle_", None)):
+            return self._canvas
+        return None
+
     def show(self):
         self._canvas.request_draw(self._draw)
+        return self.output
 
     def close(self):
         if not self.closed:

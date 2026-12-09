@@ -1,5 +1,6 @@
-"""Desktop viewport lifecycle without a native window or GPU."""
+"""Viewport lifecycle and widget output without a window or GPU."""
 
+import os
 import subprocess
 import sys
 from textwrap import dedent
@@ -16,25 +17,73 @@ def test_scene_construction_does_not_load_graphics():
         import rebimboca as bim
 
         bim.Scene().close()
-        bim.show()
         assert "pygfx" not in sys.modules
         assert "rendercanvas.auto" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=5)
 
 
-def test_show_prepares_each_scene_before_running_the_loop(monkeypatch):
-    from rendercanvas.auto import loop
+def test_anywidget_backend_returns_a_displayable_canvas():
+    script = dedent("""\
+        import asyncio
+        from types import SimpleNamespace
 
-    building = bim.Scene()
-    detail = building.derive()
-    calls = []
-    monkeypatch.setattr(bim.Scene, "show", lambda scene: calls.append(scene))
-    monkeypatch.setattr(loop, "run", lambda: calls.append("run"))
+        import rebimboca as bim
+        from rebimboca import _viewport
+        from rendercanvas.anywidget import AnywidgetRenderCanvas
 
-    bim.show(building, detail)
+        _viewport.gfx.WgpuRenderer = lambda canvas: SimpleNamespace(
+            render=lambda *args: None
+        )
 
-    assert calls == [building, detail, "run"]
+        async def main():
+            scene = bim.Scene()
+            canvas = scene.show()
+            assert isinstance(canvas, AnywidgetRenderCanvas)
+            assert scene.show() is canvas
+            scene.close()
+
+        asyncio.run(main())
+    """)
+    env = {**os.environ, "RENDERCANVAS_BACKEND": "anywidget"}
+    subprocess.run(
+        [sys.executable, "-c", script],
+        check=True,
+        env=env,
+        timeout=10,
+    )
+
+
+def test_show_returns_displayable_canvases(monkeypatch):
+    from rebimboca import _viewport
+
+    canvases = []
+
+    class WidgetCanvas:
+        def __init__(self, **kwargs):
+            canvases.append(self)
+
+        def _repr_mimebundle_(self, **kwargs):
+            return {}
+
+        def get_closed(self):
+            return False
+
+        def request_draw(self, callback=None):
+            pass
+
+    monkeypatch.setattr(_viewport, "RenderCanvas", WidgetCanvas)
+    monkeypatch.setattr(
+        _viewport.gfx,
+        "WgpuRenderer",
+        lambda canvas: SimpleNamespace(render=lambda *args: None),
+    )
+
+    building, detail = bim.Scene(), bim.Scene()
+    assert building.show() is canvases[0]
+    assert building.show() is canvases[0]
+    assert detail.show() is canvases[1]
+    assert len(canvases) == 2
 
 
 @pytest.mark.parametrize("close_method", ["native", "scene"])
@@ -79,7 +128,7 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
     )
 
     def unexpected_run():
-        pytest.fail("The application owns the event loop")
+        pytest.fail("The host owns the event loop")
 
     monkeypatch.setattr(loop, "run", unexpected_run)
 
@@ -90,12 +139,12 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
     first.draw()
 
     parent.background = "#a0b0c0"
-    assert first.draw_requests == 1
-    child.show()
-    assert canvases == [first]
-
     assert first.draw_requests == 2
     first.draw()
+
+    assert child.show() is None
+    assert canvases == [first]
+    assert first.draw_requests == 3
 
     if close_method == "native":
         first.close()

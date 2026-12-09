@@ -44,7 +44,20 @@ class _SettingSource:
             setting.__set__(self, value)
 
     def _on_change(self, name):
-        pass
+        pending = [self]
+        visited = set()
+
+        while pending:
+            source = pending.pop()
+            if source in visited:
+                continue
+
+            visited.add(source)
+            source._refresh(name)
+            pending.extend(source._dependents)
+
+    def _refresh(self, name):
+        """React locally to a change without propagating it."""
 
     def __setattr__(self, name, value):
         if name.startswith("_"):
@@ -93,18 +106,26 @@ class Scene(_SettingSource):
         return Scene(*models, parent=self, **settings)
 
     def show(self):
-        """Open or refresh a viewport using the application's loop."""
+        """Show the scene using the host environment's event loop."""
         from ._viewport import Viewport
 
         viewport = self._viewport
         if viewport is not None and not viewport.closed:
             viewport.set_background(self.background)
-            return
+            return viewport.output
 
         viewport = Viewport(self.background, camera=self._free_camera)
         self._viewport = viewport
         self._free_camera = viewport.camera
-        viewport.show()
+        return viewport.show()
+
+    def _refresh(self, name):
+        viewport = self._viewport
+        if viewport is None or viewport.closed:
+            return
+
+        if name in ("background", "style", "parent"):
+            viewport.set_background(self.background)
 
     def close(self):
         """Close the viewport and keep the scene and camera intact."""
