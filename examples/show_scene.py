@@ -1,6 +1,6 @@
-"""Prepare two scenes for the `poetry run python -m asyncio` console.
+"""Prepare two scenes for a console with a running event loop.
 
-At the prompt:
+Run `poetry run rebimboca`, then enter:
     >>> from examples.show_scene import building, detail
     >>> building.show()
     >>> detail.show()

@@ -1,4 +1,4 @@
-"""Derivation, Style, precedence and models."""
+"""Exercise scene creation, title resolution and setting precedence."""
 
 import gc
 import subprocess
@@ -155,9 +155,6 @@ def test_rebimboca_shell_infers_public_names_lazily():
     assert "Traceback" not in result.stderr, result.stderr
 
 
-# Vertical inheritance
-
-
 def test_derived_inherits_parent():
     parent = bim.Scene(background="blue")
     assert parent.derive().background == "blue"
@@ -216,9 +213,6 @@ def test_reassigning_parent_changes_inheritance_but_keeps_local_settings(
     assert detail.edge is False
 
 
-# Transversal inheritance (Style)
-
-
 def test_style_applies_to_scene():
     style = bim.Style(background="gray")
     assert bim.Scene(style=style).background == "gray"
@@ -231,7 +225,6 @@ def test_scene_local_wins_over_own_style():
 
 
 def test_child_style_wins_over_parent_local_declaration():
-    """A child's style beats a parent's local declaration."""
     maquette = bim.Style(background="white")
     technical = bim.Style(background="gray")
 
@@ -269,9 +262,6 @@ def test_style_has_no_models():
         bim.Style(models=())
 
 
-# Models
-
-
 def test_models_positional(ifc_file, other_ifc_file):
     assert bim.Scene(ifc_file, other_ifc_file).models == (
         ifc_file,
@@ -290,8 +280,7 @@ def test_models_replaced_in_derivation(ifc_file, other_ifc_file):
 
 
 def test_derive_without_models_does_not_declare_empty_tuple(ifc_file):
-    # Zero positional models is the same as no argument at all: inherit.
-    # To declare "no models" you must assign: scene.models = ().
+
     parent = bim.Scene(ifc_file)
     child = parent.derive()
     assert "models" not in child._declared
@@ -316,11 +305,8 @@ def test_scene_without_models_is_valid():
     assert bim.Scene().models == ()
 
 
-# Models storage contract
-
-
 def test_models_as_single_file_raises(ifc_file):
-    # The classic mistake: forgetting the comma in (ifc_file,).
+
     with pytest.raises(TypeError, match="tuple"):
         bim.Scene().models = ifc_file
 

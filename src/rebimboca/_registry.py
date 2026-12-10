@@ -1,8 +1,14 @@
+"""Provide read-only views of independent object registries."""
+
 from collections.abc import Collection
 
 
 class RegistryView(Collection):
-    """A read-only view of a live collection."""
+    """Expose a read-only view without copying the collection.
+
+    Membership uses identity, not equality. Iteration and order are
+    determined by the underlying collection.
+    """
 
     def __init__(self, registry, *, name):
         self._registry = registry

@@ -24,6 +24,7 @@ def test_scene_construction_does_not_load_graphics():
 
 
 def test_anywidget_backend_returns_a_displayable_canvas():
+    # A fresh process avoids reusing a backend selected on import.
     script = dedent("""\
         import asyncio
         from types import SimpleNamespace
@@ -35,6 +36,7 @@ def test_anywidget_backend_returns_a_displayable_canvas():
         _viewport.gfx.WgpuRenderer = lambda canvas: SimpleNamespace(
             render=lambda *args: None
         )
+        _viewport.gfx.OrbitController = lambda *args, **kwargs: None
 
         async def main():
             scene = bim.Scene(title="Architecture")
@@ -62,13 +64,21 @@ def test_show_returns_displayable_canvases(monkeypatch):
 
     class WidgetCanvas:
         def __init__(self, **kwargs):
+            self.closed = False
             canvases.append(self)
 
         def _repr_mimebundle_(self, **kwargs):
             return {}
 
         def get_closed(self):
-            return False
+            return self.closed
+
+        def close(self):
+            self.closed = True
+            self.on_close({"event_type": "close"})
+
+        def add_event_handler(self, callback, event):
+            self.on_close = callback
 
         def request_draw(self, callback=None):
             pass
@@ -80,11 +90,16 @@ def test_show_returns_displayable_canvases(monkeypatch):
         lambda canvas: SimpleNamespace(render=lambda *args: None),
     )
 
+    monkeypatch.setattr(
+        _viewport.gfx, "OrbitController", lambda *a, **kw: None
+    )
     building, detail = bim.Scene(), bim.Scene()
     assert building.show() is canvases[0]
     assert building.show() is canvases[0]
     assert detail.show() is canvases[1]
     assert len(canvases) == 2
+    building.close()
+    detail.close()
 
 
 @pytest.mark.parametrize("close_method", ["native", "scene"])
@@ -112,6 +127,10 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
         def close(self):
             self.close_count += 1
             self.closed = True
+            self.on_close({"event_type": "close"})
+
+        def add_event_handler(self, callback, event):
+            self.on_close = callback
 
         def set_title(self, title):
             self.title = title
@@ -130,6 +149,10 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
         _viewport.gfx,
         "WgpuRenderer",
         lambda canvas: SimpleNamespace(render=render),
+    )
+
+    monkeypatch.setattr(
+        _viewport.gfx, "OrbitController", lambda *a, **kw: None
     )
 
     def unexpected_run():
@@ -193,9 +216,11 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
     child.background = color
     last = canvases[-1]
     requests = last.draw_requests
+    # Mutating a color in place does not call the setting descriptor.
     color[:] = [0, 0, 1]
     assert last.draw_requests == requests
     child.show()
     assert last.draw_requests == requests + 1
     last.draw()
     assert frames[-1][0] == "#0000ff"
+    child.close()

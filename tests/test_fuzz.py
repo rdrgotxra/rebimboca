@@ -18,6 +18,8 @@ MISSING = object()
 
 
 class Oracle:
+    """Compute expected values without using Rebimboca's descriptors."""
+
     def __init__(self):
         self.parents = {}
         self.styles = {}
@@ -191,6 +193,7 @@ def test_fuzz_against_oracle(seed, ifc_file, other_ifc_file):
     pool = ((), (ifc_file,), (other_ifc_file,), (other_ifc_file, ifc_file))
     oracle = Oracle()
     _create(rnd, oracle, bindings, pool)
+    # Keep the original view to catch updates that only fresh reads see.
     live_mapping = bindings["scene0"].color
     for step in range(30):
         action = _step(rnd, oracle, bindings, pool)

@@ -1,8 +1,4 @@
-"""Contracts of the declarative infrastructure.
-
-These tests do not know IfcOpenShell: they use strings as keys to verify
-resolution, indexing, assignment and deletion.
-"""
+"""Exercise setting validation, resolution and mapping operations."""
 
 import pytest
 
@@ -56,6 +52,7 @@ def test_direct_setting_factory_validates_defaults_per_instance():
         return scene.background
 
     class Example(bim.Scene):
+        background = DirectSetting(object, default="white")
         label = DirectSetting(str, default_factory=default)
 
     scene = Example(background="blue")
@@ -169,9 +166,6 @@ def test_direct_validation_does_not_transform_or_notify_on_failure():
     assert changes == ["label", "label"]
 
 
-# DirectSetting: resolved read, local write
-
-
 def test_reading_uses_default_without_declaration():
     assert bim.Scene().background == "white"
 
@@ -190,11 +184,14 @@ def test_delete_falls_back_to_default():
 
 
 def test_none_is_a_declaration_not_absence():
-    scene = bim.Scene()
-    scene.background = None
-    assert scene.background is None
-    del scene.background
-    assert scene.background == "white"
+    class Example(bim.Scene):
+        label = DirectSetting(object, default="initial")
+
+    scene = Example()
+    scene.label = None
+    assert scene.label is None
+    del scene.label
+    assert scene.label == "initial"
 
 
 def test_declared_holds_only_what_was_declared():
@@ -227,8 +224,11 @@ def test_method_cannot_be_overwritten():
 
 
 def test_unrestricted_setting_preserves_assigned_value():
-    scene = bim.Scene(background=DirectSetting(str, default="white"))
-    assert isinstance(scene.background, DirectSetting)
+    class Example(bim.Scene):
+        label = DirectSetting(object, default="initial")
+
+    scene = Example(label=DirectSetting(str, default="white"))
+    assert isinstance(scene.label, DirectSetting)
 
 
 def test_models_as_keyword_argument_is_rejected():
@@ -241,9 +241,6 @@ def test_colors_keep_alternative_representations():
     scene = bim.Scene(background=rgb, color={"wall": rgb})
     assert scene.background == rgb
     assert scene.color["wall"] == rgb
-
-
-# IndexedSetting: per-key read
 
 
 def test_missing_key_raises_key_error():
@@ -262,9 +259,6 @@ def test_false_is_a_declaration_not_absence():
     scene.visible["wall"] = False
     assert "wall" in scene.visible
     assert scene.visible["wall"] is False
-
-
-# IndexedSetting: collective operations
 
 
 def test_collective_operations_validate_and_notify_once():
@@ -339,9 +333,6 @@ def test_nested_group_raises():
         scene.color[["a", ["b"]]] = "red"
 
 
-# IndexedSetting: integral assignment
-
-
 @pytest.mark.parametrize(
     ("invalid", "error", "message"),
     [(1, TypeError, "color expects str"), ("", ValueError, "Empty color")],
@@ -381,8 +372,7 @@ def test_integral_assignment_replaces_without_merge():
 
 
 def test_integral_assignment_rejects_tuple_key_as_group():
-    # A tuple means "group" in scene.color[...]; therefore tuples are
-    # rejected as keys of an integral mapping.
+
     with pytest.raises(TypeError, match="individual"):
         bim.Scene().color = {("a", "b"): "red"}
 
@@ -401,7 +391,7 @@ def test_empty_local_mapping_does_not_block_inheritance():
 
 
 def test_delete_color_equals_empty_mapping():
-    # Contract: same resolved result, different local storage.
+    # Resolution alone cannot distinguish deletion from an empty map.
     parent = bim.Scene()
     parent.color["a"] = "red"
 
@@ -435,9 +425,6 @@ def test_deleting_local_declarations_restores_nearest_source():
 
     assert child.background == "black"
     assert dict(child.color) == {"wall": "blue"}
-
-
-# Mapping interface
 
 
 def test_mapping_interface():
@@ -475,7 +462,7 @@ def test_dict_values_works_as_group():
 
 
 def test_dict_items_is_not_a_group():
-    # items() yields tuples and is not hashable: it raises as a key.
+
     with pytest.raises(TypeError, match="not a valid key"):
         bim.Scene().color[{"a": 1}.items()] = "red"
 
@@ -484,9 +471,6 @@ def test_indexed_setting_accessed_from_class_raises():
     scene = bim.Scene()
     with pytest.raises(TypeError, match="expects Mapping"):
         scene.color = type(scene).color
-
-
-# _BoundMapping: dynamic link and materialization
 
 
 def test_bound_map_obtained_before_reflects_changes():

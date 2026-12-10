@@ -1,21 +1,47 @@
+"""Connect scene presentation to pygfx and RenderCanvas."""
+
 import pygfx as gfx
 from rendercanvas.auto import RenderCanvas
 
+from ._graphics import Graphics
+
+# The host can hold canvases weakly; keep open presentations alive.
+_open_viewports = set()
+
 
 class Viewport:
-    def __init__(self, background, *, title, camera=None):
+    """Own one canvas and renderer without running the host event loop.
+
+    The camera can outlive this viewport and be reused in a new one.
+    """
+
+    def __init__(self, background, *, title, on_close, camera=None):
         self.camera = gfx.PerspectiveCamera() if camera is None else camera
         self._scene = gfx.Scene()
         self._background = gfx.Background.from_color(background)
-        self._scene.add(self._background)
+        self._graphics = Graphics()
+        key_light = gfx.DirectionalLight(intensity=2)
+        key_light.local.position = (2, -3, 4)
+        self._scene.add(
+            self._background,
+            self._graphics.group,
+            gfx.AmbientLight(intensity=0.6),
+            key_light,
+        )
 
         self._canvas = RenderCanvas(size=(400, 400), title=title)
         self._title = title
         try:
             self._renderer = gfx.WgpuRenderer(self._canvas)
+            self._controller = gfx.OrbitController(
+                self.camera, damping=0, register_events=self._renderer
+            )
+            self._on_close = on_close
+            self._canvas.add_event_handler(self._release, "close")
         except Exception:
             self._canvas.close()
             raise
+        _open_viewports.add(self)
 
     @property
     def closed(self):
@@ -23,7 +49,7 @@ class Viewport:
 
     @property
     def output(self):
-        """Return a displayable canvas when the backend supplies one."""
+        """Return a notebook-displayable canvas, or `None`."""
         if callable(getattr(self._canvas, "_repr_mimebundle_", None)):
             return self._canvas
         return None
@@ -35,6 +61,20 @@ class Viewport:
     def close(self):
         if not self.closed:
             self._canvas.close()
+
+    def _release(self, event):
+        _open_viewports.discard(self)
+        callback, self._on_close = self._on_close, None
+        if callback is not None:
+            callback(self)
+
+    def sync_meshes(self, mesh_inputs, *, redraw=False):
+        if self._graphics.sync(mesh_inputs) or (redraw and mesh_inputs):
+            self._canvas.request_draw()
+
+    def fit(self):
+        group = self._graphics.group
+        self.camera.show_object(group, view_dir=(-1, 1, -1), up=(0, 0, 1))
 
     def set_title(self, title):
         if title != self._title:

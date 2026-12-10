@@ -1,3 +1,5 @@
+"""Compose scene settings, inheritance links and viewport state."""
+
 from inspect import getattr_static
 from itertools import count
 from weakref import WeakSet, ref
@@ -8,7 +10,7 @@ from ._descriptors import (
     IndexedSetting,
     Setting,
 )
-from ._models import _register_model
+from ._models import _register_model, _validate_models, get_geometry
 from ._registry import RegistryView
 
 _scenes = WeakSet()
@@ -18,11 +20,13 @@ _title_numbers = count(1)
 
 
 def _set_title_namespace(get_namespace):
+    """Let the shell supply names without retaining its namespace."""
     global _title_namespace
     _title_namespace = ref(get_namespace)
 
 
 def _automatic_title(scene):
+    """Resolve a stable public shell alias or a numbered fallback."""
     if scene._inferred_title is not None:
         return scene._inferred_title
 
@@ -42,31 +46,45 @@ def _automatic_title(scene):
             scene._inferred_title = name
             return name
 
+    # A fallback does not prevent discovery of a name on a later read.
     if scene._fallback_title is None:
         scene._fallback_title = f"Untitled {next(_title_numbers):02d}"
     return scene._fallback_title
 
 
-def _validate_models(models):
-    """Validate the IFC files in a nonempty models tuple."""
-    if not models:
+def _validate_background(value):
+    # The known default is validated at import, before loading pygfx.
+    if type(value) is str and value == "white":
         return
 
-    import ifcopenshell
+    from pygfx import Color
 
-    for model in models:
-        if not isinstance(model, ifcopenshell.file):
-            raise TypeError(
-                f"models expects ifcopenshell.file, got {type(model).__name__}"
-            )
-        ref(model)  # Validate before adding it to the weak registry.
+    Color(value)
+
+
+def _validate_material(value):
+    import pygfx as gfx
+
+    compatible = (
+        gfx.MeshBasicMaterial,
+        gfx.MeshNormalMaterial,
+        gfx.MeshNormalLinesMaterial,
+        gfx.MeshSliceMaterial,
+    )
+    if not isinstance(value, compatible):
+        raise TypeError("material expects a pygfx mesh material")
 
 
 class _SettingSource:
-    background = DirectSetting(object, default="white")
+    """Store declarations and track links in both directions."""
+
+    background = DirectSetting(
+        object, default="white", validate=_validate_background
+    )
     edge = DirectSetting(bool, default=True)
     opacity = DirectSetting((int, float), default=1.0)
     color = IndexedSetting(object)
+    material = IndexedSetting(object, validate=_validate_material)
     visible = IndexedSetting(object)
 
     def __init__(self, **settings):
@@ -83,6 +101,7 @@ class _SettingSource:
             setting.__set__(self, value)
 
     def _on_change(self, name):
+        """Refresh each affected source once, then report failures."""
         setting = getattr(type(self), name, None)
         if isinstance(setting, Setting) and not setting.inherit:
             self._refresh(name)
@@ -90,6 +109,7 @@ class _SettingSource:
 
         pending = [self]
         visited = set()
+        errors = []
 
         while pending:
             source = pending.pop()
@@ -97,16 +117,28 @@ class _SettingSource:
                 continue
 
             visited.add(source)
-            source._refresh(name)
+            try:
+                source._refresh(name)
+            except Exception as error:  # noqa: BLE001
+                # Report failures after refreshing the other sources.
+                errors.append(error)
             pending.extend(source._dependents)
 
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise ExceptionGroup(
+                f"Refresh failed after changing {name}", errors
+            )
+
     def _refresh(self, name):
-        """React locally to a change without propagating it."""
+        """React locally to a change without notifying dependents."""
 
     def __setattr__(self, name, value):
         if name.startswith("_"):
             return object.__setattr__(self, name, value)
 
+        # Inspect the descriptor itself, not the value it would return.
         attr = getattr_static(type(self), name, None)
         if hasattr(type(attr), "__set__"):
             return object.__setattr__(self, name, value)
@@ -117,15 +149,23 @@ class _SettingSource:
 
 
 class Style(_SettingSource):
+    """Store reusable settings without owning models or a viewport."""
+
     def _sources(self):
         yield self
 
 
 class Scene(_SettingSource):
-    """Models and settings for a visualization.
+    """Compose model sources and settings independently of a viewport.
 
-    Set `parent` to choose the scene to inherit from, or set it to
-    `None` to remove the link. Local settings and style stay unchanged.
+    Inheritable settings consult this scene, its style, then repeat the
+    lookup up the parent chain. Assign `parent` to change that chain
+    without changing local declarations or the scene's own style.
+
+    Pass IFC files or pygfx geometries positionally. With none, inherit
+    `models` from the parent if present. To override inherited models
+    with none, assign `scene.models = ()`.
+    The title is local and defaults to a shell name or a numbered label.
     """
 
     models = DirectSetting(tuple, default=(), validate=_validate_models)
@@ -140,6 +180,7 @@ class Scene(_SettingSource):
         super().__init__()
         self._viewport = None
         self._free_camera = None
+        self._fitted = False
         self._inferred_title = None
         self._fallback_title = None
         self.parent = parent
@@ -161,24 +202,59 @@ class Scene(_SettingSource):
         super()._on_change(name)
 
     def derive(self, *models, **settings):
+        """Create a child scene with live inheritance from this scene.
+
+        Positional models replace the inherited tuple when supplied.
+        """
         return Scene(*models, parent=self, **settings)
 
     def show(self):
-        """Show the scene using the host environment's event loop."""
+        """Open or refresh a viewport without starting an event loop.
+
+        Return a displayable canvas if available, or `None`.
+        """
         from ._viewport import Viewport
 
+        mesh_inputs = self._mesh_inputs()
         viewport = self._viewport
         if viewport is not None and not viewport.closed:
+            self._sync_meshes(viewport, mesh_inputs)
             viewport.set_title(self.title)
+            # In-place color edits bypass descriptor notifications.
             viewport.set_background(self.background)
             return viewport.output
 
         viewport = Viewport(
-            self.background, title=self.title, camera=self._free_camera
+            self.background,
+            title=self.title,
+            on_close=self._viewport_closed,
+            camera=self._free_camera,
         )
         self._viewport = viewport
         self._free_camera = viewport.camera
-        return viewport.show()
+        try:
+            self._sync_meshes(viewport, mesh_inputs)
+            return viewport.show()
+        except Exception:
+            viewport.close()
+            raise
+
+    def _mesh_inputs(self):
+        """Map drawable geometries to materials resolved by model."""
+        materials = self.material
+        return {
+            get_geometry(model): materials.get(model) for model in self.models
+        }
+
+    def _sync_meshes(self, viewport, mesh_inputs, *, redraw=False):
+        viewport.sync_meshes(mesh_inputs, redraw=redraw)
+        if mesh_inputs and not self._fitted:
+            viewport.fit()
+            self._fitted = True
+
+    def _viewport_closed(self, viewport):
+        if self._viewport is viewport:
+            self._viewport = None
 
     def _refresh(self, name):
         viewport = self._viewport
@@ -187,14 +263,17 @@ class Scene(_SettingSource):
 
         if name == "title":
             viewport.set_title(self.title)
-        elif name in ("background", "style", "parent"):
+        if name in ("background", "style", "parent"):
             viewport.set_background(self.background)
+        if name in ("models", "material", "style", "parent"):
+            self._sync_meshes(
+                viewport, self._mesh_inputs(), redraw=name == "material"
+            )
 
     def close(self):
         """Close the viewport and keep the scene and camera intact."""
         if self._viewport is not None:
             self._viewport.close()
-            self._viewport = None
 
     def _sources(self):
         scene = self

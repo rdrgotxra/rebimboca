@@ -1,9 +1,4 @@
-"""Integration with real IfcOpenShell objects.
-
-These tests verify that entities and IFC files work as individual keys —
-and that files are *Iterable* but not *Iterator*, which is what supports
-the choice of `_KEY_GROUP_TYPES`.
-"""
+"""Exercise IFC loading, identity and lifetime with real IFC objects."""
 
 import gc
 import subprocess
@@ -184,8 +179,7 @@ def test_models_preserve_identity_of_passed_object(ifc_file):
 
 
 def test_file_from_entity_is_a_new_proxy(entity, ifc_file):
-    # Each access to entity.file creates a new proxy for the same C++
-    # file: compare with == (or use as a key), never with `is`.
+    # Distinct proxies can still identify the same underlying IFC file.
     assert entity.file is not ifc_file
     assert entity.file == ifc_file
     assert hash(entity.file) == hash(ifc_file)

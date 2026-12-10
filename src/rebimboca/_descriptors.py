@@ -1,6 +1,8 @@
+"""Resolve declarative settings and maintain dependency links."""
+
 from collections.abc import Iterator, KeysView, Mapping, ValuesView
 
-# Types that represent a selection of keys, not an individual key.
+# Use explicit group types so iterable IFC files can be individual keys.
 _KEY_GROUP_TYPES = (
     list,
     tuple,
@@ -21,6 +23,12 @@ def _validate_type(value, *types, name):
 
 
 class Setting:
+    """Validate declarations and notify the owner after each change.
+
+    Owners store local values; reads consult the configured sources.
+    Deletion removes the local override rather than changing a source.
+    """
+
     def __init__(self, value_type, *, default, validate=None, inherit=True):
         self.value_type = (
             value_type if isinstance(value_type, tuple) else (value_type,)
@@ -45,6 +53,7 @@ class Setting:
             self.validate(value)
 
     def _prepare(self, value):
+        """Validate and normalize a value before storing it."""
         self._validate(value)
         return value
 
@@ -70,6 +79,12 @@ _MISSING = object()
 
 
 class DirectSetting(Setting):
+    """Resolve one value from the first source that declares it.
+
+    Supply a static default or a factory that receives the instance.
+    The factory runs only when no declaration applies.
+    """
+
     def __init__(
         self,
         value_type,
@@ -108,6 +123,12 @@ class DirectSetting(Setting):
 
 
 class IndexedSetting(Setting):
+    """Resolve a mapping independently for each key.
+
+    Whole-map assignment shallow-copies and replaces local declarations;
+    keys missing locally remain eligible for inheritance.
+    """
+
     def __init__(
         self, value_type, *, default=None, validate=None, inherit=True
     ):
@@ -142,7 +163,10 @@ class IndexedSetting(Setting):
 
 
 class DependencyLink:
-    """A directed, acyclic dependency between two objects."""
+    """Maintain a strong link and a weak reverse dependency.
+
+    Reject cycles across all link names before changing either side.
+    """
 
     def __init__(self, value_type=None):
         self.value_type = value_type
@@ -174,6 +198,7 @@ class DependencyLink:
         else:
             dependencies.pop(self.name, None)
 
+        # Another named link can still point to the same source.
         if previous is not None and not any(
             v is previous for v in dependencies.values()
         ):
@@ -202,6 +227,11 @@ class DependencyLink:
 
 
 class _BoundMapping(Mapping):
+    """Bind resolved reads and local writes to one instance.
+
+    Group reads omit missing keys. Group edits notify at most once.
+    """
+
     def __init__(self, instance, setting):
         self._instance = instance
         self._setting = setting
@@ -269,6 +299,7 @@ class _BoundMapping(Mapping):
         name = self._setting.name
 
         sources = self._setting._sources(self._instance)
+        # Apply lower-priority declarations first so nearer ones win.
         for source in reversed(list(sources)):
             result.update(source._declared.get(name, {}))
 
