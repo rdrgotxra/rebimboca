@@ -37,9 +37,10 @@ def test_anywidget_backend_returns_a_displayable_canvas():
         )
 
         async def main():
-            scene = bim.Scene()
+            scene = bim.Scene(title="Architecture")
             canvas = scene.show()
             assert isinstance(canvas, AnywidgetRenderCanvas)
+            scene.title = "Section"
             assert scene.show() is canvas
             scene.close()
 
@@ -92,13 +93,14 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
 ):
     from rendercanvas.auto import loop
 
-    from rebimboca import _viewport
+    from rebimboca import _scene, _viewport
 
     canvases = []
     frames = []
 
     class Canvas:
-        def __init__(self, **kwargs):
+        def __init__(self, *, size, title):
+            self.title = title
             self.closed = False
             self.close_count = 0
             self.draw_requests = 0
@@ -110,6 +112,9 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
         def close(self):
             self.close_count += 1
             self.closed = True
+
+        def set_title(self, title):
+            self.title = title
 
         def request_draw(self, callback=None):
             self.draw_requests += 1
@@ -132,11 +137,29 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
 
     monkeypatch.setattr(loop, "run", unexpected_run)
 
-    parent = bim.Scene(background="#dce4e8")
-    child = parent.derive()
+    parent = bim.Scene(background="#dce4e8", title="Architecture")
+    child = parent.derive(title="Section")
     child.show()
     first = canvases[0]
+    assert first.title == "Section"
     first.draw()
+
+    child.title = "Detail"
+    assert canvases == [first]
+    assert first.title == "Detail"
+    del child.title
+    assert first.title == child.title
+    assert first.title.startswith("Untitled ")
+
+    def namespace():
+        return {"detail": child}
+
+    monkeypatch.setattr(_scene, "_title_namespace", None)
+    _scene._set_title_namespace(namespace)
+    child.show()
+    assert first.title == "detail"
+    child.title = "Detail"
+    assert first.draw_requests == 1
 
     parent.background = "#a0b0c0"
     assert first.draw_requests == 2
@@ -144,7 +167,7 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
 
     assert child.show() is None
     assert canvases == [first]
-    assert first.draw_requests == 3
+    assert first.draw_requests == 2
 
     if close_method == "native":
         first.close()
@@ -154,12 +177,25 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
         assert child._viewport is None
     assert first.closed
     assert first.close_count == 1
+    assert child in bim.scenes
 
     child.background = "#ada9a3"
     child.show()
     assert len(canvases) == 2
+    assert canvases[-1].title == "Detail"
     canvases[-1].draw()
 
     assert [color for color, _ in frames] == ["#dce4e8", "#a0b0c0", "#ada9a3"]
     assert all(camera is frames[0][1] for _, camera in frames)
     assert child.parent is parent
+
+    color = [1, 0, 0]
+    child.background = color
+    last = canvases[-1]
+    requests = last.draw_requests
+    color[:] = [0, 0, 1]
+    assert last.draw_requests == requests
+    child.show()
+    assert last.draw_requests == requests + 1
+    last.draw()
+    assert frames[-1][0] == "#0000ff"

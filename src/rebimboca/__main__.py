@@ -2,6 +2,13 @@
 if __name__ == "__main__" and globals().get("__spec__") is None:
     # PYTHONSTARTUP exposes this alias in the interactive namespace.
     import rebimboca as bim  # noqa: F401
+    from rebimboca._scene import _set_title_namespace
+
+    def _rebimboca_namespace():
+        return globals()
+
+    _set_title_namespace(_rebimboca_namespace)
+    del _set_title_namespace
 
     print(
         "\n"

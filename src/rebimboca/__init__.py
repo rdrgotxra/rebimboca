@@ -1,6 +1,7 @@
-from ._scene import Scene, Style
+from ._models import _register_model, models
+from ._scene import Scene, Style, scenes
 
-__all__ = ["Scene", "Style", "open"]
+__all__ = ["Scene", "Style", "models", "open", "scenes"]
 
 
 def open(path, format=None):
@@ -12,4 +13,6 @@ def open(path, format=None):
     """
     import ifcopenshell
 
-    return ifcopenshell.open(path, format)
+    model = ifcopenshell.open(path, format)
+    _register_model(model)
+    return model

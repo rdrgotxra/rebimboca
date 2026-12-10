@@ -21,12 +21,13 @@ def _validate_type(value, *types, name):
 
 
 class Setting:
-    def __init__(self, value_type, *, default, validate=None):
+    def __init__(self, value_type, *, default, validate=None, inherit=True):
         self.value_type = (
             value_type if isinstance(value_type, tuple) else (value_type,)
         )
         self.default = default
         self.validate = validate
+        self.inherit = inherit
 
         if not self.value_type or not all(
             isinstance(t, type) for t in self.value_type
@@ -47,6 +48,11 @@ class Setting:
         self._validate(value)
         return value
 
+    def _sources(self, instance):
+        if self.inherit:
+            return instance._sources()
+        return (instance,)
+
     def _declare(self, instance, value):
         instance._declared[self.name] = value
         instance._on_change(self.name)
@@ -60,24 +66,56 @@ class Setting:
             instance._on_change(self.name)
 
 
+_MISSING = object()
+
+
 class DirectSetting(Setting):
+    def __init__(
+        self,
+        value_type,
+        *,
+        default=_MISSING,
+        default_factory=None,
+        validate=None,
+        inherit=True,
+    ):
+        if (default is _MISSING) == (default_factory is None):
+            raise TypeError("Expected either default or default_factory")
+        if default_factory is not None and not callable(default_factory):
+            raise TypeError("default_factory must be callable")
+        super().__init__(
+            value_type, default=default, validate=validate, inherit=inherit
+        )
+        self.default_factory = default_factory
+
+    def __set_name__(self, owner, name):
+        if self.default_factory is None:
+            super().__set_name__(owner, name)
+        else:
+            self.name = name
+
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
 
-        for source in instance._sources():
+        for source in self._sources(instance):
             if self.name in source._declared:
                 return source._declared[self.name]
 
+        if self.default_factory is not None:
+            return self._prepare(self.default_factory(instance))
         return self.default
 
 
 class IndexedSetting(Setting):
-    def __init__(self, value_type, *, default=None, validate=None):
+    def __init__(
+        self, value_type, *, default=None, validate=None, inherit=True
+    ):
         super().__init__(
             value_type,
             default={} if default is None else default,
             validate=validate,
+            inherit=inherit,
         )
 
     def __get__(self, instance, owner=None):
@@ -194,7 +232,7 @@ class _BoundMapping(Mapping):
 
         name = self._setting.name
 
-        for source in self._instance._sources():
+        for source in self._setting._sources(self._instance):
             declared = source._declared.get(name, {})
             if key in declared:
                 return declared[key]
@@ -230,7 +268,8 @@ class _BoundMapping(Mapping):
         result = dict(self._setting.default)
         name = self._setting.name
 
-        for source in reversed(list(self._instance._sources())):
+        sources = self._setting._sources(self._instance)
+        for source in reversed(list(sources)):
             result.update(source._declared.get(name, {}))
 
         return result

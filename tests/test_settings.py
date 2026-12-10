@@ -16,6 +16,68 @@ from rebimboca._descriptors import (
 GROUP_TYPES = [list, tuple, set, frozenset, iter]
 
 
+def test_local_settings_ignore_ancestors_and_do_not_notify_dependents():
+    class Example(bim.Scene):
+        label = DirectSetting(str, default="Untitled", inherit=False)
+        notes = IndexedSetting(str, default={"wall": "default"}, inherit=False)
+
+    parent = Example(label="parent", notes={"wall": "parent", "door": "old"})
+    child = Example(parent=parent)
+    assert child.label == "Untitled"
+    assert child.notes["wall"] == "default"
+    assert "door" not in child.notes
+    assert child.notes[["wall", "door"]] == {"wall": "default"}
+    assert dict(child.notes) == {"wall": "default"}
+
+    child.label = "child"
+    child.notes["wall"] = "child"
+    assert child.label == child.notes["wall"] == "child"
+    del child.label
+    del child.notes["wall"]
+    assert child.label == "Untitled"
+    assert child.notes["wall"] == "default"
+
+    parent_changes, child_changes = [], []
+    parent._refresh = parent_changes.append
+    child._refresh = child_changes.append
+    parent.label = "new parent"
+    parent.notes["door"] = "new"
+    del parent.label
+    del parent.notes
+    parent.background = "blue"
+
+    assert parent_changes == ["label", "notes", "label", "notes", "background"]
+    assert child_changes == ["background"]
+    assert child.background == "blue"
+
+
+def test_direct_setting_factory_validates_defaults_per_instance():
+    def default(scene):
+        return scene.background
+
+    class Example(bim.Scene):
+        label = DirectSetting(str, default_factory=default)
+
+    scene = Example(background="blue")
+    assert scene.label == "blue"
+    scene.label = "local"
+    scene.background = 42
+    assert scene.label == "local"
+
+    del scene.label
+    with pytest.raises(TypeError, match="label expects str"):
+        _ = scene.label
+    scene.background = "green"
+    assert scene.label == "green"
+
+
+def test_direct_setting_requires_exactly_one_default_source():
+    with pytest.raises(TypeError, match="either default or default_factory"):
+        DirectSetting(str)
+    with pytest.raises(TypeError, match="either default or default_factory"):
+        DirectSetting(str, default="local", default_factory=lambda s: "x")
+
+
 def test_validate_type():
     _validate_type(False, bool, name="edge")
     _validate_type(0.5, int, float, name="opacity")

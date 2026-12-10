@@ -3,13 +3,14 @@ from rendercanvas.auto import RenderCanvas
 
 
 class Viewport:
-    def __init__(self, background, *, camera=None):
+    def __init__(self, background, *, title, camera=None):
         self.camera = gfx.PerspectiveCamera() if camera is None else camera
         self._scene = gfx.Scene()
         self._background = gfx.Background.from_color(background)
         self._scene.add(self._background)
 
-        self._canvas = RenderCanvas(size=(400, 400), title="Rebimboca")
+        self._canvas = RenderCanvas(size=(400, 400), title=title)
+        self._title = title
         try:
             self._renderer = gfx.WgpuRenderer(self._canvas)
         except Exception:
@@ -35,8 +36,17 @@ class Viewport:
         if not self.closed:
             self._canvas.close()
 
+    def set_title(self, title):
+        if title != self._title:
+            self._canvas.set_title(title)
+            self._title = title
+
     def set_background(self, color):
-        self._background.material.set_colors(color)
+        color = gfx.Color(color)
+        material = self._background.material
+        if color == material.color_bottom_left:
+            return
+        material.set_colors(color)
         self._canvas.request_draw()
 
     def _draw(self):
