@@ -182,15 +182,15 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
     child.show()
     assert first.title == "detail"
     child.title = "Detail"
-    assert first.draw_requests == 1
+    assert first.draw_requests == 2
 
     parent.background = "#a0b0c0"
-    assert first.draw_requests == 2
+    assert first.draw_requests == 3
     first.draw()
 
     assert child.show() is None
     assert canvases == [first]
-    assert first.draw_requests == 2
+    assert first.draw_requests == 4
 
     if close_method == "native":
         first.close()
@@ -220,7 +220,7 @@ def test_show_reuses_open_window_and_keeps_camera_on_reopen(
     color[:] = [0, 0, 1]
     assert last.draw_requests == requests
     child.show()
-    assert last.draw_requests == requests + 1
+    assert last.draw_requests == requests + 2
     last.draw()
     assert frames[-1][0] == "#0000ff"
     child.close()

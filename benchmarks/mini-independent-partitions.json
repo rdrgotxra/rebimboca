@@ -1,0 +1,245 @@
+{
+  "source": {
+    "name": "ISSUE_021_Mini Project.ifc",
+    "file_bytes": 3355844,
+    "schema": "IFC2X3",
+    "elements": 2636,
+    "vertices": 319638,
+    "faces": 241016,
+    "source_style_table_entries": 28,
+    "source_styles_used": 28,
+    "unstyled_faces": 0
+  },
+  "experiment": {
+    "schema": "IFC2X3",
+    "elements": 2636,
+    "vertices": 319638,
+    "faces": 241016,
+    "source_style_table_entries": 100,
+    "source_styles_used": 100,
+    "unstyled_faces": 0
+  },
+  "parameters": {
+    "source": "ISSUE_021_Mini Project.ifc",
+    "output": "benchmarks/mini-independent-partitions.json",
+    "layouts": [
+      "style"
+    ],
+    "materials": [
+      10,
+      100,
+      1000
+    ],
+    "original_styles": 100,
+    "style_seed": 221,
+    "scenes": 1,
+    "size": 240,
+    "frames": 12,
+    "warmup": 3,
+    "repeats": 1,
+    "threads": 2,
+    "seed": 3781,
+    "phase": "shared",
+    "edits": false,
+    "fractions": [
+      0,
+      0.01,
+      0.1,
+      0.5,
+      1.0
+    ],
+    "heterogeneous": false,
+    "cpu_only": true,
+    "reference_fit": false
+  },
+  "tessellation": {
+    "use_world_coords": true,
+    "weld_vertices": false,
+    "apply_default_materials": false,
+    "exclude": [
+      "IfcOpeningElement"
+    ]
+  },
+  "rebimboca_sha256": {
+    "__init__.py": "efb1f49146c9ed5c21de39863f79230b45d585e42967e8eff3cc03bf5cb13e52",
+    "__main__.py": "e895adc1c0fd23e2d82b3119230ba512f35f37411708fe39ae881a5b9b8222f3",
+    "_descriptors.py": "0f7c1277fbd5bd29685eee26b01d6e91efc0d0eb69b371694bf87616b349e75b",
+    "_graphics.py": "cc88d5abe95599013c885a3459359310b9ea54eb195e77d4935cb76a2dcefe19",
+    "_ifc_importer.py": "959f561134b5ccd0fc9f2a842e7af319d2a3890139be6ac0c52d8cd429fe213e",
+    "_models.py": "4baada5a2884b633f3ce377f47e7c4b1f74706ed56d52c1a6a9c0edc0fd2687b",
+    "_registry.py": "9ad2541e3cfe92658df199dd83220594a43bdaac57997e0b5933e119f6142e70",
+    "_scene.py": "d83ef398ed714657495afc6c91427565349039952f777c6e60f5cf9ddbbd619a",
+    "_viewport.py": "7fb03bcdf9b5e9b618a1db09051f5fe75d7c3a623b33ded8e88b662c739bfb9b"
+  },
+  "system": {
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155U",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "numpy": "2.5.5",
+      "pygfx": "0.18.0",
+      "wgpu": "0.33.0",
+      "rendercanvas": "3.1.0"
+    },
+    "python": "3.15.2"
+  },
+  "initial_input": {
+    "read_ms": 80.04248100041877,
+    "extract_ms": 12019.9914420009
+  },
+  "runs": [
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 10,
+      "input_load": {},
+      "organize_ms": 89.73139399859065,
+      "memory_before_organize": {
+        "peak_rss_kib": 201812,
+        "rss_kib": 198708
+      },
+      "show_ms": 365.68026700115297,
+      "viewport_init_ms": [
+        5.74125200000708
+      ],
+      "mesh_sync_startup_ms": [
+        340.39145300084783
+      ],
+      "fit_ms": [
+        17.882731999634416
+      ],
+      "first_camera": {
+        "position": [
+          50.017526810874436,
+          -16.639526074637864,
+          30.99977597396562
+        ],
+        "width": 50.8823535306113,
+        "height": 50.8823535306113
+      },
+      "resources": {
+        "geometry_objects": 1041,
+        "meshes_total": 941,
+        "meshes_per_scene": [
+          941
+        ],
+        "mesh_materials": 10,
+        "unique_buffers": 1241,
+        "buffer_bytes": 13455696,
+        "face_metadata_bytes": 3856256,
+        "derived_face_map_bytes": 1928128
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 214956,
+        "rss_kib": 214956
+      },
+      "reshow_ms": 28.803645998777938,
+      "memory_after_edits": {
+        "peak_rss_kib": 217840,
+        "rss_kib": 217840
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 100,
+      "input_load": {},
+      "organize_ms": 51.79323199990904,
+      "memory_before_organize": {
+        "peak_rss_kib": 217848,
+        "rss_kib": 217848
+      },
+      "show_ms": 428.5988650008221,
+      "viewport_init_ms": [
+        2.462862999891513
+      ],
+      "mesh_sync_startup_ms": [
+        408.2635909999226
+      ],
+      "fit_ms": [
+        16.557070999624557
+      ],
+      "first_camera": {
+        "position": [
+          50.017526810874436,
+          -16.639526074637864,
+          30.99977597396562
+        ],
+        "width": 50.8823535306113,
+        "height": 50.8823535306113
+      },
+      "resources": {
+        "geometry_objects": 2441,
+        "meshes_total": 2341,
+        "meshes_per_scene": [
+          2341
+        ],
+        "mesh_materials": 100,
+        "unique_buffers": 2641,
+        "buffer_bytes": 13455696,
+        "face_metadata_bytes": 3856256,
+        "derived_face_map_bytes": 1928128
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 244324,
+        "rss_kib": 244324
+      },
+      "reshow_ms": 33.053742999982205,
+      "memory_after_edits": {
+        "peak_rss_kib": 245160,
+        "rss_kib": 245160
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 1000,
+      "input_load": {},
+      "organize_ms": 37.60736900039774,
+      "memory_before_organize": {
+        "peak_rss_kib": 244136,
+        "rss_kib": 244136
+      },
+      "show_ms": 512.6815860003262,
+      "viewport_init_ms": [
+        1.802455999495578
+      ],
+      "mesh_sync_startup_ms": [
+        493.1405330007692
+      ],
+      "fit_ms": [
+        16.745527998864418
+      ],
+      "first_camera": {
+        "position": [
+          50.017526810874436,
+          -16.639526074637864,
+          30.99977597396562
+        ],
+        "width": 50.8823535306113,
+        "height": 50.8823535306113
+      },
+      "resources": {
+        "geometry_objects": 2723,
+        "meshes_total": 2623,
+        "meshes_per_scene": [
+          2623
+        ],
+        "mesh_materials": 1000,
+        "unique_buffers": 2923,
+        "buffer_bytes": 13455696,
+        "face_metadata_bytes": 3856256,
+        "derived_face_map_bytes": 1928128
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 258872,
+        "rss_kib": 258872
+      },
+      "reshow_ms": 33.18986100020993,
+      "memory_after_edits": {
+        "peak_rss_kib": 259824,
+        "rss_kib": 259824
+      }
+    }
+  ]
+}

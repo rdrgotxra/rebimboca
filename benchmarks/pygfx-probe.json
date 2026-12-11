@@ -1,0 +1,50 @@
+{
+  "faces": {
+    "shared_positions": true,
+    "local_faces": [
+      0,
+      0
+    ],
+    "original_faces": [
+      1,
+      0
+    ],
+    "overlay_changed_pixels": 5251,
+    "overlay_keeps_pick_target": true,
+    "recolored_pixel": [
+      255,
+      255,
+      0,
+      255
+    ],
+    "face_color_meshes": 1,
+    "face_color_pixels": [
+      [
+        0,
+        255,
+        0,
+        255
+      ],
+      [
+        255,
+        0,
+        0,
+        255
+      ]
+    ],
+    "original_material_color": [
+      1.0,
+      1.0,
+      0.0,
+      1.0
+    ]
+  },
+  "show": {
+    "independent_meshes": true,
+    "shared_geometry": true,
+    "shared_material": true,
+    "shared_wgpu_device": true,
+    "same_position_allocation": true,
+    "show_requested_draw_after_mutation": true
+  }
+}

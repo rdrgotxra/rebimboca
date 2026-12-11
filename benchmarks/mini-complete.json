@@ -1,0 +1,970 @@
+{
+  "source": {
+    "name": "ISSUE_021_Mini Project.ifc",
+    "file_bytes": 3355844,
+    "schema": "IFC2X3",
+    "elements": 2636,
+    "vertices": 319638,
+    "faces": 241016,
+    "source_style_table_entries": 28,
+    "source_styles_used": 28,
+    "unstyled_faces": 0
+  },
+  "experiment": {
+    "schema": "IFC2X3",
+    "elements": 2636,
+    "vertices": 319638,
+    "faces": 241016,
+    "source_style_table_entries": 28,
+    "source_styles_used": 28,
+    "unstyled_faces": 0
+  },
+  "parameters": {
+    "source": "ISSUE_021_Mini Project.ifc",
+    "output": "benchmarks/mini-complete.json",
+    "layouts": [
+      "aggregate",
+      "style",
+      "element"
+    ],
+    "materials": [
+      1
+    ],
+    "original_styles": null,
+    "style_seed": null,
+    "scenes": 1,
+    "size": 160,
+    "frames": 6,
+    "warmup": 2,
+    "repeats": 1,
+    "threads": 2,
+    "seed": 3781,
+    "phase": "complete",
+    "edits": false,
+    "fractions": [
+      0,
+      0.01,
+      0.1,
+      0.5,
+      1.0
+    ],
+    "heterogeneous": true,
+    "cpu_only": false
+  },
+  "tessellation": {
+    "use_world_coords": true,
+    "weld_vertices": false,
+    "apply_default_materials": false,
+    "exclude": [
+      "IfcOpeningElement"
+    ]
+  },
+  "rebimboca_sha256": {
+    "__init__.py": "efb1f49146c9ed5c21de39863f79230b45d585e42967e8eff3cc03bf5cb13e52",
+    "__main__.py": "e895adc1c0fd23e2d82b3119230ba512f35f37411708fe39ae881a5b9b8222f3",
+    "_descriptors.py": "0f7c1277fbd5bd29685eee26b01d6e91efc0d0eb69b371694bf87616b349e75b",
+    "_graphics.py": "a713b3ebed223107e74a077bd64914fbe3fc6191b58faea04d388b00cfb100e0",
+    "_ifc_importer.py": "959f561134b5ccd0fc9f2a842e7af319d2a3890139be6ac0c52d8cd429fe213e",
+    "_models.py": "4baada5a2884b633f3ce377f47e7c4b1f74706ed56d52c1a6a9c0edc0fd2687b",
+    "_registry.py": "9ad2541e3cfe92658df199dd83220594a43bdaac57997e0b5933e119f6142e70",
+    "_scene.py": "d83ef398ed714657495afc6c91427565349039952f777c6e60f5cf9ddbbd619a",
+    "_viewport.py": "7596355b72485d4aee0fdca3d5f9a3e9fb0cf2c28aa7e52b53d67a7a5fb51c63"
+  },
+  "system": {
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155U",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "numpy": "2.5.5",
+      "pygfx": "0.18.0",
+      "wgpu": "0.33.0",
+      "rendercanvas": "3.1.0"
+    },
+    "python": "3.15.2",
+    "wgpu_adapter": {
+      "vendor": "llvmpipe",
+      "architecture": "",
+      "device": "llvmpipe (LLVM 23.1.5, 256 bits)",
+      "description": "Mesa 26.2.8 (LLVM 23.1.5)",
+      "stackgroup_min_size": 4,
+      "stackgroup_max_size": 128,
+      "vendor_id": 65541,
+      "device_id": 0,
+      "adapter_type": "CPU",
+      "backend_type": "Vulkan"
+    }
+  },
+  "initial_input": {
+    "read_ms": 115.57417299991357,
+    "extract_ms": 13328.59813000141
+  },
+  "runs": [
+    {
+      "layout": "aggregate",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {
+        "read_ms": 115.57417299991357,
+        "extract_ms": 13328.59813000141
+      },
+      "organize_ms": 11.213490999580245,
+      "memory_before_organize": {
+        "peak_rss_kib": 192452,
+        "rss_kib": 192452
+      },
+      "show_ms": 756.9125620011619,
+      "viewport_init_ms": [
+        735.226621000038
+      ],
+      "mesh_sync_startup_ms": [
+        8.982629000456654
+      ],
+      "fit_ms": [
+        12.15377300104592
+      ],
+      "resources": {
+        "geometry_objects": 1,
+        "meshes_total": 1,
+        "meshes_per_scene": [
+          1
+        ],
+        "mesh_materials": 1,
+        "unique_buffers": 3,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 317200,
+        "rss_kib": 317200
+      },
+      "first_offscreen_frame_ms": 1047.5322750007763,
+      "orbit_frame_ms": [
+        71.41409699943324,
+        79.38021100017068,
+        69.417575999978,
+        65.98920500073291,
+        70.21361899933254,
+        85.13378299903707
+      ],
+      "orbit_summary": {
+        "median_ms": 70.81385799938289,
+        "p95_ms": 83.69538999932047,
+        "p99_ms": 84.84610439909375
+      },
+      "offscreen_fps": 13.58854151314012,
+      "picking": [
+        {
+          "pixel": [
+            124,
+            60
+          ],
+          "local_face": 136197,
+          "source_face": 136197,
+          "element_id": 22822,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.5749940009991406,
+          "resolve_ms": 0.066459000663599
+        },
+        {
+          "pixel": [
+            86,
+            66
+          ],
+          "local_face": 124680,
+          "source_face": 124680,
+          "element_id": 21176,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.4237279990775278,
+          "resolve_ms": 0.028542999643832445
+        },
+        {
+          "pixel": [
+            82,
+            68
+          ],
+          "local_face": 16759,
+          "source_face": 16759,
+          "element_id": 3483,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.41642299947852734,
+          "resolve_ms": 0.01834700015024282
+        },
+        {
+          "pixel": [
+            57,
+            70
+          ],
+          "local_face": 97615,
+          "source_face": 97615,
+          "element_id": 17955,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3677969998534536,
+          "resolve_ms": 0.016107000192278065
+        },
+        {
+          "pixel": [
+            98,
+            73
+          ],
+          "local_face": 216553,
+          "source_face": 216553,
+          "element_id": 32251,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3532539994921535,
+          "resolve_ms": 0.01693800004431978
+        },
+        {
+          "pixel": [
+            67,
+            75
+          ],
+          "local_face": 86630,
+          "source_face": 86630,
+          "element_id": 16642,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3512980001687538,
+          "resolve_ms": 0.01347800025541801
+        },
+        {
+          "pixel": [
+            45,
+            77
+          ],
+          "local_face": 101771,
+          "source_face": 101771,
+          "element_id": 18115,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3542619997460861,
+          "resolve_ms": 0.01300100120715797
+        },
+        {
+          "pixel": [
+            123,
+            78
+          ],
+          "local_face": 195871,
+          "source_face": 195871,
+          "element_id": 28948,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.35123199995723553,
+          "resolve_ms": 0.016006999430828728
+        },
+        {
+          "pixel": [
+            111,
+            80
+          ],
+          "local_face": 216423,
+          "source_face": 216423,
+          "element_id": 32241,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3409060009289533,
+          "resolve_ms": 0.012522001270554028
+        },
+        {
+          "pixel": [
+            100,
+            82
+          ],
+          "local_face": 216217,
+          "source_face": 216217,
+          "element_id": 32234,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.34679899908951484,
+          "resolve_ms": 0.013048998880549334
+        },
+        {
+          "pixel": [
+            93,
+            84
+          ],
+          "local_face": 215880,
+          "source_face": 215880,
+          "element_id": 32198,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3434879999986151,
+          "resolve_ms": 0.013136001143720932
+        },
+        {
+          "pixel": [
+            85,
+            86
+          ],
+          "local_face": 215853,
+          "source_face": 215853,
+          "element_id": 32178,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.34901400067610666,
+          "resolve_ms": 0.012741998943965882
+        },
+        {
+          "pixel": [
+            79,
+            88
+          ],
+          "local_face": 143345,
+          "source_face": 143345,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3349560010974528,
+          "resolve_ms": 0.014723000276717357
+        },
+        {
+          "pixel": [
+            80,
+            90
+          ],
+          "local_face": 68225,
+          "source_face": 68225,
+          "element_id": 12193,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.32079599986900575,
+          "resolve_ms": 0.014953999198041856
+        },
+        {
+          "pixel": [
+            88,
+            92
+          ],
+          "local_face": 143344,
+          "source_face": 143344,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3481110015854938,
+          "resolve_ms": 0.011672000255202875
+        },
+        {
+          "pixel": [
+            100,
+            94
+          ],
+          "local_face": 143332,
+          "source_face": 143332,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3654249994724523,
+          "resolve_ms": 0.011637999705271795
+        },
+        {
+          "pixel": [
+            36,
+            97
+          ],
+          "local_face": 21094,
+          "source_face": 21094,
+          "element_id": 4686,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.33394300044164993,
+          "resolve_ms": 0.012953998520970345
+        },
+        {
+          "pixel": [
+            75,
+            99
+          ],
+          "local_face": 10206,
+          "source_face": 10206,
+          "element_id": 1621,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3647760004241718,
+          "resolve_ms": 0.013148001016816124
+        },
+        {
+          "pixel": [
+            99,
+            111
+          ],
+          "local_face": 141982,
+          "source_face": 141982,
+          "element_id": 23175,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3479020015220158,
+          "resolve_ms": 0.013937999028712511
+        }
+      ],
+      "reshow_ms": 18.69374899979448,
+      "memory_after_edits": {
+        "peak_rss_kib": 433944,
+        "rss_kib": 427764
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {
+        "read_ms": 114.67054400054622,
+        "extract_ms": 13462.319017000482
+      },
+      "organize_ms": 70.6823179989442,
+      "memory_before_organize": {
+        "peak_rss_kib": 547000,
+        "rss_kib": 500744
+      },
+      "show_ms": 41.69892199934111,
+      "viewport_init_ms": [
+        4.287315001420211
+      ],
+      "mesh_sync_startup_ms": [
+        10.80755700058944
+      ],
+      "fit_ms": [
+        25.870925999697647
+      ],
+      "resources": {
+        "geometry_objects": 28,
+        "meshes_total": 28,
+        "meshes_per_scene": [
+          28
+        ],
+        "mesh_materials": 1,
+        "unique_buffers": 84,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 547000,
+        "rss_kib": 500912
+      },
+      "first_offscreen_frame_ms": 383.8866850001068,
+      "orbit_frame_ms": [
+        73.83131599999615,
+        74.20734600054857,
+        81.69728400025633,
+        77.85541400153306,
+        89.46091200050432,
+        91.73951600132568
+      ],
+      "orbit_summary": {
+        "median_ms": 79.7763490008947,
+        "p95_ms": 91.16986500112034,
+        "p99_ms": 91.62558580128461
+      },
+      "offscreen_fps": 12.275165310160418,
+      "picking": [
+        {
+          "pixel": [
+            124,
+            60
+          ],
+          "local_face": 1485,
+          "source_face": 136197,
+          "element_id": 22822,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.5216429999563843,
+          "resolve_ms": 0.06805300108680967
+        },
+        {
+          "pixel": [
+            86,
+            66
+          ],
+          "local_face": 116,
+          "source_face": 124680,
+          "element_id": 21176,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.45559799946204294,
+          "resolve_ms": 0.029755001378362067
+        },
+        {
+          "pixel": [
+            82,
+            68
+          ],
+          "local_face": 2677,
+          "source_face": 16759,
+          "element_id": 3483,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.45066699931339826,
+          "resolve_ms": 0.019424000129220076
+        },
+        {
+          "pixel": [
+            57,
+            70
+          ],
+          "local_face": 11611,
+          "source_face": 97615,
+          "element_id": 17955,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3683079994516447,
+          "resolve_ms": 0.02044400025624782
+        },
+        {
+          "pixel": [
+            98,
+            73
+          ],
+          "local_face": 1429,
+          "source_face": 216553,
+          "element_id": 32251,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.32459499925607815,
+          "resolve_ms": 0.014749000911251642
+        },
+        {
+          "pixel": [
+            67,
+            75
+          ],
+          "local_face": 1874,
+          "source_face": 86630,
+          "element_id": 16642,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.40861799971025903,
+          "resolve_ms": 0.0170599996636156
+        },
+        {
+          "pixel": [
+            45,
+            77
+          ],
+          "local_face": 15767,
+          "source_face": 101771,
+          "element_id": 18115,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3380620000825729,
+          "resolve_ms": 0.012603000868693925
+        },
+        {
+          "pixel": [
+            123,
+            78
+          ],
+          "local_face": 2191,
+          "source_face": 195871,
+          "element_id": 28948,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3185479999956442,
+          "resolve_ms": 0.01685899951553438
+        },
+        {
+          "pixel": [
+            111,
+            80
+          ],
+          "local_face": 1299,
+          "source_face": 216423,
+          "element_id": 32241,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.31841300005908124,
+          "resolve_ms": 0.012821999916923232
+        },
+        {
+          "pixel": [
+            100,
+            82
+          ],
+          "local_face": 1093,
+          "source_face": 216217,
+          "element_id": 32234,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.30892899849277455,
+          "resolve_ms": 0.011194000762770884
+        },
+        {
+          "pixel": [
+            93,
+            84
+          ],
+          "local_face": 756,
+          "source_face": 215880,
+          "element_id": 32198,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.2981649995490443,
+          "resolve_ms": 0.01233999864780344
+        },
+        {
+          "pixel": [
+            85,
+            86
+          ],
+          "local_face": 729,
+          "source_face": 215853,
+          "element_id": 32178,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3109560002485523,
+          "resolve_ms": 0.011669000741676427
+        },
+        {
+          "pixel": [
+            79,
+            88
+          ],
+          "local_face": 2957,
+          "source_face": 143345,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.29272599931573495,
+          "resolve_ms": 0.012742999388137832
+        },
+        {
+          "pixel": [
+            80,
+            90
+          ],
+          "local_face": 45,
+          "source_face": 68225,
+          "element_id": 12193,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.2935960001195781,
+          "resolve_ms": 0.01639099900785368
+        },
+        {
+          "pixel": [
+            88,
+            92
+          ],
+          "local_face": 2956,
+          "source_face": 143344,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.28967299840587657,
+          "resolve_ms": 0.00983500103757251
+        },
+        {
+          "pixel": [
+            100,
+            94
+          ],
+          "local_face": 2944,
+          "source_face": 143332,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.2835220002452843,
+          "resolve_ms": 0.009504999979981221
+        },
+        {
+          "pixel": [
+            36,
+            97
+          ],
+          "local_face": 2042,
+          "source_face": 21094,
+          "element_id": 4686,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.28038699929311406,
+          "resolve_ms": 0.014876999557600357
+        },
+        {
+          "pixel": [
+            75,
+            99
+          ],
+          "local_face": 66,
+          "source_face": 10206,
+          "element_id": 1621,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.287516000753385,
+          "resolve_ms": 0.01491900002292823
+        },
+        {
+          "pixel": [
+            99,
+            111
+          ],
+          "local_face": 2438,
+          "source_face": 141982,
+          "element_id": 23175,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.278366000202368,
+          "resolve_ms": 0.014461000318988226
+        }
+      ],
+      "reshow_ms": 4.847586000323645,
+      "memory_after_edits": {
+        "peak_rss_kib": 547000,
+        "rss_kib": 512716
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {
+        "read_ms": 120.63416599994525,
+        "extract_ms": 12572.90343600107
+      },
+      "organize_ms": 357.34373499872163,
+      "memory_before_organize": {
+        "peak_rss_kib": 578276,
+        "rss_kib": 526548
+      },
+      "show_ms": 468.85152100003324,
+      "viewport_init_ms": [
+        3.047990001505241
+      ],
+      "mesh_sync_startup_ms": [
+        317.1523820001312
+      ],
+      "fit_ms": [
+        133.67030999870622
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 2636,
+        "meshes_per_scene": [
+          2636
+        ],
+        "mesh_materials": 1,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 578276,
+        "rss_kib": 567872
+      },
+      "first_offscreen_frame_ms": 3040.6377720009914,
+      "orbit_frame_ms": [
+        205.66868000059912,
+        186.91666700033238,
+        197.64486900021438,
+        169.09138299888582,
+        192.69850399905408,
+        168.52033299983304
+      ],
+      "orbit_summary": {
+        "median_ms": 189.80758549969323,
+        "p95_ms": 203.66272725050294,
+        "p99_ms": 205.2674894505799
+      },
+      "offscreen_fps": 5.354559110266494,
+      "picking": [
+        {
+          "pixel": [
+            124,
+            60
+          ],
+          "local_face": 21,
+          "source_face": 136197,
+          "element_id": 22822,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.47180699948512483,
+          "resolve_ms": 0.06125899926701095
+        },
+        {
+          "pixel": [
+            86,
+            66
+          ],
+          "local_face": 116,
+          "source_face": 124680,
+          "element_id": 21176,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.36146400088910013,
+          "resolve_ms": 0.024713001039344817
+        },
+        {
+          "pixel": [
+            82,
+            68
+          ],
+          "local_face": 29,
+          "source_face": 16759,
+          "element_id": 3483,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3541870009939885,
+          "resolve_ms": 0.02027300070039928
+        },
+        {
+          "pixel": [
+            57,
+            70
+          ],
+          "local_face": 23,
+          "source_face": 97615,
+          "element_id": 17955,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3599280007620109,
+          "resolve_ms": 0.019480001355987042
+        },
+        {
+          "pixel": [
+            98,
+            73
+          ],
+          "local_face": 17,
+          "source_face": 216553,
+          "element_id": 32251,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3408470001886599,
+          "resolve_ms": 0.018642998838913627
+        },
+        {
+          "pixel": [
+            67,
+            75
+          ],
+          "local_face": 22,
+          "source_face": 86630,
+          "element_id": 16642,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.35633600055007264,
+          "resolve_ms": 0.01755800076352898
+        },
+        {
+          "pixel": [
+            45,
+            77
+          ],
+          "local_face": 555,
+          "source_face": 101771,
+          "element_id": 18115,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.34114000118279364,
+          "resolve_ms": 0.024596998628112487
+        },
+        {
+          "pixel": [
+            123,
+            78
+          ],
+          "local_face": 35,
+          "source_face": 195871,
+          "element_id": 28948,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3329619994474342,
+          "resolve_ms": 0.017393000234733336
+        },
+        {
+          "pixel": [
+            111,
+            80
+          ],
+          "local_face": 91,
+          "source_face": 216423,
+          "element_id": 32241,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3353179999976419,
+          "resolve_ms": 0.01585100108059123
+        },
+        {
+          "pixel": [
+            100,
+            82
+          ],
+          "local_face": 17,
+          "source_face": 216217,
+          "element_id": 32234,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3407680014788639,
+          "resolve_ms": 0.01859099938883446
+        },
+        {
+          "pixel": [
+            93,
+            84
+          ],
+          "local_face": 16,
+          "source_face": 215880,
+          "element_id": 32198,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3493589993013302,
+          "resolve_ms": 0.01910299943119753
+        },
+        {
+          "pixel": [
+            85,
+            86
+          ],
+          "local_face": 77,
+          "source_face": 215853,
+          "element_id": 32178,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.32746000033512246,
+          "resolve_ms": 0.016194999261642806
+        },
+        {
+          "pixel": [
+            79,
+            88
+          ],
+          "local_face": 49,
+          "source_face": 143345,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.33802000143623445,
+          "resolve_ms": 0.01868599974841345
+        },
+        {
+          "pixel": [
+            80,
+            90
+          ],
+          "local_face": 33,
+          "source_face": 68225,
+          "element_id": 12193,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3328870006953366,
+          "resolve_ms": 0.018323999029234983
+        },
+        {
+          "pixel": [
+            88,
+            92
+          ],
+          "local_face": 48,
+          "source_face": 143344,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3281539993622573,
+          "resolve_ms": 0.012501999663072638
+        },
+        {
+          "pixel": [
+            100,
+            94
+          ],
+          "local_face": 36,
+          "source_face": 143332,
+          "element_id": 23268,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.375331999748596,
+          "resolve_ms": 0.01205400076287333
+        },
+        {
+          "pixel": [
+            36,
+            97
+          ],
+          "local_face": 54,
+          "source_face": 21094,
+          "element_id": 4686,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.337752000632463,
+          "resolve_ms": 0.01781900027708616
+        },
+        {
+          "pixel": [
+            75,
+            99
+          ],
+          "local_face": 54,
+          "source_face": 10206,
+          "element_id": 1621,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3630169994721655,
+          "resolve_ms": 0.01985299968509935
+        },
+        {
+          "pixel": [
+            99,
+            111
+          ],
+          "local_face": 62,
+          "source_face": 141982,
+          "element_id": 23175,
+          "ifc_class": "IfcBeam",
+          "pick_ms": 0.3347000001667766,
+          "resolve_ms": 0.017752001440385357
+        }
+      ],
+      "reshow_ms": 69.8244289997092,
+      "memory_after_edits": {
+        "peak_rss_kib": 702936,
+        "rss_kib": 685524
+      }
+    }
+  ]
+}

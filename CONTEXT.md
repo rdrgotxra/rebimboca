@@ -1,7 +1,7 @@
 # Rebimboca — mapa de contexto
 
 > Referência para agentes e colaboradores. Estado de referência: 10 de
-> dezembro de 2026. O código do repositório e as decisões explícitas mais
+> dezembro de 2026, com atualização experimental em 11/12. O código do repositório e as decisões explícitas mais
 > recentes do mantenedor prevalecem. Este texto não é uma especificação
 > de funcionalidades a implementar automaticamente.
 
@@ -129,8 +129,8 @@ b.show()
 Exportações em `__all__`: `Scene`, `Style`, `models`, `open`, `scenes`.
 `bim.open(path, format=None)` chama IfcOpenShell, registra e devolve um
 `ifcopenshell.file` nativo. O usuário pode também abrir diretamente com
-IfcOpenShell. Hoje arquivos IFC são aceitos como fontes de Scene, mas
-sua exibição gera `NotImplementedError`. O importador não existe ainda.
+IfcOpenShell. Arquivos IFC são aceitos como fontes de Scene e
+sua exibição aciona o importador experimental descrito na seção 12.
 
 `Scene(*models, style=None, parent=None, **settings)` recebe modelos
 posicionalmente. Sem modelos, herda a tupla do pai quando houver. Uma
@@ -164,11 +164,12 @@ rebimboca/
     _scene.py            composição, hierarquia, reatividade e coordenação
     _graphics.py         reconciliação dos meshes e material padrão
     _viewport.py         canvas, renderer, câmera, iluminação, eventos
-    _ifc_importer.py     futuro; ainda não implementado
+    _ifc_importer.py     tessellation e três organizações experimentais
 examples/
     materials.py         smooth, flat e wireframe
     aggregate_geometry.py  buffers compartilhados e divisão por material
     show_scene.py        duas cenas vazias com fundos diferentes
+    ifc_scene.py         duas representações da mesma fonte IFC
 ```
 
 O caminho de transformação, não necessariamente a direção dos imports:
@@ -176,11 +177,11 @@ O caminho de transformação, não necessariamente a direção dos imports:
 ```text
 fontes originais (IFC ou gfx.Geometry)       declarações (Scene/Style)
                |                                      |
-        _models.get_geometry()               descriptors + herança
+        _models.get_geometries()               descriptors + herança
                |                                      |
                +---------- Scene._mesh_inputs() ------+
                                    |
-                        {Geometry: Material ou None}
+                        fontes com tuplas de Geometry
                                    |
                          Scene._sync_meshes()
                                    |
@@ -234,8 +235,8 @@ individual ausente gera KeyError; `.get()` permite fallback.
 
 Para resolver todos os pares, `_BoundMapping._resolve()` parte de uma
 cópia do default, percorre as fontes em ordem inversa à prioridade e
-faz `dict.update()`, permitindo que as mais próximas sobrescrevam as
-mais distantes. Para consulta de uma chave, percorre na ordem direta.
+reinsere as chaves repetidas, permitindo que as camadas mais próximas
+sobrescrevam as distantes e que a ordem da última escrita seja mantida. Para consulta de uma chave, percorre na ordem direta.
 Esse é um exemplo de código matemático/idiomático cujo fluxo deve
 continuar legível. Não substituir por framework reativo sem evidência.
 
@@ -302,11 +303,10 @@ podem alterar simultaneamente fundo, composição e materiais. Hoje
 `_refresh` tem condicionais explícitas; o crescimento futuro desse
 método é um tema de observação, não pretexto para uma refatoração agora.
 
-`_mesh_inputs()` resolve o material por modelo original, chama
-`get_geometry(model)` e retorna um dicionário geometry -> material/None.
-`_sync_meshes()` encaminha ao viewport e faz o fit inicial quando há
-geometria. A estrutura atende ao caso atual, uma geometria por fonte e
-um material por geometria. Ela não é contrato universal para sempre.
+`_mesh_inputs()` entrega fontes com tuplas ordenadas de Geometry.
+`_sync_meshes()` entrega também as camadas de materiais à viewport e
+enquadra a câmera na primeira composição desenhável. A representação
+resolve materiais por fonte, geometria, estilo original ou elemento.
 
 ### Títulos e shell
 
@@ -363,11 +363,12 @@ fonte aceita referência fraca. Esse é um subconjunto de Geometry:
 point clouds, linhas, buffers GPU-only e outras topologias não estão
 suportados no caminho atual.
 
-`get_geometry(model)` retorna exatamente a instância nativa de
-`gfx.Geometry` quando recebe uma. Para IFC, levanta NotImplementedError.
-Não há cache geométrico IFC, importer, wrapper ou extração implementados.
-Não copiar nem armazenar desnecessariamente uma Geometry nativa; um
-cache fraco com a mesma Geometry como valor forte prenderia o objeto.
+`get_geometries(model)` devolve uma tupla de referências nativas. Uma
+Geometry recebida do usuário volta como o mesmo objeto. Uma fonte vazia
+produz uma tupla vazia. A primeira resolução IFC faz a extração e guarda
+o resultado pelo tempo de vida do proxy de origem e da configuração
+do conversor. O cache usa `id` com referência fraca verificada. O valor
+convertido guarda identificadores e arrays, sem reter o arquivo IFC.
 
 A validação min/max dos índices a cada atribuição de models pode
 repetir trabalho para modelos grandes. Direção futura: separar a
@@ -377,36 +378,27 @@ geometria mutável pode tornar inválidas verificações antigas.
 
 ## 10. Representação gráfica implementada
 
-`Graphics` é uma classe pequena: possui `gfx.Group`, dicionário de
-meshes por Geometry e um `gfx.MeshPhongMaterial(color="#cccccc")`
-padrão por instância. `sync(mesh_inputs)` reconcilia a representação:
+`Graphics` resolve a aparência por região e prepara meshes independentes
+por viewport. A chave de reconciliação inclui a identidade da fonte, a
+posição da geometria na tupla e a região. Compartilhar uma Geometry
+entre fontes não faz suas representações colidirem. Grupos com um
+único material usam a Geometry original; os demais usam subconjuntos
+de índices, com buffers de posições e normais compartilhados.
 
-1. Calcula a diferença entre as chaves existentes e desejadas, remove
-   os meshes que já não são necessários.
-2. Cria `gfx.Mesh(geometry, material)` para novas geometrias; usa o
-   material padrão se o valor recebido for None.
-3. Para meshes existentes, troca o material somente se a instância
-   desejada for outra (`is not`). Retorna se houve mudança.
-
-A diferença entre conjuntos de chaves é um bom exemplo de código
-compacto, idiomático e inteligível. Preserve a simplicidade de
-Graphics.sync enquanto seu contrato for adequado. Não duplicar
-posições, índices ou normais para criar um mesh por viewport.
-
-O contrato atual `{Geometry: Material | None}` admite um material por
-Geometry em uma cena e usa a geometria como chave. Se duas fontes
-resolverem a mesma Geometry com configurações diferentes, ou se uma
-mesma fonte exigir múltiplos grupos gráficos, esse contrato precisará
-ser reavaliado. Não introduzir identificadores/grupos especulativos
-antes de experimentar a necessidade concreta.
+Material e fonte podem mudar sem reconstruir o mesh se a referência,
+as faces e os domínios dos atributos forem os mesmos. Os novos meshes
+são preparados antes de alterar o grupo. Falhas durante desenho de um
+frame pertencem ao backend gráfico.
 
 ### Viewport e apresentação
 
 `Viewport` cria uma `gfx.Scene` (distinta de `bim.Scene`), um
 Background, Graphics, uma luz ambiente e uma direcional, RenderCanvas
 (400 x 400), WgpuRenderer e OrbitController. A câmera padrão é
-PerspectiveCamera, com fit usando `show_object(group, view_dir=
-(-1, 1, -1), up=(0, 0, 1))`. `sync_meshes` solicita novo quadro se
+PerspectiveCamera. O enquadramento inicial passa a esfera da caixa
+envolvente a `show_object()`, com direção `(-1, 1, -1)` e eixo vertical
+`(0, 0, 1)`. Os meshes começam com transformações identidade, então
+o enquadramento mede cada buffer de posições uma vez. `sync_meshes` solicita novo quadro se
 Graphics.sync detectar alteração ou se `redraw=True` com entradas.
 O background compara cores para evitar redesenho redundante. Título
 é comparado antes de atualizar o canvas.
@@ -452,9 +444,9 @@ continuação do projeto. Não confundir com implementação atual.
 Inicialmente imaginamos um `ElementGeometry` por elemento IFC, guardado
 em um `ModelData`. Depois consideramos três caminhos: armazenamento
 por elemento com agregação gráfica, geometria única por modelo, e
-chunks quantitativos/espaciais. O mantenedor prefere começar com uma
-regra inequívoca: **uma geometria agregada por modelo**. Não é uma
-proibição permanente de particionar; é uma escolha de simplicidade.
+chunks quantitativos/espaciais. A geometria agregada foi a referência inicial. Em 11/12, foi adotada
+uma comparação controlada entre o agregado, geometrias por estilo e
+geometrias por elemento. O agregado permanece o default experimental.
 A estrutura semântica IFC é complexa demais para ser imposta como
 estrutura de renderização. O foco é desempenho da viewport.
 
@@ -509,7 +501,6 @@ informações suficientes para reconhecer as partes de origem. A Scene
 continua recebendo a fonte original, não a geometria convertida:
 
 ```python
-# API pretendida quando o importer existir; não funciona hoje.
 arch = bim.open("architecture.ifc")
 a = bim.Scene(arch)
 b = a.derive()
@@ -527,10 +518,10 @@ semânticas não devem exigir que o usuário conheça offsets e buffers.
 Exemplo de estrutura conceitual, não contrato definitivo:
 
 ```python
-positions = ...      # (N, 3), float32
-indices = ...        # (F, 3), uint32/int32 compatível
-normals = ...        # se disponível/coerente
-face_element = ...   # um identificador por triângulo
+positions = ...  # (N, 3), float32
+indices = ...  # (F, 3), uint32/int32 compatível
+normals = ...  # se disponível/coerente
+face_element = ...  # um identificador por triângulo
 ```
 
 Para mudar a representação de um subconjunto, selecionar índices
@@ -577,53 +568,47 @@ precisão float32 em IFC georreferenciado, transformações locais,
 instancing/reuso geométrico, culling e cache em disco quando houver
 necessidade. Não implementar tudo no primeiro importer.
 
-## 12. Direção: importador IFC e extensibilidade
+## 12. Importador IFC experimental e extensibilidade
 
-O IfcOpenShell é central ao uso, mas não deve ser central a todos os
-módulos. A hipótese é que qualquer fonte suportada possa ser resolvida
-por `_models.py` em dados geométricos que a representação entenda.
-Uma Geometry nativa já atende diretamente a esse contrato. Um futuro
-`_ifc_importer.py` deve ser um consumidor especializado dessa fronteira,
-não uma infraestrutura de plugins em si.
+O importador separa tessellation de organização geométrica. Os três
+layouts recebem os mesmos dados extraídos e entregam tuplas ordenadas
+de Geometry nativa: agregado, por estilo visual original e por
+elemento. A resolução e o picking são comuns aos três layouts. A
+configuração de conversores em `_models` é privada e pode ser trocada em
+um experimento. A API pública usa o agregado.
 
-Direção preferida: uma função de extração especializada que devolva
-Geometry agregada e a informação de correspondência necessária; o
-registro continua armazenando objetos de origem, não geometrias
-extraídas como novos modelos. `_models.py` resolve/gerencia o ciclo de
-vida dos dados e `_graphics.py` materializa a representação. Importador
-não decide cores, shaders e agrupamentos permanentes de uma cena.
+A extração usa coordenadas de mundo em float32, índices de 32 bits e
+desativa welding para preservar normais e quinas. IfcOpeningElement
+fica fora dos objetos visíveis e atua como corte na tessellation dos
+hospedeiros. O estilo explícito usa a identidade de IfcSurfaceStyle
+quando disponível e preserva RGBA. Faces sem estilo usam o default
+gráfico. A tabela de materiais do triangulador é local à forma e seus
+índices são remapeados para a tabela da fonte.
 
-Parâmetros discutidos para extração IFC: iterator multicore, world
-coordinates inicialmente, NumPy float32/índices 32 bits, preservar
-dados do IfcOpenShell com mínima interpretação. Escolhas de welding,
-normais, material_ids, item_ids e edges ainda requerem validação na
-versão instalada e nos modelos reais. Trocar atomicamente uma geometria
-extraída completa foi uma direção discutida, não comportamento atual.
+Os metadados CPU provisórios nas geometrias guardam IDs de elemento,
+item, estilo e face por triângulo. A viewport conserva a associação
+entre mesh, fonte, Geometry base e índices derivados. O picking nativo
+entrega uma face local, que pode ser rastreada até essa Geometry e a
+tessellation. O STEP id fica contextualizado pela fonte. O material
+do usuário precisa habilitar `pick_write`.
 
-A atualização explícita de modelos (`bim.update()` ou outra API) foi
-considerada preferível à tentativa de observar todas as mutações do
-IfcOpenShell. Um futuro contexto `with bim.edit()` e batch de settings
-(`with scene.edit()`) também foram discutidos. Nada disso foi
-implementado nem tem assinatura final. A experiência anterior previa
-extração ao introduzir um modelo na cena; eager vs lazy, momento de
-atualizar, compartilhamento de cache e comportamento quando o IFC é
-editado externamente permanecem temas a resolver. Reabrir um arquivo
-nativo muda sua identidade; não introduzir wrapper Model só para
-resolver esse caso antes de compreender as alternativas.
+No material, a hierarquia prevalece entre camadas. A última declaração
+local prevalece sobre interseções de regiões na mesma camada. O
+IndexedSetting mantém sua interface por chave. A representação
+percorre as camadas em ordem e resolve regiões sobrepostas por
+prioridade, inclusive em reafirmações de uma atribuição.
 
-Cuidado com WeakKeyDictionary para cache IFC: proxies iguais com vidas
-independentes já causaram problemas nos registros. Uma política de
-cache precisa definir se a chave identifica proxy, arquivo subjacente
-ou revisão dos dados, e como liberar/invalidar geometrias. Não assumir
-que o registro atual resolve esse problema.
+A atualização IFC integral ainda está em aberto. A invalidação deve
+substituir a coleção inteira associada ao proxy e propagar a mudança às
+cenas que o usam. Para cada layout, isso implica reconstruir a
+tessellation e organizar novamente o agregado, os estilos ou elementos.
+O cache atual distingue a identidade Python do proxy e da função
+conversora. Para um IFC modificado, reabrir o arquivo salvo cria uma
+nova origem e uma nova extração. Formato persistente, cache entre
+proxies e otimização incremental seguem em investigação.
 
-Possíveis fontes futuras: point clouds, geometrias procedurais,
-resultados de análise, dados de outros motores geométricos. Não criar
-um formato universal repleto de campos opcionais ou uma pasta de
-plugins com carregamento automático nesta fase. Extensibilidade deve
-emergir de contratos pequenos, claros e experimentados. Aceitar
-Geometry nativa já tem valor próprio: permite debugging, experimentos
-visuais e uso de toda a variedade de geometrias compatíveis do pygfx.
+O protocolo e os resultados estão em `benchmarks/`. Valores históricos
+da Holter Tower na seção 11 vieram de outro ambiente.
 
 ## 13. Direção: Style, defaults e regras semânticas
 
@@ -770,8 +755,8 @@ Não importar `uniform` e `split` diretamente: o exemplo os cria por
 - Cada dependente é notificado uma vez em um diamante; falhas não
   interrompem a propagação; exceções são reportadas ao chamador.
 - Declaração válida permanece após falha de apresentação; não rollback.
-  IFC aceito como fonte ainda pode causar NotImplementedError e deixar
-  a representação anterior até uma atualização válida.
+  Uma falha no conversor pode deixar a representação anterior até uma
+  atualização válida.
 - Registros são fracos e read-only; pertencimento por identidade;
   viewport aberta retém cena anônima até fechamento real.
 - Geometria nativa não é copiada; meshes de cenas diferentes são
@@ -782,7 +767,11 @@ Não importar `uniform` e `split` diretamente: o exemplo os cria por
 - Testar API real (não somente mocks), offscreen e janela/navegador
   como níveis distintos. Testes manuais devem ser reproduzíveis.
 
-## 16. Mapa de próximos passos (proposta, não autorização)
+## 16. Mapa de próximos passos anterior ao ciclo de 11/12
+
+O mapa abaixo registra as propostas anteriores à implementação
+experimental da seção 12. A comparação IFC e as verificações de picking
+agora têm resultados e protocolo em `benchmarks/`.
 
 | Prioridade | Frente | Critério de avanço |
 | --- | --- | --- |
@@ -795,9 +784,8 @@ Não importar `uniform` e `split` diretamente: o exemplo os cria por
 | Sob evidência | Otimização | Medir gargalos: CPU, GPU, transferência, draw calls, reatividade, memória, cache. |
 | Longo prazo | Novos formatos, câmeras, views, extensões, clientes e integração com agentes | Explorar sem inflar o núcleo ou comprometer a experiência Python. |
 
-O próximo passo imediato não é necessariamente adicionar uma feature.
-O mantenedor explicitou que se apropriou menos da camada gráfica nesta
-rodada e quer revisá-la. Ler `examples/materials.py`, `_graphics.py`,
+Na rodada anterior, o mantenedor explicitou que se apropriou menos da
+camada gráfica e quis revisá-la. Ler `examples/materials.py`, `_graphics.py`,
 `_models.py`, `_viewport.py`, `_scene.py` nessa ordem é uma estratégia
 didática: começa nos efeitos concretos e chega à orquestração.
 

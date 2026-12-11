@@ -64,10 +64,11 @@ do not silently turn hypotheses into requirements.
   (`_scene.py`), mesh reconciliation (`_graphics.py`) and presentation
   (`_viewport.py`) distinct. A future IFC importer must not dictate
   how a scene groups geometry into renderable meshes.
-- Respect the current stage: native triangular geometries render; IFC
-  sources are accepted but the importer is not yet implemented as of
-  2026-12-10. Do not preemptively implement future features just because
-  they appear in `CONTEXT.md`.
+- Native triangular geometries and IFC triangle extraction are
+  supported. IFC layouts under comparison return ordered tuples of
+  native geometries. The public API uses the aggregate layout by
+  default. Treat other source types and features in `CONTEXT.md` as
+  experimental directions until implemented.
 
 ## Native pygfx structures
 

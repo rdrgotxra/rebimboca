@@ -68,13 +68,22 @@ class Viewport:
         if callback is not None:
             callback(self)
 
-    def sync_meshes(self, mesh_inputs, *, redraw=False):
-        if self._graphics.sync(mesh_inputs) or (redraw and mesh_inputs):
+    def sync_meshes(self, sources, layers, *, redraw=False, request_draw=True):
+        changed = self._graphics.sync(sources, layers)
+        has_meshes = bool(self._graphics.meshes)
+        if request_draw and (changed or (redraw and has_meshes)):
             self._canvas.request_draw()
+        return has_meshes
+
+    def pick(self, position):
+        return self._graphics.pick_info(self._renderer.get_pick_info(position))
 
     def fit(self):
-        group = self._graphics.group
-        self.camera.show_object(group, view_dir=(-1, 1, -1), up=(0, 0, 1))
+        self.camera.show_object(
+            self._graphics.bounding_sphere(),
+            view_dir=(-1, 1, -1),
+            up=(0, 0, 1),
+        )
 
     def set_title(self, title):
         if title != self._title:

@@ -11,7 +11,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from examples.aggregate_geometry import aggregate
-from rebimboca._models import get_geometry
+from rebimboca._models import _converters, get_geometries
 
 
 @pytest.fixture
@@ -34,14 +34,17 @@ def canvases(monkeypatch):
 
 
 def meshes(scene):
-    return scene._viewport._graphics.meshes
+    return {
+        mesh.geometry: mesh
+        for mesh in scene._viewport._graphics.meshes.values()
+    }
 
 
 def test_geometry_is_registered_without_copying_or_retaining_it():
     geometry = gfx.cylinder_geometry()
     scene = bim.Scene(geometry)
     assert scene.models[0] is geometry
-    assert get_geometry(geometry) is geometry
+    assert get_geometries(geometry)[0] is geometry
     assert geometry in bim.models
 
     reference = ref(geometry)
@@ -73,8 +76,16 @@ def test_incompatible_geometry_does_not_replace_scene_models(case):
     assert invalid not in bim.models
 
 
-def test_show_reports_unsupported_ifc_before_allocating_a_canvas(
-    canvases, ifc_file
+@pytest.fixture
+def failed_converter(monkeypatch, ifc_file):
+    def convert(source):
+        raise NotImplementedError("IFC geometry conversion failed")
+
+    monkeypatch.setitem(_converters, type(ifc_file), convert)
+
+
+def test_show_reports_failed_ifc_conversion_before_allocating_a_canvas(
+    canvases, ifc_file, failed_converter
 ):
     scene = bim.Scene(ifc_file)
     with pytest.raises(NotImplementedError, match="IFC geometry"):
@@ -83,8 +94,8 @@ def test_show_reports_unsupported_ifc_before_allocating_a_canvas(
     assert scene.models == (ifc_file,)
 
 
-def test_unsupported_ifc_update_can_be_reconciled_after_replacement(
-    canvases, ifc_file
+def test_failed_ifc_conversion_update_can_be_reconciled_after_replacement(
+    canvases, ifc_file, failed_converter
 ):
     geometry = gfx.box_geometry()
     parent = bim.Scene(geometry)
@@ -105,7 +116,7 @@ def test_unsupported_ifc_update_can_be_reconciled_after_replacement(
 
 
 def test_parent_refresh_failure_does_not_block_renderable_child(
-    canvases, ifc_file
+    canvases, ifc_file, failed_converter
 ):
     geometry = gfx.box_geometry()
     parent = bim.Scene(geometry).derive()
@@ -228,3 +239,262 @@ def test_aggregate_subsets_reuse_positions_and_normals():
         expected = base.indices.data[base.face_source.data == source]
         assert np.array_equal(part.indices.data, expected)
     assert sum(part.indices.nitems for part in parts) == base.indices.nitems
+
+
+def test_converter_reuses_ordered_geometry_and_releases_source(
+    canvases, monkeypatch
+):
+    class Source:
+        pass
+
+    calls = []
+    shared = gfx.box_geometry()
+    another = gfx.sphere_geometry()
+    empty, first, second = Source(), Source(), Source()
+
+    def convert(source):
+        calls.append(id(source))
+        return () if id(source) == empty_id else (shared, another)
+
+    empty_id = id(empty)
+    monkeypatch.setitem(_converters, Source, convert)
+    scene = bim.Scene(empty)
+    scene.show()
+    assert not meshes(scene)
+    assert get_geometries(empty) == ()
+    assert calls == [empty_id]
+
+    scene.models = (first, second)
+    scene.material[first] = gfx.MeshPhongMaterial(color="red")
+    scene.material[second] = gfx.MeshPhongMaterial(color="blue")
+    graphics = scene._viewport._graphics
+    assert [mesh.geometry for mesh in graphics.meshes.values()] == [
+        shared,
+        another,
+        shared,
+        another,
+    ]
+    assert len({id(mesh) for mesh in graphics.meshes.values()}) == 4
+    assert calls == [empty_id, id(first), id(second)]
+
+    reference = ref(first)
+    del scene.material[first]
+    scene.models = (second,)
+    del first
+    gc.collect()
+    assert reference() is None
+
+
+@pytest.mark.parametrize("layout", ["aggregate", "style", "element"])
+def test_same_scene_contract_for_all_ifc_layouts(
+    canvases, monkeypatch, styled_model, layout
+):
+    from rebimboca._ifc_importer import extract, organize
+
+    source, elements, (red, _) = styled_model
+    data = extract(source)
+    geometries = organize(data, layout)
+    calls = []
+
+    def convert(model):
+        assert model is source
+        calls.append(True)
+        return geometries
+
+    monkeypatch.setitem(_converters, type(source), convert)
+    parent = bim.Scene(source)
+    child = parent.derive()
+    parent.show()
+    child.show()
+
+    def face_materials(scene):
+        viewport = scene._viewport
+        result = {}
+        for mesh in viewport._graphics.meshes.values():
+            for i in range(mesh.geometry.indices.nitems):
+                viewport._renderer.get_pick_info = lambda xy, mesh=mesh, i=i: {
+                    "world_object": mesh,
+                    "face_index": i,
+                }
+                pick = scene.pick((1, 1))
+                assert pick["source"] is source
+                assert pick["entity"].id() == pick["element_id"]
+                assert pick["geometry"] in geometries
+                assert mesh.geometry.positions is pick["geometry"].positions
+                assert mesh.geometry.normals is pick["geometry"].normals
+                face = pick["original_face"]
+                assert face not in result
+                assert pick["element_id"] == data["element_ids"][face]
+                assert pick["item_id"] == data["item_ids"][face]
+                result[face] = mesh.material
+        assert len(result) == len(data["indices"])
+        return result
+
+    original = face_materials(parent)
+    red_face = int(np.flatnonzero(data["style_ids"] == 0)[0])
+    assert original[red_face].color.hex == "#ff0000"
+
+    gray = gfx.MeshPhongMaterial(color="gray", pick_write=True)
+    wire = gfx.MeshPhongMaterial(wireframe=True, pick_write=True)
+    child.material[red] = gray
+    assert face_materials(child)[red_face] is gray
+    child.material[elements[0]] = wire
+    assert face_materials(child)[red_face] is wire
+    child.material[red] = gray
+    assert face_materials(child)[red_face] is gray
+    parent.material[red] = wire
+    assert face_materials(child)[red_face] is gray
+
+    copy = bim.Scene(source, material=child.material)
+    copy.show()
+    assert face_materials(copy)[red_face] is gray
+    del child.material[red]
+    assert face_materials(child)[red_face] is wire
+    del child.material[elements[0]]
+    assert face_materials(child)[red_face] is wire
+
+    child.material[source] = gray
+    assert all(mat is gray for mat in face_materials(child).values())
+    assert list(meshes(child)) == list(geometries)
+    assert face_materials(parent)[red_face] is wire
+    assert calls == [True]
+    child.close()
+    assert child.pick((1, 1)) is None
+
+
+def test_equal_step_ids_do_not_apply_to_an_independent_source(
+    canvases, monkeypatch, styled_model
+):
+    import ifcopenshell
+
+    from rebimboca._ifc_importer import extract, organize
+
+    source, [element, _], _ = styled_model
+    other = ifcopenshell.file.from_string(source.to_string())
+    bases = organize(extract(source), "aggregate")
+    monkeypatch.setitem(_converters, type(source), lambda model: bases)
+    scene = bim.Scene(source, other)
+    scene.show()
+    red = gfx.MeshPhongMaterial(color="red")
+    scene.material[element] = red
+    graphics = scene._viewport._graphics
+    for mesh, (model, _, _) in graphics._regions.items():
+        if mesh.material is red:
+            assert model is source
+    assert any(mesh.material is red for mesh in graphics.meshes.values())
+
+
+def test_show_requests_a_frame_after_mutating_a_material(
+    canvases, monkeypatch
+):
+    geometry = gfx.box_geometry()
+    mat = gfx.MeshPhongMaterial(color="red")
+    scene = bim.Scene(geometry, material={geometry: mat})
+    scene.show()
+    mesh = meshes(scene)[geometry]
+    requests = []
+    monkeypatch.setattr(canvases[0], "request_draw", requests.append)
+    mat.color = "blue"
+    scene.show()
+    assert len(requests) == 1
+    assert meshes(scene)[geometry] is mesh
+    assert mesh.material.color.hex == "#0000ff"
+
+
+def test_failed_mesh_preparation_leaves_no_untracked_objects(monkeypatch):
+    from rebimboca._graphics import Graphics
+
+    graphics = Graphics()
+    first = gfx.box_geometry()
+    second = gfx.sphere_geometry()
+    cls = gfx.Mesh
+
+    def mesh(geometry, material):
+        if geometry is second:
+            raise ValueError("Invalid mesh")
+        return cls(geometry, material)
+
+    monkeypatch.setattr(gfx, "Mesh", mesh)
+    with pytest.raises(ValueError, match="Invalid mesh"):
+        graphics.sync([(first, (first, second))], ())
+    assert not graphics.group.children
+    assert not graphics.meshes
+
+
+def test_split_projects_face_colors_but_preserves_vertex_attributes(
+    canvases, monkeypatch, styled_model
+):
+    from rebimboca._ifc_importer import convert
+
+    source, _, (red, _) = styled_model
+    (base,) = convert(source)
+    n_vertices = base.positions.nitems
+    n_faces = base.indices.nitems
+    base.colors = gfx.Buffer(np.ones((n_vertices, 4), np.float32))
+    base.texcoords = gfx.Buffer(np.zeros((n_vertices, 2), np.float32))
+    monkeypatch.setitem(_converters, type(source), lambda model: (base,))
+    scene = bim.Scene(source)
+    scene.material[red] = gfx.MeshBasicMaterial(color_mode="vertex")
+    scene.show()
+    graphics = scene._viewport._graphics
+    (vertex_mesh,) = [
+        m
+        for m in graphics.meshes.values()
+        if m.material is scene.material[red]
+    ]
+    assert vertex_mesh.geometry.colors is base.colors
+    assert vertex_mesh.geometry.texcoords is base.texcoords
+
+    base.colors = gfx.Buffer(np.arange(n_faces * 4, dtype="f4").reshape(-1, 4))
+    scene.material[red] = gfx.MeshBasicMaterial(color_mode="face")
+    (face_mesh,) = [
+        m
+        for m in graphics.meshes.values()
+        if m.material is scene.material[red]
+    ]
+    assert face_mesh is not vertex_mesh
+    faces = graphics._regions[face_mesh][2]
+    np.testing.assert_array_equal(
+        face_mesh.geometry.colors.data, base.colors.data[faces]
+    )
+    assert face_mesh.geometry.texcoords is base.texcoords
+
+
+def test_initial_fit_reads_shared_positions_only_once(
+    canvases, monkeypatch, styled_model
+):
+    calls = []
+    bounding_box = gfx.Mesh.get_world_bounding_box
+
+    def measured(mesh):
+        calls.append(mesh.geometry.positions)
+        return bounding_box(mesh)
+
+    monkeypatch.setattr(gfx.Mesh, "get_world_bounding_box", measured)
+    source, _, _ = styled_model
+    scene = bim.Scene(source)
+    scene.show()
+    assert len(meshes(scene)) == 3
+    assert len(calls) == 1
+
+    viewport = scene._viewport
+    expected = gfx.PerspectiveCamera()
+    expected.show_object(
+        viewport._graphics.group, view_dir=(-1, 1, -1), up=(0, 0, 1)
+    )
+    np.testing.assert_allclose(
+        viewport.camera.local.position, expected.local.position
+    )
+
+
+def test_closing_viewport_releases_its_mesh_but_not_the_source(canvases):
+    geometry = gfx.box_geometry()
+    scene = bim.Scene(geometry)
+    scene.show()
+    viewport_ref = ref(scene._viewport)
+    mesh_ref = ref(meshes(scene)[geometry])
+    scene.close()
+    gc.collect()
+    assert viewport_ref() is None
+    assert mesh_ref() is None
+    assert scene.models == (geometry,)

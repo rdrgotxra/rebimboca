@@ -51,14 +51,52 @@ assignment. That assignment keeps the model alive and applies again if
 it returns to the scene. Use `del scene.material[model]` to remove the
 local assignment when it is no longer needed.
 
-**Current scope:** render native pygfx geometry with CPU-backed float32
-positions and 32-bit triangle indices. IFC files are accepted and
-registered, but showing a scene containing one raises
-`NotImplementedError` until the IFC importer exists. A representation
-failure does not undo the declaration or stop other scenes from
-refreshing. If several scenes fail, their errors are reported together.
+## Exploring IFC
+
+```python
+model = bim.open("architecture.ifc")
+building = bim.Scene(model)
+detail = building.derive()
+
+styles = model.by_type("IfcSurfaceStyle")
+if styles:
+    detail.material[styles[0]] = gfx.MeshPhongMaterial(
+        color="orange", pick_write=True
+    )
+detail.material[model.by_type("IfcWindow")] = gfx.MeshPhongMaterial(
+    color="lightblue", wireframe=True, pick_write=True
+)
+building.show()
+detail.show()
+```
+
+IFC is tessellated lazily, with shared native geometry and separate
+meshes in each viewport. The default layout is one base geometry per
+file. Unstyled faces use the viewport material. Imported appearances
+currently cover uniform color and transparency. Opening elements are
+used as cuts in host geometry. Textures and specialized IFC styles are
+outside the current importer.
+
+Materials may target a source, original surface style or IFC element.
+The closest scene or style wins on each face. Within one layer, the
+last assignment wins where selections overlap, even when a material
+is reassigned unchanged. Use `del detail.material[key]` to remove a
+local declaration.
+
+Call `detail.pick((x, y))` with logical pixels measured from the
+top-left of the canvas after a frame has been drawn. A hit includes the
+original source, the face in the drawn mesh, the face in the base
+geometry and the face in the source tessellation. IFC hits include
+the element, item and style IDs, and the IFC entity when available.
+Enable `pick_write=True` on user materials that should be pickable.
+A repeated `show()` requests a new frame, including after mutating a
+native material in place.
+
+An IFC extraction is a snapshot of that source object. Reopen the IFC
+after editing and saving it externally to obtain a new snapshot.
 `color`, `opacity`, `visible` and `edge` do not affect rendering in this
-version; configure appearance through pygfx materials.
+version. The [experiments](benchmarks/) compare aggregate, original
+surface style and element layouts.
 
 ## Documentation in code
 

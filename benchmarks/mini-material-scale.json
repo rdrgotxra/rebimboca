@@ -1,0 +1,4317 @@
+{
+  "source": {
+    "name": "ISSUE_021_Mini Project.ifc",
+    "file_bytes": 3355844,
+    "schema": "IFC2X3",
+    "elements": 2636,
+    "vertices": 319638,
+    "faces": 241016,
+    "source_style_table_entries": 28,
+    "source_styles_used": 28,
+    "unstyled_faces": 0
+  },
+  "experiment": {
+    "schema": "IFC2X3",
+    "elements": 2636,
+    "vertices": 319638,
+    "faces": 241016,
+    "source_style_table_entries": 100,
+    "source_styles_used": 100,
+    "unstyled_faces": 0
+  },
+  "parameters": {
+    "source": "ISSUE_021_Mini Project.ifc",
+    "output": "benchmarks/mini-material-scale.json",
+    "layouts": [
+      "aggregate",
+      "style",
+      "element"
+    ],
+    "materials": [
+      1,
+      10,
+      100,
+      1000
+    ],
+    "original_styles": 100,
+    "scenes": 3,
+    "size": 240,
+    "frames": 12,
+    "warmup": 3,
+    "repeats": 2,
+    "threads": 2,
+    "seed": 3781,
+    "phase": "shared",
+    "edits": true,
+    "fractions": [
+      0.0,
+      0.01,
+      0.1,
+      0.5,
+      1.0
+    ],
+    "heterogeneous": false,
+    "cpu_only": true
+  },
+  "tessellation": {
+    "use_world_coords": true,
+    "weld_vertices": false,
+    "apply_default_materials": false,
+    "exclude": [
+      "IfcOpeningElement"
+    ]
+  },
+  "rebimboca_sha256": {
+    "__init__.py": "efb1f49146c9ed5c21de39863f79230b45d585e42967e8eff3cc03bf5cb13e52",
+    "__main__.py": "e895adc1c0fd23e2d82b3119230ba512f35f37411708fe39ae881a5b9b8222f3",
+    "_descriptors.py": "0f7c1277fbd5bd29685eee26b01d6e91efc0d0eb69b371694bf87616b349e75b",
+    "_graphics.py": "a713b3ebed223107e74a077bd64914fbe3fc6191b58faea04d388b00cfb100e0",
+    "_ifc_importer.py": "959f561134b5ccd0fc9f2a842e7af319d2a3890139be6ac0c52d8cd429fe213e",
+    "_models.py": "4baada5a2884b633f3ce377f47e7c4b1f74706ed56d52c1a6a9c0edc0fd2687b",
+    "_registry.py": "9ad2541e3cfe92658df199dd83220594a43bdaac57997e0b5933e119f6142e70",
+    "_scene.py": "d83ef398ed714657495afc6c91427565349039952f777c6e60f5cf9ddbbd619a",
+    "_viewport.py": "7596355b72485d4aee0fdca3d5f9a3e9fb0cf2c28aa7e52b53d67a7a5fb51c63"
+  },
+  "system": {
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155U",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "numpy": "2.5.5",
+      "pygfx": "0.18.0",
+      "wgpu": "0.33.0",
+      "rendercanvas": "3.1.0"
+    },
+    "python": "3.15.2"
+  },
+  "initial_input": {
+    "read_ms": 103.91763000006904,
+    "extract_ms": 13123.549653999362
+  },
+  "runs": [
+    {
+      "layout": "aggregate",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 10.285574000590714,
+      "memory_before_organize": {
+        "peak_rss_kib": 204920,
+        "rss_kib": 201528
+      },
+      "show_ms": 138.80630400126392,
+      "viewport_init_ms": [
+        4.099451000001864,
+        4.037901000629063,
+        4.0858950014808215
+      ],
+      "mesh_sync_startup_ms": [
+        13.476861999151879,
+        12.627440000869683,
+        12.85803499922622
+      ],
+      "fit_ms": [
+        29.1276560001279,
+        28.960096000446356,
+        28.76858799936599
+      ],
+      "resources": {
+        "geometry_objects": 1,
+        "meshes_total": 3,
+        "meshes_per_scene": [
+          1,
+          1,
+          1
+        ],
+        "mesh_materials": 3,
+        "unique_buffers": 3,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 221060,
+        "rss_kib": 214944
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 36.715000998810865,
+          "mesh_sync_ms": 36.56219799995597
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 29.110237999702804,
+          "mesh_sync_ms": 28.995530999964103
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 28.1020799993712,
+          "mesh_sync_ms": 27.94329099924653
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 12.231116999828373,
+          "mesh_sync_ms": 12.093531000573421
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 37.292504999641096,
+          "mesh_sync_ms": 37.101194999195286
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 31.09458499966422,
+          "mesh_sync_ms": 30.880546999469516
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 28.968512999199447,
+          "mesh_sync_ms": 28.71156600122049
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 11.15052699969965,
+          "mesh_sync_ms": 10.928497998975217
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 35.58672899998783,
+          "mesh_sync_ms": 34.77769599885505
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 27.69001699925866,
+          "mesh_sync_ms": 26.842018000024837
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 25.775169000553433,
+          "mesh_sync_ms": 24.943208998593036
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 8.569511001041974,
+          "mesh_sync_ms": 7.800870000210125
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 36.61921999992046,
+          "mesh_sync_ms": 33.84250400085875
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 29.682353999305633,
+          "mesh_sync_ms": 26.86687300047197
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 26.68293600072502,
+          "mesh_sync_ms": 24.008221998883528
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 7.867518999773893,
+          "mesh_sync_ms": 5.519063000974711
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 35.672510999575024,
+          "mesh_sync_ms": 31.47176499987836
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 32.860224000614835,
+          "mesh_sync_ms": 28.535612998894067
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 30.595603999245213,
+          "mesh_sync_ms": 26.96633999948972
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 8.085539000603603,
+          "mesh_sync_ms": 4.6110639996186364
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.02967999898828566,
+          "reshow_ms": 4.825220001293928
+        }
+      ],
+      "reshow_ms": 14.155057000607485,
+      "memory_after_edits": {
+        "peak_rss_kib": 236440,
+        "rss_kib": 215156
+      }
+    },
+    {
+      "layout": "aggregate",
+      "repetition": 0,
+      "requested_materials": 10,
+      "input_load": {},
+      "organize_ms": 5.052177999459673,
+      "memory_before_organize": {
+        "peak_rss_kib": 236440,
+        "rss_kib": 215156
+      },
+      "show_ms": 444.463926998651,
+      "viewport_init_ms": [
+        2.2315049991448177,
+        1.7577939997863723,
+        1.7986870007007383
+      ],
+      "mesh_sync_startup_ms": [
+        35.03559900127584,
+        40.599465000923374,
+        42.14562000015576
+      ],
+      "fit_ms": [
+        106.69627700008277,
+        106.84147199935978,
+        106.62344800039136
+      ],
+      "resources": {
+        "geometry_objects": 31,
+        "meshes_total": 30,
+        "meshes_per_scene": [
+          10,
+          10,
+          10
+        ],
+        "mesh_materials": 30,
+        "unique_buffers": 33,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 245040,
+        "rss_kib": 232916
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 37.67354400042677,
+          "mesh_sync_ms": 37.60523600067245
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 34.631496000656625,
+          "mesh_sync_ms": 34.54623899961007
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 34.66986800049199,
+          "mesh_sync_ms": 34.57387100024789
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 35.60031599954527,
+          "mesh_sync_ms": 35.531146999346674
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 39.96219900000142,
+          "mesh_sync_ms": 39.829527000620146
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 38.80702599963115,
+          "mesh_sync_ms": 38.68749499997648
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 35.83425599936163,
+          "mesh_sync_ms": 35.65926699957345
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 38.520455000252696,
+          "mesh_sync_ms": 38.359681000656565
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 43.81686200031254,
+          "mesh_sync_ms": 43.27316200033238
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 36.4525010008947,
+          "mesh_sync_ms": 36.0151679997216
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 35.98831300041638,
+          "mesh_sync_ms": 35.44419399986509
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 37.79770000073768,
+          "mesh_sync_ms": 37.349530999563285
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 42.634530000214,
+          "mesh_sync_ms": 40.22631399857346
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 36.40805699978955,
+          "mesh_sync_ms": 34.57107999929576
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 38.29081500043685,
+          "mesh_sync_ms": 36.43620100046974
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 35.312464000526234,
+          "mesh_sync_ms": 33.47041199958767
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 39.51570500066737,
+          "mesh_sync_ms": 34.43864200016833
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 37.57770000083838,
+          "mesh_sync_ms": 33.47682200001145
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 35.91280000000552,
+          "mesh_sync_ms": 32.27595599855704
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 38.927079000131926,
+          "mesh_sync_ms": 34.83673899972928
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.041023999074241146,
+          "reshow_ms": 36.097456999414135
+        }
+      ],
+      "reshow_ms": 100.26940799980366,
+      "memory_after_edits": {
+        "peak_rss_kib": 251652,
+        "rss_kib": 239684
+      }
+    },
+    {
+      "layout": "aggregate",
+      "repetition": 0,
+      "requested_materials": 100,
+      "input_load": {},
+      "organize_ms": 3.1638740001653787,
+      "memory_before_organize": {
+        "peak_rss_kib": 251652,
+        "rss_kib": 221748
+      },
+      "show_ms": 3378.717665000295,
+      "viewport_init_ms": [
+        1.7722810007398948,
+        1.8580760006443597,
+        1.8700040000112494
+      ],
+      "mesh_sync_startup_ms": [
+        44.889475000672974,
+        51.71370499920158,
+        53.07589500080212
+      ],
+      "fit_ms": [
+        1072.003625000434,
+        1086.4633559995127,
+        1064.340644999902
+      ],
+      "resources": {
+        "geometry_objects": 301,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 300,
+        "unique_buffers": 303,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 251652,
+        "rss_kib": 235744
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 37.37432200068724,
+          "mesh_sync_ms": 37.30404899943096
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 35.33596700071939,
+          "mesh_sync_ms": 35.24561999984144
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 37.797294999109,
+          "mesh_sync_ms": 37.67183899981319
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 35.069180999926175,
+          "mesh_sync_ms": 34.97224500097218
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 40.35417399973085,
+          "mesh_sync_ms": 40.21763000127976
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 38.1435050003347,
+          "mesh_sync_ms": 38.000335998731316
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 36.430933001611265,
+          "mesh_sync_ms": 36.26167199945485
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 39.5375480002258,
+          "mesh_sync_ms": 39.36795300069207
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 54.27151799995045,
+          "mesh_sync_ms": 53.743114998724195
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 35.885765000784886,
+          "mesh_sync_ms": 35.35359700072149
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 37.93942300035269,
+          "mesh_sync_ms": 37.47034300067753
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 50.89274200145155,
+          "mesh_sync_ms": 50.34820599939849
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 54.542312000194215,
+          "mesh_sync_ms": 51.68668999976944
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 40.598663999844575,
+          "mesh_sync_ms": 38.520602000062354
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 37.97069100073713,
+          "mesh_sync_ms": 35.76034199977585
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 55.80701699909696,
+          "mesh_sync_ms": 53.68926300070598
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 40.48037499887869,
+          "mesh_sync_ms": 35.51728399907006
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 37.218949999441975,
+          "mesh_sync_ms": 33.14690000115661
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 36.923539999406785,
+          "mesh_sync_ms": 33.257057000810164
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 51.20359900138283,
+          "mesh_sync_ms": 47.087274999285
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.032824000300024636,
+          "reshow_ms": 35.687544999746024
+        }
+      ],
+      "reshow_ms": 103.19986200011044,
+      "memory_after_edits": {
+        "peak_rss_kib": 253880,
+        "rss_kib": 242208
+      }
+    },
+    {
+      "layout": "aggregate",
+      "repetition": 0,
+      "requested_materials": 1000,
+      "input_load": {},
+      "organize_ms": 3.4828409989131615,
+      "memory_before_organize": {
+        "peak_rss_kib": 253880,
+        "rss_kib": 229968
+      },
+      "show_ms": 37169.358031998854,
+      "viewport_init_ms": [
+        1.9599499992182245,
+        2.05622800058336,
+        1.972662999833119
+      ],
+      "mesh_sync_startup_ms": [
+        223.65428900047846,
+        180.1067199994577,
+        186.04910900103278
+      ],
+      "fit_ms": [
+        12372.088357999019,
+        12370.595936999962,
+        11830.208789999233
+      ],
+      "resources": {
+        "geometry_objects": 3001,
+        "meshes_total": 3000,
+        "meshes_per_scene": [
+          1000,
+          1000,
+          1000
+        ],
+        "mesh_materials": 3000,
+        "unique_buffers": 3003,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 304020,
+        "rss_kib": 304020
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 45.14383199966687,
+          "mesh_sync_ms": 45.06113800016465
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 38.709221000317484,
+          "mesh_sync_ms": 38.62032899996848
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 40.48097300074005,
+          "mesh_sync_ms": 40.38909199880436
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 36.9080180007586,
+          "mesh_sync_ms": 36.79752800053393
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 44.66387600041344,
+          "mesh_sync_ms": 44.56108900012623
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 41.69035800077836,
+          "mesh_sync_ms": 41.57964000114589
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 42.239411999617005,
+          "mesh_sync_ms": 42.05903199908789
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 43.81421100151783,
+          "mesh_sync_ms": 43.661783000061405
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 154.46367599906807,
+          "mesh_sync_ms": 153.88495099978172
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 55.13360800068767,
+          "mesh_sync_ms": 54.362443999707466
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 48.10515999997733,
+          "mesh_sync_ms": 47.495914999672095
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 93.50652000102855,
+          "mesh_sync_ms": 92.93377199901443
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 153.745911000442,
+          "mesh_sync_ms": 151.13238200137857
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 42.63746600008744,
+          "mesh_sync_ms": 40.644925999004045
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 44.47474300104659,
+          "mesh_sync_ms": 42.14912400129833
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 173.13289400044596,
+          "mesh_sync_ms": 170.9593939995102
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 54.011363001336576,
+          "mesh_sync_ms": 48.09188600120251
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 40.625249999720836,
+          "mesh_sync_ms": 36.472174999289564
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 40.41376399982255,
+          "mesh_sync_ms": 36.11934099899372
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 275.7110410002497,
+          "mesh_sync_ms": 270.7604179995542
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.03013400055351667,
+          "reshow_ms": 54.51312199875247
+        }
+      ],
+      "reshow_ms": 172.81945499962603,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 321580
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 93.19530299944745,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 288812
+      },
+      "show_ms": 232.36748199997237,
+      "viewport_init_ms": [
+        3.9893730008770945,
+        4.6323209990077885,
+        4.233215000567725
+      ],
+      "mesh_sync_startup_ms": [
+        32.631856000080006,
+        32.2826259998692,
+        35.58997500113037
+      ],
+      "fit_ms": [
+        38.978943000984145,
+        38.95281800032535,
+        39.18464099842822
+      ],
+      "resources": {
+        "geometry_objects": 100,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 3,
+        "unique_buffers": 300,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 277392
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 20.775959001184674,
+          "mesh_sync_ms": 20.67072099998768
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 18.856341999708093,
+          "mesh_sync_ms": 18.763345999104786
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 17.130641001131153,
+          "mesh_sync_ms": 17.03808599995682
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 5.88735400015139,
+          "mesh_sync_ms": 5.813419000332942
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 33.08812300019781,
+          "mesh_sync_ms": 32.93958299946098
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 17.02911600114021,
+          "mesh_sync_ms": 16.848432998813223
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 15.741090999654261,
+          "mesh_sync_ms": 15.58579899938195
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 9.095228000660427,
+          "mesh_sync_ms": 8.970265998868854
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 61.159721999501926,
+          "mesh_sync_ms": 60.5318920006539
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 17.22731100016972,
+          "mesh_sync_ms": 16.620737998891855
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 15.819506001207628,
+          "mesh_sync_ms": 15.22395800020604
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 16.567810000196914,
+          "mesh_sync_ms": 16.065960000560153
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 51.83702900103526,
+          "mesh_sync_ms": 49.88499600040086
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 20.200807000946952,
+          "mesh_sync_ms": 18.088814000293496
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 19.95944999907806,
+          "mesh_sync_ms": 17.904158999954234
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 16.990690999591607,
+          "mesh_sync_ms": 14.933173999452265
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 23.96657399913238,
+          "mesh_sync_ms": 20.28423699994164
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 23.259805000634515,
+          "mesh_sync_ms": 19.653431998449378
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 23.87816699956602,
+          "mesh_sync_ms": 20.40165799917304
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 6.548340999870561,
+          "mesh_sync_ms": 2.521424999940791
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.027177999072591774,
+          "reshow_ms": 2.3782169992045965
+        }
+      ],
+      "reshow_ms": 6.804068998462753,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 274320
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 10,
+      "input_load": {},
+      "organize_ms": 81.74062499892898,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 273296
+      },
+      "show_ms": 419.0561360010179,
+      "viewport_init_ms": [
+        4.01705400145147,
+        4.54550799986464,
+        3.8801539994892664
+      ],
+      "mesh_sync_startup_ms": [
+        77.49779299956572,
+        97.49983199981216,
+        96.46417600015411
+      ],
+      "fit_ms": [
+        39.41832500095188,
+        39.16449500138697,
+        54.466243000206305
+      ],
+      "resources": {
+        "geometry_objects": 100,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 30,
+        "unique_buffers": 300,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 272276
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 74.08335999934934,
+          "mesh_sync_ms": 73.93721499829553
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 68.56471900027827,
+          "mesh_sync_ms": 68.438715999946
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 71.98403499933193,
+          "mesh_sync_ms": 71.81890299943916
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 67.87105800140125,
+          "mesh_sync_ms": 67.72314299996651
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 89.42528099942137,
+          "mesh_sync_ms": 89.13734300040232
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 57.644088001325144,
+          "mesh_sync_ms": 57.406588000958436
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 47.618059999877005,
+          "mesh_sync_ms": 47.411640000063926
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 39.45338899939088,
+          "mesh_sync_ms": 39.25430699928256
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 63.17720600054599,
+          "mesh_sync_ms": 62.460963999910746
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 34.11576400139893,
+          "mesh_sync_ms": 33.509626000522985
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 36.05242800040287,
+          "mesh_sync_ms": 35.30088700063061
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 32.361518999096006,
+          "mesh_sync_ms": 31.86106000066502
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 68.69693500084395,
+          "mesh_sync_ms": 65.75548299952061
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 35.14697799982969,
+          "mesh_sync_ms": 33.0973449999874
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 33.11136699994677,
+          "mesh_sync_ms": 31.199478000417002
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 30.676301999847055,
+          "mesh_sync_ms": 28.625450999243185
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 32.40311800072959,
+          "mesh_sync_ms": 27.542653999262257
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 32.036779999543796,
+          "mesh_sync_ms": 27.993233999950462
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 31.616794998626574,
+          "mesh_sync_ms": 27.591721998760477
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 24.66453400120372,
+          "mesh_sync_ms": 20.585640999343013
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.027969999791821465,
+          "reshow_ms": 28.11176199975307
+        }
+      ],
+      "reshow_ms": 77.48351900045236,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 272276
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 100,
+      "input_load": {},
+      "organize_ms": 36.70657900147489,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 271252
+      },
+      "show_ms": 162.08391300096991,
+      "viewport_init_ms": [
+        1.6819890006445348,
+        1.723986000797595,
+        1.7362829985358985
+      ],
+      "mesh_sync_startup_ms": [
+        30.464946999927633,
+        38.081222999608144,
+        38.564947000850225
+      ],
+      "fit_ms": [
+        16.17252000141889,
+        16.207603001021198,
+        16.32633299959707
+      ],
+      "resources": {
+        "geometry_objects": 100,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 300,
+        "unique_buffers": 300,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 271264
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 28.58538899999985,
+          "mesh_sync_ms": 28.51277400077379
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 27.226961999986088,
+          "mesh_sync_ms": 27.150642999913543
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 26.179591000982327,
+          "mesh_sync_ms": 26.10380900114251
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 27.165550000063377,
+          "mesh_sync_ms": 27.084483999715303
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 35.5069450015435,
+          "mesh_sync_ms": 35.39624699988053
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 28.893266000523,
+          "mesh_sync_ms": 28.747840999130858
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 27.974560000075144,
+          "mesh_sync_ms": 27.836891000333708
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 27.851578999616322,
+          "mesh_sync_ms": 27.734330999010126
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 59.47610899966094,
+          "mesh_sync_ms": 58.8907069995912
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 31.065567000041483,
+          "mesh_sync_ms": 30.491555999105913
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 30.363826001121197,
+          "mesh_sync_ms": 29.826181000316865
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 30.74578799896699,
+          "mesh_sync_ms": 30.25176000119245
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 62.77906499963137,
+          "mesh_sync_ms": 60.35145300120348
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 32.27314099967771,
+          "mesh_sync_ms": 30.151386999932583
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 31.623148001017398,
+          "mesh_sync_ms": 29.633941001520725
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 28.445587000533124,
+          "mesh_sync_ms": 26.452087000507163
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 32.67177399902721,
+          "mesh_sync_ms": 27.558914000110235
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 31.087617000594037,
+          "mesh_sync_ms": 27.35013400160824
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 30.774085000302875,
+          "mesh_sync_ms": 27.065361999120796
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 24.190489000829984,
+          "mesh_sync_ms": 20.345301998531795
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.027699001293512993,
+          "reshow_ms": 27.46318999925279
+        }
+      ],
+      "reshow_ms": 73.35938600044756,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 271268
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 1000,
+      "input_load": {},
+      "organize_ms": 35.14349199940625,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 270244
+      },
+      "show_ms": 1010.3276130012091,
+      "viewport_init_ms": [
+        1.8480979997548275,
+        2.110855000864831,
+        1.9447630002105143
+      ],
+      "mesh_sync_startup_ms": [
+        193.66045100105111,
+        177.04349899941008,
+        177.0078450008441
+      ],
+      "fit_ms": [
+        150.8136709999235,
+        151.53724799893098,
+        153.00685100010014
+      ],
+      "resources": {
+        "geometry_objects": 3100,
+        "meshes_total": 3000,
+        "meshes_per_scene": [
+          1000,
+          1000,
+          1000
+        ],
+        "mesh_materials": 3000,
+        "unique_buffers": 3300,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 298552
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 36.634284999308875,
+          "mesh_sync_ms": 36.565221000273596
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 33.1498189989361,
+          "mesh_sync_ms": 33.04476599987538
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 34.01780599961057,
+          "mesh_sync_ms": 33.906503000253
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 33.89511199929984,
+          "mesh_sync_ms": 33.78421100023843
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 42.23926099984965,
+          "mesh_sync_ms": 42.119963000004645
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 35.31721800027299,
+          "mesh_sync_ms": 35.21079699930851
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 33.69465099967783,
+          "mesh_sync_ms": 33.564147999641136
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 35.07645600075193,
+          "mesh_sync_ms": 34.92104399992968
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 156.61553799873218,
+          "mesh_sync_ms": 156.05574899927888
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 39.29189399968891,
+          "mesh_sync_ms": 38.711894001608016
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 40.94418800013955,
+          "mesh_sync_ms": 40.3396170004271
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 74.01154699982726,
+          "mesh_sync_ms": 73.41374200041173
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 165.2146670003276,
+          "mesh_sync_ms": 162.62671200092882
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 37.98924799957604,
+          "mesh_sync_ms": 35.58150000026217
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 38.339374999850406,
+          "mesh_sync_ms": 35.763104000579915
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 166.86024000046018,
+          "mesh_sync_ms": 164.81447600017418
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 58.807511000850354,
+          "mesh_sync_ms": 53.38445099914679
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 34.03433599851269,
+          "mesh_sync_ms": 30.059214999710093
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 33.35231500022928,
+          "mesh_sync_ms": 29.33578900046996
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 283.0073140012246,
+          "mesh_sync_ms": 278.37347500098986
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.033689999327179976,
+          "reshow_ms": 44.627139999647625
+        }
+      ],
+      "reshow_ms": 115.24767499940936,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 320380
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 425.6901690005179,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 313212
+      },
+      "show_ms": 1691.325945999779,
+      "viewport_init_ms": [
+        3.368452000358957,
+        1.9829350003419677,
+        2.058451000266359
+      ],
+      "mesh_sync_startup_ms": [
+        344.8344830012502,
+        391.0947969998233,
+        479.3787180005893
+      ],
+      "fit_ms": [
+        135.0353020006878,
+        153.99710400015465,
+        157.4002030010888
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 3,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 327336
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 56.598373001179425,
+          "mesh_sync_ms": 56.51287799992133
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 55.90831299923593,
+          "mesh_sync_ms": 55.81143099880137
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 55.646327999056666,
+          "mesh_sync_ms": 55.54847699931997
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 32.53908000078809,
+          "mesh_sync_ms": 32.44682299919077
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 58.5547509999742,
+          "mesh_sync_ms": 58.435234999706154
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 56.84988499888277,
+          "mesh_sync_ms": 56.68810099996335
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 54.69169400021201,
+          "mesh_sync_ms": 54.55069699928572
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 32.52845499991963,
+          "mesh_sync_ms": 32.373560999985784
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 61.37925700022606,
+          "mesh_sync_ms": 60.939126000448596
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 59.99398099993414,
+          "mesh_sync_ms": 59.40691199975845
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 62.273913999888464,
+          "mesh_sync_ms": 61.68263000108709
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 33.249853000597795,
+          "mesh_sync_ms": 32.686085998648196
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 108.90339899924584,
+          "mesh_sync_ms": 106.83198900005664
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 199.76816599955782,
+          "mesh_sync_ms": 197.6803170000494
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 147.8268440005195,
+          "mesh_sync_ms": 143.08961300048395
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 81.9966260005458,
+          "mesh_sync_ms": 76.33424100094999
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 169.99341100017773,
+          "mesh_sync_ms": 160.9744529996533
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 111.32305600040127,
+          "mesh_sync_ms": 105.01678499895206
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 132.9536419998476,
+          "mesh_sync_ms": 128.3175829994434
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 78.30659200044465,
+          "mesh_sync_ms": 69.00370200128236
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.05597300150839146,
+          "reshow_ms": 67.0970760002092
+        }
+      ],
+      "reshow_ms": 204.74297100008698,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 328320
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 0,
+      "requested_materials": 10,
+      "input_load": {},
+      "organize_ms": 373.7786430010601,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 328160
+      },
+      "show_ms": 2120.4555819986126,
+      "viewport_init_ms": [
+        3.2933649999904446,
+        3.629362001447589,
+        1.7401910008629784
+      ],
+      "mesh_sync_startup_ms": [
+        363.04910000035306,
+        410.563989998991,
+        858.3346080013143
+      ],
+      "fit_ms": [
+        131.477693999841,
+        133.21634699968854,
+        198.15729599940823
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 30,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 328200
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 92.11467900058778,
+          "mesh_sync_ms": 92.04540000064299
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 93.14952400018228,
+          "mesh_sync_ms": 93.01874199991289
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 97.77929799929552,
+          "mesh_sync_ms": 97.64011900006153
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 97.61135199914861,
+          "mesh_sync_ms": 97.48359500008519
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 99.23189400069532,
+          "mesh_sync_ms": 99.06625800067559
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 100.22049799954402,
+          "mesh_sync_ms": 100.08610299883003
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 97.97709600024973,
+          "mesh_sync_ms": 97.84897099962109
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 97.27591299997584,
+          "mesh_sync_ms": 97.11030399921583
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 97.79797999908624,
+          "mesh_sync_ms": 97.11565100042208
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 97.43213699948683,
+          "mesh_sync_ms": 96.823347001191
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 95.75905299971055,
+          "mesh_sync_ms": 95.13251700082037
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 94.98598599930119,
+          "mesh_sync_ms": 94.34409699861135
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 98.11409400026605,
+          "mesh_sync_ms": 94.90861400081485
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 100.84105100031593,
+          "mesh_sync_ms": 98.23261599922262
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 102.48076799871342,
+          "mesh_sync_ms": 99.81380200042622
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 98.09313900041161,
+          "mesh_sync_ms": 95.63381599946297
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 103.99863600105164,
+          "mesh_sync_ms": 98.8267899992934
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 103.0963890007115,
+          "mesh_sync_ms": 98.49305999887292
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 100.10105699984706,
+          "mesh_sync_ms": 96.0311199996795
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 94.28019900042273,
+          "mesh_sync_ms": 89.57513399946038
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.04452400025911629,
+          "reshow_ms": 95.3750080007012
+        }
+      ],
+      "reshow_ms": 271.84088800095196,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 328760
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 0,
+      "requested_materials": 100,
+      "input_load": {},
+      "organize_ms": 209.43490500030748,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 328760
+      },
+      "show_ms": 1938.1050030006008,
+      "viewport_init_ms": [
+        2.197260999309947,
+        1.9990199998574099,
+        2.006343000175548
+      ],
+      "mesh_sync_startup_ms": [
+        430.255068000406,
+        370.33139599952847,
+        545.9723740004847
+      ],
+      "fit_ms": [
+        133.57258200085198,
+        135.92856400100573,
+        300.81305199928465
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 300,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 330944
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 210.46833299988066,
+          "mesh_sync_ms": 210.35363699957088
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 146.72093099943595,
+          "mesh_sync_ms": 146.57499299937626
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 97.7604199997586,
+          "mesh_sync_ms": 97.63002900035644
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 89.79100199940149,
+          "mesh_sync_ms": 89.66440900076122
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 92.28600499955064,
+          "mesh_sync_ms": 92.12668799955281
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 91.76417399976344,
+          "mesh_sync_ms": 91.58754300005967
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 92.61749600045732,
+          "mesh_sync_ms": 92.43216499999107
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 93.19202599908749,
+          "mesh_sync_ms": 93.01600300022983
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 92.49337500114052,
+          "mesh_sync_ms": 91.89694199994847
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 92.03974500087497,
+          "mesh_sync_ms": 91.42427599908842
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 91.91684300094494,
+          "mesh_sync_ms": 91.28828699977021
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 91.08166999976675,
+          "mesh_sync_ms": 90.47485500013863
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 94.2678680003155,
+          "mesh_sync_ms": 91.51970600032655
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 93.86832199925266,
+          "mesh_sync_ms": 91.45863200137683
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 96.21551500094938,
+          "mesh_sync_ms": 93.75200400063477
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 89.22775399878446,
+          "mesh_sync_ms": 87.16260300025169
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 95.3779929986922,
+          "mesh_sync_ms": 90.42552999926556
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 95.75274600138073,
+          "mesh_sync_ms": 91.38270200128318
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 95.21156699884159,
+          "mesh_sync_ms": 90.76600200023677
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 89.67223200124863,
+          "mesh_sync_ms": 85.20820199919399
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.03709699922183063,
+          "reshow_ms": 91.08396499868832
+        }
+      ],
+      "reshow_ms": 265.7805510007165,
+      "memory_after_edits": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 331916
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 0,
+      "requested_materials": 1000,
+      "input_load": {},
+      "organize_ms": 206.81229799993162,
+      "memory_before_organize": {
+        "peak_rss_kib": 340304,
+        "rss_kib": 331260
+      },
+      "show_ms": 3154.909618999227,
+      "viewport_init_ms": [
+        4.30052099909517,
+        2.0042289997945772,
+        4.771502000949113
+      ],
+      "mesh_sync_startup_ms": [
+        675.3407220003282,
+        803.2619979985611,
+        1037.505706999582
+      ],
+      "fit_ms": [
+        136.82995300041512,
+        269.5448540016514,
+        191.67574399943987
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 3000,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 363152,
+        "rss_kib": 363152
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 93.9309969999158,
+          "mesh_sync_ms": 93.85883200047829
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 91.334378999818,
+          "mesh_sync_ms": 91.21503300048062
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 91.59397399889713,
+          "mesh_sync_ms": 91.47015500093403
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 93.18612599963672,
+          "mesh_sync_ms": 93.08394199979375
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 114.7477960003016,
+          "mesh_sync_ms": 114.63961799927347
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 92.86750899991603,
+          "mesh_sync_ms": 92.73352899981546
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 93.01014700031374,
+          "mesh_sync_ms": 92.8282129989384
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 91.85322300072585,
+          "mesh_sync_ms": 91.68646800026181
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 91.30346500023734,
+          "mesh_sync_ms": 90.6419780003489
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 91.72288800073147,
+          "mesh_sync_ms": 91.16648999952304
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 93.44250000140164,
+          "mesh_sync_ms": 92.84785000090778
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 93.44875600072555,
+          "mesh_sync_ms": 92.85670500139531
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 94.05640800105175,
+          "mesh_sync_ms": 91.58700599982694
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 94.59152999988873,
+          "mesh_sync_ms": 92.14308899936441
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 93.92632600065554,
+          "mesh_sync_ms": 91.48983999875782
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 93.96215999913693,
+          "mesh_sync_ms": 91.46579800108157
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 95.238194000558,
+          "mesh_sync_ms": 89.6483039996383
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 95.57882199987944,
+          "mesh_sync_ms": 91.19039799952589
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 94.08233300018765,
+          "mesh_sync_ms": 89.58789800090017
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 88.97521700055222,
+          "mesh_sync_ms": 84.64922699931776
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.03366100099810865,
+          "reshow_ms": 92.45382600056473
+        }
+      ],
+      "reshow_ms": 273.31167200100026,
+      "memory_after_edits": {
+        "peak_rss_kib": 364124,
+        "rss_kib": 364124
+      }
+    },
+    {
+      "layout": "aggregate",
+      "repetition": 1,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 3.887528000632301,
+      "memory_before_organize": {
+        "peak_rss_kib": 363228,
+        "rss_kib": 351836
+      },
+      "show_ms": 93.71414999986882,
+      "viewport_init_ms": [
+        3.229021000151988,
+        2.825093999490491,
+        3.2995399997162167
+      ],
+      "mesh_sync_startup_ms": [
+        8.781893000559648,
+        8.783813000263763,
+        8.473489999232697
+      ],
+      "fit_ms": [
+        20.19661600024847,
+        19.44806699975743,
+        18.0870309995953
+      ],
+      "resources": {
+        "geometry_objects": 1,
+        "meshes_total": 3,
+        "meshes_per_scene": [
+          1,
+          1,
+          1
+        ],
+        "mesh_materials": 3,
+        "unique_buffers": 3,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 363228,
+        "rss_kib": 351020
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 23.574460999952862,
+          "mesh_sync_ms": 23.496003999753157
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 17.513510001663235,
+          "mesh_sync_ms": 17.418112000086694
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 15.852305999942473,
+          "mesh_sync_ms": 15.727215000879369
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 7.564845000160858,
+          "mesh_sync_ms": 7.462044999556383
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 22.346464000293054,
+          "mesh_sync_ms": 22.224549000384286
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 18.623083000420593,
+          "mesh_sync_ms": 18.468598000254133
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 16.58547100123542,
+          "mesh_sync_ms": 16.40027299981739
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 7.292207999853417,
+          "mesh_sync_ms": 7.123006000256282
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 23.9689649988577,
+          "mesh_sync_ms": 23.4777750010835
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 20.18612400024722,
+          "mesh_sync_ms": 19.558129000870395
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 18.578061999505735,
+          "mesh_sync_ms": 17.900304999784566
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 7.489689998692484,
+          "mesh_sync_ms": 6.841202000941848
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 31.216221999784466,
+          "mesh_sync_ms": 29.119527000148082
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 24.879153001165832,
+          "mesh_sync_ms": 22.794370999690727
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 23.859666000134894,
+          "mesh_sync_ms": 21.867759000087972
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 6.979578998652869,
+          "mesh_sync_ms": 5.013384001358645
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 31.05684299953282,
+          "mesh_sync_ms": 27.39066100002674
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 31.73386199887318,
+          "mesh_sync_ms": 28.05285899921728
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 31.423396001628134,
+          "mesh_sync_ms": 27.58251600062067
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 9.148228000412928,
+          "mesh_sync_ms": 5.352670999855036
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.030019000405445695,
+          "reshow_ms": 4.571254001348279
+        }
+      ],
+      "reshow_ms": 13.935050999862142,
+      "memory_after_edits": {
+        "peak_rss_kib": 372612,
+        "rss_kib": 351020
+      }
+    },
+    {
+      "layout": "aggregate",
+      "repetition": 1,
+      "requested_materials": 10,
+      "input_load": {},
+      "organize_ms": 4.894425001111813,
+      "memory_before_organize": {
+        "peak_rss_kib": 372612,
+        "rss_kib": 348972
+      },
+      "show_ms": 454.0690230005566,
+      "viewport_init_ms": [
+        2.0299230000091484,
+        1.7196369990415405,
+        1.875321000625263
+      ],
+      "mesh_sync_startup_ms": [
+        33.30168200045591,
+        39.32823399918561,
+        38.745363999623805
+      ],
+      "fit_ms": [
+        111.12946299908799,
+        113.19347099924926,
+        111.95143799886864
+      ],
+      "resources": {
+        "geometry_objects": 31,
+        "meshes_total": 30,
+        "meshes_per_scene": [
+          10,
+          10,
+          10
+        ],
+        "mesh_materials": 30,
+        "unique_buffers": 33,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 378044,
+        "rss_kib": 367676
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 37.595529000100214,
+          "mesh_sync_ms": 37.52019800049311
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 36.51498600083869,
+          "mesh_sync_ms": 36.457035999774234
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 36.90386599919293,
+          "mesh_sync_ms": 36.81871399930969
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 45.93991299952904,
+          "mesh_sync_ms": 45.82077600025514
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 41.29921100138745,
+          "mesh_sync_ms": 41.166533999785315
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 36.82841799854941,
+          "mesh_sync_ms": 36.7311840000184
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 37.392920999991475,
+          "mesh_sync_ms": 37.27278299993486
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 39.62123699966469,
+          "mesh_sync_ms": 39.49742099939613
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 42.42568200061214,
+          "mesh_sync_ms": 41.79855100119312
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 38.25430799952301,
+          "mesh_sync_ms": 37.796848999278154
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 38.000517000909895,
+          "mesh_sync_ms": 37.52683499988052
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 39.478028998928494,
+          "mesh_sync_ms": 38.99116799948388
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 48.79281300054572,
+          "mesh_sync_ms": 45.572056998935295
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 37.8773070005991,
+          "mesh_sync_ms": 35.48314900035621
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 38.74068700133648,
+          "mesh_sync_ms": 36.77569100000255
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 37.008145000072545,
+          "mesh_sync_ms": 34.75687700120034
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 38.725983000404085,
+          "mesh_sync_ms": 33.53297000103339
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 36.781069000426214,
+          "mesh_sync_ms": 33.05904099943291
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 34.37502999986464,
+          "mesh_sync_ms": 30.492855999909807
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 35.924621999583906,
+          "mesh_sync_ms": 31.855106999501004
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.02848999974958133,
+          "reshow_ms": 36.74684600082401
+        }
+      ],
+      "reshow_ms": 106.05224900064059,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 362968
+      }
+    },
+    {
+      "layout": "aggregate",
+      "repetition": 1,
+      "requested_materials": 100,
+      "input_load": {},
+      "organize_ms": 1.6660439996485366,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 362968
+      },
+      "show_ms": 3471.7655809999997,
+      "viewport_init_ms": [
+        1.8383429996902123,
+        1.8503310002415674,
+        1.8926879984064726
+      ],
+      "mesh_sync_startup_ms": [
+        48.66574200059404,
+        54.84582000099181,
+        56.477305999578675
+      ],
+      "fit_ms": [
+        1103.0956859995058,
+        1095.316057000673,
+        1107.0741309995356
+      ],
+      "resources": {
+        "geometry_objects": 301,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 300,
+        "unique_buffers": 303,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 353348
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 38.7804199999664,
+          "mesh_sync_ms": 38.7111760010157
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 37.74352900109079,
+          "mesh_sync_ms": 37.68213900002593
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 35.81479900094564,
+          "mesh_sync_ms": 35.7218909994117
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 37.91607099992689,
+          "mesh_sync_ms": 37.81606899974577
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 41.189317000316805,
+          "mesh_sync_ms": 41.08554900085437
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 38.548491000256035,
+          "mesh_sync_ms": 38.42881399941689
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 36.989874999562744,
+          "mesh_sync_ms": 36.80990000066231
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 41.716483001437155,
+          "mesh_sync_ms": 41.58607600038522
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 57.34241099889914,
+          "mesh_sync_ms": 56.69123100051365
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 38.03857999992033,
+          "mesh_sync_ms": 37.484200998733286
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 37.511116001041955,
+          "mesh_sync_ms": 36.95113399953698
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 50.9840759987128,
+          "mesh_sync_ms": 50.38721599885321
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 57.0500070007256,
+          "mesh_sync_ms": 54.516436999620055
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 40.08985899963591,
+          "mesh_sync_ms": 38.173929999175016
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 39.3265140010044,
+          "mesh_sync_ms": 37.12017199904949
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 53.628321998985484,
+          "mesh_sync_ms": 51.751037000940414
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 39.862350000476,
+          "mesh_sync_ms": 34.738190999632934
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 38.570949000131804,
+          "mesh_sync_ms": 34.79364000122587
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 40.38537599990377,
+          "mesh_sync_ms": 36.149063000266324
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 52.58538499947463,
+          "mesh_sync_ms": 48.78565900071408
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.02645399945322424,
+          "reshow_ms": 36.84079800041218
+        }
+      ],
+      "reshow_ms": 104.18110700084071,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 355228
+      }
+    },
+    {
+      "layout": "aggregate",
+      "repetition": 1,
+      "requested_materials": 1000,
+      "input_load": {},
+      "organize_ms": 9.48280700140458,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 345816
+      },
+      "show_ms": 35444.79597600002,
+      "viewport_init_ms": [
+        2.44190599914873,
+        2.0229860001563793,
+        1.954663001015433
+      ],
+      "mesh_sync_startup_ms": [
+        242.69242999980634,
+        177.99195499901543,
+        177.933289000066
+      ],
+      "fit_ms": [
+        11439.020607000202,
+        11345.862022000802,
+        12053.754336000566
+      ],
+      "resources": {
+        "geometry_objects": 3001,
+        "meshes_total": 3000,
+        "meshes_per_scene": [
+          1000,
+          1000,
+          1000
+        ],
+        "mesh_materials": 3000,
+        "unique_buffers": 3003,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 365544
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 43.04733800017857,
+          "mesh_sync_ms": 42.98677100086934
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 40.18550399996457,
+          "mesh_sync_ms": 40.086798999254825
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 41.53909200067574,
+          "mesh_sync_ms": 41.404598001463455
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 38.03229500044836,
+          "mesh_sync_ms": 37.942654998914804
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 47.43907699958072,
+          "mesh_sync_ms": 47.332268999525695
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 41.70995399908861,
+          "mesh_sync_ms": 41.571406998627936
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 37.91233199990529,
+          "mesh_sync_ms": 37.74236400022346
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 45.41657600020699,
+          "mesh_sync_ms": 45.28843899970525
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 147.26113899996562,
+          "mesh_sync_ms": 146.70023799953924
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 49.32018299950869,
+          "mesh_sync_ms": 48.60897799881059
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 48.79473600158235,
+          "mesh_sync_ms": 48.220969998510554
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 86.90818200011563,
+          "mesh_sync_ms": 86.24388300086139
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 144.05073200032348,
+          "mesh_sync_ms": 141.4978209995752
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 44.88500300067244,
+          "mesh_sync_ms": 42.859737999606295
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 40.8031340011803,
+          "mesh_sync_ms": 38.3741679997911
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 163.14042900012282,
+          "mesh_sync_ms": 161.14978199948382
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 54.300215999319335,
+          "mesh_sync_ms": 49.00779300078284
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 37.19228699992527,
+          "mesh_sync_ms": 33.089819000451826
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 35.24491999996826,
+          "mesh_sync_ms": 30.81949500119663
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 261.5993620001973,
+          "mesh_sync_ms": 257.5278149997757
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.02898599996115081,
+          "reshow_ms": 49.70281199894089
+        }
+      ],
+      "reshow_ms": 131.23345600070024,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 367428
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 1,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 100.56920899842225,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 356824
+      },
+      "show_ms": 233.2541140003741,
+      "viewport_init_ms": [
+        4.049917999509489,
+        4.736091999802738,
+        4.292282999813324
+      ],
+      "mesh_sync_startup_ms": [
+        30.845839000903652,
+        33.09471499960637,
+        35.70661000048858
+      ],
+      "fit_ms": [
+        39.30788300021959,
+        38.59080899928813,
+        40.39484999884735
+      ],
+      "resources": {
+        "geometry_objects": 100,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 3,
+        "unique_buffers": 300,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 23.495249999541556,
+          "mesh_sync_ms": 23.397295999529888
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 21.254557999782264,
+          "mesh_sync_ms": 21.131699000761728
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 20.7796499998949,
+          "mesh_sync_ms": 20.639145999666653
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 7.701450000240584,
+          "mesh_sync_ms": 7.621378999829176
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 60.61627700000827,
+          "mesh_sync_ms": 60.44457999996666
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 23.423514001478907,
+          "mesh_sync_ms": 23.197082000478986
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 23.230494000017643,
+          "mesh_sync_ms": 22.98543400138442
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 13.668511999640032,
+          "mesh_sync_ms": 13.432860001557856
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 101.21541700027592,
+          "mesh_sync_ms": 100.29379399929894
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 32.547140999668045,
+          "mesh_sync_ms": 31.51242999956594
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 32.110186000863905,
+          "mesh_sync_ms": 31.007395999040455
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 33.75715500078513,
+          "mesh_sync_ms": 32.68112600017048
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 118.23583700061135,
+          "mesh_sync_ms": 114.1484859999764
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 46.267397001429345,
+          "mesh_sync_ms": 41.97848600051657
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 41.99778600013815,
+          "mesh_sync_ms": 37.64633500031778
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 31.266263000361505,
+          "mesh_sync_ms": 27.54043200002343
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 40.969284000311745,
+          "mesh_sync_ms": 34.44828000101552
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 35.79113399973721,
+          "mesh_sync_ms": 29.613688000608818
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 30.897058999471483,
+          "mesh_sync_ms": 25.771370999791543
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 7.27871099843469,
+          "mesh_sync_ms": 3.007120998518076
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.045357000999501906,
+          "reshow_ms": 2.8517430000647437
+        }
+      ],
+      "reshow_ms": 8.229815000959206,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 1,
+      "requested_materials": 10,
+      "input_load": {},
+      "organize_ms": 51.79831799978274,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      },
+      "show_ms": 187.11600200003886,
+      "viewport_init_ms": [
+        2.6122140006918926,
+        2.0546919986372814,
+        1.7550619995745365
+      ],
+      "mesh_sync_startup_ms": [
+        42.7878469999996,
+        46.628468999188044,
+        38.766404999478254
+      ],
+      "fit_ms": [
+        19.099402999927406,
+        16.298947999530355,
+        15.65995500095596
+      ],
+      "resources": {
+        "geometry_objects": 100,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 30,
+        "unique_buffers": 300,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 28.78582599987567,
+          "mesh_sync_ms": 28.715646998534794
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 27.400897999541485,
+          "mesh_sync_ms": 27.31706799931999
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 27.201165999940713,
+          "mesh_sync_ms": 27.089348001027247
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 27.42468599899439,
+          "mesh_sync_ms": 27.335453998603043
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 36.05819100084773,
+          "mesh_sync_ms": 35.93683899998723
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 28.4590980008943,
+          "mesh_sync_ms": 28.349659998639254
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 28.210917000251357,
+          "mesh_sync_ms": 28.04352800012566
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 27.956047000770923,
+          "mesh_sync_ms": 27.8187900003104
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 58.91657499887515,
+          "mesh_sync_ms": 58.28432799899019
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 31.455979999009287,
+          "mesh_sync_ms": 31.004059999759193
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 32.52888499991968,
+          "mesh_sync_ms": 31.968621000487474
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 30.08709200003068,
+          "mesh_sync_ms": 29.535166000641766
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 64.27024799995706,
+          "mesh_sync_ms": 61.795105999408406
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 32.516589999431744,
+          "mesh_sync_ms": 30.441638999036513
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 32.14506000040274,
+          "mesh_sync_ms": 29.989740000019083
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 31.783066000571125,
+          "mesh_sync_ms": 29.55168200060143
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 33.00251200016646,
+          "mesh_sync_ms": 27.91848099877825
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 31.644173999666236,
+          "mesh_sync_ms": 27.444043998912093
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 30.79040999909921,
+          "mesh_sync_ms": 27.001006001228234
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 24.18089099955978,
+          "mesh_sync_ms": 20.571673001541058
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.025429000743315555,
+          "reshow_ms": 27.698641999450047
+        }
+      ],
+      "reshow_ms": 77.21848099936324,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 1,
+      "requested_materials": 100,
+      "input_load": {},
+      "organize_ms": 34.488298999349354,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      },
+      "show_ms": 163.59526099950017,
+      "viewport_init_ms": [
+        1.8280820004292764,
+        1.6677439998602495,
+        1.711761000478873
+      ],
+      "mesh_sync_startup_ms": [
+        31.019149000712787,
+        37.90638700047566,
+        39.94759600027464
+      ],
+      "fit_ms": [
+        15.911641001366661,
+        16.042930001276545,
+        16.242374998910236
+      ],
+      "resources": {
+        "geometry_objects": 100,
+        "meshes_total": 300,
+        "meshes_per_scene": [
+          100,
+          100,
+          100
+        ],
+        "mesh_materials": 300,
+        "unique_buffers": 300,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 28.490507998867542,
+          "mesh_sync_ms": 28.42412399877503
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 27.175111999895307,
+          "mesh_sync_ms": 27.106724999612197
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 26.599197000905406,
+          "mesh_sync_ms": 26.522860000113724
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 26.693052999689826,
+          "mesh_sync_ms": 26.62645700002031
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 35.024355000132346,
+          "mesh_sync_ms": 34.91440399920975
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 28.741823000018485,
+          "mesh_sync_ms": 28.61867300089216
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 27.72003400059475,
+          "mesh_sync_ms": 27.595913999903132
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 27.842557001349633,
+          "mesh_sync_ms": 27.73219499977131
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 59.51016399922082,
+          "mesh_sync_ms": 58.946384999217116
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 32.57770799973514,
+          "mesh_sync_ms": 32.01863200047228
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 31.48327400049311,
+          "mesh_sync_ms": 30.894650999471196
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 32.279070999720716,
+          "mesh_sync_ms": 31.72389900100825
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 64.24002999847289,
+          "mesh_sync_ms": 61.81122399902961
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 32.966480999675696,
+          "mesh_sync_ms": 30.86633000020811
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 32.1815039987996,
+          "mesh_sync_ms": 30.039279999982682
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 29.31548800006567,
+          "mesh_sync_ms": 27.230788000451867
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 32.0540169996093,
+          "mesh_sync_ms": 27.19594399968628
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 30.871911001668195,
+          "mesh_sync_ms": 26.96176000063133
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 31.146945999353193,
+          "mesh_sync_ms": 27.42472299905785
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 24.873991000276874,
+          "mesh_sync_ms": 20.778864998646895
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.02384899926255457,
+          "reshow_ms": 28.195089000291773
+        }
+      ],
+      "reshow_ms": 78.03292100106773,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 1,
+      "requested_materials": 1000,
+      "input_load": {},
+      "organize_ms": 35.52090999983193,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      },
+      "show_ms": 1009.9600499997905,
+      "viewport_init_ms": [
+        1.8826729992724722,
+        2.1587470000667963,
+        1.9582189997890964
+      ],
+      "mesh_sync_startup_ms": [
+        196.04292700023507,
+        171.95378799988248,
+        171.75283299911825
+      ],
+      "fit_ms": [
+        154.0429270007735,
+        153.97029099949577,
+        154.8139970000193
+      ],
+      "resources": {
+        "geometry_objects": 3100,
+        "meshes_total": 3000,
+        "meshes_per_scene": [
+          1000,
+          1000,
+          1000
+        ],
+        "mesh_materials": 3000,
+        "unique_buffers": 3300,
+        "buffer_bytes": 19240080,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333268
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 36.24629700061632,
+          "mesh_sync_ms": 36.19307100052538
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 34.18769000018074,
+          "mesh_sync_ms": 34.1260120003426
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 32.81533799963654,
+          "mesh_sync_ms": 32.74319000047399
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 33.30594699946232,
+          "mesh_sync_ms": 33.241592998820124
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 41.55942499892262,
+          "mesh_sync_ms": 41.42548100026033
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 35.22788300142565,
+          "mesh_sync_ms": 35.11176700158103
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 34.605945000294014,
+          "mesh_sync_ms": 34.42358500069531
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 35.45651700005692,
+          "mesh_sync_ms": 35.29691400035517
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 187.63070999921183,
+          "mesh_sync_ms": 187.05215499903716
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 50.83372599983704,
+          "mesh_sync_ms": 49.99641100039298
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 50.07514099997934,
+          "mesh_sync_ms": 49.43031999937375
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 88.96489899962035,
+          "mesh_sync_ms": 88.2141350011807
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 168.8281309998274,
+          "mesh_sync_ms": 165.75046700017992
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 36.667193000539555,
+          "mesh_sync_ms": 34.31373500097834
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 36.04380599972501,
+          "mesh_sync_ms": 33.87576800014358
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 164.93069500029378,
+          "mesh_sync_ms": 162.89337899979728
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 60.17873699966003,
+          "mesh_sync_ms": 54.83552599980612
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 32.591909999609925,
+          "mesh_sync_ms": 28.69179300068936
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 32.681319000403164,
+          "mesh_sync_ms": 28.423349000149756
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 279.6834350010613,
+          "mesh_sync_ms": 275.54941400012467
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.032764000934548676,
+          "reshow_ms": 45.02038899954641
+        }
+      ],
+      "reshow_ms": 115.93424700004107,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333884
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 1,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 242.4106109992863,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 333884
+      },
+      "show_ms": 1597.488653000255,
+      "viewport_init_ms": [
+        1.6493460007040994,
+        1.961571999345324,
+        1.727090999338543
+      ],
+      "mesh_sync_startup_ms": [
+        295.46933499841543,
+        405.35071399972367,
+        439.5137980009167
+      ],
+      "fit_ms": [
+        130.34284700006538,
+        131.71572899955208,
+        177.64412499855098
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 3,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 336556
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 60.95412300055614,
+          "mesh_sync_ms": 60.881694000272546
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 54.58289399939531,
+          "mesh_sync_ms": 54.48314100067364
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 51.96617700130446,
+          "mesh_sync_ms": 51.86756799957948
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 29.853572999854805,
+          "mesh_sync_ms": 29.772736999802873
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 55.29591599952255,
+          "mesh_sync_ms": 55.17625100037549
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 53.24267899959523,
+          "mesh_sync_ms": 53.078392000315944
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 53.88053699971351,
+          "mesh_sync_ms": 53.75882999942405
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 31.60538500014809,
+          "mesh_sync_ms": 31.424009999682312
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 58.31809500159579,
+          "mesh_sync_ms": 57.89517000084743
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 170.12192100082757,
+          "mesh_sync_ms": 169.63902200041048
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 133.6745720000181,
+          "mesh_sync_ms": 132.67912499941303
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 56.74291600007564,
+          "mesh_sync_ms": 55.82199799937371
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 109.29440900144982,
+          "mesh_sync_ms": 106.05950299941469
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 96.97805799987691,
+          "mesh_sync_ms": 93.70821700031229
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 140.65875100095582,
+          "mesh_sync_ms": 138.26585700007854
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 46.03577300076722,
+          "mesh_sync_ms": 42.72115700041468
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 96.15964200020244,
+          "mesh_sync_ms": 91.4051540003129
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 87.81222300058289,
+          "mesh_sync_ms": 83.51288399899204
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 88.87612400030775,
+          "mesh_sync_ms": 84.51599099862506
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 34.57374699974025,
+          "mesh_sync_ms": 30.11974599940004
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.03221400038455613,
+          "reshow_ms": 29.223453000668087
+        }
+      ],
+      "reshow_ms": 91.47956900051213,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 336556
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 1,
+      "requested_materials": 10,
+      "input_load": {},
+      "organize_ms": 252.09955999889644,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 336556
+      },
+      "show_ms": 1693.8353039986396,
+      "viewport_init_ms": [
+        3.303618001154973,
+        3.5640650003188057,
+        1.959319999514264
+      ],
+      "mesh_sync_startup_ms": [
+        369.21216799964895,
+        429.0014859998337,
+        464.59966200018243
+      ],
+      "fit_ms": [
+        133.49263499912922,
+        132.88741600081266,
+        140.17573399905814
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 30,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 337356
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 97.52138000112609,
+          "mesh_sync_ms": 97.44767399934062
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 98.60682399994403,
+          "mesh_sync_ms": 98.47286399963195
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 96.78146599981119,
+          "mesh_sync_ms": 96.64128899930802
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 92.0684889988479,
+          "mesh_sync_ms": 91.96039699963876
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 95.14471300099103,
+          "mesh_sync_ms": 94.99157200116315
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 98.2570800006215,
+          "mesh_sync_ms": 98.08566900028381
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 98.91918299945246,
+          "mesh_sync_ms": 98.7266730007832
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 104.98610600006941,
+          "mesh_sync_ms": 104.7902639984386
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 103.27650900035223,
+          "mesh_sync_ms": 102.36912800064601
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 100.82660799889709,
+          "mesh_sync_ms": 100.18276699884154
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 97.30232400033856,
+          "mesh_sync_ms": 96.48623399880307
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 93.83143099876179,
+          "mesh_sync_ms": 93.24933800053259
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 97.33479500027897,
+          "mesh_sync_ms": 94.82086600110051
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 100.7547440003691,
+          "mesh_sync_ms": 98.18952499881561
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 100.1719209998555,
+          "mesh_sync_ms": 97.64934600025299
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 98.46481800013862,
+          "mesh_sync_ms": 95.75225300068269
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 105.48929300057353,
+          "mesh_sync_ms": 100.08762500001467
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 104.16366000026756,
+          "mesh_sync_ms": 99.76490400003968
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 103.88000599959923,
+          "mesh_sync_ms": 99.5584720003535
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 96.46709099979489,
+          "mesh_sync_ms": 91.87765199931164
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.037912999687250704,
+          "reshow_ms": 97.80463900096947
+        }
+      ],
+      "reshow_ms": 291.9200149990502,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 337356
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 1,
+      "requested_materials": 100,
+      "input_load": {},
+      "organize_ms": 258.3565649983939,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 337356
+      },
+      "show_ms": 1761.705498000083,
+      "viewport_init_ms": [
+        1.8172979998780647,
+        1.7110879998654127,
+        1.9073069997830316
+      ],
+      "mesh_sync_startup_ms": [
+        431.41955499959295,
+        372.70083099974727,
+        522.0647810001537
+      ],
+      "fit_ms": [
+        139.94316999924195,
+        134.93975200071873,
+        141.6278559991042
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 300,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 337356
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 92.55890199892747,
+          "mesh_sync_ms": 92.49105799972313
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 94.97759399891947,
+          "mesh_sync_ms": 94.86186399954022
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 94.20475799925043,
+          "mesh_sync_ms": 94.0887679989828
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 93.01797100124531,
+          "mesh_sync_ms": 92.94188700005179
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 93.86047099906136,
+          "mesh_sync_ms": 93.70785699866246
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 94.02234899971518,
+          "mesh_sync_ms": 93.85900399865932
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 93.57961299974704,
+          "mesh_sync_ms": 93.405490000805
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 93.64277999884507,
+          "mesh_sync_ms": 93.46095000000787
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 96.47296000002825,
+          "mesh_sync_ms": 95.7599539997318
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 95.30210599950806,
+          "mesh_sync_ms": 94.67546899941226
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 95.70596000048681,
+          "mesh_sync_ms": 95.13767499993264
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 95.5382299998746,
+          "mesh_sync_ms": 95.04241700051352
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 94.47393700065732,
+          "mesh_sync_ms": 91.59398200063151
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 100.4513300013059,
+          "mesh_sync_ms": 97.95525200024713
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 99.96826499991585,
+          "mesh_sync_ms": 97.84764600044582
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 97.06282499973895,
+          "mesh_sync_ms": 94.7452410000551
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 193.3791770006792,
+          "mesh_sync_ms": 187.24205299986352
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 251.853055000538,
+          "mesh_sync_ms": 242.50421699980507
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 218.00162699946668,
+          "mesh_sync_ms": 208.12041899989708
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 133.4068970008957,
+          "mesh_sync_ms": 126.06052899900533
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.09000499994726852,
+          "reshow_ms": 214.02488099920447
+        }
+      ],
+      "reshow_ms": 308.84120500013523,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 337356
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 1,
+      "requested_materials": 1000,
+      "input_load": {},
+      "organize_ms": 436.48919699990074,
+      "memory_before_organize": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 337356
+      },
+      "show_ms": 2164.677369000856,
+      "viewport_init_ms": [
+        2.02051500127709,
+        1.7025679990183562,
+        3.5837439991155406
+      ],
+      "mesh_sync_startup_ms": [
+        353.96430999935546,
+        623.3256470004562,
+        569.3146600006003
+      ],
+      "fit_ms": [
+        131.55910500063328,
+        309.237141000267,
+        155.59272299833538
+      ],
+      "resources": {
+        "geometry_objects": 2636,
+        "meshes_total": 7908,
+        "meshes_per_scene": [
+          2636,
+          2636,
+          2636
+        ],
+        "mesh_materials": 3000,
+        "unique_buffers": 7908,
+        "buffer_bytes": 10563504,
+        "face_metadata_bytes": 3856256
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 364212
+      },
+      "edits": [
+        {
+          "elements": 1,
+          "operation": "assign",
+          "update_ms": 95.73580200049037,
+          "mesh_sync_ms": 95.66810800060921
+        },
+        {
+          "elements": 1,
+          "operation": "replace",
+          "update_ms": 107.93783299959614,
+          "mesh_sync_ms": 107.83898599947861
+        },
+        {
+          "elements": 1,
+          "operation": "reaffirm",
+          "update_ms": 96.36630599925411,
+          "mesh_sync_ms": 96.28426200106333
+        },
+        {
+          "elements": 1,
+          "operation": "delete",
+          "update_ms": 96.80761699928553,
+          "mesh_sync_ms": 96.70152699982282
+        },
+        {
+          "elements": 26,
+          "operation": "assign",
+          "update_ms": 97.10096900016651,
+          "mesh_sync_ms": 96.94684299938672
+        },
+        {
+          "elements": 26,
+          "operation": "replace",
+          "update_ms": 94.52734499973303,
+          "mesh_sync_ms": 94.36652800104639
+        },
+        {
+          "elements": 26,
+          "operation": "reaffirm",
+          "update_ms": 134.8433479997766,
+          "mesh_sync_ms": 134.66820500070753
+        },
+        {
+          "elements": 26,
+          "operation": "delete",
+          "update_ms": 159.3163840007037,
+          "mesh_sync_ms": 159.07177600092837
+        },
+        {
+          "elements": 264,
+          "operation": "assign",
+          "update_ms": 93.77416699862806,
+          "mesh_sync_ms": 93.06403499977023
+        },
+        {
+          "elements": 264,
+          "operation": "replace",
+          "update_ms": 95.74068799884117,
+          "mesh_sync_ms": 95.13541600063036
+        },
+        {
+          "elements": 264,
+          "operation": "reaffirm",
+          "update_ms": 92.69425200000114,
+          "mesh_sync_ms": 91.98420500069915
+        },
+        {
+          "elements": 264,
+          "operation": "delete",
+          "update_ms": 92.67468199868745,
+          "mesh_sync_ms": 92.08084700003383
+        },
+        {
+          "elements": 1318,
+          "operation": "assign",
+          "update_ms": 93.11807400081307,
+          "mesh_sync_ms": 90.42498800044996
+        },
+        {
+          "elements": 1318,
+          "operation": "replace",
+          "update_ms": 94.15475700006937,
+          "mesh_sync_ms": 91.70675600034883
+        },
+        {
+          "elements": 1318,
+          "operation": "reaffirm",
+          "update_ms": 93.42299299896695,
+          "mesh_sync_ms": 90.8812969992141
+        },
+        {
+          "elements": 1318,
+          "operation": "delete",
+          "update_ms": 90.39879599913547,
+          "mesh_sync_ms": 87.95449399985955
+        },
+        {
+          "elements": 2636,
+          "operation": "assign",
+          "update_ms": 95.07202900022094,
+          "mesh_sync_ms": 90.15970899963577
+        },
+        {
+          "elements": 2636,
+          "operation": "replace",
+          "update_ms": 96.11247800057754,
+          "mesh_sync_ms": 91.7315349997807
+        },
+        {
+          "elements": 2636,
+          "operation": "reaffirm",
+          "update_ms": 94.36471499975596,
+          "mesh_sync_ms": 89.86098099921946
+        },
+        {
+          "elements": 2636,
+          "operation": "delete",
+          "update_ms": 89.05124299963063,
+          "mesh_sync_ms": 84.64884899876779
+        },
+        {
+          "operation": "mutate_native_material",
+          "update_ms": 0.03228499917895533,
+          "reshow_ms": 92.30688800016651
+        }
+      ],
+      "reshow_ms": 272.5822659995174,
+      "memory_after_edits": {
+        "peak_rss_kib": 382692,
+        "rss_kib": 365212
+      }
+    }
+  ]
+}

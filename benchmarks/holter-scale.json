@@ -1,0 +1,217 @@
+{
+  "source": {
+    "name": "ISSUE_053_20181220Holter_Tower_10.ifczip",
+    "file_bytes": 30805675,
+    "schema": "IFC4",
+    "elements": 60296,
+    "vertices": 4236382,
+    "faces": 2580410,
+    "source_style_table_entries": 43,
+    "source_styles_used": 43,
+    "unstyled_faces": 17668
+  },
+  "experiment": {
+    "schema": "IFC4",
+    "elements": 60296,
+    "vertices": 4236382,
+    "faces": 2580410,
+    "source_style_table_entries": 43,
+    "source_styles_used": 43,
+    "unstyled_faces": 17668
+  },
+  "parameters": {
+    "source": "ISSUE_053_20181220Holter_Tower_10.ifczip",
+    "output": "benchmarks/holter-scale.json",
+    "layouts": [
+      "aggregate",
+      "style",
+      "element"
+    ],
+    "materials": [
+      1
+    ],
+    "original_styles": null,
+    "style_seed": null,
+    "scenes": 1,
+    "size": 240,
+    "frames": 12,
+    "warmup": 3,
+    "repeats": 1,
+    "threads": 4,
+    "seed": 3781,
+    "phase": "shared",
+    "edits": false,
+    "fractions": [
+      0,
+      0.01,
+      0.1,
+      0.5,
+      1.0
+    ],
+    "heterogeneous": false,
+    "cpu_only": true
+  },
+  "tessellation": {
+    "use_world_coords": true,
+    "weld_vertices": false,
+    "apply_default_materials": false,
+    "exclude": [
+      "IfcOpeningElement"
+    ]
+  },
+  "rebimboca_sha256": {
+    "__init__.py": "efb1f49146c9ed5c21de39863f79230b45d585e42967e8eff3cc03bf5cb13e52",
+    "__main__.py": "e895adc1c0fd23e2d82b3119230ba512f35f37411708fe39ae881a5b9b8222f3",
+    "_descriptors.py": "0f7c1277fbd5bd29685eee26b01d6e91efc0d0eb69b371694bf87616b349e75b",
+    "_graphics.py": "e2408e35c1b6e564498eeddbd8e3cbda6e87f56aecfada03ff62b8884eeb3fab",
+    "_ifc_importer.py": "959f561134b5ccd0fc9f2a842e7af319d2a3890139be6ac0c52d8cd429fe213e",
+    "_models.py": "4baada5a2884b633f3ce377f47e7c4b1f74706ed56d52c1a6a9c0edc0fd2687b",
+    "_registry.py": "9ad2541e3cfe92658df199dd83220594a43bdaac57997e0b5933e119f6142e70",
+    "_scene.py": "d83ef398ed714657495afc6c91427565349039952f777c6e60f5cf9ddbbd619a",
+    "_viewport.py": "7fb03bcdf9b5e9b618a1db09051f5fe75d7c3a623b33ded8e88b662c739bfb9b"
+  },
+  "system": {
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155U",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "numpy": "2.5.5",
+      "pygfx": "0.18.0",
+      "wgpu": "0.33.0",
+      "rendercanvas": "3.1.0"
+    },
+    "python": "3.15.2"
+  },
+  "initial_input": {
+    "read_ms": 5915.72341400024,
+    "extract_ms": 74431.54590500126
+  },
+  "runs": [
+    {
+      "layout": "aggregate",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 158.1577399992966,
+      "memory_before_organize": {
+        "peak_rss_kib": 2125488,
+        "rss_kib": 2062464
+      },
+      "show_ms": 389.95370299926435,
+      "viewport_init_ms": [
+        4.689359999247245
+      ],
+      "mesh_sync_startup_ms": [
+        167.08223900059238
+      ],
+      "fit_ms": [
+        214.021474999754
+      ],
+      "resources": {
+        "geometry_objects": 1,
+        "meshes_total": 1,
+        "meshes_per_scene": [
+          1
+        ],
+        "mesh_materials": 1,
+        "unique_buffers": 3,
+        "buffer_bytes": 132638088,
+        "face_metadata_bytes": 41286560,
+        "derived_face_map_bytes": 0
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 2235364,
+        "rss_kib": 2176448
+      },
+      "reshow_ms": 94.8772360006842,
+      "memory_after_edits": {
+        "peak_rss_kib": 2236068,
+        "rss_kib": 2176448
+      }
+    },
+    {
+      "layout": "style",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 752.0390520003275,
+      "memory_before_organize": {
+        "peak_rss_kib": 2236068,
+        "rss_kib": 2176448
+      },
+      "show_ms": 246.17595499876188,
+      "viewport_init_ms": [
+        3.8385560001188423
+      ],
+      "mesh_sync_startup_ms": [
+        43.37932100133912
+      ],
+      "fit_ms": [
+        195.09844099957263
+      ],
+      "resources": {
+        "geometry_objects": 44,
+        "meshes_total": 44,
+        "meshes_per_scene": [
+          44
+        ],
+        "mesh_materials": 1,
+        "unique_buffers": 132,
+        "buffer_bytes": 132638088,
+        "face_metadata_bytes": 41286560,
+        "derived_face_map_bytes": 0
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 2255836,
+        "rss_kib": 2127104
+      },
+      "reshow_ms": 17.18297499974142,
+      "memory_after_edits": {
+        "peak_rss_kib": 2255836,
+        "rss_kib": 2127104
+      }
+    },
+    {
+      "layout": "element",
+      "repetition": 0,
+      "requested_materials": 1,
+      "input_load": {},
+      "organize_ms": 7225.259415999972,
+      "memory_before_organize": {
+        "peak_rss_kib": 2255836,
+        "rss_kib": 2127104
+      },
+      "show_ms": 16881.944800001293,
+      "viewport_init_ms": [
+        1.9982379999419209
+      ],
+      "mesh_sync_startup_ms": [
+        13228.252921000603
+      ],
+      "fit_ms": [
+        3112.166953000269
+      ],
+      "resources": {
+        "geometry_objects": 60296,
+        "meshes_total": 60296,
+        "meshes_per_scene": [
+          60296
+        ],
+        "mesh_materials": 1,
+        "unique_buffers": 180888,
+        "buffer_bytes": 132638088,
+        "face_metadata_bytes": 41286560,
+        "derived_face_map_bytes": 0
+      },
+      "memory_after_show": {
+        "peak_rss_kib": 3296524,
+        "rss_kib": 3291472
+      },
+      "reshow_ms": 970.8901699996204,
+      "memory_after_edits": {
+        "peak_rss_kib": 3302976,
+        "rss_kib": 3302976
+      }
+    }
+  ]
+}

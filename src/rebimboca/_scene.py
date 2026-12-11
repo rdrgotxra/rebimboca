@@ -10,7 +10,7 @@ from ._descriptors import (
     IndexedSetting,
     Setting,
 )
-from ._models import _register_model, _validate_models, get_geometry
+from ._models import _register_model, _validate_models, get_geometries
 from ._registry import RegistryView
 
 _scenes = WeakSet()
@@ -218,11 +218,11 @@ class Scene(_SettingSource):
         mesh_inputs = self._mesh_inputs()
         viewport = self._viewport
         if viewport is not None and not viewport.closed:
-            self._sync_meshes(viewport, mesh_inputs)
+            self._sync_meshes(viewport, mesh_inputs, request_draw=False)
             viewport.set_title(self.title)
             # In-place color edits bypass descriptor notifications.
             viewport.set_background(self.background)
-            return viewport.output
+            return viewport.show()
 
         viewport = Viewport(
             self.background,
@@ -233,24 +233,36 @@ class Scene(_SettingSource):
         self._viewport = viewport
         self._free_camera = viewport.camera
         try:
-            self._sync_meshes(viewport, mesh_inputs)
+            self._sync_meshes(viewport, mesh_inputs, request_draw=False)
             return viewport.show()
         except Exception:
             viewport.close()
             raise
 
     def _mesh_inputs(self):
-        """Map drawable geometries to materials resolved by model."""
-        materials = self.material
-        return {
-            get_geometry(model): materials.get(model) for model in self.models
-        }
+        """Resolve geometry before changing any open representation."""
+        return [(model, get_geometries(model)) for model in self.models]
 
-    def _sync_meshes(self, viewport, mesh_inputs, *, redraw=False):
-        viewport.sync_meshes(mesh_inputs, redraw=redraw)
-        if mesh_inputs and not self._fitted:
+    def _sync_meshes(self, viewport, mesh_inputs, **options):
+        has_meshes = viewport.sync_meshes(
+            mesh_inputs, self.material._layers(), **options
+        )
+        if has_meshes and not self._fitted:
             viewport.fit()
             self._fitted = True
+
+    def pick(self, position):
+        """Resolve a canvas position in the last frame to its origin.
+
+        Pass logical pixels from the top-left corner. A missing hit
+        returns None. face_index is local to the drawn mesh, while
+        geometry_face indexes the base geometry and original_face the
+        source tessellation. Enable pick_write on user materials.
+        """
+        viewport = self._viewport
+        if viewport is None or viewport.closed:
+            return None
+        return viewport.pick(position)
 
     def _viewport_closed(self, viewport):
         if self._viewport is viewport:

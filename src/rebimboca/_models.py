@@ -1,6 +1,7 @@
 """Register model sources and resolve geometry for rendering."""
 
 from collections.abc import ValuesView
+from itertools import count
 from sys import modules
 from weakref import WeakValueDictionary, ref
 
@@ -16,6 +17,8 @@ class _ModelValues(ValuesView):
 # Key by identity: equal IFC proxies can have independent lifetimes.
 _models = WeakValueDictionary()
 models = RegistryView(_ModelValues(_models), name="models")
+_converters = {}
+_converted = {}
 
 
 def _register_model(model):
@@ -23,10 +26,8 @@ def _register_model(model):
 
 
 def _validate_models(models):
-    # An IFC file already implies that its package was imported.
-    ifc = modules.get("ifcopenshell")
     for model in models:
-        if ifc is None or not isinstance(model, ifc.file):
+        if _converter(model) is None:
             import pygfx as gfx
 
             if not isinstance(model, gfx.Geometry):
@@ -69,10 +70,74 @@ def _validate_triangles(geometry):
         raise ValueError("Expected one float32 normal per position")
 
 
-def get_geometry(model):
-    """Return native geometry without copying its buffers."""
+def _converter(model):
+    for source_type in type(model).__mro__:
+        if source_type in _converters:
+            return _converters[source_type]
+    ifc = modules.get("ifcopenshell")
+    if ifc is not None and isinstance(model, ifc.file):
+        return _convert_ifc
+    return None
+
+
+def _convert_ifc(model):
+    from ._ifc_importer import convert
+
+    return convert(model)
+
+
+def get_geometries(model):
+    """Resolve ordered reusable geometry for one source."""
     from pygfx import Geometry
 
     if isinstance(model, Geometry):
-        return model
-    raise NotImplementedError("IFC geometry is not supported yet")
+        return (model,)
+
+    convert = _converter(model)
+    if convert is None:
+        raise TypeError(f"No converter for {type(model).__name__}")
+
+    key = id(model)
+    cached = _converted.get(key)
+    if cached and cached[0]() is model and cached[1] is convert:
+        return cached[2]
+
+    geometries = tuple(convert(model))
+    for geometry in geometries:
+        if not isinstance(geometry, Geometry):
+            raise TypeError("A converter must return pygfx Geometry objects")
+        _validate_triangles(geometry)
+
+    def discard(reference):
+        entry = _converted.get(key)
+        if entry and entry[0] is reference:
+            del _converted[key]
+
+    _converted[key] = ref(model, discard), convert, geometries
+    return geometries
+
+
+def material_rules(source, layers):
+    """Translate declarations to keys usable by graphics."""
+    ifc = modules.get("ifcopenshell")
+    is_ifc = ifc is not None and isinstance(source, ifc.file)
+    rules = {}
+    elements = {}
+    styles = {}
+    order = count()
+    for layer in layers:
+        for key, material in layer.items():
+            candidate = (next(order), material)
+            if key is source or (
+                is_ifc and isinstance(key, ifc.file) and key == source
+            ):
+                rules[None] = candidate
+            elif is_ifc and isinstance(key, ifc.entity_instance):
+                if key.file == source:
+                    target = (
+                        styles if key.is_a("IfcSurfaceStyle") else elements
+                    )
+                    target[key.id()] = candidate
+            else:
+                rules[id(key)] = candidate
+    return rules, elements, styles

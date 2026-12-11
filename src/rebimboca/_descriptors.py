@@ -279,7 +279,9 @@ class _BoundMapping(Mapping):
 
         name = self._setting.name
         local = self._instance._declared.setdefault(name, {})
-        local.update(dict.fromkeys(keys, value))
+        for item in keys:
+            local.pop(item, None)
+            local[item] = value
         self._instance._on_change(name)
 
     def __delitem__(self, key):
@@ -294,15 +296,19 @@ class _BoundMapping(Mapping):
         if len(local) != previous_size:
             self._instance._on_change(name)
 
+    def _layers(self):
+        """Yield layers in ascending priority, each in write order."""
+        setting = self._setting
+        yield setting.default
+        for source in reversed(list(setting._sources(self._instance))):
+            yield source._declared.get(setting.name, {})
+
     def _resolve(self):
-        result = dict(self._setting.default)
-        name = self._setting.name
-
-        sources = self._setting._sources(self._instance)
-        # Apply lower-priority declarations first so nearer ones win.
-        for source in reversed(list(sources)):
-            result.update(source._declared.get(name, {}))
-
+        result = {}
+        for layer in self._layers():
+            for key, value in layer.items():
+                result.pop(key, None)
+                result[key] = value
         return result
 
     def __contains__(self, key):
