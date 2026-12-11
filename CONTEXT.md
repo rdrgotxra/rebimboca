@@ -487,6 +487,21 @@ referência conceitual para separar elementos semânticos de geometria
 renderizável/reutilizável. Não copiar sua arquitetura nem presumir
 superioridade de desempenho sem benchmarks comparáveis.
 
+### pygfx como modelo de dados gráficos (decidido)
+
+O pygfx é também o modelo fundamental de dados gráficos da Rebimboca.
+Conversores especializados produzem referências geométricas nativas
+reutilizáveis, inicialmente `gfx.Geometry`. Cada representação cria
+seus objetos gráficos conforme a necessidade. Um mesh tem um único
+pai gráfico, enquanto vários meshes podem referenciar a mesma Geometry
+com materiais, transformações e visibilidade independentes.
+
+Podemos usar atributos adicionais em Geometry. A localização dos
+metadados usados apenas pela CPU, o contrato de fontes compostas e o
+registro de conversores continuam em aberto. A seleção semântica cabe
+às bibliotecas de origem. Classes e subclasses próprias exigem uma
+responsabilidade concreta que as estruturas nativas não atendam.
+
 ### Separar fonte, geometria base e grupos gráficos
 
 O importador deve entregar geometria em estruturas pygfx nativas e

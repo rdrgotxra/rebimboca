@@ -69,6 +69,21 @@ do not silently turn hypotheses into requirements.
   2026-12-10. Do not preemptively implement future features just because
   they appear in `CONTEXT.md`.
 
+## Native pygfx structures
+
+pygfx provides both the renderer and Rebimboca's fundamental graphics
+data model. Use native classes and resources wherever they meet the
+need. Specialized converters should return reusable geometry, initially
+`gfx.Geometry`. The representation layer creates its own renderable
+objects as needed. Geometry may carry additional attributes. Keep
+semantic selection with the source libraries.
+
+Introduce a custom class, subclass or container only when it has a
+concrete responsibility the native types cannot meet. Hiding pygfx or
+preparing to replace it is insufficient justification. Rebimboca owns
+declarative composition, representation, reactivity and programmatic
+exploration of architecture.
+
 ## Code conventions and checks
 
 - PEP 8; 79 columns for code, 72 for prose in comments/docstrings.
