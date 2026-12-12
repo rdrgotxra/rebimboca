@@ -35,9 +35,19 @@ def test_layouts_preserve_faces_items_elements_and_styles(
     coverage = []
     for shape in geometries:
         meta = shape._rebimboca
-        faces = meta["face_ids"]
+        faces = meta.get("face_ids")
+        if faces is None:
+            assert layout == "aggregate"
+            faces = np.arange(shape.indices.nitems)
+        assert meta["face_offsets"][0] == 0
+        assert meta["face_offsets"][-1] == len(faces)
+        assert (np.diff(meta["face_offsets"]) > 0).all()
+        np.testing.assert_array_equal(
+            np.repeat(meta["element_ids"], np.diff(meta["face_offsets"])),
+            data["element_ids"][faces],
+        )
         coverage.extend(faces)
-        for name in ("element_ids", "item_ids", "style_ids"):
+        for name in ("item_ids", "style_ids"):
             np.testing.assert_array_equal(meta[name], data[name][faces])
         assert meta["styles"] is data["styles"]
         for name in ("positions", "normals"):

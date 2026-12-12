@@ -1,0 +1,247 @@
+{
+  "python": "3.15.2",
+  "pygfx": "0.18.0",
+  "wgpu": "0.33.0",
+  "adapter": {
+    "vendor": "llvmpipe",
+    "architecture": "",
+    "device": "llvmpipe (LLVM 23.1.5, 256 bits)",
+    "description": "Mesa 26.2.8 (LLVM 23.1.5)",
+    "stackgroup_min_size": 4,
+    "stackgroup_max_size": 128,
+    "vendor_id": 65541,
+    "device_id": 0,
+    "adapter_type": "CPU",
+    "backend_type": "Vulkan"
+  },
+  "rgba_pixels_by_material_and_mode": {
+    "MeshBasicMaterial": {
+      "uniform": [
+        64,
+        255,
+        255,
+        255
+      ],
+      "auto": [
+        64,
+        137,
+        99,
+        255
+      ],
+      "vertex": [
+        255,
+        137,
+        99,
+        255
+      ],
+      "face": [
+        255,
+        137,
+        99,
+        255
+      ]
+    },
+    "MeshPhongMaterial": {
+      "uniform": [
+        131,
+        255,
+        255,
+        255
+      ],
+      "auto": [
+        131,
+        178,
+        151,
+        255
+      ],
+      "vertex": [
+        255,
+        178,
+        151,
+        255
+      ],
+      "face": [
+        255,
+        178,
+        151,
+        255
+      ]
+    },
+    "MeshStandardMaterial": {
+      "uniform": [
+        71,
+        255,
+        255,
+        255
+      ],
+      "auto": [
+        71,
+        145,
+        107,
+        255
+      ],
+      "vertex": [
+        255,
+        145,
+        107,
+        255
+      ],
+      "face": [
+        255,
+        145,
+        107,
+        255
+      ]
+    },
+    "MeshNormalMaterial": {
+      "uniform": [
+        187,
+        187,
+        255,
+        255
+      ],
+      "auto": [
+        187,
+        187,
+        255,
+        255
+      ],
+      "vertex": [
+        187,
+        187,
+        255,
+        255
+      ],
+      "face": [
+        187,
+        187,
+        255,
+        255
+      ]
+    }
+  },
+  "texture_pixels": {
+    "texture_only_auto": [
+      32,
+      32,
+      224,
+      255
+    ],
+    "texture_and_vertex_auto": [
+      32,
+      0,
+      0,
+      255
+    ],
+    "texture_and_vertex_explicit": [
+      255,
+      0,
+      0,
+      255
+    ],
+    "opaque_texture": [
+      32,
+      32,
+      224,
+      255
+    ],
+    "half_opacity_texture": [
+      20,
+      20,
+      164,
+      255
+    ]
+  },
+  "constructor_factory": {
+    "shallow_shares_uniforms": true,
+    "original_opacity_after_shallow_mutation": 0.25,
+    "deep_copy": "TypeError",
+    "derived_uniforms_independent": true,
+    "texture_shared": true,
+    "maps_independent": true,
+    "preserved_metalness": 0.6000000238418579,
+    "preserved_alpha_mode": "blend",
+    "original_roughness_after_definition_edit": 0.8999999761581421,
+    "new_roughness_after_edit": 0.25,
+    "original_after_red_derivative_mutated": {
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "opacity": 0.800000011920929
+    },
+    "opacity_override": 0.5
+  },
+  "strategies": {
+    "element_override_requests": 1000,
+    "uncached_materials": 1000,
+    "reused_materials": 2,
+    "material_group_meshes": 2,
+    "color_based_meshes": 1,
+    "opaque_rgb_frames_equal": true,
+    "position_buffer_shared": true,
+    "index_buffer_shared_by_color_geometry": true,
+    "override_changes_frame": true,
+    "deletion_restores_frame": true,
+    "deletion_restores_original_material_identity": true,
+    "show_renders_shared_material_mutation": true
+  },
+  "ifc_surfaces": {
+    "appearance_rows": [
+      {
+        "step_id": 27,
+        "name": "Concreto",
+        "rgba": [
+          0.6,
+          0.2,
+          0.3,
+          1.0
+        ]
+      },
+      {
+        "step_id": 31,
+        "name": "Vidro",
+        "rgba": [
+          0.2,
+          0.5,
+          0.8,
+          1.0
+        ]
+      }
+    ],
+    "unrepresented_styles": [
+      {
+        "step_id": 35,
+        "name": "Reserva"
+      }
+    ],
+    "construction_material_elements": {
+      "Concrete (#22)": [
+        12
+      ],
+      "Glass (#24)": [
+        12
+      ]
+    },
+    "surface_style_elements": {
+      "Concreto (#27)": [
+        12
+      ],
+      "Vidro (#31)": [
+        12
+      ]
+    },
+    "synthetic_face_appearance": [
+      {
+        "item_id": 15,
+        "style_step_id": 27
+      },
+      {
+        "item_id": 18,
+        "style_step_id": 31
+      }
+    ]
+  }
+}

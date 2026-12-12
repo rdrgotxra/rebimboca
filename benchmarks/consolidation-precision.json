@@ -1,0 +1,656 @@
+{
+  "synthetic": {
+    "schema": "IFC4",
+    "metres_per_project_unit": 1.0,
+    "map_conversions": [],
+    "mesh_origin_m": [
+      1000000.0003333334,
+      2000000.0003333334,
+      300.0
+    ],
+    "sample": [
+      {
+        "step_id": 10,
+        "ifc_class": "IfcBuildingElementProxy",
+        "world_from_local": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            1000000.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            2000000.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            300.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "placement_consistency_error_m": 0.0,
+        "local": {
+          "vertices": 3,
+          "faces": 1,
+          "min": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "max": [
+            0.001,
+            0.001,
+            0.0
+          ],
+          "float32_max_ulp": 1.1641532182693481e-10,
+          "float32_max_error": 4.749745128457272e-11,
+          "relative_float32_max_error": 4.749745128457272e-11,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "world_m": {
+          "vertices": 3,
+          "faces": 1,
+          "min": [
+            1000000.0,
+            2000000.0,
+            300.0
+          ],
+          "max": [
+            1000000.001,
+            2000000.001,
+            300.0
+          ],
+          "float32_max_ulp": 0.125,
+          "float32_max_error": 0.0010000000474974513,
+          "relative_float32_max_error": 0.0,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 1,
+          "zero_area_relative_float32": 0
+        }
+      }
+    ],
+    "failed": []
+  },
+  "viadotto_file": "Viadotto Acerno.ifc",
+  "viadotto": {
+    "schema": "IFC4X3_ADD2",
+    "metres_per_project_unit": 1.0,
+    "map_conversions": [
+      {
+        "step_id": 253317,
+        "type": "IfcMapConversion",
+        "eastings": 504895.063,
+        "northings": 4509260.698,
+        "height": 722.154,
+        "scale": null,
+        "crs_name": "EPSG:32633"
+      }
+    ],
+    "mesh_origin_m": [
+      4.854355792079773,
+      1.5805427570287145,
+      49.25350968244157
+    ],
+    "sample": [
+      {
+        "step_id": 197461,
+        "ifc_class": "IfcMechanicalFastener",
+        "world_from_local": [
+          [
+            0.2293759416174136,
+            -0.9733333351168773,
+            0.002982642684210872,
+            5.747274239613637
+          ],
+          [
+            0.9732510572052482,
+            0.229395332886824,
+            0.012655469118533541,
+            -0.40535435204961107
+          ],
+          [
+            -0.0130021942760379,
+            0.0,
+            0.9999154678991661,
+            55.84176851437148
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "placement_consistency_error_m": 0.0,
+        "local": {
+          "vertices": 1152,
+          "faces": 384,
+          "min": [
+            -0.0149999857336014,
+            -0.0173205733299255,
+            -0.11363908651394
+          ],
+          "max": [
+            0.0149999856965398,
+            0.0173205137697239,
+            -2.98023136030556e-08
+          ],
+          "float32_max_ulp": 7.450580596923828e-09,
+          "float32_max_error": 9.214045325334208e-11,
+          "relative_float32_max_error": 9.214045325334208e-11,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "world_m": {
+          "vertices": 1152,
+          "faces": 384,
+          "min": [
+            5.730169071372026,
+            -0.4229854152970521,
+            55.72801871890823
+          ],
+          "max": [
+            5.764128993080663,
+            -0.38878421119071876,
+            55.84196346460042
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.889877715655075e-06,
+          "relative_float32_max_error": 2.3814273220068571e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "map_units": {
+          "vertices": 1152,
+          "faces": 384,
+          "min": [
+            504895.6452679114,
+            4509254.950359273,
+            777.8820187189083
+          ],
+          "max": [
+            504895.6772590478,
+            4509254.985004238,
+            777.9959634646004
+          ],
+          "float32_max_ulp": 0.5,
+          "float32_max_error": 0.04964072722941637,
+          "relative_float32_max_error": 2.3814277483324986e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 345,
+          "zero_area_relative_float32": 0
+        }
+      },
+      {
+        "step_id": 197474,
+        "ifc_class": "IfcMechanicalFastener",
+        "world_from_local": [
+          [
+            0.2293759416174136,
+            -0.9733333351168773,
+            0.002982642684210872,
+            5.7853506459221276
+          ],
+          [
+            0.9732510572052482,
+            0.229395332886824,
+            0.012655469118533541,
+            -0.24379467655353987
+          ],
+          [
+            -0.0130021942760379,
+            0.0,
+            0.9999154678991661,
+            55.839610150121665
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "placement_consistency_error_m": 7.105427357601002e-15,
+        "local": {
+          "vertices": 1152,
+          "faces": 384,
+          "min": [
+            -0.0149999857336014,
+            -0.0173205733299255,
+            -0.11363908651394
+          ],
+          "max": [
+            0.0149999856965398,
+            0.0173205137697239,
+            -2.98023136030556e-08
+          ],
+          "float32_max_ulp": 7.450580596923828e-09,
+          "float32_max_error": 9.214045325334208e-11,
+          "relative_float32_max_error": 9.214045325334208e-11,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "world_m": {
+          "vertices": 1152,
+          "faces": 384,
+          "min": [
+            5.768245477680516,
+            -0.2614257398009809,
+            55.725860354658415
+          ],
+          "max": [
+            5.802205399389154,
+            -0.22722453569464757,
+            55.8398051003506
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.9008954410537626e-06,
+          "relative_float32_max_error": 2.3768067336504828e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "map_units": {
+          "vertices": 1152,
+          "faces": 384,
+          "min": [
+            504895.81098503096,
+            4509254.940915876,
+            777.8798603546584
+          ],
+          "max": [
+            504895.84297616733,
+            4509254.975560841,
+            777.9938051003506
+          ],
+          "float32_max_ulp": 0.5,
+          "float32_max_error": 0.05908412393182516,
+          "relative_float32_max_error": 2.376806378379115e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 308,
+          "zero_area_relative_float32": 0
+        }
+      },
+      {
+        "step_id": 183010,
+        "ifc_class": "IfcPile",
+        "world_from_local": [
+          [
+            0.2293759416174136,
+            -0.9733333351168773,
+            0.002982642684210872,
+            3.9840732625569677
+          ],
+          [
+            0.9732510572052482,
+            0.229395332886824,
+            0.012655469118533541,
+            -7.507426861448434
+          ],
+          [
+            -0.0130021942760379,
+            0.0,
+            0.9999154678991661,
+            42.809281870250125
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "placement_consistency_error_m": 8.881784197001252e-16,
+        "local": {
+          "vertices": 252,
+          "faces": 84,
+          "min": [
+            -0.174999997019768,
+            -0.173218756914139,
+            -12.0
+          ],
+          "max": [
+            0.174999997019768,
+            0.173218756914139,
+            0.0
+          ],
+          "float32_max_ulp": 9.5367431640625e-07,
+          "float32_max_error": 4.718447854656915e-16,
+          "relative_float32_max_error": 4.718447854656915e-16,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "world_m": {
+          "vertices": 252,
+          "faces": 84,
+          "min": [
+            3.773969329958696,
+            -7.8340222411136935,
+            30.808020871500574
+          ],
+          "max": [
+            4.158385482944709,
+            -7.332697111205577,
+            42.81155725420968
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.9031036160299664e-06,
+          "relative_float32_max_error": 9.06563080604883e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "map_units": {
+          "vertices": 252,
+          "faces": 84,
+          "min": [
+            504888.0309794854,
+            4509255.29644778,
+            752.9620208715006
+          ],
+          "max": [
+            504888.5361566597,
+            4509255.654034533,
+            764.9655572542097
+          ],
+          "float32_max_ulp": 0.5,
+          "float32_max_error": 0.2035522200167179,
+          "relative_float32_max_error": 9.065631729754386e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 1,
+          "zero_area_relative_float32": 0
+        }
+      },
+      {
+        "step_id": 183023,
+        "ifc_class": "IfcPile",
+        "world_from_local": [
+          [
+            0.2293759416174136,
+            -0.9733333351168773,
+            0.002982642684210872,
+            2.6214065933933406
+          ],
+          [
+            0.9732510572052482,
+            0.229395332886824,
+            0.012655469118533541,
+            -7.1862733954068805
+          ],
+          [
+            -0.0130021942760379,
+            0.0,
+            0.9999154678991661,
+            42.809281870250125
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "placement_consistency_error_m": 0.0,
+        "local": {
+          "vertices": 252,
+          "faces": 84,
+          "min": [
+            -0.174999997019768,
+            -0.173218756914139,
+            -12.0
+          ],
+          "max": [
+            0.174999997019768,
+            0.173218756914139,
+            0.0
+          ],
+          "float32_max_ulp": 9.5367431640625e-07,
+          "float32_max_error": 4.718447854656915e-16,
+          "relative_float32_max_error": 4.718447854656915e-16,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "world_m": {
+          "vertices": 252,
+          "faces": 84,
+          "min": [
+            2.411302660795069,
+            -7.51286877507214,
+            30.808020871500574
+          ],
+          "max": [
+            2.7957188137810816,
+            -7.011543645164023,
+            42.81155725420968
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.9031036160299664e-06,
+          "relative_float32_max_error": 9.06563080604883e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "map_units": {
+          "vertices": 252,
+          "faces": 84,
+          "min": [
+            504888.11062932573,
+            4509256.694180194,
+            752.9620208715006
+          ],
+          "max": [
+            504888.6158065,
+            4509257.051766947,
+            764.9655572542097
+          ],
+          "float32_max_ulp": 0.5,
+          "float32_max_error": 0.2481106175109744,
+          "relative_float32_max_error": 9.065631729754386e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 2,
+          "zero_area_relative_float32": 0
+        }
+      },
+      {
+        "step_id": 161708,
+        "ifc_class": "IfcBeam",
+        "world_from_local": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "placement_consistency_error_m": 0.0,
+        "local": {
+          "vertices": 1264,
+          "faces": 424,
+          "min": [
+            2.994713171504064,
+            -0.3252185299417326,
+            54.9858766418064
+          ],
+          "max": [
+            10.499109961950976,
+            24.885386354902128,
+            55.367456398731065
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.8699224710871931e-06,
+          "relative_float32_max_error": 1.8699224710871931e-06,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "world_m": {
+          "vertices": 1264,
+          "faces": 424,
+          "min": [
+            2.994713171504064,
+            -0.3252185299417326,
+            54.9858766418064
+          ],
+          "max": [
+            10.499109961950976,
+            24.885386354902128,
+            55.367456398731065
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.8699224710871931e-06,
+          "relative_float32_max_error": 9.348370149098173e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "map_units": {
+          "vertices": 1264,
+          "faces": 424,
+          "min": [
+            504895.55007860396,
+            4509254.611979146,
+            777.1398766418064
+          ],
+          "max": [
+            504921.1061428763,
+            4509257.760027584,
+            777.5214563987311
+          ],
+          "float32_max_ulp": 0.5,
+          "float32_max_error": 0.24852422531694174,
+          "relative_float32_max_error": 8.378992788493633e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        }
+      },
+      {
+        "step_id": 161739,
+        "ifc_class": "IfcBeam",
+        "world_from_local": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "placement_consistency_error_m": 0.0,
+        "local": {
+          "vertices": 1264,
+          "faces": 424,
+          "min": [
+            0.5613798337118642,
+            0.24826980227532724,
+            54.9858766418064
+          ],
+          "max": [
+            8.065776624158785,
+            25.45887468711921,
+            55.367456398731065
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.8699224710871931e-06,
+          "relative_float32_max_error": 1.8699224710871931e-06,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "world_m": {
+          "vertices": 1264,
+          "faces": 424,
+          "min": [
+            0.5613798337118642,
+            0.24826980227532724,
+            54.9858766418064
+          ],
+          "max": [
+            8.065776624158785,
+            25.45887468711921,
+            55.367456398731065
+          ],
+          "float32_max_ulp": 3.814697265625e-06,
+          "float32_max_error": 1.8699224710871931e-06,
+          "relative_float32_max_error": 9.522952026941311e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        },
+        "map_units": {
+          "vertices": 1264,
+          "faces": 424,
+          "min": [
+            504895.69231046166,
+            4509257.107929885,
+            777.1398766418064
+          ],
+          "max": [
+            504921.248374734,
+            4509260.255978324,
+            777.5214563987311
+          ],
+          "float32_max_ulp": 0.5,
+          "float32_max_error": 0.24965136870741844,
+          "relative_float32_max_error": 9.452924132347107e-07,
+          "zero_area_float64": 0,
+          "zero_area_absolute_float32": 0,
+          "zero_area_relative_float32": 0
+        }
+      }
+    ],
+    "failed": []
+  }
+}

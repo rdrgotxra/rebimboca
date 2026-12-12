@@ -1,0 +1,555 @@
+{
+  "source": "FM_ARC_DigitalHub.ifc",
+  "parameters": {
+    "file": "FM_ARC_DigitalHub.ifc",
+    "output": "benchmarks/consolidation-confirmed-digital.json",
+    "cache": "digital.npz",
+    "threads": 4,
+    "repeats": 3,
+    "size": 200,
+    "scenes": 1,
+    "gpu": true,
+    "visible": false,
+    "original_appearance": false,
+    "cases": [
+      "one",
+      "99%"
+    ]
+  },
+  "code_sha256": {
+    "__init__.py": "efb1f49146c9ed5c21de39863f79230b45d585e42967e8eff3cc03bf5cb13e52",
+    "__main__.py": "e895adc1c0fd23e2d82b3119230ba512f35f37411708fe39ae881a5b9b8222f3",
+    "_descriptors.py": "afd548a9259999080649d4618ae8ea1f70402b108295af0bfd1c6e3ef9b31bf9",
+    "_graphics.py": "df2e37ff697d6ec03bc0b15801b2ceae2f05e4c5786cea262ad3ddcf6693b2c0",
+    "_ifc_importer.py": "d2ea2cc8726c4d4864bf3f0f7c2dda31c939e36a9e0273453de464e8d044e203",
+    "_models.py": "7a61ec916150f0e1e531c077a1fc60ebe31543f6fb29312a02dcfcdf0c82e99a",
+    "_registry.py": "9ad2541e3cfe92658df199dd83220594a43bdaac57997e0b5933e119f6142e70",
+    "_scene.py": "7860039b047098cf78bbcfd79c81cc614f9f31b1663452be9ccb2d94f1868c25",
+    "_viewport.py": "52ed27e53c0597130604402d239e019251b1c226c068bc8a224940293535d5a7"
+  },
+  "elements": 769,
+  "faces": 334530,
+  "read_ms": 222.30121699999472,
+  "extract_ms": 11765.30445000003,
+  "organize_ms": 4.899543999954403,
+  "show_ms": 432.82597799998257,
+  "first_offscreen_frame_ms": 779.0211730000465,
+  "adapter": {
+    "vendor": "llvmpipe",
+    "architecture": "",
+    "device": "llvmpipe (LLVM 23.1.5, 256 bits)",
+    "description": "Mesa 26.2.8 (LLVM 23.1.5)",
+    "stackgroup_min_size": 4,
+    "stackgroup_max_size": 128,
+    "vendor_id": 65541,
+    "device_id": 0,
+    "adapter_type": "CPU",
+    "backend_type": "Vulkan"
+  },
+  "samples": [
+    {
+      "repeat": 0,
+      "case": "one",
+      "elements": 1,
+      "operation": "assign",
+      "wall_ms": 6.95605600003546,
+      "descriptor_before_notify_ms": 0.08296300006804813,
+      "propagation_ms": 0.01060800013874541,
+      "mesh_inputs_ms": 0.022186000023793895,
+      "sync_ms": 6.813374000103067,
+      "groups_resolution_ms": 3.5497199999099394,
+      "subset_geometry_ms": 2.6879900001404167,
+      "remaining_sync_ms": 0.5756640000527113,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 54.71023099994454
+    },
+    {
+      "repeat": 0,
+      "case": "one",
+      "elements": 1,
+      "operation": "replace",
+      "wall_ms": 3.2283489999826998,
+      "descriptor_before_notify_ms": 0.028156000098533696,
+      "propagation_ms": 0.01305099999626691,
+      "mesh_inputs_ms": 0.012622999975064886,
+      "sync_ms": 3.156918000058795,
+      "groups_resolution_ms": 2.8512690000752627,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.3056489999835321,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 53.48259999982474
+    },
+    {
+      "repeat": 0,
+      "case": "one",
+      "elements": 1,
+      "operation": "reaffirm",
+      "wall_ms": 2.4669580000136193,
+      "descriptor_before_notify_ms": 0.02484600008756388,
+      "propagation_ms": 0.012008000112473383,
+      "mesh_inputs_ms": 0.011427000117691932,
+      "sync_ms": 2.4048420000326587,
+      "groups_resolution_ms": 2.101137999943603,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.3037040000890556,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 51.78440899999259
+    },
+    {
+      "repeat": 0,
+      "case": "one",
+      "elements": 1,
+      "operation": "delete",
+      "wall_ms": 0.517439000077502,
+      "descriptor_before_notify_ms": 0.024159000076906523,
+      "propagation_ms": 0.007934999985081959,
+      "mesh_inputs_ms": 0.014870999848426436,
+      "sync_ms": 0.4585669998959929,
+      "groups_resolution_ms": 0.008727000022190623,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.4498399998738023,
+      "meshes": [
+        1
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 52.498050000167495
+    },
+    {
+      "repeat": 0,
+      "case": "99%",
+      "elements": 761,
+      "operation": "assign",
+      "wall_ms": 6.535323999969478,
+      "descriptor_before_notify_ms": 0.6554770000093413,
+      "propagation_ms": 0.009056999942913535,
+      "mesh_inputs_ms": 0.011115999996036408,
+      "sync_ms": 5.845393000072363,
+      "groups_resolution_ms": 2.0653829999446316,
+      "subset_geometry_ms": 2.765772999964611,
+      "remaining_sync_ms": 1.0142370001631207,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 53.67997500002275
+    },
+    {
+      "repeat": 0,
+      "case": "99%",
+      "elements": 761,
+      "operation": "replace",
+      "wall_ms": 3.7766259999898466,
+      "descriptor_before_notify_ms": 0.6489709999186744,
+      "propagation_ms": 0.012326000160101103,
+      "mesh_inputs_ms": 0.012489000027926522,
+      "sync_ms": 3.088785000045391,
+      "groups_resolution_ms": 2.3633280000012746,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.7254570000441163,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 51.54283999991094
+    },
+    {
+      "repeat": 0,
+      "case": "99%",
+      "elements": 761,
+      "operation": "reaffirm",
+      "wall_ms": 3.551255000047604,
+      "descriptor_before_notify_ms": 0.6472119998761627,
+      "propagation_ms": 0.013321000324140186,
+      "mesh_inputs_ms": 0.012387999959173612,
+      "sync_ms": 2.863744000023871,
+      "groups_resolution_ms": 2.118272999950932,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.7454710000729392,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 60.753347999934704
+    },
+    {
+      "repeat": 0,
+      "case": "99%",
+      "elements": 761,
+      "operation": "delete",
+      "wall_ms": 1.0681630001272424,
+      "descriptor_before_notify_ms": 0.5923840001287317,
+      "propagation_ms": 0.008524999884684803,
+      "mesh_inputs_ms": 0.013778000038655591,
+      "sync_ms": 0.4421200001161196,
+      "groups_resolution_ms": 0.008914000090953778,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.43320600002516585,
+      "meshes": [
+        1
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 55.44593400009035
+    },
+    {
+      "repeat": 1,
+      "case": "one",
+      "elements": 1,
+      "operation": "assign",
+      "wall_ms": 6.265708999990238,
+      "descriptor_before_notify_ms": 0.0372200001947931,
+      "propagation_ms": 0.011943999879804323,
+      "mesh_inputs_ms": 0.017600000091988477,
+      "sync_ms": 6.179900000006455,
+      "groups_resolution_ms": 2.717129000075147,
+      "subset_geometry_ms": 2.9086050001296826,
+      "remaining_sync_ms": 0.5541659998016257,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 54.96798700005456
+    },
+    {
+      "repeat": 1,
+      "case": "one",
+      "elements": 1,
+      "operation": "replace",
+      "wall_ms": 2.4896170000374696,
+      "descriptor_before_notify_ms": 0.026997999839295517,
+      "propagation_ms": 0.012453000408640946,
+      "mesh_inputs_ms": 0.012342999980319291,
+      "sync_ms": 2.4233969998022076,
+      "groups_resolution_ms": 2.1344940000744828,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.2889029997277248,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 53.08639999998377
+    },
+    {
+      "repeat": 1,
+      "case": "one",
+      "elements": 1,
+      "operation": "reaffirm",
+      "wall_ms": 2.0893579999210488,
+      "descriptor_before_notify_ms": 0.02604899987090903,
+      "propagation_ms": 0.013542000033339718,
+      "mesh_inputs_ms": 0.012010999853373505,
+      "sync_ms": 2.024555999923905,
+      "groups_resolution_ms": 1.7243259999304428,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.3002299999934621,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 54.69221299995297
+    },
+    {
+      "repeat": 1,
+      "case": "one",
+      "elements": 1,
+      "operation": "delete",
+      "wall_ms": 0.5174689999876136,
+      "descriptor_before_notify_ms": 0.019545999975889572,
+      "propagation_ms": 0.008513000011589611,
+      "mesh_inputs_ms": 0.015458000007129158,
+      "sync_ms": 0.46202199996514537,
+      "groups_resolution_ms": 0.008721000085643027,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.45330099987950234,
+      "meshes": [
+        1
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 53.53829799992127
+    },
+    {
+      "repeat": 1,
+      "case": "99%",
+      "elements": 761,
+      "operation": "assign",
+      "wall_ms": 7.2130050000396295,
+      "descriptor_before_notify_ms": 0.891356000011001,
+      "propagation_ms": 0.009833999911279534,
+      "mesh_inputs_ms": 0.013566000006903778,
+      "sync_ms": 6.283469999971203,
+      "groups_resolution_ms": 2.4260689999664464,
+      "subset_geometry_ms": 2.872624999781692,
+      "remaining_sync_ms": 0.9847760002230643,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 54.83396799991169
+    },
+    {
+      "repeat": 1,
+      "case": "99%",
+      "elements": 761,
+      "operation": "replace",
+      "wall_ms": 3.3479180001450004,
+      "descriptor_before_notify_ms": 0.637710000091829,
+      "propagation_ms": 0.01193499997498293,
+      "mesh_inputs_ms": 0.012471000218283734,
+      "sync_ms": 2.671482000096148,
+      "groups_resolution_ms": 1.9748670001717983,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.6966149999243498,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 53.238092999890796
+    },
+    {
+      "repeat": 1,
+      "case": "99%",
+      "elements": 761,
+      "operation": "reaffirm",
+      "wall_ms": 4.644076999966273,
+      "descriptor_before_notify_ms": 0.9945340000285796,
+      "propagation_ms": 0.012854999795308686,
+      "mesh_inputs_ms": 0.014253999779612059,
+      "sync_ms": 3.605807000212735,
+      "groups_resolution_ms": 2.9069150000395894,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.6988920001731458,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 55.890415000021676
+    },
+    {
+      "repeat": 1,
+      "case": "99%",
+      "elements": 761,
+      "operation": "delete",
+      "wall_ms": 1.226038999902812,
+      "descriptor_before_notify_ms": 0.7101739997779077,
+      "propagation_ms": 0.01043800011757412,
+      "mesh_inputs_ms": 0.016175000155271846,
+      "sync_ms": 0.47590600001967687,
+      "groups_resolution_ms": 0.008232000027419417,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.46767399999225745,
+      "meshes": [
+        1
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 56.02721700006441
+    },
+    {
+      "repeat": 2,
+      "case": "one",
+      "elements": 1,
+      "operation": "assign",
+      "wall_ms": 5.6735050000042975,
+      "descriptor_before_notify_ms": 0.038615999983449,
+      "propagation_ms": 0.010855000027731876,
+      "mesh_inputs_ms": 0.018240000144942314,
+      "sync_ms": 5.587594000189711,
+      "groups_resolution_ms": 2.387800999940737,
+      "subset_geometry_ms": 2.6366720001078647,
+      "remaining_sync_ms": 0.5631210001411091,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 53.750368000009985
+    },
+    {
+      "repeat": 2,
+      "case": "one",
+      "elements": 1,
+      "operation": "replace",
+      "wall_ms": 2.490195000063977,
+      "descriptor_before_notify_ms": 0.02508600005057815,
+      "propagation_ms": 0.013146000128472224,
+      "mesh_inputs_ms": 0.012712000170722604,
+      "sync_ms": 2.4249549999240116,
+      "groups_resolution_ms": 2.1353219999582507,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.289632999965761,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 53.48152800002026
+    },
+    {
+      "repeat": 2,
+      "case": "one",
+      "elements": 1,
+      "operation": "reaffirm",
+      "wall_ms": 2.2216790000584297,
+      "descriptor_before_notify_ms": 0.025424000114071532,
+      "propagation_ms": 0.013636999938171357,
+      "mesh_inputs_ms": 0.01235200011251436,
+      "sync_ms": 2.155607000076998,
+      "groups_resolution_ms": 1.8288849998953083,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.3267220001816895,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 55.10616999981721
+    },
+    {
+      "repeat": 2,
+      "case": "one",
+      "elements": 1,
+      "operation": "delete",
+      "wall_ms": 0.9738639998886356,
+      "descriptor_before_notify_ms": 0.03154299974994501,
+      "propagation_ms": 0.015638000149920117,
+      "mesh_inputs_ms": 0.02365099999224185,
+      "sync_ms": 0.8802590000414057,
+      "groups_resolution_ms": 0.015822000023035798,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.8644370000183699,
+      "meshes": [
+        1
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 57.56887400002597
+    },
+    {
+      "repeat": 2,
+      "case": "99%",
+      "elements": 761,
+      "operation": "assign",
+      "wall_ms": 8.148399999981848,
+      "descriptor_before_notify_ms": 1.0316039999906934,
+      "propagation_ms": 0.012869000102000427,
+      "mesh_inputs_ms": 0.024685999960638583,
+      "sync_ms": 7.0569229999364325,
+      "groups_resolution_ms": 2.834136000046783,
+      "subset_geometry_ms": 2.793939999946815,
+      "remaining_sync_ms": 1.4288469999428344,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 62.85051100007877
+    },
+    {
+      "repeat": 2,
+      "case": "99%",
+      "elements": 761,
+      "operation": "replace",
+      "wall_ms": 3.325031000031231,
+      "descriptor_before_notify_ms": 0.6766960000277322,
+      "propagation_ms": 0.012704000027952134,
+      "mesh_inputs_ms": 0.012769000022672117,
+      "sync_ms": 2.608831000088685,
+      "groups_resolution_ms": 1.8679170000268641,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.7409140000618208,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 63.63120500009245
+    },
+    {
+      "repeat": 2,
+      "case": "99%",
+      "elements": 761,
+      "operation": "reaffirm",
+      "wall_ms": 3.7952339998810203,
+      "descriptor_before_notify_ms": 0.7329559998652257,
+      "propagation_ms": 0.014324999938253313,
+      "mesh_inputs_ms": 0.013304000049174647,
+      "sync_ms": 3.02005100002134,
+      "groups_resolution_ms": 2.2251049999795214,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.7949460000418185,
+      "meshes": [
+        2
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 64.15792000007059
+    },
+    {
+      "repeat": 2,
+      "case": "99%",
+      "elements": 761,
+      "operation": "delete",
+      "wall_ms": 1.0831260001396004,
+      "descriptor_before_notify_ms": 0.5878900001334841,
+      "propagation_ms": 0.012890000107290689,
+      "mesh_inputs_ms": 0.015989999837984215,
+      "sync_ms": 0.4546010000012757,
+      "groups_resolution_ms": 0.009205999958794564,
+      "subset_geometry_ms": 0,
+      "remaining_sync_ms": 0.4453950000424811,
+      "meshes": [
+        1
+      ],
+      "faces_drawable": [
+        334530
+      ],
+      "offscreen_frame_ms": 60.071160000006785
+    }
+  ]
+}

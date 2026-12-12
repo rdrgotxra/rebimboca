@@ -1,7 +1,8 @@
 # Rebimboca — mapa de contexto
 
 > Referência para agentes e colaboradores. Estado de referência: 10 de
-> dezembro de 2026, com atualização experimental em 11/12. O código do repositório e as decisões explícitas mais
+> dezembro de 2026, com atualizações dos ciclos experimental e de
+> consolidação. O código do repositório e as decisões explícitas mais
 > recentes do mantenedor prevalecem. Este texto não é uma especificação
 > de funcionalidades a implementar automaticamente.
 
@@ -148,9 +149,10 @@ API de materiais: `scene.material[cylinder] = gfx.MeshPhongMaterial(...)`.
 `Style.material` possui a mesma resolução indexada. Atribuições em grupo
 usam a infraestrutura existente de IndexedSetting. A remoção de uma
 chave local revela a declaração herdada, se houver. Um material não
-declarado em nenhuma fonte usa o fallback gráfico. `color`, `opacity`,
-`visible` e `edge` já são settings declarados, mas não afetam a
-representação na versão de referência; não prometer que funcionam.
+declarado em nenhuma fonte usa a aparência IFC ou o fallback gráfico.
+`visible` usa a mesma precedência, resolve separadamente, aceita
+booleanos e tem fallback gráfico visível. `color`, `opacity` e `edge`
+continuam declarativos.
 
 ## 5. Arquitetura atual: mapa de módulos
 
@@ -203,7 +205,7 @@ Viewport, que possui a representação concreta de uma cena aberta.
 
 ### Setting
 
-`Setting(value_type, *, default, validate=None, inherit=True)` valida
+`Setting(value_type, *, default, validate=None, inherit=True, apply=None)` valida
 um tipo ou tupla de tipos. `__set_name__` nomeia o descriptor e prepara
 o default. `_prepare()` valida e devolve o valor; `_declare()` grava em
 `instance._declared[name]` e chama `instance._on_change(name)`.
@@ -286,7 +288,7 @@ chamar o método da base.
 | `opacity` | DirectSetting((int, float)) | 1.0; ainda não renderiza |
 | `color` | IndexedSetting(object) | {}; ainda não renderiza |
 | `material` | IndexedSetting(object) | {}; validador de materiais pygfx compatíveis; renderiza |
-| `visible` | IndexedSetting(object) | {}; ainda não renderiza |
+| `visible` | IndexedSetting(bool) | {}; padrão gráfico visível |
 | `models` | DirectSetting(tuple) em Scene | (); validado por `_validate_models`; composição herdada |
 | `title` | DirectSetting(str) em Scene | factory de título; inherit=False |
 | `style` | DependencyLink(Style) em Scene | None |
@@ -298,13 +300,17 @@ erros de digitação). `_apply_settings` valida que os nomes recebidos são
 Settings. Não adicionar estados públicos arbitrários para contornar isso.
 
 Atribuir um material, deletar uma chave, mudar models ou trocar um
-vínculo chama `_refresh()` para as cenas abertas. `style` e `parent`
-podem alterar simultaneamente fundo, composição e materiais. Hoje
-`_refresh` tem condicionais explícitas; o crescimento futuro desse
-método é um tema de observação, não pretexto para uma refatoração agora.
+vínculo chama `_refresh()` para as cenas abertas. A Scene executa
+o callback `apply(scene, changes=None)` depois de armazenar e propagar.
+Alterações parciais indexadas levam uma tupla de chaves. `None`
+indica reavaliação integral. Ao trocar pai ou estilo a Scene
+reavalia callbacks herdáveis distintos em ordem de declaração.
+Material, visibilidade e modelos usam o mesmo callback. A primeira
+abertura continua explícita em `show()`. A infraestrutura de
+descriptors guarda o callback sem conhecer a apresentação.
 
 `_mesh_inputs()` entrega fontes com tuplas ordenadas de Geometry.
-`_sync_meshes()` entrega também as camadas de materiais à viewport e
+`_sync_meshes()` entrega as camadas de material e visibilidade e
 enquadra a câmera na primeira composição desenhável. A representação
 resolve materiais por fonte, geometria, estilo original ou elemento.
 
@@ -585,8 +591,10 @@ quando disponível e preserva RGBA. Faces sem estilo usam o default
 gráfico. A tabela de materiais do triangulador é local à forma e seus
 índices são remapeados para a tabela da fonte.
 
-Os metadados CPU provisórios nas geometrias guardam IDs de elemento,
-item, estilo e face por triângulo. A viewport conserva a associação
+Os metadados CPU nas geometrias guardam ID de elemento por intervalo
+contíguo e `face_offsets` com sentinela final. Item e estilo continuam
+por triângulo. A base que preserva a ordem original dispensa
+`face_ids`; nas partições, o mapa é explícito. A viewport conserva a associação
 entre mesh, fonte, Geometry base e índices derivados. O picking nativo
 entrega uma face local, que pode ser rastreada até essa Geometry e a
 tessellation. O STEP id fica contextualizado pela fonte. O material
@@ -607,8 +615,25 @@ conversora. Para um IFC modificado, reabrir o arquivo salvo cria uma
 nova origem e uma nova extração. Formato persistente, cache entre
 proxies e otimização incremental seguem em investigação.
 
-O protocolo e os resultados estão em `benchmarks/`. Valores históricos
-da Holter Tower na seção 11 vieram de outro ambiente.
+A tradução de entidades usa o ponteiro nativo do arquivo e o STEP id.
+A comparação dos candidatos a cache favoreceu o caminho direto neste
+ciclo. Os buffers persistem no cache de conversão existente. As regras
+são compiladas por reconciliação, com busca por intervalo de elemento
+antes de expandir para as faces que competem com estilo.
+
+O Viadotto amostrado usa coordenadas locais de engenharia na
+tessellation, ainda que declare uma transformação cartográfica.
+O caso IFC sintético distante confirmou perda de precisão no cast
+para float32. Subtrair uma origem em float64 preserva o detalhe na
+sondagem. Escolher uma origem compartilhada para fontes independentes,
+ajustar o referencial do picking e definir a recuperação de coordenadas
+originais ficam para discussão. A conversão de produção preserva o
+referencial anterior.
+
+O [relatório de consolidação](benchmarks/consolidation.md) tem protocolo
+e dados brutos. Valores históricos da Holter Tower na seção 11 vieram
+de outro ambiente. O [guia de arquitetura](ARCHITECTURE.md) acompanha
+o código efetivo.
 
 ## 13. Direção: Style, defaults e regras semânticas
 
@@ -634,6 +659,20 @@ Também está em aberto a relação de `color`, `opacity`, `visible`,
 compartilhado ao alterar uma configuração de cena. Representações
 futuras poderão derivar material próprio ou usar atributos/índices;
 precisamos decidir a precedência e a propriedade de cada dado.
+
+### Vocabulário para revisão pessoal
+
+| Forma candidata | Settings e intenção |
+| --- | --- |
+| Indexados | `material` comportamento base, `color` substituição cromática, `opacity` sobrescrita de opacidade, `visible` participação, `edge` arestas. |
+| Diretos | `background` fundo, `lighting` iluminação, `camera` ponto de vista, `clipping` planos de corte, `shadows` sombras, `grid` referência espacial, `axes` eixos, `effects` pós-processamento, `default_material` fallback. |
+
+A tabela é uma direção de API. A opacidade presente continua direta
+e declarativa. O significado arquitetônico de `edge` e a divisão entre
+Scene e Style seguem abertos. A [sondagem de materiais](benchmarks/material-composition.md)
+compara fábricas, compartilhamento e cores por face sem consolidar
+uma classe pública Material. Mapeamento por nome e classificação por
+paleta ficam como experimentos explícitos do usuário.
 
 ## 14. Shell, notebooks e experiência visual
 

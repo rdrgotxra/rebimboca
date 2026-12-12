@@ -498,3 +498,146 @@ def test_closing_viewport_releases_its_mesh_but_not_the_source(canvases):
     assert viewport_ref() is None
     assert mesh_ref() is None
     assert scene.models == (geometry,)
+
+
+@pytest.mark.parametrize("layout", ["aggregate", "style", "element"])
+def test_visible_filters_faces_and_restores_the_base(
+    canvases, monkeypatch, styled_model, layout
+):
+    from rebimboca._ifc_importer import extract, organize
+
+    source, elements, (red, _) = styled_model
+    data = extract(source)
+    bases = organize(data, layout)
+    monkeypatch.setitem(_converters, type(source), lambda model: bases)
+    shared = bim.Style()
+    parent = bim.Scene(source, style=shared)
+    child = parent.derive(style=shared)
+    material = gfx.MeshPhongMaterial(color="red")
+    child.material[source] = material
+    parent.show()
+    child.show()
+    graphics = child._viewport._graphics
+    position = child._viewport.camera.local.position.copy()
+    mesh_ref = ref(next(iter(graphics.meshes.values())))
+
+    def faces_drawn():
+        faces = set()
+        for mesh in graphics.meshes.values():
+            assert mesh.material is material
+            for index in range(mesh.geometry.indices.nitems):
+                hit = graphics.pick_info(
+                    {"world_object": mesh, "face_index": index}
+                )
+                assert hit is not None
+                assert hit["original_face"] not in faces
+                assert mesh.geometry.positions is hit["geometry"].positions
+                faces.add(hit["original_face"])
+        return faces
+
+    all_faces = set(range(len(data["indices"])))
+    first, _ = elements
+    first_faces = set(np.flatnonzero(data["element_ids"] == first.id()))
+    red_faces = set(np.flatnonzero(data["style_ids"] == 0))
+    assert faces_drawn() == all_faces
+    shared.visible[source] = False
+    assert not meshes(parent) and not meshes(child)
+    child._viewport.fit()
+    assert mesh_ref() is None
+
+    child.visible[first] = True
+    assert faces_drawn() == first_faces
+    child.visible[red] = False
+    assert faces_drawn() == first_faces - red_faces
+    child.visible[first] = True
+    assert faces_drawn() == first_faces
+    del child.visible[first]
+    assert not meshes(child)
+    child.visible[source] = True
+    assert faces_drawn() == all_faces
+    assert set(meshes(child)) == set(bases)
+    assert not meshes(parent)
+    np.testing.assert_array_equal(
+        child._viewport.camera.local.position, position
+    )
+
+
+def test_visible_native_geometry_restores_from_parent(canvases):
+    geometry = gfx.box_geometry()
+    base = bim.Scene(geometry)
+    child = base.derive()
+    base.show()
+    child.show()
+    base.visible[geometry] = False
+    assert not meshes(base) and not meshes(child)
+    child.visible[geometry] = True
+    assert geometry in meshes(child) and not meshes(base)
+    del child.visible[geometry]
+    assert not meshes(child)
+    with pytest.raises(TypeError, match="visible expects bool"):
+        base.visible[geometry] = 1
+    del base.visible[geometry]
+    assert geometry in meshes(base) and geometry in meshes(child)
+
+
+def test_callbacks_receive_resolved_state_and_deduplicate_on_link_change(
+    canvases,
+):
+    from rebimboca._descriptors import DirectSetting, IndexedSetting
+
+    calls = []
+
+    def remember(scene, changes=None):
+        calls.append((scene.background, dict(scene.mark), changes))
+
+    class AnnotatedScene(bim.Scene):
+        mark = IndexedSetting(str, apply=remember)
+        note = DirectSetting(str, default="", apply=remember)
+
+    reference = AnnotatedScene(mark={"a": "base"}, background="black")
+    scene = AnnotatedScene(mark={"a": "own"})
+    scene.mark["b"] = "closed"
+    assert not calls
+    scene.show()
+    scene.parent = reference
+    assert calls == [("black", {"a": "own", "b": "closed"}, None)]
+    scene.mark[["a", "c"]] = "edited"
+    assert calls[-1] == (
+        "black",
+        {"a": "edited", "b": "closed", "c": "edited"},
+        ("a", "c"),
+    )
+    del scene.mark[["a", "missing"]]
+    assert calls[-1] == (
+        "black",
+        {"a": "base", "b": "closed", "c": "edited"},
+        ("a",),
+    )
+    del scene.mark
+    assert calls[-1] == ("black", {"a": "base"}, None)
+
+
+def test_conversion_replacement_keeps_ifc_addressing_current(
+    canvases, monkeypatch, styled_model
+):
+    from rebimboca._ifc_importer import convert
+
+    source, (element, _), _ = styled_model
+    alias = element.file
+    assert alias is not source
+    scene = bim.Scene(alias)
+    scene.show()
+    baseline = get_geometries(alias)
+    scene.visible[alias.by_id(element.id())] = False
+
+    def converter(model):
+        return convert(model, "element")
+
+    monkeypatch.setitem(_converters, type(source), converter)
+    scene.show()
+    assert get_geometries(alias) is not baseline
+    (mesh,) = meshes(scene).values()
+    hit = scene._viewport._graphics.pick_info(
+        {"world_object": mesh, "face_index": 0}
+    )
+    assert hit["element_id"] != element.id()

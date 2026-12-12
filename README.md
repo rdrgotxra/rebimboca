@@ -94,9 +94,27 @@ native material in place.
 
 An IFC extraction is a snapshot of that source object. Reopen the IFC
 after editing and saving it externally to obtain a new snapshot.
-`color`, `opacity`, `visible` and `edge` do not affect rendering in this
-version. The [experiments](benchmarks/) compare aggregate, original
-surface style and element layouts.
+### Visibility
+
+```python
+roofs = model.by_type("IfcRoof")
+detail.visible[roofs] = False
+del detail.visible[roofs]
+```
+
+A source, base geometry, IFC element or IFC surface style can be
+assigned `True` or `False`. The default presentation is visible.
+The same layer and write-order rules as materials apply independently.
+Deleting a local declaration restores the effective inherited value
+or the visible default. Hidden faces are absent from picking and
+retain their material declarations. An already fitted camera stays
+in place. A scene opened with everything hidden fits when its first
+drawable geometry appears.
+
+`color`, `opacity` and `edge` do not affect rendering in this version.
+See the [architecture guide](ARCHITECTURE.md),
+[layout experiments](benchmarks/README.md) and
+[consolidation measurements](benchmarks/consolidation.md).
 
 ## Documentation in code
 

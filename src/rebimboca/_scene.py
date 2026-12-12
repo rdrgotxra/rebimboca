@@ -75,17 +75,34 @@ def _validate_material(value):
         raise TypeError("material expects a pygfx mesh material")
 
 
+def _sync_background(scene, changes=None):
+    scene._viewport.set_background(scene.background)
+
+
+def _sync_title(scene, changes=None):
+    scene._viewport.set_title(scene.title)
+
+
+def _sync_appearance(scene, changes=None):
+    scene._sync_meshes(scene._viewport, scene._mesh_inputs(), redraw=True)
+
+
 class _SettingSource:
     """Store declarations and track links in both directions."""
 
     background = DirectSetting(
-        object, default="white", validate=_validate_background
+        object,
+        default="white",
+        validate=_validate_background,
+        apply=_sync_background,
     )
     edge = DirectSetting(bool, default=True)
     opacity = DirectSetting((int, float), default=1.0)
     color = IndexedSetting(object)
-    material = IndexedSetting(object, validate=_validate_material)
-    visible = IndexedSetting(object)
+    material = IndexedSetting(
+        object, validate=_validate_material, apply=_sync_appearance
+    )
+    visible = IndexedSetting(bool, apply=_sync_appearance)
 
     def __init__(self, **settings):
         self._declared = {}
@@ -100,11 +117,11 @@ class _SettingSource:
                 raise TypeError(f"Unknown setting: {name!r}")
             setting.__set__(self, value)
 
-    def _on_change(self, name):
+    def _on_change(self, name, changes=None):
         """Refresh each affected source once, then report failures."""
         setting = getattr(type(self), name, None)
         if isinstance(setting, Setting) and not setting.inherit:
-            self._refresh(name)
+            self._refresh(name, changes)
             return
 
         pending = [self]
@@ -118,7 +135,7 @@ class _SettingSource:
 
             visited.add(source)
             try:
-                source._refresh(name)
+                source._refresh(name, changes)
             except Exception as error:  # noqa: BLE001
                 # Report failures after refreshing the other sources.
                 errors.append(error)
@@ -131,7 +148,7 @@ class _SettingSource:
                 f"Refresh failed after changing {name}", errors
             )
 
-    def _refresh(self, name):
+    def _refresh(self, name, changes=None):
         """React locally to a change without notifying dependents."""
 
     def __setattr__(self, name, value):
@@ -168,8 +185,12 @@ class Scene(_SettingSource):
     The title is local and defaults to a shell name or a numbered label.
     """
 
-    models = DirectSetting(tuple, default=(), validate=_validate_models)
-    title = DirectSetting(str, default_factory=_automatic_title, inherit=False)
+    models = DirectSetting(
+        tuple, default=(), validate=_validate_models, apply=_sync_appearance
+    )
+    title = DirectSetting(
+        str, default_factory=_automatic_title, inherit=False, apply=_sync_title
+    )
     style = DependencyLink(Style)
     parent = DependencyLink()
 
@@ -195,11 +216,11 @@ class Scene(_SettingSource):
     def __repr__(self):
         return f"<Scene {self.title!r}>"
 
-    def _on_change(self, name):
+    def _on_change(self, name, changes=None):
         if name == "models":
             for model in self._declared.get("models", ()):
                 _register_model(model)
-        super()._on_change(name)
+        super()._on_change(name, changes)
 
     def derive(self, *models, **settings):
         """Create a child scene with live inheritance from this scene.
@@ -245,7 +266,10 @@ class Scene(_SettingSource):
 
     def _sync_meshes(self, viewport, mesh_inputs, **options):
         has_meshes = viewport.sync_meshes(
-            mesh_inputs, self.material._layers(), **options
+            mesh_inputs,
+            self.material._layers(),
+            self.visible._layers(),
+            **options,
         )
         if has_meshes and not self._fitted:
             viewport.fit()
@@ -268,19 +292,29 @@ class Scene(_SettingSource):
         if self._viewport is viewport:
             self._viewport = None
 
-    def _refresh(self, name):
+    def _refresh(self, name, changes=None):
         viewport = self._viewport
         if viewport is None or viewport.closed:
             return
 
-        if name == "title":
-            viewport.set_title(self.title)
-        if name in ("background", "style", "parent"):
-            viewport.set_background(self.background)
-        if name in ("models", "material", "style", "parent"):
-            self._sync_meshes(
-                viewport, self._mesh_inputs(), redraw=name == "material"
-            )
+        if name in ("style", "parent"):
+            # Keep declaration order and resolve class overrides.
+            attributes = {}
+            for cls in reversed(type(self).__mro__):
+                attributes.update(vars(cls))
+            callbacks = {
+                id(setting.apply): setting.apply
+                for setting in attributes.values()
+                if isinstance(setting, Setting)
+                and setting.inherit
+                and setting.apply is not None
+            }
+            for apply in callbacks.values():
+                apply(self, None)
+        else:
+            setting = getattr(type(self), name, None)
+            if isinstance(setting, Setting) and setting.apply is not None:
+                setting.apply(self, changes)
 
     def close(self):
         """Close the viewport and keep the scene and camera intact."""

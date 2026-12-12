@@ -34,8 +34,8 @@ def test_local_settings_ignore_ancestors_and_do_not_notify_dependents():
     assert child.notes["wall"] == "default"
 
     parent_changes, child_changes = [], []
-    parent._refresh = parent_changes.append
-    child._refresh = child_changes.append
+    parent._refresh = lambda name, keys: parent_changes.append(name)
+    child._refresh = lambda name, keys: child_changes.append(name)
     parent.label = "new parent"
     parent.notes["door"] = "new"
     del parent.label
@@ -269,7 +269,9 @@ def test_collective_operations_validate_and_notify_once():
 
     scene = Example()
     changes = []
-    scene._on_change = lambda name: changes.append((name, dict(scene.color)))
+    scene._on_change = lambda name, keys: changes.append(
+        (name, keys, dict(scene.color))
+    )
 
     scene.color[[]] = 123
     del scene.color[[]]
@@ -282,9 +284,9 @@ def test_collective_operations_validate_and_notify_once():
     del scene.color[["wall", "roof", "missing"]]
 
     assert validated == ["red", "red"]
-    assert changes == [("color", {"wall": "red", "roof": "red"})] * 2 + [
-        ("color", {})
-    ]
+    assigned = ("color", ("wall", "roof"), {"wall": "red", "roof": "red"})
+    removed = ("color", ("wall", "roof"), {})
+    assert changes == [assigned, assigned, removed]
 
 
 @pytest.mark.parametrize("group_type", GROUP_TYPES, ids=lambda t: t.__name__)

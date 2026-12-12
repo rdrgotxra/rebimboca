@@ -130,27 +130,31 @@ def _make_geometry(data, faces):
         positions = positions.copy()
         normals = normals.copy()
         indices = indices.copy()
-        face_ids = np.arange(len(indices), dtype=np.uint32)
     else:
         # Compact each partition to the vertices it actually references.
         vertices, indices = np.unique(indices, return_inverse=True)
         positions = positions[vertices]
         normals = normals[vertices]
         indices = indices.astype(np.uint32).reshape(-1, 3)
-        face_ids = faces.astype(np.uint32)
     geometry = gfx.Geometry(
         positions=positions,
         normals=normals,
         indices=indices,
     )
-    geometry._rebimboca = {
-        name: data[name][faces].copy()
-        if isinstance(faces, slice)
-        else data[name][faces]
-        for name in ("element_ids", "item_ids", "style_ids")
+    elements = data["element_ids"][faces]
+    starts = np.r_[0, np.flatnonzero(elements[1:] != elements[:-1]) + 1]
+    metadata = {
+        "element_ids": elements[starts],
+        "face_offsets": np.r_[starts, len(indices)],
+        "styles": data["styles"],
     }
-    geometry._rebimboca["face_ids"] = face_ids
-    geometry._rebimboca["styles"] = data["styles"]
+    for name in ("item_ids", "style_ids"):
+        metadata[name] = data[name][faces]
+        if isinstance(faces, slice):
+            metadata[name] = metadata[name].copy()
+    if not isinstance(faces, slice):
+        metadata["face_ids"] = faces.astype(np.uint32)
+    geometry._rebimboca = metadata
     return geometry
 
 

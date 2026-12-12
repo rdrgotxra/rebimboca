@@ -29,13 +29,18 @@ class Setting:
     Deletion removes the local override rather than changing a source.
     """
 
-    def __init__(self, value_type, *, default, validate=None, inherit=True):
+    def __init__(
+        self, value_type, *, default, validate=None, inherit=True, apply=None
+    ):
         self.value_type = (
             value_type if isinstance(value_type, tuple) else (value_type,)
         )
         self.default = default
         self.validate = validate
         self.inherit = inherit
+        if apply is not None and not callable(apply):
+            raise TypeError("apply must be callable")
+        self.apply = apply
 
         if not self.value_type or not all(
             isinstance(t, type) for t in self.value_type
@@ -93,13 +98,18 @@ class DirectSetting(Setting):
         default_factory=None,
         validate=None,
         inherit=True,
+        apply=None,
     ):
         if (default is _MISSING) == (default_factory is None):
             raise TypeError("Expected either default or default_factory")
         if default_factory is not None and not callable(default_factory):
             raise TypeError("default_factory must be callable")
         super().__init__(
-            value_type, default=default, validate=validate, inherit=inherit
+            value_type,
+            default=default,
+            validate=validate,
+            inherit=inherit,
+            apply=apply,
         )
         self.default_factory = default_factory
 
@@ -130,13 +140,20 @@ class IndexedSetting(Setting):
     """
 
     def __init__(
-        self, value_type, *, default=None, validate=None, inherit=True
+        self,
+        value_type,
+        *,
+        default=None,
+        validate=None,
+        inherit=True,
+        apply=None,
     ):
         super().__init__(
             value_type,
             default={} if default is None else default,
             validate=validate,
             inherit=inherit,
+            apply=apply,
         )
 
     def __get__(self, instance, owner=None):
@@ -282,19 +299,18 @@ class _BoundMapping(Mapping):
         for item in keys:
             local.pop(item, None)
             local[item] = value
-        self._instance._on_change(name)
+        self._instance._on_change(name, keys)
 
     def __delitem__(self, key):
-        keys = dict.fromkeys(self._keys(key))
+        keys = self._keys(key)
         name = self._setting.name
         local = self._instance._declared.get(name, {})
-        previous_size = len(local)
-
-        for item in keys:
-            local.pop(item, None)
-
-        if len(local) != previous_size:
-            self._instance._on_change(name)
+        missing = object()
+        removed = tuple(
+            item for item in keys if local.pop(item, missing) is not missing
+        )
+        if removed:
+            self._instance._on_change(name, removed)
 
     def _layers(self):
         """Yield layers in ascending priority, each in write order."""

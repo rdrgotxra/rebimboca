@@ -3,7 +3,7 @@
 import numpy as np
 import pygfx as gfx
 
-from ._models import material_rules
+from ._models import selection_rules
 
 
 def _face_attributes(geometry, material):
@@ -30,18 +30,28 @@ def _subset(geometry, faces, face_attributes):
     return gfx.Geometry(**attributes)
 
 
-def _apply_element_rules(region_ids, rules, ranks, slots, material_slot):
-    ids, rule_ranks, rule_materials = rules
-    offsets = np.searchsorted(ids, region_ids)
-    safe_offsets = np.minimum(offsets, len(ids) - 1)
-    region_ranks = rule_ranks[safe_offsets]
-    selection = (ids[safe_offsets] == region_ids) & (region_ranks > ranks)
-    if selection.any():
-        active, inverse = np.unique(
-            safe_offsets[selection], return_inverse=True
-        )
-        choices = [material_slot(rule_materials[i]) for i in active]
-        slots[selection] = np.asarray(choices)[inverse]
+def _compile_rules(source, layers):
+    direct, entities = selection_rules(source, layers)
+    ids = sorted(entities)
+    ranks = np.array([entities[key][0] for key in ids], dtype=np.intp)
+    values = [entities[key][1] for key in ids]
+    last_rank = int(ranks.max()) if len(ranks) else -1
+    return (
+        direct,
+        entities,
+        np.asarray(ids, dtype=np.intp),
+        ranks,
+        values,
+        last_rank,
+    )
+
+
+def _element_rows(metadata, ids, ranks, floor):
+    # Resolve each run once, expanding to faces only after the lookup.
+    elements = metadata["element_ids"]
+    offsets = np.minimum(np.searchsorted(ids, elements), len(ids) - 1)
+    matches = (ids[offsets] == elements) & (ranks[offsets] > floor)
+    return offsets, np.where(matches, ranks[offsets], -1)
 
 
 class Graphics:
@@ -61,83 +71,125 @@ class Graphics:
             self._appearances[rgba] = material
         return material
 
-    def _groups(self, geometry, rules, elements, styles):
-        source_rule = rules.get(None, (-1, self._default))
-        rank, material = max(
+    def _face_values(self, geometry, rules, fallback, appearance=False):
+        direct, entities, ids, ranks, values, last_rank = rules
+        source_rule = direct.get(None, (-1, fallback))
+        rank, base_value = max(
             source_rule,
-            rules.get(id(geometry), source_rule),
+            direct.get(id(geometry), source_rule),
             key=lambda rule: rule[0],
         )
         metadata = getattr(geometry, "_rebimboca", None)
-        if metadata is None:
-            yield None, material
-            return
+        use_appearance = appearance and rank < 0
+        if metadata is None or (not use_appearance and rank >= last_rank):
+            return [base_value], None
 
-        materials = []
-        material_slots = {}
+        choices = [base_value]
+        by_identity = {id(base_value): 0}
 
-        def material_slot(material):
-            key = id(material)
-            if key not in material_slots:
-                material_slots[key] = len(materials)
-                materials.append(material)
-            return material_slots[key]
+        def slot(value):
+            key = id(value)
+            if key not in by_identity:
+                by_identity[key] = len(choices)
+                choices.append(value)
+            return by_identity[key]
 
-        style_ids = metadata["style_ids"]
+        # Compare element and style precedence only where they coexist.
         style_table = metadata["styles"]
-        style_rows, inverse = np.unique(style_ids, return_inverse=True)
-        style_ranks = []
-        style_slots = []
-        for row in style_rows:
-            candidate = (rank, material)
-            if row >= 0:
-                step_id, rgba = style_table[row]
-                override = styles.get(step_id)
-                if override and override[0] > rank:
-                    candidate = override
-                elif rank == -1:
-                    candidate = (-1, self._appearance(rgba))
-            style_ranks.append(candidate[0])
-            style_slots.append(material_slot(candidate[1]))
-
-        if len(materials) == 1 and not elements:
-            yield None, materials[0]
-            return
-
-        slots = np.asarray(style_slots)[inverse]
-        if elements:
-            _apply_element_rules(
-                metadata["element_ids"],
-                elements,
-                np.asarray(style_ranks)[inverse],
-                slots,
-                material_slot,
+        has_style_rules = use_appearance or (
+            rank < last_rank
+            and any(
+                entities.get(step_id, (-1, None))[0] > rank
+                for step_id, _ in style_table
             )
-        active = np.unique(slots)
-        if len(active) == 1:
-            yield None, materials[active[0]]
+        )
+        face_slots = None
+        face_ranks = rank
+        if has_style_rules:
+            rows, inverse = np.unique(
+                metadata["style_ids"], return_inverse=True
+            )
+            style_slots = []
+            style_ranks = []
+            for row in rows:
+                priority, value = rank, base_value
+                if row >= 0:
+                    step_id, rgba = style_table[row]
+                    override = entities.get(step_id)
+                    if override and override[0] > rank:
+                        priority, value = override
+                    elif use_appearance:
+                        value = self._appearance(rgba)
+                style_slots.append(slot(value))
+                style_ranks.append(priority)
+            face_slots = np.asarray(style_slots)[inverse]
+            face_ranks = np.asarray(style_ranks)[inverse]
+
+        if rank < last_rank:
+            offsets, row_ranks = _element_rows(metadata, ids, ranks, rank)
+            if (row_ranks >= 0).any():
+                widths = np.diff(metadata["face_offsets"])
+                row_slots = np.zeros(len(offsets), dtype=np.intp)
+                selected = row_ranks >= 0
+                active, inverse = np.unique(
+                    offsets[selected], return_inverse=True
+                )
+                row_slots[selected] = np.asarray(
+                    [slot(values[i]) for i in active]
+                )[inverse]
+                element_slots = np.repeat(row_slots, widths)
+                if face_slots is None:
+                    face_slots = element_slots
+                else:
+                    wins = np.repeat(row_ranks, widths) > face_ranks
+                    face_slots[wins] = element_slots[wins]
+
+        if face_slots is None:
+            return choices, None
+        first = face_slots[0]
+        if (face_slots == first).all():
+            return [choices[first]], None
+        return choices, face_slots
+
+    def _groups(self, geometry, materials, visibility):
+        values, slots = self._face_values(geometry, visibility, True)
+        faces = None
+        if slots is not None:
+            faces = np.flatnonzero(np.asarray(values)[slots])
+        if (faces is None and not values[0]) or (
+            faces is not None and not len(faces)
+        ):
             return
 
-        order = np.argsort(slots, kind="stable")
-        boundaries = np.flatnonzero(np.diff(slots[order])) + 1
-        for faces in np.split(order, boundaries):
-            yield faces, materials[slots[faces[0]]]
+        values, slots = self._face_values(
+            geometry, materials, self._default, appearance=True
+        )
+        if slots is None:
+            yield faces, values[0]
+            return
 
-    def sync(self, sources, layers):
+        selected = slots if faces is None else slots[faces]
+        order = np.argsort(selected, kind="stable")
+        boundaries = np.flatnonzero(np.diff(selected[order])) + 1
+        for group in np.split(order, boundaries):
+            yield (
+                group if faces is None else faces[group],
+                values[selected[group[0]]],
+            )
+
+    def sync(self, sources, layers, visible=()):
         """Resolve and reconcile a complete presentation."""
         layers = tuple(layers)
+        visible = tuple(visible)
         desired = {}
         for source, geometries in sources:
             if not geometries:
                 continue
-            rules, elements, styles = material_rules(source, layers)
-            if elements:
-                ids = sorted(elements)
-                ranks, materials = zip(*(elements[key] for key in ids))
-                elements = np.asarray(ids), np.asarray(ranks), materials
+            materials = _compile_rules(source, layers)
+            visibility = _compile_rules(source, visible)
             for ordinal, base in enumerate(geometries):
                 for faces, material in self._groups(
-                    base, rules, elements, styles
+                    base, materials, visibility
                 ):
                     first_face = None if faces is None else int(faces[0])
                     attributes = (
@@ -181,14 +233,29 @@ class Graphics:
 
     def bounding_sphere(self):
         """Fit to distinct position buffers in the initial view."""
+        groups = {}
+        for key, mesh in self.meshes.items():
+            _, base, faces = self._regions[mesh]
+            groups.setdefault(key[:2], []).append((mesh, base, faces))
+
         bounds = []
         seen = set()
-        for mesh in self.meshes.values():
-            # The meshes are created with identity transforms.
-            positions = mesh.geometry.positions
-            if positions not in seen:
-                seen.add(positions)
-                bounds.append(mesh.get_world_bounding_box())
+        for parts in groups.values():
+            mesh, base, faces = parts[0]
+            if faces is None or sum(len(part[2]) for part in parts) == (
+                base.indices.nitems
+            ):
+                # Initial meshes have identity transforms.
+                if base.positions not in seen:
+                    seen.add(base.positions)
+                    bounds.append(mesh.get_world_bounding_box())
+            else:
+                for _, _, faces in parts:
+                    points = base.positions.data[base.indices.data[faces]]
+                    points = points.reshape(-1, 3)
+                    bounds.append((points.min(axis=0), points.max(axis=0)))
+        if not bounds:
+            return None
         lower, upper = np.stack(bounds).transpose(1, 0, 2)
         lower = lower.min(axis=0)
         upper = upper.max(axis=0)
@@ -214,11 +281,20 @@ class Graphics:
         )
         metadata = getattr(geometry, "_rebimboca", None)
         if metadata is not None:
-            element_id = int(metadata["element_ids"][base_face])
+            row = (
+                np.searchsorted(
+                    metadata["face_offsets"], base_face, side="right"
+                )
+                - 1
+            )
+            element_id = int(metadata["element_ids"][row])
             item_id = int(metadata["item_ids"][base_face])
             row = int(metadata["style_ids"][base_face])
+            face_ids = metadata.get("face_ids")
             result.update(
-                original_face=int(metadata["face_ids"][base_face]),
+                original_face=(
+                    base_face if face_ids is None else int(face_ids[base_face])
+                ),
                 element_id=element_id,
                 item_id=item_id,
                 style_id=metadata["styles"][row][0] if row >= 0 else None,

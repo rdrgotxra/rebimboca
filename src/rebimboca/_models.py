@@ -117,27 +117,25 @@ def get_geometries(model):
     return geometries
 
 
-def material_rules(source, layers):
-    """Translate declarations to keys usable by graphics."""
+def selection_rules(source, layers):
+    """Rank selectors and translate IFC keys to STEP ids."""
     ifc = modules.get("ifcopenshell")
     is_ifc = ifc is not None and isinstance(source, ifc.file)
-    rules = {}
-    elements = {}
-    styles = {}
+    pointer = source.file_pointer() if is_ifc else None
+    direct = {}
+    entities = {}
     order = count()
     for layer in layers:
-        for key, material in layer.items():
-            candidate = (next(order), material)
-            if key is source or (
-                is_ifc and isinstance(key, ifc.file) and key == source
-            ):
-                rules[None] = candidate
+        for key, value in layer.items():
+            candidate = (next(order), value)
+            if key is source:
+                direct[None] = candidate
+            elif is_ifc and isinstance(key, ifc.file):
+                if key.file_pointer() == pointer:
+                    direct[None] = candidate
             elif is_ifc and isinstance(key, ifc.entity_instance):
-                if key.file == source:
-                    target = (
-                        styles if key.is_a("IfcSurfaceStyle") else elements
-                    )
-                    target[key.id()] = candidate
+                if key.file_pointer() == pointer:
+                    entities[key.id()] = candidate
             else:
-                rules[id(key)] = candidate
-    return rules, elements, styles
+                direct[id(key)] = candidate
+    return direct, entities
