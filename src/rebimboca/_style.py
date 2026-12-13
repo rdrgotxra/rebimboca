@@ -82,7 +82,7 @@ class Style:
         if background is not _MISSING:
             self.background = background
 
-    def __add__(self, other):
+    def __or__(self, other):
         """Overlay two live styles in a new, unrestricted style."""
         if not isinstance(other, Style):
             return NotImplemented
@@ -90,15 +90,18 @@ class Style:
         combined._sources = (self, other)
         return combined
 
+    def __call__(self, **settings):
+        """Specialize this live style without widening its scope."""
+        specialized = Style()
+        specialized._sources = (self,)
+        specialized._scope = self._scope
+        for name, value in settings.items():
+            if not isinstance(getattr(Style, name, None), DirectEffect):
+                raise TypeError(f"Unknown setting: {name!r}")
+            setattr(specialized, name, value)
+        return specialized
+
     def __matmul__(self, selection):
-        """Return a restricted style, just like on(selection)."""
-        return self.on(selection)
-
-    def __call__(self, element=_MISSING):
-        """Resolve declarations for the view or a single element."""
-        return self.resolve(element)
-
-    def on(self, selection):
         """Restrict this style to an element or a snapshot of elements.
 
         Strings and bytes are individual elements. Other iterables
@@ -116,8 +119,7 @@ class Style:
         if self._scope is not None:
             scope = self._scope & scope
 
-        scoped = Style()
-        scoped._sources = (self,)
+        scoped = self()
         scoped._scope = scope
         return scoped
 

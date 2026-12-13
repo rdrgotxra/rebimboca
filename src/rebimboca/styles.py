@@ -1,13 +1,9 @@
-"""Factories for the first declarative visibility styles."""
+"""Shared visual presets with editable local declarations."""
 
 from ._style import Style
 
+__all__ = ["ghost", "hidden", "visible"]
 
-def visible():
-    """Create a style that makes elements visible."""
-    return Style(visible=True)
-
-
-def hidden():
-    """Create a style that hides elements."""
-    return Style(visible=False)
+hidden = Style(visible=False)
+visible = Style(visible=True)
+ghost = Style(opacity=0.3)

@@ -2,7 +2,7 @@
 
 > **Branch `experiment/styles`**: o mapa histórico abaixo descreve a
 > `dev`. No experimento, `Style` compõe e resolve declarações globais e
-> por elemento. `View` mantém uma referência ao estilo mesmo fechada;
+> por elemento. `View` conserva o estilo e o Overlay mesmo fechada;
 > aberta, observa diretamente cada nó distinto da composição. A viewport
 > recebe os efeitos já resolvidos e desenha apenas o fundo. O shell usa
 > `asyncio` e os notebooks recebem o canvas nativo. Consulte o README e
@@ -14,30 +14,42 @@
 que a recebe, nunca de quem o reutiliza. A resolução determina a
 contribuição dessa declaração em cada contexto.
 
-- **Composição.** `+` sobrepõe Styles; `|` une conjuntos Python. Tanto
-  `a + b` quanto `a.on(walls)` produzem um Style editável. O primeiro
-  tem alcance próprio irrestrito; o segundo restringe fontes e futuras
-  declarações locais. Como os vínculos são estáveis, `+=` reatribui o
-  resultado de `+` sem alterar as composições existentes.
-- **Sintaxe simbólica.** `style @ selection` delega a `style.on(selection)`
-  e produz outro Style. `style()` e `style(element)` delegam a `resolve`
-  e produzem dicionários, sem alterar a definição.
-- **Validação local.** `base.on(walls)` aceita uma base com fundo e não
+- **Composição.** `a | b` sobrepõe Styles em ordem e produz um Style de
+  alcance próprio irrestrito. Sem declarações locais adicionais, o
+  resultado resolvido equivale à união dos dicionários resolvidos das
+  fontes. `a @ walls` restringe fontes e futuras declarações locais.
+  `|=` e `@=` reatribuem o resultado sem alterar a estrutura anterior.
+- **Especialização.** `a()` cria um Style com `a` como única fonte e o
+  mesmo alcance próprio. `a(opacity=0.1)` acrescenta uma declaração local
+  removível por `del`, sem alterar a fonte. `a @ selection` restringe
+  uma especialização vazia. As consultas usam `resolve()` ou
+  `resolve(element)`.
+- **Presets.** `styles.py` define `hidden`, `visible` e `ghost` como Styles
+  comuns, compartilhados pelo módulo, pelo namespace `bim` e pelo console
+  no mesmo interpretador. Os valores iniciais são declarações locais;
+  `del` as remove sem restaurar valores anteriores.
+- **Validação local.** `base @ walls` aceita uma base com fundo e não
   impede futuras edições de `base`. O ramo restrito não contribui para
   `resolve()`; `resolve(wall)` aproveita os efeitos por elemento.
   Atribuir `background` diretamente ao Style restrito gera `ValueError`.
 - **`_style.py`** recebe declarações e seleções e entrega dicionários
   resolvidos. `Style.resolve` preserva ocorrências; `_subscribe(view)` e
   `_unsubscribe(view)` visitam cada nó distinto uma única vez.
-- **`_view.py`** decide quando observar e entrega os efeitos resolvidos
-  à viewport. Reatribuir o mesmo Style ainda solicita uma atualização.
+- **`_view.py`** mantém `style` e `overlay` como referências distintas.
+  `View.resolve` usa a base sozinha ou a composição privada `style | overlay`.
+  `del view.overlay` é a única forma de remover a sobreposição.
+  A vista aberta observa essa mesma raiz, não cada camada separadamente:
+  retirar o Overlay não pode desinscrever fontes ainda usadas pela base.
+  A viewport recebe apenas os efeitos resolvidos.
 - **Primeira abertura.** Se `show()` falhar após criar uma viewport,
   `_viewport.py` libera a apresentação e `_view.py` desfaz inscrições
   e associação, preservando o Style para uma nova tentativa.
 
-**A investigar:** se reexecutar ou remover uma célula no Marimo e no
-Jupyter libera a apresentação anterior. Medir antes de alterar a gestão
-das janelas. Geometria fica para outro incremento.
+**A investigar:** o contrato de seleção ainda deve definir o tratamento de
+`None`, outro Style e entidades IFC individuais iteráveis. Verificar se
+reexecutar ou remover uma célula no Marimo e no Jupyter libera a
+apresentação anterior antes de alterar a gestão das janelas. Geometria
+fica para outro incremento.
 
 ## Referência histórica da `dev`
 
