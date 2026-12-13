@@ -1,18 +1,7 @@
-"""Public API for opening IFC files and composing scenes."""
+"""Compose declarative styles for architectural representation."""
 
-from ._models import _register_model, models
-from ._scene import Scene, Style, scenes
+from . import styles
+from ._style import Style
+from ._view import View
 
-__all__ = ["Scene", "Style", "models", "open", "scenes"]
-
-
-def open(path, format=None):
-    """Open and register an IFC file without wrapping it.
-
-    If `format` is omitted, IfcOpenShell infers it from the file suffix.
-    """
-    import ifcopenshell
-
-    model = ifcopenshell.open(path, format)
-    _register_model(model)
-    return model
+__all__ = ["Style", "View", "styles"]

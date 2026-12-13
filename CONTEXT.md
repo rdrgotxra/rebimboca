@@ -1,5 +1,46 @@
 # Rebimboca — mapa de contexto
 
+> **Branch `experiment/styles`**: o mapa histórico abaixo descreve a
+> `dev`. No experimento, `Style` compõe e resolve declarações globais e
+> por elemento. `View` mantém uma referência ao estilo mesmo fechada;
+> aberta, observa diretamente cada nó distinto da composição. A viewport
+> recebe os efeitos já resolvidos e desenha apenas o fundo. O shell usa
+> `asyncio` e os notebooks recebem o canvas nativo. Consulte o README e
+> os testes desta branch para o contrato atual.
+
+## `experiment/styles` — composição e apresentação
+
+**Princípio:** a validade de uma declaração depende do efeito e do Style
+que a recebe, nunca de quem o reutiliza. A resolução determina a
+contribuição dessa declaração em cada contexto.
+
+- **Composição.** `+` sobrepõe Styles; `|` une conjuntos Python. Tanto
+  `a + b` quanto `a.on(walls)` produzem um Style editável. O primeiro
+  tem alcance próprio irrestrito; o segundo restringe fontes e futuras
+  declarações locais. Como os vínculos são estáveis, `+=` reatribui o
+  resultado de `+` sem alterar as composições existentes.
+- **Sintaxe simbólica.** `style @ selection` delega a `style.on(selection)`
+  e produz outro Style. `style()` e `style(element)` delegam a `resolve`
+  e produzem dicionários, sem alterar a definição.
+- **Validação local.** `base.on(walls)` aceita uma base com fundo e não
+  impede futuras edições de `base`. O ramo restrito não contribui para
+  `resolve()`; `resolve(wall)` aproveita os efeitos por elemento.
+  Atribuir `background` diretamente ao Style restrito gera `ValueError`.
+- **`_style.py`** recebe declarações e seleções e entrega dicionários
+  resolvidos. `Style.resolve` preserva ocorrências; `_subscribe(view)` e
+  `_unsubscribe(view)` visitam cada nó distinto uma única vez.
+- **`_view.py`** decide quando observar e entrega os efeitos resolvidos
+  à viewport. Reatribuir o mesmo Style ainda solicita uma atualização.
+- **Primeira abertura.** Se `show()` falhar após criar uma viewport,
+  `_viewport.py` libera a apresentação e `_view.py` desfaz inscrições
+  e associação, preservando o Style para uma nova tentativa.
+
+**A investigar:** se reexecutar ou remover uma célula no Marimo e no
+Jupyter libera a apresentação anterior. Medir antes de alterar a gestão
+das janelas. Geometria fica para outro incremento.
+
+## Referência histórica da `dev`
+
 > Referência para agentes e colaboradores. Estado de referência: 10 de
 > dezembro de 2026, com atualizações dos ciclos experimental e de
 > consolidação. O código do repositório e as decisões explícitas mais

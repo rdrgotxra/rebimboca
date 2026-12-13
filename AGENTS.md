@@ -1,5 +1,14 @@
 # AGENTS.md — Rebimboca
 
+## Experiment branch
+
+On `experiment/styles`, the first milestone is pure Style composition
+and resolution using direct visibility and opacity effects. The API and
+architectural guardrails for the complete viewer below describe
+`dev`. Follow the maintainer's experimental brief and this branch's
+README for the current contract. Keep View, observation, IFC and
+presentation outside this milestone.
+
 ## Read this first
 
 Rebimboca is a free/open-source Python library and interactive shell for

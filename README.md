@@ -1,136 +1,151 @@
-# Rebimboca
+# Rebimboca — experimento de Styles
 
-Rebimboca is a Python library and interactive shell for exploring IFC
-models. IfcOpenShell owns the model data; Rebimboca manages scenes and
-their presentation.
+Nesta branch, `Style` define a representação e `View` guarda a vista,
+mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado.
+`visible` e `opacity` são resolvidos sobre chaves fictícias, sem modelos
+ou IFC. Os exemplos históricos e benchmarks se referem à `dev`.
 
-## Quick start
+## Duas vistas no shell
 
-Run `poetry run rebimboca` to start the interactive shell with `bim`
-already imported. In a notebook, use `import rebimboca as bim`.
-
-```python
-import pygfx as gfx
-
-cylinder = gfx.cylinder_geometry()
-style = bim.Style(background="#dce4e8")
-building = bim.Scene(cylinder, style=style, title="Cylinder")
-building.material[cylinder] = gfx.MeshPhongMaterial(color="gray")
-
-detail = building.derive(title="Wireframe")
-detail.background = "blue"
-detail.material[cylinder] = gfx.MeshPhongMaterial(wireframe=True)
-detail.show()
-```
-
-`bim.open()` returns an ordinary `ifcopenshell.file`. You can also pass
-files opened directly with IfcOpenShell to `Scene`. A scene consults its
-local settings, then its style, then repeats that lookup up the parent
-chain. Inheritance is live: `del detail.background` restores the
-inherited color. Models are inherited as a whole tuple, not merged.
-Titles are local; when omitted, the shell can infer them from variable
-names, with numbered `Untitled` labels as a fallback.
-
-`bim.scenes` and `bim.models` are live, read-only collections. They list
-registered objects without keeping them alive.
-
-`scene.show()` opens or reuses a viewport without starting an event loop.
-In a notebook, leave it as the last expression of a cell to display the
-canvas. In a desktop script, call `rendercanvas.auto.loop.run()` after
-preparing the viewports. Long synchronous operations block window events
-until they return. An open viewport keeps its scene alive until closed.
-Call `scene.close()` to close it without resetting the scene or camera.
-
-Each scene draws its own meshes using the original `gfx.Geometry`
-buffers. Background, model and material assignments update the open
-viewport, including through inheritance. Materials are shared by
-reference: after editing a material in place, reassign it to request a
-new frame (for example, `building.material[cylinder] = material`).
-Removing a model from `scene.models` does not remove its material
-assignment. That assignment keeps the model alive and applies again if
-it returns to the scene. Use `del scene.material[model]` to remove the
-local assignment when it is no longer needed.
-
-## Exploring IFC
+Com Python 3.15, execute `poetry install` e `poetry run rebimboca`.
+O console `asyncio` já importa `rebimboca as bim`. Com GLFW disponível,
+execute uma linha de cada vez para observar as mudanças:
 
 ```python
-model = bim.open("architecture.ifc")
-building = bim.Scene(model)
-detail = building.derive()
-
-styles = model.by_type("IfcSurfaceStyle")
-if styles:
-    detail.material[styles[0]] = gfx.MeshPhongMaterial(
-        color="orange", pick_write=True
-    )
-detail.material[model.by_type("IfcWindow")] = gfx.MeshPhongMaterial(
-    color="lightblue", wireframe=True, pick_write=True
-)
-building.show()
-detail.show()
+papel = bim.Style(background="white")
+noite = bim.Style(background="#202020")
+planta = bim.View(style=papel)
+corte = bim.View(style=papel + noite)
+planta.show()
+corte.show()
+papel.background = "tomato"  # Only the plan changes.
+del noite.background          # Both views now use the same color.
+planta.close()
+papel.background = "lightblue"
+planta.show()                 # Reopens with the current color.
+corte.close()
+planta.close()
 ```
 
-IFC is tessellated lazily, with shared native geometry and separate
-meshes in each viewport. The default layout is one base geometry per
-file. Unstyled faces use the viewport material. Imported appearances
-currently cover uniform color and transparency. Opening elements are
-used as cuts in host geometry. Textures and specialized IFC styles are
-outside the current importer.
+`show()` reutiliza a apresentação aberta. `close()` e o fechamento
+pela janela conservam a definição da vista. `view.style = outro_style`
+troca a composição. `background` é declarado no Style, nunca na View.
+Aceita uma string, uma tupla ou um `pygfx.Color` válido. Se não houver
+fundo declarado, a apresentação usa branco.
 
-Materials may target a source, original surface style or IFC element.
-The closest scene or style wins on each face. Within one layer, the
-last assignment wins where selections overlap, even when a material
-is reassigned unchanged. Use `del detail.material[key]` to remove a
-local declaration.
+## Marimo, Jupyter e scripts
 
-Call `detail.pick((x, y))` with logical pixels measured from the
-top-left of the canvas after a frame has been drawn. A hit includes the
-original source, the face in the drawn mesh, the face in the base
-geometry and the face in the source tessellation. IFC hits include
-the element, item and style IDs, and the IFC entity when available.
-Enable `pick_write=True` on user materials that should be pickable.
-A repeated `show()` requests a new frame, including after mutating a
-native material in place.
-
-An IFC extraction is a snapshot of that source object. Reopen the IFC
-after editing and saving it externally to obtain a new snapshot.
-### Visibility
+Abra `poetry run marimo edit examples/styles_marimo.py` e troque a cor
+no seletor. Em um notebook Marimo ou Jupyter, deixe `show()` como última
+expressão da célula para exibir o canvas nativo:
 
 ```python
-roofs = model.by_type("IfcRoof")
-detail.visible[roofs] = False
-del detail.visible[roofs]
+import rebimboca as bim
+
+paper = bim.Style(background="white")
+plan = bim.View(style=paper)
+plan.show()
 ```
 
-A source, base geometry, IFC element or IFC surface style can be
-assigned `True` or `False`. The default presentation is visible.
-The same layer and write-order rules as materials apply independently.
-Deleting a local declaration restores the effective inherited value
-or the visible default. Hidden faces are absent from picking and
-retain their material declarations. An already fitted camera stays
-in place. A scene opened with everything hidden fits when its first
-drawable geometry appears.
+Em outra célula, execute `paper.background = "tomato"`. Use `plan.close()`
+para liberar a apresentação. O RenderCanvas escolhe o backend ao abrir a
+primeira vista. O shell e os notebooks já têm um loop de eventos. Em um
+script desktop síncrono, `show()` inicia o loop e bloqueia até fechar as
+janelas. Para abrir várias em sequência, use o shell ou uma função
+assíncrona com `asyncio`.
 
-`color`, `opacity` and `edge` do not affect rendering in this version.
-See the [architecture guide](ARCHITECTURE.md),
-[layout experiments](benchmarks/README.md) and
-[consolidation measurements](benchmarks/consolidation.md).
+## Composição e resolução
 
-## Documentation in code
+```python
+import rebimboca as bim
 
-- Write docstrings and comments in English. Wrap prose at 72 columns and
-  keep Python code within 79 columns.
-- Give each substantive module a short docstring describing its role.
-  Document public classes, functions and methods. For classes, describe
-  their responsibility and lifetime; for functions and methods, state
-  the contract. Mention return values, side effects or constraints when
-  they are not obvious. Start with a one-line summary.
-- Document internal helpers only when callers need to know a contract
-  that the signature does not convey. Do not annotate every private
-  method, constructor or special method just for completeness.
-- Use `#` comments next to the code to explain why a decision was made,
-  especially for invariants, ordering and compatibility. Do not repeat
-  what the code or a nearby docstring already says.
-- In tests, let the test name describe the behavior. Add comments to
-  explain non-obvious setup or regression details, not to restate the
-  assertions or divide files into sections.
+walls = {"wall"}
+doors = {"door"}
+paper = bim.Style(background="white")
+ghost = bim.Style(opacity=0.3)
+study = paper + ghost @ (walls | doors)
+assert study() == {"background": "white"}
+assert study("wall") == {"opacity": 0.3}
+assert study("slab") == {}
+```
+
+`ghost @ walls` cria um Style restrito, como `ghost.on(walls)`.
+`study()` e `study("wall")` consultam os efeitos, como `study.resolve()`
+e `study.resolve("wall")`. Cada consulta devolve um novo dicionário.
+
+O Python avalia `@` antes de `+`. Em `paper + ghost @ walls`, só `ghost`
+fica restrito às paredes. Em `(paper + ghost) @ walls`, a restrição vale
+para a composição inteira, que deixa de contribuir com o fundo.
+
+Use `|` para unir conjuntos Python e `+` para sobrepor Styles. O antigo
+`a | b` entre Styles não é mais aceito. `+` não soma valores: a última
+declaração aplicável vence por propriedade, e as declarações locais vêm
+depois das fontes. `resolve()` devolve as declarações para a vista inteira;
+`resolve(element)` devolve as do elemento. Nenhum inclui valores padrão.
+
+Tanto `+` quanto `.on()` criam um novo Style editável. `+` dá ao resultado
+alcance próprio irrestrito, mesmo quando todas as fontes são restritas.
+`.on()` limita as contribuições das fontes e as declarações locais do
+resultado, sem limitar a edição das fontes:
+
+```python
+maquette = bim.Style(background="black", opacity=0.3)
+detail = maquette.on(walls)
+maquette.background = "white"
+detail.opacity = 0.5
+assert detail.resolve() == {}
+assert detail.resolve("wall") == {"opacity": 0.5}
+assert detail.resolve("door") == {}
+```
+
+`detail.background = "red"` gera `ValueError`: o fundo só pode ser
+declarado em um Style de alcance próprio irrestrito.
+
+`study += extra` equivale a `study = study + extra`: as vistas que já
+usavam `study` continuam com a composição anterior. Para trocar apenas a
+composição da planta, use `planta.style += extra`. Para alterar todas as
+vistas que compartilham um Style, edite as declarações desse objeto.
+
+### Restringir não é isolar
+
+```python
+from rebimboca.styles import hidden, visible
+
+walls = {"wall_1", "wall_2"}
+doors = {"door_1", "door_2"}
+first_floor = {"wall_1", "door_1", "slab_1"}
+
+hide = hidden()
+show = visible()
+review = hide + show.on(walls) + show.on(doors)
+study = hide + review.on(first_floor)
+
+for element in ("wall_1", "door_1", "slab_1", "wall_2"):
+    print(element, study.resolve(element).get("visible", True))
+```
+
+O exemplo imprime `True` para a parede e a porta do primeiro
+pavimento e `False` para os outros dois elementos. O `True` de
+fallback fica fora da resolução de declarações. Em
+`review.on(first_floor)` sozinho, `wall_2` não recebe declaração
+alguma e aparece pelo fallback.
+
+A leitura de `style.visible` devolve a declaração local, ou `None`.
+`del style.visible` remove essa declaração. O operador `+` fixa a
+ordem dos componentes e mantém suas referências. `.on()` captura
+a seleção e acumula a interseção das restrições daquele Style,
+abrangendo inclusive suas futuras declarações locais.
+
+`opacity` aceita `int` ou `float` de 0 a 1, inclusive, com os
+booleanos excluídos. A leitura e a remoção seguem o mesmo contrato
+local de `visible`. A resolução aplica precedência por efeito.
+
+```python
+from rebimboca import Style
+
+base = Style(visible=False, opacity=0.3)
+study = base + visible().on(walls) + Style(opacity=0.7).on(first_floor)
+assert study.resolve("wall_1") == {"visible": True, "opacity": 0.7}
+assert study.resolve("wall_2") == {"visible": True, "opacity": 0.3}
+assert study.resolve("slab_1") == {"visible": False, "opacity": 0.7}
+```
