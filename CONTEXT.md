@@ -1,49 +1,40 @@
 # Rebimboca — mapa de contexto
 
-> **Branch `experiment/styles`**: o mapa histórico abaixo descreve a
-> `dev`. No experimento, `Style` compõe e resolve declarações globais e
-> por elemento. `View` conserva o estilo e o Overlay mesmo fechada;
-> aberta, observa diretamente cada nó distinto da composição. A viewport
-> recebe os efeitos já resolvidos e desenha apenas o fundo. O shell usa
-> `asyncio` e os notebooks recebem o canvas nativo. Consulte o README e
-> os testes desta branch para o contrato atual.
+## `experiment/overlays` — console e prioridades
 
-## `experiment/styles` — composição e apresentação
+A sessão Python em memória é a referência. Este experimento parte de
+`609bf0a`, antes do Studio. Substitui a composição de Styles com `|` e
+o Overlay singular por uma base trocável e intervenções numeradas na
+View. A seção sobre a `dev` abaixo é histórica.
 
-**Princípio:** a validade de uma declaração depende do efeito e do Style
-que a recebe, nunca de quem o reutiliza. A resolução determina a
-contribuição dessa declaração em cada contexto.
-
-- **Composição.** `a | b` sobrepõe Styles em ordem e produz um Style de
-  alcance próprio irrestrito. Sem declarações locais adicionais, o
-  resultado resolvido equivale à união dos dicionários resolvidos das
-  fontes. `a @ walls` restringe fontes e futuras declarações locais.
-  `|=` e `@=` reatribuem o resultado sem alterar a estrutura anterior.
-- **Especialização.** `a()` cria um Style com `a` como única fonte e o
-  mesmo alcance próprio. `a(opacity=0.1)` acrescenta uma declaração local
-  removível por `del`, sem alterar a fonte. `a @ selection` restringe
-  uma especialização vazia. As consultas usam `resolve()` ou
-  `resolve(element)`.
-- **Presets.** `styles.py` define `hidden`, `visible` e `ghost` como Styles
-  comuns, compartilhados pelo módulo, pelo namespace `bim` e pelo console
-  no mesmo interpretador. Os valores iniciais são declarações locais;
-  `del` as remove sem restaurar valores anteriores.
-- **Validação local.** `base @ walls` aceita uma base com fundo e não
-  impede futuras edições de `base`. O ramo restrito não contribui para
-  `resolve()`; `resolve(wall)` aproveita os efeitos por elemento.
-  Atribuir `background` diretamente ao Style restrito gera `ValueError`.
-- **`_style.py`** recebe declarações e seleções e entrega dicionários
-  resolvidos. `Style.resolve` preserva ocorrências; `_subscribe(view)` e
-  `_unsubscribe(view)` visitam cada nó distinto uma única vez.
-- **`_view.py`** mantém `style` e `overlay` como referências distintas.
-  `View.resolve` usa a base sozinha ou a composição privada `style | overlay`.
-  `del view.overlay` é a única forma de remover a sobreposição.
-  A vista aberta observa essa mesma raiz, não cada camada separadamente:
-  retirar o Overlay não pode desinscrever fontes ainda usadas pela base.
-  A viewport recebe apenas os efeitos resolvidos.
-- **Primeira abertura.** Se `show()` falhar após criar uma viewport,
-  `_viewport.py` libera a apresentação e `_view.py` desfaz inscrições
-  e associação, preservando o Style para uma nova tentativa.
+- **Style.** Cada Setting guarda uma declaração local. `a()` especializa
+  uma única origem por referência. `a(opacity=0.1)` acrescenta uma
+  declaração removível com `del`. A resolução percorre a cadeia da
+  especialização até a origem e retém o primeiro valor de cada propriedade.
+- **Alcance.** `a @ selection` captura elementos. A chamada preserva o
+  alcance e restrições sucessivas calculam interseções. Basta testar o
+  alcance da última especialização, inclusive quando vazio. Um ramo
+  restrito omite o fundo global e rejeita sua declaração local. A origem
+  continua editável.
+- **Presets.** `hidden`, `visible` e `ghost` são Styles comuns compartilhados
+  pelo módulo, pelo namespace `bim` e pelo console. Apagar uma declaração
+  de um preset não restaura seu valor inicial.
+- **View.** A sequência ativa começa por `style` e segue as prioridades
+  crescentes de `overlays` quando `enabled` é verdadeiro. A última
+  contribuição vence por propriedade. Cada ocorrência participa, mesmo
+  quando o mesmo Style já apareceu. A coleção privada implementa
+  `Mapping` com mutações explícitas para validar antes da troca e comunicar
+  uma única mudança ao limpar várias entradas.
+- **Observação.** Uma vista aberta observa o conjunto de Styles distintos
+  da sequência ativa e suas origens. Em mudanças estruturais a vista
+  atualiza as diferenças entre os conjuntos antes de redesenhar. Cada
+  Style mantém observadores fracos. Desligar a coleção conserva as
+  entradas e mantém apenas as inscrições necessárias à base.
+- **Apresentação.** A viewport recebe os valores globais resolvidos e
+  desenha o fundo. O branco padrão é local à apresentação. Ao fechar
+  ou falhar na primeira abertura, a vista libera inscrições e apresentação
+  e conserva a definição. O console usa `asyncio` e os notebooks recebem
+  o canvas nativo.
 
 **A investigar:** o contrato de seleção ainda deve definir o tratamento de
 `None`, outro Style e entidades IFC individuais iteráveis. Verificar se

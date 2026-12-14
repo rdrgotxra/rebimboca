@@ -5,7 +5,7 @@ from weakref import WeakSet
 _MISSING = object()
 
 
-class DirectEffect:
+class Setting:
     """Store a validated local declaration on a Style."""
 
     def __init__(self, *types, validate=None, per_element=True):
@@ -58,13 +58,13 @@ def _validate_opacity(value):
 
 
 class Style:
-    """Compose live visual definitions and restrict where they apply."""
+    """Declare visual settings or specialize one live style."""
 
-    __slots__ = ("_declared", "_observers", "_scope", "_sources")
+    __slots__ = ("_declared", "_observers", "_scope", "_source")
 
-    visible = DirectEffect(bool)
-    opacity = DirectEffect(int, float, validate=_validate_opacity)
-    background = DirectEffect(
+    visible = Setting(bool)
+    opacity = Setting(int, float, validate=_validate_opacity)
+    background = Setting(
         object, validate=_validate_background, per_element=False
     )
 
@@ -72,7 +72,7 @@ class Style:
         self, *, visible=_MISSING, opacity=_MISSING, background=_MISSING
     ):
         self._declared = {}
-        self._sources = ()
+        self._source = None
         self._scope = None
         self._observers = WeakSet()
         if visible is not _MISSING:
@@ -82,21 +82,13 @@ class Style:
         if background is not _MISSING:
             self.background = background
 
-    def __or__(self, other):
-        """Overlay two live styles in a new, unrestricted style."""
-        if not isinstance(other, Style):
-            return NotImplemented
-        combined = Style()
-        combined._sources = (self, other)
-        return combined
-
     def __call__(self, **settings):
         """Specialize this live style without widening its scope."""
         specialized = Style()
-        specialized._sources = (self,)
+        specialized._source = self
         specialized._scope = self._scope
         for name, value in settings.items():
-            if not isinstance(getattr(Style, name, None), DirectEffect):
+            if not isinstance(getattr(Style, name, None), Setting):
                 raise TypeError(f"Unknown setting: {name!r}")
             setattr(specialized, name, value)
         return specialized
@@ -123,24 +115,12 @@ class Style:
         scoped._scope = scope
         return scoped
 
-    def _nodes(self):
-        """Find distinct dependencies, not ordered occurrences."""
-        nodes = set()
-        pending = [self]
-        while pending:
-            node = pending.pop()
-            if node not in nodes:
-                nodes.add(node)
-                pending.extend(node._sources)
-        return nodes
-
-    def _subscribe(self, view):
-        for node in self._nodes():
-            node._observers.add(view)
-
-    def _unsubscribe(self, view):
-        for node in self._nodes():
-            node._observers.discard(view)
+    def _lineage(self):
+        """Yield this style followed by its successive sources."""
+        node = self
+        while node is not None:
+            yield node
+            node = node._source
 
     def _notify(self):
         errors = []
@@ -157,20 +137,15 @@ class Style:
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
         per_element = element is not _MISSING
+        # Specializations can only narrow their source's scope.
+        if self._scope is not None and (
+            not per_element or element not in self._scope
+        ):
+            return {}
+
         result = {}
-
-        def visit(node):
-            if node._scope is not None and (
-                not per_element or element not in node._scope
-            ):
-                return
-            for source in node._sources:
-                visit(source)
-            result.update(node._declared)
-
-        visit(self)
-        return {
-            name: value
-            for name, value in result.items()
-            if getattr(type(self), name).per_element == per_element
-        }
+        for node in self._lineage():
+            for name, value in node._declared.items():
+                if getattr(type(self), name).per_element == per_element:
+                    result.setdefault(name, value)
+        return result

@@ -69,9 +69,10 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     monkeypatch.setattr(_viewport.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
     paper = bim.Style(background="blue")
-    review = paper | bim.Style()
+    review = paper()
     overlay = bim.Style(background="red")
-    view = bim.View(style=review, overlay=overlay)
+    view = bim.View(style=review)
+    view.overlays[10] = overlay
     failed = []
 
     def fail(canvas, draw):
@@ -88,10 +89,10 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert view._viewport is None
     assert not paper._observers and not review._observers
     assert not overlay._observers
-    assert view.style is review and view.overlay is overlay
+    assert view.style is review and view.overlays[10] is overlay
     view.show()
     assert view._viewport._background.material.color_bottom_left == "red"
-    del view.overlay
+    del view.overlays[10]
     assert view._viewport._background.material.color_bottom_left == "blue"
     view.close()
 

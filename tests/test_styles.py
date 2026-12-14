@@ -3,13 +3,13 @@
 import pytest
 
 import rebimboca as bim
-from rebimboca._style import DirectEffect
+from rebimboca._style import Setting
 from rebimboca.styles import hidden, visible
 
 
 def test_effect_stores_only_valid_local_declarations():
     style = bim.Style()
-    assert isinstance(bim.Style.visible, DirectEffect)
+    assert isinstance(bim.Style.visible, Setting)
     assert style.visible is None
     assert style.resolve("wall") == {}
     style.visible = False
@@ -32,87 +32,23 @@ def test_unknown_public_attributes_and_foreign_operands_are_rejected():
     with pytest.raises(TypeError):
         bim.Style(opacty=0.5)
     with pytest.raises(TypeError):
-        style | object()
+        style | bim.Style()
     with pytest.raises(TypeError):
         style + bim.Style()
     with pytest.raises(AttributeError):
         style.on("wall")
 
 
-def test_composition_uses_last_applicable_value_and_preserves_occurrences():
-    combined = hidden | visible @ "wall" | hidden
-    assert combined.resolve("wall") == {"visible": False}
-    assert (hidden | visible @ "wall").resolve("wall") == {"visible": True}
-    assert (visible @ "wall" | hidden).resolve("wall") == {"visible": False}
-    assert (hidden | bim.Style()).resolve("wall") == {"visible": False}
-
-
-def test_fresh_composition_resolves_like_dictionary_union():
-    a = bim.Style(background="white", visible=True, opacity=0.8)
-    b = bim.Style(background="blue") | bim.ghost @ "wall"
-    review = a | b
-    assert review.resolve() == a.resolve() | b.resolve()
-    for element in ("wall", "door"):
-        assert review.resolve(element) == a.resolve(element) | b.resolve(
-            element
-        )
-
-
-def test_assignment_does_not_change_composition_order():
-    earlier = bim.Style(visible=True)
-    later = bim.Style(visible=False)
-    combined = earlier | later
-    earlier.visible = False
-    earlier.visible = True
-    assert combined.resolve("wall") == {"visible": False}
-    del later.visible
-    assert combined.resolve("wall") == {"visible": True}
-
-
-def test_composition_keeps_intermediate_nodes_and_their_local_declarations():
-    a = visible
-    b = bim.Style()
-    middle = a | b
-    left = hidden | middle
-    right = middle | hidden
-    assert middle.visible is None
-    middle.visible = False
-    assert left.resolve("wall") == {"visible": False}
-    del middle.visible
-    assert left.resolve("wall") == {"visible": True}
-    assert right.resolve("wall") == {"visible": False}
-    b.visible = False
-    assert left.resolve("wall") == {"visible": False}
-
-
-def test_augmented_operators_rebind_without_changing_the_shared_style():
-    shared = hidden
-    current = shared
-    current |= visible @ "wall"
-    assert current.resolve("wall") == {"visible": True}
-    assert shared.resolve("wall") == {"visible": False}
+def test_augmented_restriction_rebinds_without_changing_the_shared_style():
+    current = hidden
     current @= "wall"
+    assert current.resolve("wall") == {"visible": False}
     assert current.resolve("door") == {}
-    assert shared.resolve("door") == {"visible": False}
-
-
-def test_matmul_binds_before_union():
-    paper = bim.Style(background="white")
-    ghost = bim.Style(opacity=0.3)
-    walls = {"wall"}
-    review = paper | ghost @ walls
-    detail = (paper | ghost) @ walls
-
-    assert review.resolve() == {"background": "white"}
-    assert detail.resolve() == {}
-    assert review.resolve("wall") == detail.resolve("wall") == {"opacity": 0.3}
-    assert review.resolve("door") == {}
-    ghost.opacity = 0.5
-    assert review.resolve("wall") == detail.resolve("wall") == {"opacity": 0.5}
+    assert hidden.resolve("door") == {"visible": False}
 
 
 def test_empty_specializations_are_independent_but_follow_the_source():
-    source = bim.Style(opacity=0.3) | hidden
+    source = hidden(opacity=0.3)
     a, b = source(), source()
     assert isinstance(a, bim.Style)
     assert a is not b and a is not source
@@ -182,35 +118,11 @@ def test_rescoping_keeps_intermediate_scoped_style_live():
     assert study.resolve("slab") == {}
 
 
-def test_composed_style_has_its_own_scope():
-    review = visible @ "wall_1" | hidden @ "window_1"
-    study = review @ {"wall_1", "door_1", "window_1"}
-    study.visible = False
-    assert study.resolve("door_1") == {"visible": False}
-    assert study.resolve("wall_2") == {}
-    del study.visible
-    assert study.resolve("door_1") == {}
-    assert study.resolve("wall_1") == {"visible": True}
-    assert study.resolve("window_1") == {"visible": False}
-
-
-def test_restriction_is_not_isolation_without_a_base_declaration():
-    walls = {"wall_1", "wall_2"}
-    doors = {"door_1", "door_2"}
-    floor = {"wall_1", "door_1", "slab_1"}
-    universe = walls | doors | floor | {"slab_2"}
-    review = hidden | visible @ walls | visible @ doors
-    scoped = review @ floor
-    study = hidden | scoped
-
-    def shown(style):
-        return {
-            key for key in universe if style.resolve(key).get("visible", True)
-        }
-
-    assert shown(study) == {"wall_1", "door_1"}
-    assert shown(scoped) == universe - {"slab_1"}
-    assert scoped.resolve("wall_2") == {}
+def test_disjoint_scopes_stay_empty_after_specialization():
+    empty = (visible @ "wall" @ "door")(opacity=0)
+    assert empty.resolve("wall") == empty.resolve("door") == {}
+    with pytest.raises(ValueError, match="background"):
+        empty.background = "white"
 
 
 def test_selection_is_captured_and_empty_selection_matches_nothing():
@@ -293,36 +205,6 @@ def test_opacity_rejects_invalid_range(value):
         bim.Style(opacity=value)
 
 
-def test_opacity_and_visibility_have_independent_precedence():
-    base = bim.Style(visible=False, opacity=0.3)
-    overlay = bim.Style(opacity=0.7)
-    floor = overlay @ {"wall_1", "slab_1"}
-    study = base | visible @ {"wall_1", "wall_2"} | floor
-    assert study.resolve("wall_1") == {"visible": True, "opacity": 0.7}
-    assert study.resolve("wall_2") == {"visible": True, "opacity": 0.3}
-    assert study.resolve("slab_1") == {"visible": False, "opacity": 0.7}
-    del overlay.opacity
-    assert study.resolve("wall_1") == {"visible": True, "opacity": 0.3}
-
-
-def test_view_wide_and_element_effects_resolve_separately():
-    base = bim.Style(background="white", opacity=0.3)
-    overlay = bim.Style(background="red")
-    study = base | overlay | hidden @ "wall"
-    assert study.background is None
-    assert study.resolve() == {"background": "red"}
-    assert study.resolve("wall") == {"visible": False, "opacity": 0.3}
-    assert study.resolve("door") == {"opacity": 0.3}
-    study.background = "#202020"
-    base.background = "blue"
-    assert study.resolve() == {"background": "#202020"}
-    del study.background
-    del overlay.background
-    assert study.resolve() == {"background": "blue"}
-    del base.background
-    assert study.resolve() == {}
-
-
 def test_background_uses_native_color_validation_before_storage():
     from pygfx import Color
 
@@ -340,7 +222,7 @@ def test_background_uses_native_color_validation_before_storage():
 
 def test_only_the_receiving_styles_own_scope_limits_declarations():
     base = bim.Style(background="white", opacity=0.3)
-    review = base | visible
+    review = base(visible=True)
     scoped = review @ "wall"
     base.background = "blue"
     assert review.resolve() == {"background": "blue"}
@@ -352,24 +234,3 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
         with pytest.raises(ValueError, match="background"):
             style.background = "black"
         assert style.background is None
-
-
-def test_union_of_restricted_styles_has_unrestricted_local_effects():
-    walls = {"wall_1", "wall_2"}
-    doors = {"door"}
-    ghost = bim.Style(opacity=0.3)
-    review = ghost @ walls | hidden @ doors
-    detail = review @ (walls | doors)
-    review.background = "black"
-    review.opacity = 0.5
-    detail.opacity = 0.8
-    ghost.opacity = 0.2
-    assert review.resolve() == {"background": "black"}
-    assert review.resolve("slab") == {"opacity": 0.5}
-    assert detail.resolve("slab") == {}
-    assert detail.resolve("door") == {"visible": False, "opacity": 0.8}
-    del detail.opacity
-    assert detail.resolve("wall_1") == {"opacity": 0.5}
-    del review.opacity
-    assert review.resolve("slab") == {}
-    assert detail.resolve("wall_1") == {"opacity": 0.2}
