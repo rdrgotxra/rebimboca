@@ -1,11 +1,11 @@
-"""Declare and resolve view-wide and per-element visual effects."""
+"""Declare and resolve view-wide and per-element settings."""
 
 from weakref import WeakSet
 
 _MISSING = object()
 
 
-class DirectEffect:
+class Setting:
     """Store a validated local declaration on a Style."""
 
     def __init__(self, *types, validate=None, per_element=True):
@@ -62,9 +62,9 @@ class Style:
 
     __slots__ = ("_declared", "_observers", "_scope", "_sources")
 
-    visible = DirectEffect(bool)
-    opacity = DirectEffect(int, float, validate=_validate_opacity)
-    background = DirectEffect(
+    visible = Setting(bool)
+    opacity = Setting(int, float, validate=_validate_opacity)
+    background = Setting(
         object, validate=_validate_background, per_element=False
     )
 
@@ -96,7 +96,7 @@ class Style:
         specialized._sources = (self,)
         specialized._scope = self._scope
         for name, value in settings.items():
-            if not isinstance(getattr(Style, name, None), DirectEffect):
+            if not isinstance(getattr(Style, name, None), Setting):
                 raise TypeError(f"Unknown setting: {name!r}")
             setattr(specialized, name, value)
         return specialized

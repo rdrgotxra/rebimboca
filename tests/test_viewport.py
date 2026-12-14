@@ -31,10 +31,10 @@ def test_desktop_loop_and_native_close(monkeypatch):
     from rebimboca import _viewport
 
     runs = []
-    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr("rendercanvas.auto.RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(
-        _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
+        "rendercanvas.auto.loop", SimpleNamespace(run=lambda: runs.append(1))
     )
     view = bim.View()
     view.show()
@@ -65,9 +65,11 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
 
     from rebimboca import _viewport
 
-    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr("rendercanvas.auto.RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.gfx, "WgpuRenderer", lambda canvas: None)
-    monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
+    monkeypatch.setattr(
+        "rendercanvas.auto.loop", SimpleNamespace(run=lambda: None)
+    )
     paper = bim.Style(background="blue")
     review = paper | bim.Style()
     overlay = bim.Style(background="red")
@@ -106,7 +108,8 @@ def test_notebook_returns_widget_without_running_another_loop():
         def unexpected_run():
             raise AssertionError("Notebook owns its loop")
 
-        _viewport.loop.run = unexpected_run
+        from rendercanvas.auto import loop
+        loop.run = unexpected_run
         _viewport.gfx.WgpuRenderer = lambda canvas: None
 
         async def main():

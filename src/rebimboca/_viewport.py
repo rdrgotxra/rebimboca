@@ -1,43 +1,29 @@
-"""Present resolved effects using pygfx and RenderCanvas."""
+"""Present resolved effects on a supplied or standalone canvas."""
 
 import asyncio
 
 import pygfx as gfx
-from rendercanvas.auto import RenderCanvas, loop
 
 # A window must survive even when opened with View().show().
 _open_viewports = set()
 
 
-class Viewport:
-    """Own the graphics resources of one open presentation."""
+class Surface:
+    """Draw on a canvas owned by the host application."""
 
-    def __init__(self, effects, *, on_close):
+    def __init__(self, canvas, effects):
+        self._canvas = canvas
         self._scene = gfx.Scene()
         self._background = gfx.Background.from_color(
             effects.get("background", "white")
         )
         self._scene.add(self._background)
         self._camera = gfx.PerspectiveCamera()
-        self._canvas = RenderCanvas(size=(400, 400), title="Rebimboca")
-        try:
-            self._renderer = gfx.WgpuRenderer(self._canvas)
-            self._on_close = on_close
-            self._canvas.add_event_handler(self._release, "close")
-        except Exception:
-            self._canvas.close()
-            raise
-        _open_viewports.add(self)
+        self._renderer = gfx.WgpuRenderer(canvas)
 
     def show(self):
-        """Return a notebook widget or run a standalone desktop loop."""
+        """Schedule a frame on the host canvas."""
         self._canvas.request_draw(self._draw)
-        if hasattr(self._canvas, "_repr_mimebundle_"):
-            return self._canvas
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            loop.run()
 
     def _draw(self):
         self._renderer.render(self._scene, self._camera)
@@ -50,12 +36,40 @@ class Viewport:
             material.set_colors(color)
             self._canvas.request_draw()
 
+
+class Viewport(Surface):
+    """Own a standalone window or a notebook canvas for one view."""
+
+    def __init__(self, effects, *, on_close):
+        from rendercanvas.auto import RenderCanvas
+
+        canvas = RenderCanvas(size=(400, 400), title="Rebimboca")
+        try:
+            super().__init__(canvas, effects)
+            self._on_close = on_close
+            canvas.add_event_handler(self._release, "close")
+        except Exception:
+            canvas.close()
+            raise
+        _open_viewports.add(self)
+
+    def show(self):
+        """Return a notebook widget or run a standalone desktop loop."""
+        super().show()
+        if hasattr(self._canvas, "_repr_mimebundle_"):
+            return self._canvas
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            from rendercanvas.auto import loop
+
+            loop.run()
+
     def close(self):
         """Close through the same cleanup path as native events."""
         try:
             self._canvas.close()
         finally:
-            # A failed backend may not deliver its close event.
             self._release()
 
     def _release(self, event=None):

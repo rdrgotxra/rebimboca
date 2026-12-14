@@ -10,10 +10,13 @@
 
 ## `experiment/styles` — composição e apresentação
 
-**Princípio:** a validade de uma declaração depende do efeito e do Style
+**Princípio:** a validade de uma declaração depende do Setting e do Style
 que a recebe, nunca de quem o reutiliza. A resolução determina a
 contribuição dessa declaração em cada contexto.
 
+- **Alcance.** A seleção pertence ao `Style`, seja ele usado como base
+  ou como Overlay. O `Style` guarda no máximo um valor local por `Setting`.
+  Para variar o valor entre seleções, compõem-se Styles restritos com `@`.
 - **Composição.** `a | b` sobrepõe Styles em ordem e produz um Style de
   alcance próprio irrestrito. Sem declarações locais adicionais, o
   resultado resolvido equivale à união dos dicionários resolvidos das
@@ -41,6 +44,13 @@ contribuição dessa declaração em cada contexto.
   A vista aberta observa essa mesma raiz, não cada camada separadamente:
   retirar o Overlay não pode desinscrever fontes ainda usadas pela base.
   A viewport recebe apenas os efeitos resolvidos.
+- **Studio.** O cliente opcional `studio/` compartilha um namespace Python
+  entre editor e console. Só durante a execução, um `ContextVar` fornece
+  a fábrica de apresentação a `View.show()`. O cliente mantém um único
+  `QRenderWidget` e renderer; ao trocar de vista, desinscreve a anterior.
+  `Surface` desenha sem assumir a propriedade do canvas. Fora do Studio,
+  `Viewport` cria o canvas com `rendercanvas.auto` e mantém o ciclo de
+  vida independente de cada janela ou widget. O núcleo não importa Qt.
 - **Primeira abertura.** Se `show()` falhar após criar uma viewport,
   `_viewport.py` libera a apresentação e `_view.py` desfaz inscrições
   e associação, preservando o Style para uma nova tentativa.

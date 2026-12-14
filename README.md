@@ -5,6 +5,53 @@ mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado.
 `visible` e `opacity` são resolvidos sobre chaves fictícias, sem modelos
 ou IFC. Os exemplos históricos e benchmarks se referem à `dev`.
 
+## Rebimboca Studio (opcional)
+
+Com Python 3.15, instale o extra Qt e abra o Studio:
+
+```bash
+poetry install -E studio
+poetry run rebimboca studio
+```
+
+Também é possível iniciar com `poetry run python -m rebimboca.studio`.
+Sem o extra, `poetry run rebimboca` continua abrindo o shell convencional.
+
+O editor e o console compartilham uma sessão com `bim`, `ghost`, `hidden`
+e `visible`. O exemplo inicial não é executado automaticamente. Pressione
+**Ctrl+R** para ver a planta em marfim. Pressione **F6** e experimente no
+console, uma linha por vez:
+
+```pycon
+>>> corte.show()
+>>> paper.background = "tomato"
+>>> planta.show()
+>>> planta.overlay = paper(background="lightblue")
+>>> del planta.overlay
+```
+
+O corte permanece azul-escuro durante a edição de `paper`. A planta
+reaparece em vermelho-tomate, passa a azul-claro e volta ao vermelho.
+Cada `show()` ativa uma vista no mesmo painel; `planta.close()` desativa
+apenas a planta, sem fechar o Studio.
+
+| Atalho | Ação |
+|---|---|
+| `Ctrl+Enter` | Executar a seleção ou a instrução de nível superior sob o cursor |
+| `Shift+Enter` | Executar e avançar |
+| `Ctrl+R` | Executar o documento inteiro na sessão atual |
+| `Ctrl+O` / `Ctrl+S` | Abrir / salvar um arquivo Python em UTF-8 |
+| `F6` | Alternar o foco entre editor e console |
+| `Enter` no console | Enviar a linha; uma linha vazia conclui um bloco indentado |
+| `↑` / `↓` no console | Navegar pelo histórico |
+| `Ctrl+L` | Limpar a saída sem apagar os objetos da sessão |
+
+Abrir, editar ou salvar não executa código. Reexecutar o documento não
+reinicia o interpretador: `paper = bim.Style()` muda o nome `paper`, não
+as referências que as vistas já guardavam. Salvar grava apenas o editor,
+não as experiências do console. Execute apenas código de confiança: ele
+roda no processo e na thread da interface, que fica ocupada até o retorno.
+
 ## Duas vistas no shell
 
 Com Python 3.15, execute `poetry install` e `poetry run rebimboca`.
@@ -135,6 +182,22 @@ vence por propriedade, e as declarações locais vêm depois das fontes.
 `resolve()` consulta a vista inteira; `resolve(element)` consulta o elemento.
 Cada consulta devolve um novo dicionário, sem valores padrão.
 
+A seleção pertence ao Style, tanto na base quanto no Overlay. Para variar
+uma propriedade entre seleções, componha Styles com alcances diferentes:
+
+```python
+from rebimboca import ghost
+
+review = (
+    bim.Style(opacity=0.8)
+    | ghost @ walls
+    | ghost(opacity=0.5) @ doors
+)
+assert review.resolve("wall") == {"opacity": 0.3}
+assert review.resolve("door") == {"opacity": 0.5}
+assert review.resolve("slab") == {"opacity": 0.8}
+```
+
 `a | b` tem alcance próprio irrestrito, mesmo com fontes restritas.
 `@` limita as contribuições das fontes e as declarações locais do
 resultado, sem limitar a edição das fontes:
@@ -206,7 +269,7 @@ abrangendo inclusive suas futuras declarações locais.
 
 `opacity` aceita `int` ou `float` de 0 a 1, inclusive, com os
 booleanos excluídos. A leitura e a remoção seguem o mesmo contrato
-local de `visible`. A resolução aplica precedência por efeito.
+local de `visible`. A resolução aplica precedência por propriedade.
 
 ```python
 from rebimboca import Style

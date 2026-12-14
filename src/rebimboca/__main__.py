@@ -5,7 +5,12 @@ import sys
 
 
 def main():
-    """Run the native console so GLFW can draw between commands."""
+    """Launch Studio on request, otherwise start the asyncio console."""
+    if sys.argv[1:] == ["studio"]:
+        from .studio.__main__ import main as studio
+
+        return studio()
+
     os.environ["PYTHONSTARTUP"] = os.path.abspath(__file__)
     os.execv(sys.executable, [sys.executable, "-q", "-m", "asyncio"])
 

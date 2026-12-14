@@ -1,6 +1,11 @@
 """Keep an architectural view independent of its presentation."""
 
+from contextvars import ContextVar
+
 from ._style import _MISSING, Style
+
+# An embedding host can supply a viewport just for its own session.
+_viewport_factory = ContextVar("viewport_factory", default=None)
 
 
 class View:
@@ -73,9 +78,12 @@ class View:
         if self._viewport is not None:
             return self._viewport.show()
 
-        from ._viewport import Viewport
+        factory = _viewport_factory.get()
+        if factory is None:
+            from ._viewport import Viewport
 
-        viewport = Viewport(self.resolve(), on_close=self._closed)
+            factory = Viewport
+        viewport = factory(self.resolve(), on_close=self._closed)
         self._viewport = viewport
         try:
             self._composition._subscribe(self)

@@ -3,13 +3,13 @@
 import pytest
 
 import rebimboca as bim
-from rebimboca._style import DirectEffect
+from rebimboca._style import Setting
 from rebimboca.styles import hidden, visible
 
 
-def test_effect_stores_only_valid_local_declarations():
+def test_setting_stores_only_valid_local_declarations():
     style = bim.Style()
-    assert isinstance(bim.Style.visible, DirectEffect)
+    assert isinstance(bim.Style.visible, Setting)
     assert style.visible is None
     assert style.resolve("wall") == {}
     style.visible = False
@@ -305,7 +305,7 @@ def test_opacity_and_visibility_have_independent_precedence():
     assert study.resolve("wall_1") == {"visible": True, "opacity": 0.3}
 
 
-def test_view_wide_and_element_effects_resolve_separately():
+def test_view_wide_and_element_settings_resolve_separately():
     base = bim.Style(background="white", opacity=0.3)
     overlay = bim.Style(background="red")
     study = base | overlay | hidden @ "wall"
@@ -354,7 +354,7 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
         assert style.background is None
 
 
-def test_union_of_restricted_styles_has_unrestricted_local_effects():
+def test_union_of_restricted_styles_has_unrestricted_local_settings():
     walls = {"wall_1", "wall_2"}
     doors = {"door"}
     ghost = bim.Style(opacity=0.3)
