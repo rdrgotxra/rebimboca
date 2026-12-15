@@ -3,7 +3,7 @@
 Nesta branch, `Style` define a representação e `View` guarda a vista,
 mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado.
 `visible` e `opacity` são resolvidos sobre chaves fictícias, sem modelos
-ou IFC. Os exemplos históricos e benchmarks se referem à `dev`.
+ou IFC.
 
 ## Duas vistas no shell
 
