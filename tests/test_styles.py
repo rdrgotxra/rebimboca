@@ -142,6 +142,27 @@ def test_selection_is_captured_and_empty_selection_matches_nothing():
     assert hidden.resolve("wall") == {"visible": False}
     with pytest.raises(TypeError):
         hidden @ [["wall"]]
+    empty = hidden @ None
+    assert empty.scope == frozenset()
+    assert empty.resolve("wall") == empty.resolve(None) == {}
+
+
+def test_styles_are_not_selection_targets():
+    for target in (bim.Style(), bim.ghost, bim.hidden):
+        with pytest.raises(TypeError, match="not Styles"):
+            bim.ghost @ target
+
+
+def test_ifc_entity_is_a_single_selection_element():
+    import ifcopenshell as ifc
+
+    model = ifc.file(schema="IFC4")
+    wall = model.create_entity("IfcWall", Name="Z")
+    ghost = bim.Style(opacity=0.3)
+
+    assert (ghost @ wall).resolve(wall) == {"opacity": 0.3}
+    assert (ghost @ wall).resolve(wall) == (ghost @ [wall]).resolve(wall)
+    assert (ghost @ wall).scope == frozenset({wall})
 
 
 @pytest.mark.parametrize(

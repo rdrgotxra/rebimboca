@@ -5,6 +5,17 @@ from weakref import WeakSet
 _MISSING = object()
 
 
+def _is_single_element(value):
+    """Return True when value denotes one element, not a collection."""
+    if isinstance(value, (str, bytes)):
+        return True
+    try:
+        from ifcopenshell import entity_instance
+    except ImportError:
+        return False
+    return isinstance(value, entity_instance)
+
+
 class Setting:
     """Store a validated local declaration on a Style."""
 
@@ -154,10 +165,17 @@ class Style:
     def __matmul__(self, selection):
         """Restrict this style to an element or a snapshot of elements.
 
-        Strings and bytes are individual elements. Other iterables
-        supply elements. Wrap an iterable key in a list to target it.
+        Strings, bytes and IFC entities are individual elements. Other
+        iterables supply elements; None selects nothing. Wrap an
+        iterable key in a list to target it.
         """
-        if isinstance(selection, (str, bytes)):
+        if selection is None:
+            elements = ()
+        elif isinstance(selection, Style):
+            raise TypeError(
+                "@ selects elements, not Styles; compose Styles in a View"
+            )
+        elif _is_single_element(selection):
             elements = (selection,)
         else:
             try:
