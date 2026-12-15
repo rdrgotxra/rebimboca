@@ -4,7 +4,7 @@
 
 `experiment/overlays` is the consolidated milestone. It keeps the
 interaction simple: `Style` holds reusable declarations, `View` composes
-a base `style` with ordered `overlay`s, and `Viewport` presents the
+a `base` with ordered `overlay`s, and `Viewport` presents the
 resolved background. Model/source resolution, IFC import and mesh
 reconciliation live in `dev` and stay out of this branch. The maintainer
 works from Zed (and possibly OpenCode); keep agent-facing context
@@ -61,7 +61,7 @@ contradictions; do not silently turn hypotheses into requirements.
 - `a()` specializes one live source; `a @ selection` restricts scope to
   a frozen element selection, with successive restrictions intersecting.
   View-wide settings do not cross a restriction.
-- `View` resolves `style` then `overlay` in order; the last applicable
+- `View` resolves `base` then `overlay` in order; the last applicable
   declaration wins per property. Both normalize to tuples of Styles.
 - Keep declarations and resolution (`_style.py`), composition and
   observation (`_view.py`) and presentation (`_viewport.py`) distinct.

@@ -45,42 +45,42 @@ class Styles:
 
 
 class View:
-    """Compose a base style and overlays in order."""
+    """Compose base and overlay sequences in order."""
 
     __slots__ = (
         "__weakref__",
         "_observed",
         "_overlay",
-        "_style",
+        "_base",
         "_viewport",
     )
 
-    style = Styles()
+    base = Styles()
     overlay = Styles()
 
-    def __init__(self, *, style=(), overlay=()):
+    def __init__(self, *, base=(), overlay=()):
         self._viewport = None
         self._observed = set()
-        self._style = ()
+        self._base = ()
         self._overlay = ()
-        self.style = style
+        self.base = base
         self.overlay = overlay
 
     def __repr__(self):
-        """Summarize the style and overlay counts and the open state."""
+        """Summarize the base and overlay counts and the open state."""
         return (
-            f"View(style={len(self.style)}, overlay={len(self.overlay)}, "
+            f"View(base={len(self.base)}, overlay={len(self.overlay)}, "
             f"open={self._viewport is not None})"
         )
 
     def resolve(self, element=_MISSING):
         """Resolve each property in sequence order, even when closed."""
-        return resolve_sequence(self.style + self.overlay, element)
+        return resolve_sequence(self.base + self.overlay, element)
 
     def _dependencies(self):
         return {
             node
-            for style in self.style + self.overlay
+            for style in self.base + self.overlay
             for node in style._lineage()
         }
 

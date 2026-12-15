@@ -3,7 +3,7 @@
 ## `experiment/overlays` — marco consolidado
 
 Esta é a branch consolidada. Ela mantém a interação simples: `Style`
-guarda declarações reutilizáveis, `View` compõe uma base `style` com uma
+guarda declarações reutilizáveis, `View` compõe uma `base` com uma
 sequência ordenada de `overlay`s, e `Viewport` apresenta o fundo
 resolvido. Modelos, IFC, tessellation e reconciliação de meshes ficam em
 `dev` e estão fora desta branch. O histórico da `dev` permanece no Git;
@@ -63,8 +63,8 @@ propriedade é por elemento ou da vista.
 
 ## View e composição
 
-`View` guarda `style` e `overlay` como tuplas de Styles (aceita um Style
-ou um iterável). A resolução aplica `style` e depois `overlay`, na ordem;
+`View` guarda `base` e `overlay` como tuplas de Styles (aceita um Style
+ou um iterável). A resolução aplica `base` e depois `overlay`, na ordem;
 para cada propriedade vale a última declaração aplicável, inclusive
 `False` ou `0`.
 

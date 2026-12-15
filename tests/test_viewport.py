@@ -19,7 +19,7 @@ def test_view_construction_does_not_choose_a_backend():
 
         bim.View().close()
         assert "pygfx" not in sys.modules
-        bim.View(style=bim.Style(background="red"))
+        bim.View(base=bim.Style(background="red"))
         assert "rendercanvas.auto" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
@@ -37,7 +37,7 @@ def test_desktop_loop_and_native_close(monkeypatch):
         _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
     )
     paper = bim.Style()
-    view = bim.View(style=paper)
+    view = bim.View(base=paper)
     view.show()
     viewport = view._viewport
     assert runs == [1]
@@ -72,7 +72,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     paper = bim.Style(background="blue")
     review = paper()
     overlay = bim.Style(background="red")
-    view = bim.View(style=review)
+    view = bim.View(base=review)
     view.overlay = overlay
     failed = []
 
@@ -90,7 +90,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert view._viewport is None
     assert not paper._observers and not review._observers
     assert not overlay._observers
-    assert view.style == (review,) and view.overlay == (overlay,)
+    assert view.base == (review,) and view.overlay == (overlay,)
     view.show()
     assert view._viewport._background.material.color_bottom_left == "red"
     del view.overlay
@@ -113,7 +113,7 @@ def test_notebook_returns_widget_without_running_another_loop():
 
         async def main():
             paper = bim.Style()
-            view = bim.View(style=paper)
+            view = bim.View(base=paper)
             canvas = view.show()
             assert isinstance(canvas, AnywidgetRenderCanvas)
             assert view.show() is canvas

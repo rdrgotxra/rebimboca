@@ -16,7 +16,7 @@ def _():
 @app.cell
 def _(bim):
     paper = bim.Style(background="white")
-    plan = bim.View(style=paper)
+    plan = bim.View(base=paper)
     plan.show()
     return paper, plan
 

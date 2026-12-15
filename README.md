@@ -14,8 +14,8 @@ cada vez para observar as mudanças:
 
 ```python
 paper = bim.Style(background="ivory")
-plan = bim.View(style=paper)
-section = bim.View(style=paper)
+plan = bim.View(base=paper)
+section = bim.View(base=paper)
 plan.show()
 section.show()
 
@@ -39,8 +39,8 @@ devolve à planta o mesmo fundo tomate do corte.
 
 ## Base e investigação
 
-Cada `bim.View()` começa com `style` e `overlay` vazios. Atribuir
-`plan.style = night` troca a base da planta e conserva suas
+Cada `bim.View()` começa com `base` e `overlay` vazios. Atribuir
+`plan.base = night` troca a base da planta e conserva suas
 investigações. Editar um Style compartilhado afeta todas as vistas que
 ainda o utilizam.
 
@@ -54,7 +54,7 @@ import rebimboca as bim
 walls = {"w1", "w2"}
 paper = bim.Style(background="ivory", opacity=0.8)
 night = bim.Style(background="#263648", opacity=0.6)
-plan = bim.View(style=paper)
+plan = bim.View(base=paper)
 plan.overlay = (
     bim.ghost @ walls,
     bim.Style(opacity=0.5) @ "w1",
@@ -71,13 +71,13 @@ plan.overlay[0].opacity = 0.1
 assert plan.resolve("w1")["opacity"] == 0.1
 del plan.overlay[0].opacity
 plan.overlay = ()
-plan.style = night
+plan.base = night
 assert plan.resolve("w1") == {"opacity": 0.6}
 plan.overlay = saved
 assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
 ```
 
-`style` e `overlay` aceitam um Style ou uma sequência de Styles,
+`base` e `overlay` aceitam um Style ou uma sequência de Styles,
 normalizados internamente para tuplas. `del plan.overlay` zera as
 investigações e conserva a base. Para desligá-las sem perder, guarde a
 tupla e reatribua depois. A tupla guarda referências: duas avaliações
@@ -104,7 +104,7 @@ expressão da célula para exibir o canvas nativo:
 import rebimboca as bim
 
 paper = bim.Style(background="white")
-plan = bim.View(style=paper)
+plan = bim.View(base=paper)
 plan.show()
 ```
 
@@ -218,7 +218,7 @@ walls = {"wall_1", "wall_2"}
 doors = {"door_1", "door_2"}
 first_floor = {"wall_1", "door_1", "slab_1"}
 
-study = bim.View(style=hidden)
+study = bim.View(base=hidden)
 study.overlay = visible @ (walls | doors) @ first_floor
 assert study.resolve("wall_1") == {"visible": True}
 assert study.resolve("door_1") == {"visible": True}
