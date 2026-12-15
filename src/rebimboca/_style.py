@@ -82,6 +82,30 @@ class Style:
         if background is not _MISSING:
             self.background = background
 
+    def __repr__(self):
+        """Summarize local declarations, scope and specialization."""
+        declared = ", ".join(
+            f"{name}={value!r}" for name, value in self._declared.items()
+        )
+        text = f"Style({declared})"
+        if self._scope is not None:
+            count = len(self._scope)
+            noun = "element" if count == 1 else "elements"
+            text += f" @ {count} {noun}"
+        elif self._source is not None:
+            text += " (specialization)"
+        return text
+
+    @property
+    def source(self):
+        """The live style this one specializes, or None."""
+        return self._source
+
+    @property
+    def scope(self):
+        """The frozen element selection, or None."""
+        return self._scope
+
     def __call__(self, **settings):
         """Specialize this live style without widening its scope."""
         specialized = Style()
@@ -149,3 +173,11 @@ class Style:
                 if getattr(type(self), name).per_element == per_element:
                     result.setdefault(name, value)
         return result
+
+
+def resolve_sequence(styles, element=_MISSING):
+    """Fold an ordered sequence of styles into one resolved mapping."""
+    result = {}
+    for style in styles:
+        result.update(style.resolve(element))
+    return result

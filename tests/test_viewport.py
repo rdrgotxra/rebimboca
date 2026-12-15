@@ -36,16 +36,17 @@ def test_desktop_loop_and_native_close(monkeypatch):
     monkeypatch.setattr(
         _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
     )
-    view = bim.View()
+    paper = bim.Style()
+    view = bim.View(style=paper)
     view.show()
     viewport = view._viewport
     assert runs == [1]
     assert viewport in _viewport._open_viewports
     material = viewport._background.material
     assert material.color_bottom_left == "white"
-    view.style.background = "blue"
+    paper.background = "blue"
     assert material.color_bottom_left == "blue"
-    del view.style.background
+    del paper.background
     assert material.color_bottom_left == "white"
 
     async def reuse():
@@ -57,7 +58,7 @@ def test_desktop_loop_and_native_close(monkeypatch):
     viewport._canvas.close()
     assert view._viewport is None
     assert viewport not in _viewport._open_viewports
-    assert not view.style._observers
+    assert not paper._observers
 
 
 def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
@@ -72,7 +73,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     review = paper()
     overlay = bim.Style(background="red")
     view = bim.View(style=review)
-    view.overlays[10] = overlay
+    view.overlay = overlay
     failed = []
 
     def fail(canvas, draw):
@@ -89,10 +90,10 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert view._viewport is None
     assert not paper._observers and not review._observers
     assert not overlay._observers
-    assert view.style is review and view.overlays[10] is overlay
+    assert view.style == (review,) and view.overlay == (overlay,)
     view.show()
     assert view._viewport._background.material.color_bottom_left == "red"
-    del view.overlays[10]
+    del view.overlay
     assert view._viewport._background.material.color_bottom_left == "blue"
     view.close()
 
@@ -111,11 +112,12 @@ def test_notebook_returns_widget_without_running_another_loop():
         _viewport.gfx.WgpuRenderer = lambda canvas: None
 
         async def main():
-            view = bim.View()
+            paper = bim.Style()
+            view = bim.View(style=paper)
             canvas = view.show()
             assert isinstance(canvas, AnywidgetRenderCanvas)
             assert view.show() is canvas
-            view.style.background = "red"
+            paper.background = "red"
             view.close()
             assert canvas.get_closed()
             assert not _viewport._open_viewports

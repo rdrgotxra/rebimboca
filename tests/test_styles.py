@@ -234,3 +234,24 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
         with pytest.raises(ValueError, match="background"):
             style.background = "black"
         assert style.background is None
+
+
+def test_style_repr_shows_declared_scope_and_specialization():
+    assert repr(bim.Style()) == "Style()"
+    assert repr(bim.Style(background="ivory")) == "Style(background='ivory')"
+    assert repr(bim.Style(opacity=0.3)) == "Style(opacity=0.3)"
+    assert repr(bim.Style(opacity=0.3)()) == "Style() (specialization)"
+    assert repr(bim.ghost @ {"wall", "door"}) == "Style() @ 2 elements"
+    assert repr(bim.ghost @ "wall") == "Style() @ 1 element"
+
+
+def test_source_and_scope_are_read_only_links():
+    paper = bim.Style(background="ivory")
+    faint = paper(opacity=0.1)
+    walls = faint @ {"w1", "w2"}
+    assert faint.source is paper and paper.source is None
+    assert walls.scope == frozenset({"w1", "w2"}) and faint.scope is None
+    with pytest.raises(AttributeError):
+        faint.source = paper
+    with pytest.raises(AttributeError):
+        faint.scope = frozenset()

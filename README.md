@@ -1,4 +1,4 @@
-# Rebimboca — Styles e overlays numerados
+# Rebimboca — Styles e overlays em sequência
 
 Nesta branch, `Style` define a representação e `View` guarda a vista,
 mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado.
@@ -19,35 +19,34 @@ section = bim.View(style=paper)
 plan.show()
 section.show()
 
-plan.overlays[20] = bim.Style(background="black")
-plan.overlays[10] = bim.Style(background="lightblue")
+plan.overlay = bim.Style(background="black")
+plan.overlay = (
+    bim.Style(background="lightblue"),
+    bim.Style(background="black"),
+)
 paper.background = "tomato"
-plan.overlays.enabled = False
-plan.overlays.enabled = True
-del plan.overlays[20]
-plan.overlays.clear()
+del plan.overlay
 
 plan.close()
 section.close()
 ```
 
-As vistas começam em marfim. A planta fica preta e continua assim quando
-você insere o azul-claro na prioridade 10. Ao editar `paper`, só o corte
-muda para tomate. Desligar e religar os overlays alterna a planta entre
-tomate e preto. Remover a prioridade 20 revela o azul-claro. Limpar a
-coleção devolve à planta o mesmo fundo tomate do corte.
+As vistas começam em marfim. A planta fica preta ao atribuir um overlay;
+acrescentar o azul-claro antes mantém o preto por cima (a última
+declaração vence). Ao editar `paper`, só o corte muda para tomate,
+porque a planta ainda tem o overlay preto. Remover `plan.overlay`
+devolve à planta o mesmo fundo tomate do corte.
 
 ## Base e investigação
 
-Cada `bim.View()` começa com um Style próprio vazio e uma coleção de
-overlays vazia e habilitada. Atribuir `plan.style = night` troca a base
-da planta e conserva suas intervenções. Editar um Style compartilhado
-afeta todas as vistas que ainda o utilizam.
+Cada `bim.View()` começa com `style` e `overlay` vazios. Atribuir
+`plan.style = night` troca a base da planta e conserva suas
+investigações. Editar um Style compartilhado afeta todas as vistas que
+ainda o utilizam.
 
-A vista resolve a base e depois percorre os overlays habilitados em
-ordem numérica crescente. Para cada propriedade, vale a última
-declaração aplicável, inclusive `False` ou `0`. As prioridades aceitam
-inteiros negativos, zero e positivos, excluindo booleanos.
+A vista resolve a base e depois o overlay, na ordem da sequência.
+Para cada propriedade, vale a última declaração aplicável, inclusive
+`False` ou `0`.
 
 ```python
 import rebimboca as bim
@@ -56,42 +55,40 @@ walls = {"w1", "w2"}
 paper = bim.Style(background="ivory", opacity=0.8)
 night = bim.Style(background="#263648", opacity=0.6)
 plan = bim.View(style=paper)
-plan.overlays[10] = bim.ghost @ walls
-plan.overlays[20] = bim.Style(opacity=0.5) @ "w1"
-plan.overlays[15] = bim.hidden @ walls
+plan.overlay = (
+    bim.ghost @ walls,
+    bim.Style(opacity=0.5) @ "w1",
+    bim.hidden @ walls,
+)
 
-assert list(plan.overlays) == [10, 15, 20]
 assert plan.resolve() == {"background": "ivory"}
 assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
 assert plan.resolve("w2") == {"opacity": 0.3, "visible": False}
 assert plan.resolve("door") == {"opacity": 0.8}
 
-saved = plan.overlays.pop(20)
-plan.overlays[10].opacity = 0.1
+saved = plan.overlay
+plan.overlay[0].opacity = 0.1
 assert plan.resolve("w1")["opacity"] == 0.1
-del plan.overlays[10].opacity
-plan.overlays.enabled = False
+del plan.overlay[0].opacity
+plan.overlay = ()
 plan.style = night
-plan.overlays[20] = saved
 assert plan.resolve("w1") == {"opacity": 0.6}
-plan.overlays.enabled = True
+plan.overlay = saved
 assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
 ```
 
-Use `list(plan.overlays.items())` para consultar prioridades e Styles.
-Atribuir numa chave existente substitui só aquela entrada. Ler, apagar
-ou retirar com `pop` uma chave ausente gera `KeyError`. A coleção aceita
-edições enquanto desligada. `clear()` preserva a base e o valor de
-`enabled`.
-
-Cada entrada guarda o próprio objeto recebido. Duas avaliações de
-`bim.ghost @ walls` criam especializações distintas. Se você guardar o
-resultado e inseri-lo em duas vistas, as edições serão compartilhadas.
+`style` e `overlay` aceitam um Style ou uma sequência de Styles,
+normalizados internamente para tuplas. `del plan.overlay` zera as
+investigações e conserva a base. Para desligá-las sem perder, guarde a
+tupla e reatribua depois. A tupla guarda referências: duas avaliações
+de `bim.ghost @ walls` criam especializações distintas, mas se você
+guardar o resultado e inseri-lo em duas vistas, as edições serão
+compartilhadas.
 
 `view.resolve()` e `view.resolve(element)` devolvem dicionários novos,
-mesmo sem janela. `view.style.resolve(element)` consulta só a base.
-`show()` reutiliza a apresentação aberta. Fechar a janela ou chamar
-`close()` conserva a base e os overlays para a próxima abertura.
+mesmo sem janela. `show()` reutiliza a apresentação aberta. Fechar a
+janela ou chamar `close()` conserva a base e o overlay para a próxima
+abertura.
 
 `background` é declarado no Style, nunca na View. Aceita uma string, uma
 tupla ou um `pygfx.Color` válido. Se não houver fundo declarado, a
@@ -212,7 +209,7 @@ doors = {"door_1", "door_2"}
 first_floor = {"wall_1", "door_1", "slab_1"}
 
 study = bim.View(style=hidden)
-study.overlays[10] = visible @ (walls | doors) @ first_floor
+study.overlay = visible @ (walls | doors) @ first_floor
 assert study.resolve("wall_1") == {"visible": True}
 assert study.resolve("door_1") == {"visible": True}
 assert study.resolve("wall_2") == {"visible": False}
@@ -220,7 +217,7 @@ assert study.resolve("slab_1") == {"visible": False}
 ```
 
 Aqui `walls | doors` une conjuntos Python. A base oculta todos os
-elementos. A intervenção torna visíveis as paredes e portas do primeiro
+elementos. O overlay torna visíveis as paredes e portas do primeiro
 pavimento. Com uma base vazia, os demais elementos ficariam sem
 declaração de visibilidade.
 
