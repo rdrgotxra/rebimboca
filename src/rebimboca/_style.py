@@ -19,7 +19,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        return instance._declared.get(self.name)
+        return instance._effective_setting(self.name)
 
     def __set__(self, instance, value):
         if not isinstance(value, self.types):
@@ -82,19 +82,53 @@ class Style:
         if background is not _MISSING:
             self.background = background
 
+    @classmethod
+    def _settings(cls):
+        """Yield each (name, setting) declared on this style class."""
+        for name, value in vars(cls).items():
+            if isinstance(value, Setting):
+                yield name, value
+
+    def _lineage_for_setting(self, name):
+        """Yield the lineage nodes that can declare `name`.
+
+        Per-element settings flow through the whole chain. View-wide
+        settings stop at the first restricted node, which drops the
+        global context of its source.
+        """
+        setting = getattr(type(self), name)
+        node = self
+        while node is not None:
+            if not setting.per_element and node._scope is not None:
+                return
+            yield node
+            node = node._source
+
+    def _effective_setting(self, name):
+        """Return the first declared value for `name` in the lineage."""
+        for node in self._lineage_for_setting(name):
+            if name in node._declared:
+                return node._declared[name]
+        return None
+
     def __repr__(self):
-        """Summarize local declarations, scope and specialization."""
-        declared = ", ".join(
-            f"{name}={value!r}" for name, value in self._declared.items()
-        )
-        text = f"Style({declared})"
+        """Summarize the effective values and the element scope."""
+        values = []
+        for name, _ in self._settings():
+            value = self._effective_setting(name)
+            if value is not None:
+                values.append(f"{name}={value!r}")
+        text = f"Style({', '.join(values)})"
         if self._scope is not None:
             count = len(self._scope)
             noun = "element" if count == 1 else "elements"
             text += f" @ {count} {noun}"
-        elif self._source is not None:
-            text += " (specialization)"
         return text
+
+    @property
+    def declared(self):
+        """A copy of the local declarations on this style."""
+        return dict(self._declared)
 
     @property
     def source(self):
@@ -160,18 +194,25 @@ class Style:
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
-        per_element = element is not _MISSING
-        # Specializations can only narrow their source's scope.
-        if self._scope is not None and (
-            not per_element or element not in self._scope
-        ):
+        if element is _MISSING:
+            return self._resolve_view_wide()
+        if self._scope is not None and element not in self._scope:
             return {}
-
         result = {}
         for node in self._lineage():
             for name, value in node._declared.items():
-                if getattr(type(self), name).per_element == per_element:
+                if getattr(type(self), name).per_element:
                     result.setdefault(name, value)
+        return result
+
+    def _resolve_view_wide(self):
+        result = {}
+        for name, setting in self._settings():
+            if setting.per_element:
+                continue
+            value = self._effective_setting(name)
+            if value is not None:
+                result[name] = value
         return result
 
 

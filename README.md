@@ -122,9 +122,19 @@ assíncrona com `asyncio`.
 | `bim.Style(...)` | Criar |
 | `a @ walls` | Restringir |
 | `a(...)` | Especializar |
-| `a.resolve(wall)` | Consultar |
-| `a.opacity = 0.5` | Declarar |
-| `del a.opacity` | Remover uma declaração local |
+| `a.opacity` | Ler o valor efetivo |
+| `a.declared` | Ver as declarações locais |
+| `a.source` / `a.scope` | Inspecionar vínculo e alcance |
+| `a.opacity = 0.5` | Declarar localmente |
+| `del a.opacity` | Remover a declaração local |
+| `a.resolve(wall)` | Resolver por elemento |
+
+A leitura de um setting devolve o valor **efetivo**: ele percorre a
+linhagem e retorna a primeira declaração encontrada. `a.declared`
+devolve uma cópia das declarações **locais**. `resolve(element)` resolve
+por elemento, aplicando o alcance. Propriedades globais como
+`background` não atravessam uma restrição: um Style restrito devolve
+`None` ao ler `background`, mesmo que a origem o declare.
 
 As três primeiras operações produzem Styles editáveis. `a()` cria uma
 especialização sem declarações locais, ainda vinculada a `a`. Para
@@ -221,6 +231,8 @@ elementos. O overlay torna visíveis as paredes e portas do primeiro
 pavimento. Com uma base vazia, os demais elementos ficariam sem
 declaração de visibilidade.
 
-A leitura de `style.visible` devolve a declaração local ou `None`.
-`del style.visible` remove essa declaração. O mesmo vale para `opacity`,
-que aceita `int` ou `float` de 0 a 1, inclusive, excluindo booleanos.
+A leitura de `style.visible` devolve o valor efetivo, herdado da origem
+quando não há declaração local. `del style.visible` remove a declaração
+local e volta a valer a contribuição da origem. O mesmo vale para
+`opacity`, que aceita `int` ou `float` de 0 a 1, inclusive, excluindo
+booleanos.

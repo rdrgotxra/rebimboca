@@ -52,7 +52,8 @@ def test_empty_specializations_are_independent_but_follow_the_source():
     a, b = source(), source()
     assert isinstance(a, bim.Style)
     assert a is not b and a is not source
-    assert a.opacity is None and a.visible is None
+    assert a.declared == {} and b.declared == {}
+    assert a.opacity == 0.3 and a.visible is False
     a.visible = True
     source.opacity = 0.6
     assert a.resolve("wall") == {"opacity": 0.6, "visible": True}
@@ -64,7 +65,7 @@ def test_specialization_declares_locally_and_preserves_scope():
     walls = ghost @ {"wall"}
     faint = walls(opacity=0.1, visible=False)
     assert faint.opacity == 0.1
-    assert walls.opacity is None
+    assert walls.declared == {} and walls.opacity == 0.3
     assert faint.resolve("door") == {}
     walls.opacity = 0.6
     assert faint.resolve("wall") == {"opacity": 0.1, "visible": False}
@@ -236,13 +237,15 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
         assert style.background is None
 
 
-def test_style_repr_shows_declared_scope_and_specialization():
+def test_style_repr_shows_effective_values_and_scope():
     assert repr(bim.Style()) == "Style()"
     assert repr(bim.Style(background="ivory")) == "Style(background='ivory')"
     assert repr(bim.Style(opacity=0.3)) == "Style(opacity=0.3)"
-    assert repr(bim.Style(opacity=0.3)()) == "Style() (specialization)"
-    assert repr(bim.ghost @ {"wall", "door"}) == "Style() @ 2 elements"
-    assert repr(bim.ghost @ "wall") == "Style() @ 1 element"
+    assert repr(bim.Style(opacity=0.3)()) == "Style(opacity=0.3)"
+    assert (
+        repr(bim.ghost @ {"wall", "door"}) == "Style(opacity=0.3) @ 2 elements"
+    )
+    assert repr(bim.ghost @ "wall") == "Style(opacity=0.3) @ 1 element"
 
 
 def test_source_and_scope_are_read_only_links():
@@ -255,3 +258,21 @@ def test_source_and_scope_are_read_only_links():
         faint.source = paper
     with pytest.raises(AttributeError):
         faint.scope = frozenset()
+
+
+def test_reading_a_setting_returns_the_effective_value():
+    paper = bim.Style(background="ivory")
+    faint = paper(opacity=0.1)
+    assert faint.opacity == 0.1
+    assert faint.background == "ivory"
+    assert faint.declared == {"opacity": 0.1}
+    assert paper.declared == {"background": "ivory"}
+    assert repr(faint) == "Style(opacity=0.1, background='ivory')"
+
+
+def test_view_wide_settings_do_not_cross_a_restriction():
+    paper = bim.Style(background="ivory")
+    restricted = paper @ {"wall"}
+    assert paper.background == "ivory"
+    assert restricted.background is None
+    assert restricted.declared == {}
