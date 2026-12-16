@@ -1,5 +1,9 @@
 """Verify the View source/exclude content contract."""
 
+import subprocess
+import sys
+from textwrap import dedent
+
 import pytest
 
 import rebimboca as bim
@@ -39,15 +43,32 @@ def test_content_snapshots_the_selection():
     assert view.exclude == frozenset({"w1", "w2"})
 
 
-def test_content_rejects_styles_and_keeps_previous_value():
-    view = bim.View(source={"w1"})
-    for value in (bim.Style(), bim.ghost, bim.hidden):
+@pytest.mark.parametrize("attribute", ["source", "exclude"])
+def test_content_rejects_styles_and_keeps_previous_value(attribute):
+    view = bim.View(source={"w1", "w2"}, exclude="w2")
+    previous = getattr(view, attribute)
+    mixed = ["w3", bim.ghost]
+    generated = (item for item in mixed)
+    for value in (bim.Style(), bim.ghost, bim.hidden, mixed, generated):
         with pytest.raises(TypeError, match="not Styles"):
-            view.source = value
-        with pytest.raises(TypeError, match="not Styles"):
-            view.exclude = value
-    assert view.source == frozenset({"w1"})
-    assert view.exclude == frozenset()
+            setattr(view, attribute, value)
+        assert getattr(view, attribute) == previous
+
+
+def test_python_selections_do_not_import_ifcopenshell():
+    script = dedent("""\
+        import sys
+        import rebimboca as bim
+
+        view = bim.View()
+        assert "ifcopenshell" not in sys.modules
+        view.source = ["w1", "w2"]
+        view.exclude = {"w2"}
+        view.style = bim.ghost @ (key for key in view.source)
+        assert view.resolve("w1") == {"opacity": 0.3}
+        assert "ifcopenshell" not in sys.modules
+    """)
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
 
 
 def test_empty_source_represents_nothing():

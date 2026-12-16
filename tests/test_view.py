@@ -77,6 +77,7 @@ def test_views_share_a_style_and_keep_independent_overlays():
 
     plan.overlay[0].opacity = 0.1
     faint.opacity = 0.4
+    assert plan.resolve("w1")["opacity"] == 0.5
     assert plan.resolve("w2")["opacity"] == 0.1
     del plan.overlay[0].opacity
     assert plan.resolve("w2")["opacity"] == 0.4
@@ -90,6 +91,18 @@ def test_views_share_a_style_and_keep_independent_overlays():
     plan.overlay = ()
     assert plan.resolve("w1") == {"opacity": 0.6}
     assert section.resolve("w1") == {"opacity": 0.8}
+
+
+def test_overlay_contributes_inherited_values_at_its_own_position():
+    paper = bim.Style(opacity=0.8)
+    accent = bim.Style(opacity=0.5)
+    faint = paper(opacity=0.3)
+    plan = bim.View(source="wall", style=(paper, accent), overlay=faint)
+    assert plan.resolve("wall") == {"opacity": 0.3}
+    del faint.opacity
+    assert plan.resolve("wall") == {"opacity": 0.8}
+    del plan.overlay
+    assert plan.resolve("wall") == {"opacity": 0.5}
 
 
 def test_resolution_is_fresh_and_preserves_zero_and_false():
@@ -119,6 +132,18 @@ def test_view_rejects_unknown_attributes_and_non_style_values():
         view.overlay = (bim.hidden, "wall")
     with pytest.raises(TypeError):
         view.overlay = 42
+
+
+@pytest.mark.parametrize("unordered", [set, frozenset])
+def test_style_sequences_preserve_generator_order_and_reject_sets(unordered):
+    styles = (bim.hidden, bim.visible, bim.hidden)
+    view = bim.View(style=(s for s in styles), overlay=bim.visible)
+    with pytest.raises(TypeError, match="ordered"):
+        view.style = unordered(styles)
+    with pytest.raises(TypeError, match="ordered"):
+        view.overlay = unordered(styles)
+    assert view.style == styles
+    assert view.overlay == (bim.visible,)
 
 
 def test_overlays_are_temporary_and_do_not_change_other_views():
@@ -196,14 +221,42 @@ def test_dropping_an_occurrence_unsubscribes_only_that_view():
     assert set(paper._observers) == {section}
 
 
-def test_content_changes_refresh_an_open_view():
-    view = bim.View()
+def test_equal_components_and_empty_deletions_do_not_refresh():
+    paper = bim.Style()
+    view = bim.View(source="wall", style=paper)
     viewport = view.show()
+    view.source = ["wall", "wall"]
+    view.style = [paper]
+    del view.overlay
+    del view.exclude
+    assert viewport.colors == [None]
+
+
+def test_distinct_styles_with_equal_declarations_switch_subscriptions():
+    first = bim.Style(background="white")
+    second = bim.Style(background="white")
+    view = bim.View(style=first)
+    viewport = view.show()
+    view.style = second
+    first.background = "red"
+    second.background = "blue"
+    assert viewport.colors == ["white", "white", "blue"]
+
+
+def test_content_changes_refresh_without_rebuilding_dependencies(monkeypatch):
+    def unexpected_dependencies(self):
+        pytest.fail("Content changes cannot affect style subscriptions")
+
+    view = bim.View(style=bim.Style())
+    viewport = view.show()
+    monkeypatch.setattr(bim.View, "_dependencies", unexpected_dependencies)
     assert viewport.colors == [None]
     view.source = {"w1"}
     assert len(viewport.colors) == 2
     view.exclude = {"w1"}
     assert len(viewport.colors) == 3
+    del view.exclude
+    assert len(viewport.colors) == 4
     view.close()
 
 

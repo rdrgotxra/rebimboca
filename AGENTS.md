@@ -7,8 +7,22 @@ interaction simple: `Style` holds reusable declarations; `View` composes
 content (`source`, `exclude`) and representation (`style`, ordered
 `overlay`s); and `Viewport` presents the resolved background. Geometry,
 IFC import and mesh reconciliation stay out of this branch. The
-maintainer works from Zed (and possibly OpenCode); keep agent-facing
-context tool-agnostic.
+project's instructions and review profiles should work across editors
+and agent runtimes.
+
+## Review roles
+
+When a task warrants independent review, consult the relevant profiles
+in `agents/`.
+
+- [Euclides](agents/euclides.md) reviews architecture, API
+  semantics and readability.
+- [Faraday](agents/faraday.md) checks behavior, regressions
+  and performance with reproducible experiments.
+
+When delegation is available, assign each investigation to a separate
+agent and point it to its profile. Otherwise, apply each perspective
+in a separate pass and disclose that one agent performed the review.
 
 ## Read this first
 

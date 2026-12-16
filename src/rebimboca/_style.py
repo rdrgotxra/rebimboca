@@ -1,51 +1,41 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
+import sys
 from weakref import WeakSet
 
 _MISSING = object()
 
 
 def _is_single_element(value):
-    """Return True when value denotes one element, not a collection.
-
-    Strings and bytes are single elements (not sequences of chars).
-    IFC entities are iterable over their attributes, so they must be
-    detected as single elements; ifcopenshell is imported lazily so
-    the library works without IFC installed.
-    """
+    """Recognize iterable elements without importing IfcOpenShell."""
     if isinstance(value, (str, bytes)):
         return True
-    try:
-        from ifcopenshell import entity_instance
-    except ImportError:
-        return False
-    return isinstance(value, entity_instance)
+    # IFC entities iterate over attributes. Their package will already
+    # be loaded if the caller has an entity to pass us.
+    ifc = sys.modules.get("ifcopenshell")
+    return isinstance(value, getattr(ifc, "entity_instance", ()))
 
 
 def selection_set(selection):
-    """Normalize a selection into a frozen set of elements.
-
-    Shared by `Style @ selection` and `View.source`/`exclude`: both
-    accept None (nothing), a single element (str/bytes, IFC entity or
-    any non-iterable), or an iterable of elements. The result is a
-    snapshot: mutating the input later does not change the selection.
-    """
+    """Freeze a single element or iterable for content or scope."""
     if selection is None:
-        elements = ()
-    elif isinstance(selection, Style):
-        raise TypeError("selection expects elements, not Styles")
-    elif _is_single_element(selection):
+        return frozenset()
+    if _is_single_element(selection) or isinstance(selection, Style):
         elements = (selection,)
     else:
         try:
             elements = iter(selection)
         except TypeError:
             elements = (selection,)
-    return frozenset(elements)
+
+    snapshot = frozenset(elements)
+    if any(isinstance(element, Style) for element in snapshot):
+        raise TypeError("selection expects elements, not Styles")
+    return snapshot
 
 
 class Setting:
-    """Store a validated local declaration on a Style."""
+    """Read effective values and manage local declarations."""
 
     def __init__(self, *types, validate=None, per_element=True):
         self.types = types
@@ -58,33 +48,30 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        # Reads return the effective value (walking the lineage is the
-        # Style's responsibility, not the descriptor's).
-        return instance._effective_setting(self.name)
+        # Specializations never widen their source's scope.
+        if not self.per_element and instance.scope is not None:
+            return None
+        for style in instance._lineage():
+            if self.name in style._declared:
+                return style._declared[self.name]
+        return None
 
     def __set__(self, instance, value):
-        # Validate before storing so a failure leaves the previous
-        # declaration untouched.
         if not isinstance(value, self.types):
             expected = " or ".join(t.__name__ for t in self.types)
             raise TypeError(f"{self.name} expects {expected}")
         if self.validate is not None:
             self.validate(value)
-        # View-wide settings carry a global context, so they cannot be
-        # restricted to a subset of elements.
-        if not self.per_element and instance._scope is not None:
+        if not self.per_element and instance.scope is not None:
             raise ValueError(
                 f"{self.name} cannot be declared on a restricted Style"
             )
         previous = instance._declared.get(self.name, _MISSING)
         instance._declared[self.name] = value
-        # Notify only when the stored value actually changes.
         if previous is _MISSING or previous != value:
             instance._notify()
 
     def __delete__(self, instance):
-        # Deletion removes only the local declaration, revealing the
-        # source's contribution again (if any).
         if self.name in instance._declared:
             del instance._declared[self.name]
             instance._notify()
@@ -132,36 +119,19 @@ class Style:
 
     @classmethod
     def _settings(cls):
-        """Yield each (name, setting) declared on this style class."""
-        for name, value in vars(cls).items():
-            if isinstance(value, Setting):
-                yield name, value
-
-    def _lineage_for_setting(self, name):
-        """Yield the lineage nodes that can declare `name`.
-
-        Per-element settings flow through the whole chain. View-wide
-        settings stop at the first restricted node, which drops the
-        global context of its source.
-        """
-        setting = getattr(type(self), name)
-        for node in self._lineage():
-            if not setting.per_element and node._scope is not None:
-                return
-            yield node
-
-    def _effective_setting(self, name):
-        """Return the first declared value for `name` in the lineage."""
-        for node in self._lineage_for_setting(name):
-            if name in node._declared:
-                return node._declared[name]
-        return None
+        """Yield local and inherited settings, respecting overrides."""
+        for base in cls.__mro__:
+            if base is object:
+                break
+            for name, value in vars(base).items():
+                if isinstance(value, Setting) and getattr(cls, name) is value:
+                    yield name, value
 
     def __repr__(self):
         """Summarize the effective values and the element scope."""
         values = []
         for name, _ in self._settings():
-            value = self._effective_setting(name)
+            value = getattr(self, name)
             if value is not None:
                 values.append(f"{name}={value!r}")
         text = f"Style({', '.join(values)})"
@@ -200,7 +170,6 @@ class Style:
     def __matmul__(self, selection):
         """Restrict this style to a frozen selection of elements."""
         scope = selection_set(selection)
-        # Successive restrictions narrow the scope by intersection.
         if self._scope is not None:
             scope = self._scope & scope
         scoped = self()
@@ -231,7 +200,6 @@ class Style:
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
         per_element = element is not _MISSING
-        # A restricted style only contributes for elements in scope.
         if (
             per_element
             and self._scope is not None
@@ -242,7 +210,7 @@ class Style:
         for name, setting in self._settings():
             if setting.per_element != per_element:
                 continue
-            value = self._effective_setting(name)
+            value = getattr(self, name)
             if value is not None:
                 result[name] = value
         return result

@@ -4,35 +4,29 @@ from ._style import _MISSING, Style, resolve_sequence, selection_set
 
 
 def _coerce_styles(value):
-    """Normalize a Style or an iterable of Styles into a tuple."""
+    """Capture a Style or an ordered iterable of Styles as a tuple."""
     if isinstance(value, Style):
         return (value,)
+    if isinstance(value, (set, frozenset)):
+        raise TypeError("Styles must be ordered")
     try:
-        styles = tuple(value)
+        items = iter(value)
     except TypeError:
-        raise TypeError(
-            "styles expects a Style or an iterable of Styles"
-        ) from None
+        raise TypeError("Expected a Style or an ordered iterable") from None
+    styles = tuple(items)
     for style in styles:
         if not isinstance(style, Style):
-            raise TypeError("styles expects Style instances")
+            raise TypeError("Expected Style instances")
     return styles
 
 
 class Component:
-    """Normalize, store and observe one View attribute.
+    """Normalize one View attribute and refresh on change."""
 
-    All four View attributes share the same lifecycle: assignment
-    normalizes and snapshots the value, any change recomposes the
-    view (so an open viewport refreshes), and deletion resets it to
-    its empty value. `style`/`overlay` and `source`/`exclude` differ
-    only in normalization and empty value, so one descriptor serves
-    them instead of four near-identical classes.
-    """
-
-    def __init__(self, normalize, empty):
+    def __init__(self, normalize, empty, *, observe=False):
         self.normalize = normalize
         self.empty = empty
+        self.observe = observe
 
     def __set_name__(self, owner, name):
         self.storage = f"_{name}"
@@ -43,12 +37,14 @@ class Component:
         return getattr(instance, self.storage)
 
     def __set__(self, instance, value):
-        setattr(instance, self.storage, self.normalize(value))
-        instance._recompose()
+        value = self.normalize(value)
+        if getattr(instance, self.storage, _MISSING) == value:
+            return
+        setattr(instance, self.storage, value)
+        instance._refresh(update_dependencies=self.observe)
 
     def __delete__(self, instance):
-        setattr(instance, self.storage, self.empty)
-        instance._recompose()
+        self.__set__(instance, self.empty)
 
 
 class View:
@@ -71,16 +67,12 @@ class View:
 
     source = Component(selection_set, frozenset())
     exclude = Component(selection_set, frozenset())
-    style = Component(_coerce_styles, ())
-    overlay = Component(_coerce_styles, ())
+    style = Component(_coerce_styles, (), observe=True)
+    overlay = Component(_coerce_styles, (), observe=True)
 
     def __init__(self, *, source=(), exclude=(), style=(), overlay=()):
         self._viewport = None
         self._observed = set()
-        self._source = frozenset()
-        self._exclude = frozenset()
-        self._style = ()
-        self._overlay = ()
         self.source = source
         self.exclude = exclude
         self.style = style
@@ -97,12 +89,9 @@ class View:
 
     def resolve(self, element=_MISSING):
         """Resolve each property in sequence order, even when closed."""
-        if element is _MISSING:
-            return resolve_sequence(self.style + self.overlay, element)
-        # Content is a gate processed before representation: an
-        # element outside `source` or inside `exclude` is not part of
-        # the view, so no Style can revert the exclusion.
-        if element not in self._source or element in self._exclude:
+        if element is not _MISSING and (
+            element not in self.source or element in self.exclude
+        ):
             return {"visible": False}
         return resolve_sequence(self.style + self.overlay, element)
 
@@ -115,22 +104,18 @@ class View:
         }
 
     def _observe(self, dependencies):
-        # Diff subscriptions so only styles currently used are watched.
         for node in self._observed - dependencies:
             node._observers.discard(self)
         for node in dependencies - self._observed:
             node._observers.add(self)
         self._observed = dependencies
 
-    def _recompose(self):
-        # Only an open view has a viewport to observe and update.
-        if self._viewport is not None:
+    def _refresh(self, *, update_dependencies=False):
+        if self._viewport is None:
+            return
+        if update_dependencies:
             self._observe(self._dependencies())
-            self._refresh()
-
-    def _refresh(self):
-        if self._viewport is not None:
-            self._viewport.update(self.resolve())
+        self._viewport.update(self.resolve())
 
     def show(self):
         """Open or reuse a viewport. Return its canvas in notebooks."""

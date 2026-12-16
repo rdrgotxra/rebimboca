@@ -60,6 +60,26 @@ def test_empty_specializations_are_independent_but_follow_the_source():
     assert b.resolve("wall") == {"opacity": 0.6, "visible": False}
 
 
+def test_subclass_inherits_settings_and_specializes_as_a_live_style():
+    class Faint(bim.Style):
+        def __init__(self, opacity):
+            super().__init__(opacity=opacity)
+
+    source = Faint(0.4)
+    assert source.opacity == 0.4
+    assert source.resolve("wall") == {"opacity": 0.4}
+    assert "opacity=0.4" in repr(source)
+
+    derived = source()
+    scoped = source @ "wall"
+    source.opacity = 0.2
+    for style in (derived, scoped):
+        assert type(style) is bim.Style
+        assert style.source is source
+        assert style.resolve("wall") == {"opacity": 0.2}
+    assert scoped.resolve("door") == {}
+
+
 def test_specialization_declares_locally_and_preserves_scope():
     ghost = bim.Style(opacity=0.3)
     walls = ghost @ {"wall"}
@@ -148,7 +168,9 @@ def test_selection_is_captured_and_empty_selection_matches_nothing():
 
 
 def test_styles_are_not_selection_targets():
-    for target in (bim.Style(), bim.ghost, bim.hidden):
+    mixed = ["wall", bim.hidden]
+    generated = (item for item in mixed)
+    for target in (bim.Style(), bim.ghost, bim.hidden, mixed, generated):
         with pytest.raises(TypeError, match="not Styles"):
             bim.ghost @ target
 

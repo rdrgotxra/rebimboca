@@ -51,13 +51,18 @@ propriedade é por elemento ou da vista.
   declara na especialização. `del a.opacity` remove só a declaração local.
 - `declared`, `source` e `scope` expõem as declarações locais, o vínculo
   e o alcance.
+- Subclasses simples herdam os settings na leitura, resolução e
+  representação textual. `a()` e `a @ selection` produzem um `Style`
+  ligado a `a`, sem invocar o construtor da subclasse.
 
 ## Alcance e precedência
 
 - `a @ selection` captura a seleção num `frozenset` pelo mesmo mecanismo
   de `View.source`/`exclude` (`selection_set`): `None` seleciona vazio;
   strings, bytes e entidades IFC são elementos únicos; outros iteráveis
-  fornecem elementos; um `Style` é rejeitado.
+  fornecem elementos; um `Style` é rejeitado inclusive em coleções.
+  A seleção reconhece entidades do IfcOpenShell já carregado sem
+  importar o pacote para seleções comuns.
 - Restrições sucessivas calculam a interseção. `a()` preserva o alcance.
 - Propriedades da vista (`background`) não atravessam uma restrição: ler
   `background` num Style restrito devolve `None` e declará-lo gera
@@ -72,7 +77,10 @@ propriedade é por elemento ou da vista.
   (`frozenset`) e voltam ao vazio via `del`.
 - **Representação** (`style`, `overlay`): tuplas de Styles. A resolução
   aplica `style` e depois `overlay`, na ordem; para cada propriedade vale
-  a última declaração aplicável, inclusive `False` ou `0`.
+  a última declaração aplicável, inclusive `False` ou `0`. Cada Style
+  contribui com os valores efetivos da sua linhagem naquela posição.
+  Edições preservam a ordem. `set` e `frozenset` são rejeitados como
+  composição porque não garantem a ordem de aplicação.
 
 O conteúdo é processado **antes** da representação. Sem `source`, nenhum
 elemento aparece. `exclude` é exclusão absoluta: um elemento excluído
@@ -97,10 +105,12 @@ proveniência (`view.explain(element)`) é direção futura.
 ## Observação e ciclo de vida
 
 Uma vista aberta observa o conjunto de Styles distintos da sequência
-ativa e suas fontes, com referências fracas. Em mudanças estruturais, a
-vista atualiza as diferenças de observação antes de redesenhar. Mudanças
-de conteúdo também recompõem a vista. Fechar ou falhar na primeira
-abertura libera inscrições e apresentação e conserva a definição.
+ativa e suas fontes, com referências fracas. Trocar `style` ou `overlay`
+atualiza as inscrições antes de atualizar a apresentação. Mudar o
+conteúdo atualiza a apresentação sem rever as inscrições. Reatribuir um
+componente equivalente após normalização ou apagar um componente já
+vazio dispensa atualização. Fechar ou falhar na primeira abertura libera
+inscrições e apresentação e conserva a definição.
 
 ## Apresentação
 

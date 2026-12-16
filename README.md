@@ -69,7 +69,8 @@ assert plan.resolve("door") == {"opacity": 0.8}
 
 saved = plan.overlay
 plan.overlay[0].opacity = 0.1
-assert plan.resolve("w1")["opacity"] == 0.1
+assert plan.resolve("w1")["opacity"] == 0.5
+assert plan.resolve("w2")["opacity"] == 0.1
 del plan.overlay[0].opacity
 plan.overlay = ()
 plan.style = night
@@ -78,18 +79,24 @@ plan.overlay = saved
 assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
 ```
 
-`source` e `exclude` aceitam um elemento ou uma coleção e guardam um
-`frozenset` (um instantâneo da seleção). `del` devolve ao vazio. Um
-elemento fora de `source` ou em `exclude` resolve para
-`{"visible": False}`.
+Editar um Style conserva sua posição. O segundo overlay continua
+definindo a opacidade de `w1`. Em `w2`, vale a edição do primeiro.
 
-`style` e `overlay` aceitam um Style ou uma sequência de Styles,
-normalizados internamente para tuplas. `del plan.overlay` zera as
-investigações e conserva o `style`. Para desligá-las sem perder, guarde
-a tupla e reatribua depois. A tupla guarda referências: duas avaliações
-de `bim.ghost @ walls` criam especializações distintas, mas se você
-guardar o resultado e inseri-lo em duas vistas, as edições serão
-compartilhadas.
+`source`, `exclude` e `@` aceitam um elemento ou uma coleção e guardam
+um `frozenset` (um instantâneo da seleção). Um Style é inválido como
+elemento, mesmo dentro de uma coleção. Um elemento fora de `source` ou
+em `exclude` resolve para `{"visible": False}`.
+
+`style` e `overlay` aceitam um Style ou um iterável ordenado de Styles,
+como uma lista, tupla ou gerador. A vista guarda uma tupla e rejeita
+`set` e `frozenset`, pois a ordem define a precedência.
+
+Para suspender uma investigação, guarde a tupla e use `del plan.overlay`.
+O `style` permanece ativo. Para retomá-la, reatribua a tupla. Ela guarda
+referências aos Styles, que continuam editáveis. Duas avaliações de
+`bim.ghost @ walls` criam especializações distintas. Se você guardar o
+resultado de uma avaliação e usá-lo em duas vistas, ambas acompanharão
+as edições.
 
 `view.resolve()` e `view.resolve(element)` devolvem dicionários novos,
 mesmo sem janela. `show()` reutiliza a apresentação aberta. Fechar a
@@ -130,8 +137,10 @@ assíncrona com `asyncio`.
 | `view.exclude = ...` | Excluir elementos |
 | `view.style = ...` | Representação principal |
 | `view.overlay = ...` | Investigação |
-| `del view.source` / `del view.exclude` | Zerar o conteúdo |
-| `del view.style` / `del view.overlay` | Zerar a representação |
+| `del view.source` | Esvaziar o universo de elementos |
+| `del view.exclude` | Remover todas as exclusões |
+| `del view.style` | Remover a representação principal e manter os overlays |
+| `del view.overlay` | Remover os overlays e manter a representação principal |
 | `view.resolve()` / `view.resolve(element)` | Resolver |
 
 ## Gramática dos Styles
@@ -227,6 +236,28 @@ assert faint.resolve("wall") == {"opacity": 0.6}
 
 O alcance é preservado inclusive para edições posteriores. Assim como
 `wall_style`, `faint` não aceita uma declaração local de `background`.
+
+### Remover uma declaração ou um overlay
+
+Cada Style contribui com seus valores efetivos na posição em que aparece.
+Por isso, remover uma declaração local pode revelar um valor herdado
+que ainda tem precedência sobre outro Style da vista.
+
+```python
+paper = bim.Style(opacity=0.8)
+accent = bim.Style(opacity=0.5)
+faint = paper(opacity=0.3)
+plan = bim.View(source="wall", style=(paper, accent), overlay=faint)
+
+assert plan.resolve("wall") == {"opacity": 0.3}
+del faint.opacity
+assert plan.resolve("wall") == {"opacity": 0.8}
+del plan.overlay
+assert plan.resolve("wall") == {"opacity": 0.5}
+```
+
+Enquanto `faint` está no overlay, ele pode trazer de volta o valor de
+`paper`. Ao retirar o overlay, `accent` volta a ter a última palavra.
 
 ### Restringir não é isolar
 
