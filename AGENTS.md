@@ -3,12 +3,12 @@
 ## Current branch
 
 `experiment/overlays` is the consolidated milestone. It keeps the
-interaction simple: `Style` holds reusable declarations, `View` composes
-a `base` with ordered `overlay`s, and `Viewport` presents the
-resolved background. Model/source resolution, IFC import and mesh
-reconciliation live in `dev` and stay out of this branch. The maintainer
-works from Zed (and possibly OpenCode); keep agent-facing context
-tool-agnostic.
+interaction simple: `Style` holds reusable declarations; `View` composes
+content (`source`, `exclude`) and representation (`style`, ordered
+`overlay`s); and `Viewport` presents the resolved background. Geometry,
+IFC import and mesh reconciliation stay out of this branch. The
+maintainer works from Zed (and possibly OpenCode); keep agent-facing
+context tool-agnostic.
 
 ## Read this first
 
@@ -61,8 +61,15 @@ contradictions; do not silently turn hypotheses into requirements.
 - `a()` specializes one live source; `a @ selection` restricts scope to
   a frozen element selection, with successive restrictions intersecting.
   View-wide settings do not cross a restriction.
-- `View` resolves `base` then `overlay` in order; the last applicable
-  declaration wins per property. Both normalize to tuples of Styles.
+- `View` separates content (`source`, `exclude`) from representation
+  (`style`, `overlay`). Content is a gate processed before
+  representation: without `source` nothing is represented, and `exclude`
+  is absolute. Inside content, `style` then `overlay` resolve in order;
+  the last applicable declaration wins per property. Content normalizes
+  to frozensets of elements, representation to tuples of Styles.
+- Reuse `selection_set` for element normalization instead of adding
+  per-feature normalizers. `View.source` is the element universe;
+  `Style.source` is the specialization parent.
 - Keep declarations and resolution (`_style.py`), composition and
   observation (`_view.py`) and presentation (`_viewport.py`) distinct.
   A future IFC importer must not dictate how a View groups effects.

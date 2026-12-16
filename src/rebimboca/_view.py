@@ -1,7 +1,6 @@
 """Keep an architectural view independent of its presentation."""
 
-from ._models import models
-from ._style import _MISSING, Style, resolve_sequence
+from ._style import _MISSING, Style, resolve_sequence, selection_set
 
 
 def _coerce_styles(value):
@@ -20,15 +19,22 @@ def _coerce_styles(value):
     return styles
 
 
-class Styles:
-    """Validate and store one ordered sequence of styles on a View."""
+class Component:
+    """Normalize, store and observe one View attribute.
 
-    def __init__(self):
-        self.name = None
-        self.storage = None
+    All four View attributes share the same lifecycle: assignment
+    normalizes and snapshots the value, any change recomposes the
+    view (so an open viewport refreshes), and deletion resets it to
+    its empty value. `style`/`overlay` and `source`/`exclude` differ
+    only in normalization and empty value, so one descriptor serves
+    them instead of four near-identical classes.
+    """
+
+    def __init__(self, normalize, empty):
+        self.normalize = normalize
+        self.empty = empty
 
     def __set_name__(self, owner, name):
-        self.name = name
         self.storage = f"_{name}"
 
     def __get__(self, instance, owner=None):
@@ -37,62 +43,79 @@ class Styles:
         return getattr(instance, self.storage)
 
     def __set__(self, instance, value):
-        setattr(instance, self.storage, _coerce_styles(value))
+        setattr(instance, self.storage, self.normalize(value))
         instance._recompose()
 
     def __delete__(self, instance):
-        setattr(instance, self.storage, ())
+        setattr(instance, self.storage, self.empty)
         instance._recompose()
 
 
 class View:
-    """Compose base and overlay sequences in order."""
+    """Compose content and representation for one presentation.
+
+    Content (`source`/`exclude`) decides which elements belong to the
+    view; representation (`style`/`overlay`) decides how they look and
+    is applied in order, last declaration winning per property.
+    """
 
     __slots__ = (
         "__weakref__",
-        "_base",
+        "_exclude",
         "_observed",
         "_overlay",
+        "_source",
+        "_style",
         "_viewport",
     )
 
-    base = Styles()
-    overlay = Styles()
+    source = Component(selection_set, frozenset())
+    exclude = Component(selection_set, frozenset())
+    style = Component(_coerce_styles, ())
+    overlay = Component(_coerce_styles, ())
 
-    def __init__(self, *, base=(), overlay=()):
+    def __init__(self, *, source=(), exclude=(), style=(), overlay=()):
         self._viewport = None
         self._observed = set()
-        self._base = ()
+        self._source = frozenset()
+        self._exclude = frozenset()
+        self._style = ()
         self._overlay = ()
-        self.base = base
+        self.source = source
+        self.exclude = exclude
+        self.style = style
         self.overlay = overlay
 
     def __repr__(self):
-        """Summarize the base and overlay counts and the open state."""
+        """Summarize content, representation counts and open state."""
         return (
-            f"View(base={len(self.base)}, overlay={len(self.overlay)}, "
+            f"View(source={len(self.source)}, "
+            f"exclude={len(self.exclude)}, "
+            f"style={len(self.style)}, overlay={len(self.overlay)}, "
             f"open={self._viewport is not None})"
         )
 
     def resolve(self, element=_MISSING):
         """Resolve each property in sequence order, even when closed."""
-        return resolve_sequence(self.base + self.overlay, element)
-
-    def _rules(self):
-        """Return ordered (scope, effects) pairs for the graphics."""
-        return tuple(
-            (style.scope, style._resolve_element())
-            for style in self.base + self.overlay
-        )
+        if element is _MISSING:
+            return resolve_sequence(self.style + self.overlay, element)
+        # Content is a gate processed before representation: an
+        # element outside `source` or inside `exclude` is not part of
+        # the view, so no Style can revert the exclusion.
+        if element not in self._source or element in self._exclude:
+            return {"visible": False}
+        return resolve_sequence(self.style + self.overlay, element)
 
     def _dependencies(self):
+        # Repeated styles affect precedence but need one subscription.
         return {
             node
-            for style in self.base + self.overlay
+            for style in self.style + self.overlay
             for node in style._lineage()
         }
 
     def _observe(self, dependencies):
+        # Diff subscriptions so only styles currently used are watched.
         for node in self._observed - dependencies:
             node._observers.discard(self)
         for node in dependencies - self._observed:
@@ -100,6 +123,7 @@ class View:
         self._observed = dependencies
 
     def _recompose(self):
+        # Only an open view has a viewport to observe and update.
         if self._viewport is not None:
             self._observe(self._dependencies())
             self._refresh()
@@ -107,7 +131,6 @@ class View:
     def _refresh(self):
         if self._viewport is not None:
             self._viewport.update(self.resolve())
-            self._viewport.sync(models, self._rules())
 
     def show(self):
         """Open or reuse a viewport. Return its canvas in notebooks."""
@@ -119,9 +142,9 @@ class View:
         viewport = Viewport(self.resolve(), on_close=self._closed)
         self._viewport = viewport
         try:
+            # Subscribe only while a viewport exists; a closed view
+            # keeps its definition but not its observers.
             self._observe(self._dependencies())
-            models._observers.add(self)
-            viewport.sync(models, self._rules())
             return viewport.show()
         except Exception:
             viewport.close()
@@ -135,5 +158,4 @@ class View:
     def _closed(self, viewport):
         if self._viewport is viewport:
             self._observe(set())
-            models._observers.discard(self)
             self._viewport = None

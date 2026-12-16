@@ -5,11 +5,12 @@ import asyncio
 import pygfx as gfx
 from rendercanvas.auto import RenderCanvas, loop
 
-from ._graphics import Graphics
-
+# White is a presentation default, not a declared setting: it never
+# appears in resolve().
 _DEFAULT_BACKGROUND = "white"
 
-# A window must survive even when opened with View().show().
+# A window must survive even when opened with View().show(); the host
+# may keep only weak references to canvases otherwise.
 _open_viewports = set()
 
 
@@ -21,26 +22,15 @@ class Viewport:
         self._background = gfx.Background.from_color(
             effects.get("background", _DEFAULT_BACKGROUND)
         )
-        self._graphics = Graphics()
-        self._fitted = set()
-        key_light = gfx.DirectionalLight(intensity=2)
-        key_light.local.position = (2, -3, 4)
-        self._scene.add(
-            self._background,
-            self._graphics.group,
-            gfx.AmbientLight(intensity=0.6),
-            key_light,
-        )
+        self._scene.add(self._background)
         self._camera = gfx.PerspectiveCamera()
         self._canvas = RenderCanvas(size=(400, 400), title="Rebimboca")
         try:
             self._renderer = gfx.WgpuRenderer(self._canvas)
-            self._controller = gfx.OrbitController(
-                self._camera, damping=0, register_events=self._renderer
-            )
             self._on_close = on_close
             self._canvas.add_event_handler(self._release, "close")
         except Exception:
+            # A failed backend must not leave an orphan canvas.
             self._canvas.close()
             raise
         _open_viewports.add(self)
@@ -49,10 +39,12 @@ class Viewport:
         """Return a notebook widget or run a standalone desktop loop."""
         self._canvas.request_draw(self._draw)
         if hasattr(self._canvas, "_repr_mimebundle_"):
+            # Notebooks own their event loop; return the widget.
             return self._canvas
         try:
             asyncio.get_running_loop()
         except RuntimeError:
+            # A synchronous script has no loop yet; block until close.
             loop.run()
 
     def _draw(self):
@@ -65,24 +57,6 @@ class Viewport:
         if gfx.Color(color) != material.color_bottom_left:
             material.set_colors(color)
             self._canvas.request_draw()
-
-    def sync(self, models, rules):
-        """Reconcile meshes and fit the camera to new models."""
-        models = tuple(models)
-        changed = self._graphics.sync(models, rules)
-        ids = {id(model) for model in models}
-        if ids != self._fitted:
-            self._fitted = ids
-            self._fit()
-        if changed:
-            self._canvas.request_draw()
-
-    def _fit(self):
-        bounds = self._graphics.bounding_sphere()
-        if bounds is not None:
-            self._camera.show_object(
-                bounds, view_dir=(-1, 1, -1), up=(0, 0, 1)
-            )
 
     def close(self):
         """Close through the same cleanup path as native events."""

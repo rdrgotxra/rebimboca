@@ -2,12 +2,12 @@
 
 ## `experiment/overlays` — marco consolidado
 
-Esta é a branch consolidada. Ela mantém a interação simples: `Style`
-guarda declarações reutilizáveis, `View` compõe uma `base` com uma
-sequência ordenada de `overlay`s, e `Viewport` apresenta o fundo
-resolvido. Modelos, IFC, tessellation e reconciliação de meshes ficam em
-`dev` e estão fora desta branch. O histórico da `dev` permanece no Git;
-os documentos antigos foram removidos.
+Esta é a branch consolidada. `Style` guarda declarações reutilizáveis;
+`View` reúne conteúdo (`source`, `exclude`) e representação (`style`,
+`overlay`); `Viewport` apresenta o fundo resolvido. Geometria, IFC,
+tessellation e reconciliação de meshes ficam fora desta branch. O
+histórico da `dev` permanece no Git; os documentos antigos foram
+removidos.
 
 ## Como ler
 
@@ -31,8 +31,8 @@ e Python em profundidade.
 | Módulo | Responsabilidade |
 | --- | --- |
 | `__init__` | Fachada `bim`: exporta `Style`, `View` e os presets. |
-| `_style` | `Setting`, `Style` e `resolve_sequence`: declaração e resolução. |
-| `_view` | `View` e o descriptor `Styles`: composição e observação. |
+| `_style` | `Setting`, `Style`, `selection_set` e `resolve_sequence`: declaração, normalização e resolução. |
+| `_view` | `View` e o descriptor `Component`: conteúdo, composição e observação. |
 | `_viewport` | `Viewport`: apresenta o fundo resolvido com pygfx/RenderCanvas. |
 | `styles` | Presets compartilhados `ghost`, `hidden`, `visible`. |
 | `__main__` | Console `asyncio` com `bim` e os presets no namespace. |
@@ -54,33 +54,53 @@ propriedade é por elemento ou da vista.
 
 ## Alcance e precedência
 
-- `a @ selection` captura a seleção num `frozenset`. Strings e bytes são
-  elementos individuais; outros iteráveis fornecem elementos.
+- `a @ selection` captura a seleção num `frozenset` pelo mesmo mecanismo
+  de `View.source`/`exclude` (`selection_set`): `None` seleciona vazio;
+  strings, bytes e entidades IFC são elementos únicos; outros iteráveis
+  fornecem elementos; um `Style` é rejeitado.
 - Restrições sucessivas calculam a interseção. `a()` preserva o alcance.
 - Propriedades da vista (`background`) não atravessam uma restrição: ler
   `background` num Style restrito devolve `None` e declará-lo gera
   `ValueError`.
 
-## View e composição
+## View: conteúdo e representação
 
-`View` guarda `base` e `overlay` como tuplas de Styles (aceita um Style
-ou um iterável). A resolução aplica `base` e depois `overlay`, na ordem;
-para cada propriedade vale a última declaração aplicável, inclusive
-`False` ou `0`.
+`View` separa:
+
+- **Conteúdo** (`source`, `exclude`): define os elementos que a vista
+  representa. Ambos começam vazios, são capturados como instantâneo
+  (`frozenset`) e voltam ao vazio via `del`.
+- **Representação** (`style`, `overlay`): tuplas de Styles. A resolução
+  aplica `style` e depois `overlay`, na ordem; para cada propriedade vale
+  a última declaração aplicável, inclusive `False` ou `0`.
+
+O conteúdo é processado **antes** da representação. Sem `source`, nenhum
+elemento aparece. `exclude` é exclusão absoluta: um elemento excluído
+resolve para `{"visible": False}` e nenhum Style pode revertê-la; fora do
+conteúdo os Styles nem são aplicados.
 
 - `view.resolve()` devolve as declarações da vista (fundo), mesmo sem
   janela. `view.resolve(element)` devolve as declarações por elemento,
-  respeitando o alcance.
-- `del plan.overlay` zera as investigações e conserva a base. Guardar a
-  tupla e reatribuir depois preserva as referências.
+  respeitando conteúdo e alcance.
+- `del plan.overlay` zera as investigações e conserva o `style`.
+
+O universo global implícito foi abandonado: não há `bim.models`,
+`Project`, `Session` nem `Source` nesta branch. Alterações numa tupla de
+modelos não se propagam automaticamente às vistas; um `Source` reativo
+explícito é horizonte futuro.
+
+Identidade futura: por instância do arquivo IFC e STEP ID; arquivos
+abertos independentemente representam modelos independentes; arquivos
+permanecem vinculados, com atualização geométrica a discutir. A
+proveniência (`view.explain(element)`) é direção futura.
 
 ## Observação e ciclo de vida
 
 Uma vista aberta observa o conjunto de Styles distintos da sequência
 ativa e suas fontes, com referências fracas. Em mudanças estruturais, a
-vista atualiza as diferenças de observação antes de redesenhar. Fechar ou
-falhar na primeira abertura libera inscrições e apresentação e conserva a
-definição.
+vista atualiza as diferenças de observação antes de redesenhar. Mudanças
+de conteúdo também recompõem a vista. Fechar ou falhar na primeira
+abertura libera inscrições e apresentação e conserva a definição.
 
 ## Apresentação
 
@@ -99,11 +119,12 @@ restaurar o valor inicial; para uma variação local use `ghost()` ou
 
 ## Em aberto
 
-- Contrato de seleção: tratar `None`, outro `Style` e entidades IFC
-  individuais iteráveis.
-- Marimo/Jupyter: verificar se reexecutar ou remover uma célula libera a
-  apresentação anterior antes de alterar a gestão de janelas.
-- Geometria fica para outro incremento.
+- Geometria, importer IFC e reconciliação de meshes entre Views.
+- Identidade por (arquivo IFC, STEP ID) e seleções dinâmicas.
+- `explain(element)` para procedência.
+- Camera (observação).
+- Marimo/Jupyter: verificar se reexecutar ou remover uma célula libera
+  a apresentação anterior antes de alterar a gestão de janelas.
 
 ## Verificação
 

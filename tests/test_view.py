@@ -5,7 +5,6 @@ import sys
 import weakref
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 import rebimboca as bim
@@ -14,7 +13,6 @@ import rebimboca as bim
 class FakeViewport:
     def __init__(self, effects, *, on_close):
         self.colors = [effects.get("background")]
-        self.syncs = []
         self.on_close = on_close
 
     def show(self):
@@ -22,9 +20,6 @@ class FakeViewport:
 
     def update(self, effects):
         self.colors.append(effects.get("background"))
-
-    def sync(self, models, rules):
-        self.syncs.append((len(models), len(rules)))
 
     def close(self):
         self.on_close(self)
@@ -38,9 +33,11 @@ def fake_viewport(monkeypatch):
 
 def test_view_keeps_its_definition_without_a_viewport():
     paper = bim.Style()
-    view = bim.View(base=paper)
-    assert view.base == (paper,)
-    assert bim.View().base == () and bim.View().overlay == ()
+    view = bim.View(style=paper)
+    assert view.style == (paper,)
+    empty = bim.View()
+    assert empty.style == () and empty.overlay == ()
+    assert empty.source == frozenset() and empty.exclude == frozenset()
     assert not paper._observers
     with pytest.raises(AttributeError):
         view.background = "red"
@@ -59,12 +56,12 @@ def test_view_keeps_its_definition_without_a_viewport():
     assert not paper._observers
 
 
-def test_views_share_a_base_and_keep_independent_overlays():
+def test_views_share_a_style_and_keep_independent_overlays():
     walls = {"w1", "w2"}
     paper = bim.Style(background="ivory", opacity=0.8)
     faint = bim.Style(opacity=0.3)
-    plan = bim.View(base=paper)
-    section = bim.View(base=paper)
+    plan = bim.View(style=paper, source={"w1", "w2", "door"})
+    section = bim.View(style=paper, source={"w1", "w2", "door"})
     plan.overlay = (
         faint @ walls,
         bim.Style(opacity=0.5) @ {"w1"},
@@ -86,7 +83,7 @@ def test_views_share_a_base_and_keep_independent_overlays():
 
     saved = plan.overlay
     plan.overlay = ()
-    plan.base = bim.Style(background="#263648", opacity=0.6)
+    plan.style = bim.Style(background="#263648", opacity=0.6)
     assert plan.resolve("w1") == {"opacity": 0.6}
     plan.overlay = saved
     assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
@@ -96,7 +93,10 @@ def test_views_share_a_base_and_keep_independent_overlays():
 
 
 def test_resolution_is_fresh_and_preserves_zero_and_false():
-    view = bim.View(base=bim.Style(opacity=1, visible=True))
+    view = bim.View(
+        source={"wall", "door"},
+        style=bim.Style(opacity=1, visible=True),
+    )
     assert view.resolve() == {}
     view.overlay = (
         bim.Style(opacity=0, background="blue"),
@@ -124,9 +124,9 @@ def test_view_rejects_unknown_attributes_and_non_style_values():
 def test_overlays_are_temporary_and_do_not_change_other_views():
     paper = bim.Style(background="white")
     night = bim.Style(background="black")
-    plan = bim.View(base=paper)
+    plan = bim.View(style=paper)
     plan.overlay = night
-    section = bim.View(base=paper)
+    section = bim.View(style=paper)
     left, right = plan.show(), section.show()
     paper.background = "orange"
     assert left.colors == ["black", "black"]
@@ -137,7 +137,7 @@ def test_overlays_are_temporary_and_do_not_change_other_views():
     assert plan.resolve() == {"background": "blue"}
     reopened = plan.show()
     del plan.overlay
-    assert plan.base == (paper,) and plan.overlay == ()
+    assert plan.style == (paper,) and plan.overlay == ()
     assert reopened.colors == ["blue", "orange"]
     assert right.colors == ["white", "orange"]
 
@@ -145,7 +145,7 @@ def test_overlays_are_temporary_and_do_not_change_other_views():
 def test_shared_occurrences_resolve_in_order_and_notify_once():
     paper = bim.Style(background="white")
     night = bim.Style(background="black")
-    view = bim.View(base=paper)
+    view = bim.View(style=paper)
     view.overlay = (paper, night, paper)
     viewport = view.show()
     paper.background = "red"
@@ -163,17 +163,17 @@ def test_shared_occurrences_resolve_in_order_and_notify_once():
 def test_replacing_sequences_tracks_only_current_sources():
     old = bim.Style(background="white")
     night = bim.Style(background="black")
-    view = bim.View(base=old)
+    view = bim.View(style=old)
     view.overlay = night
     viewport = view.show()
     tint = bim.Style(background="blue")
     view.overlay = tint
-    view.base = bim.Style(background="orange")
+    view.style = bim.Style(background="orange")
     for invalid in (1, None, "wall"):
         with pytest.raises(TypeError):
             view.overlay = invalid
         with pytest.raises(TypeError):
-            view.base = invalid
+            view.style = invalid
     assert view.overlay == (tint,)
     old.background = "red"
     night.background = "red"
@@ -196,19 +196,41 @@ def test_dropping_an_occurrence_unsubscribes_only_that_view():
     assert set(paper._observers) == {section}
 
 
+def test_content_changes_refresh_an_open_view():
+    view = bim.View()
+    viewport = view.show()
+    assert viewport.colors == [None]
+    view.source = {"w1"}
+    assert len(viewport.colors) == 2
+    view.exclude = {"w1"}
+    assert len(viewport.colors) == 3
+    view.close()
+
+
 def test_view_repr_summarizes_counts_and_open_state():
     paper = bim.Style()
-    view = bim.View(base=(paper, bim.ghost), overlay=bim.hidden)
-    assert repr(view) == "View(base=2, overlay=1, open=False)"
+    view = bim.View(
+        source={"w1", "w2"},
+        exclude={"w2"},
+        style=(paper, bim.ghost),
+        overlay=bim.hidden,
+    )
+    assert repr(view) == (
+        "View(source=2, exclude=1, style=2, overlay=1, open=False)"
+    )
     view.show()
-    assert repr(view) == "View(base=2, overlay=1, open=True)"
+    assert repr(view) == (
+        "View(source=2, exclude=1, style=2, overlay=1, open=True)"
+    )
     view.close()
-    assert repr(view) == "View(base=2, overlay=1, open=False)"
+    assert repr(view) == (
+        "View(source=2, exclude=1, style=2, overlay=1, open=False)"
+    )
 
 
 def test_style_does_not_keep_observers_alive():
     style = bim.Style()
-    view = bim.View(base=style)
+    view = bim.View(style=style)
     view.show()
     ref = weakref.ref(view)
     del view
@@ -219,7 +241,7 @@ def test_style_does_not_keep_observers_alive():
 
 def test_failure_does_not_undo_a_declaration_or_skip_other_views():
     style = bim.Style()
-    bad, good = bim.View(base=style).show(), bim.View(base=style).show()
+    bad, good = bim.View(style=style).show(), bim.View(style=style).show()
 
     def fail(color):
         raise RuntimeError("cannot draw")
@@ -231,25 +253,3 @@ def test_failure_does_not_undo_a_declaration_or_skip_other_views():
     assert good.colors == [None, "red"]
     bad.close()
     good.close()
-
-
-def _model():
-    positions = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype=np.float32)
-    return bim.Model(
-        positions,
-        np.array([[0, 1, 2]], dtype=np.uint32),
-        np.array([0], dtype=np.int32),
-    )
-
-
-def test_view_follows_the_shared_model_registry():
-    view = bim.View()
-    viewport = view.show()
-    assert viewport.syncs == [(0, 0)]
-    model = _model()
-    bim.models.add(model)
-    assert viewport.syncs[-1][0] == 1
-    bim.models.remove(model)
-    assert viewport.syncs[-1][0] == 0
-    view.close()
-    assert not bim.models._observers

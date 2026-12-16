@@ -1,9 +1,9 @@
-# Rebimboca — Styles e overlays em sequência
+# Rebimboca — conteúdo, Styles e overlays
 
 Nesta branch, `Style` define a representação e `View` guarda a vista,
-mesmo quando não há janela aberta. A geometria entra como um `Model`
-convencional (sem conversão de IFC por enquanto); `visible` e `opacity`
-atuam sobre os elementos desse modelo.
+mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado;
+`visible` e `opacity` são resolvidos sobre elementos abstratos, sem
+modelos ou IFC.
 
 ## Duas vistas no shell
 
@@ -14,8 +14,8 @@ cada vez para observar as mudanças:
 
 ```python
 paper = bim.Style(background="ivory")
-plan = bim.View(base=paper)
-section = bim.View(base=paper)
+plan = bim.View(style=paper)
+section = bim.View(style=paper)
 plan.show()
 section.show()
 
@@ -37,16 +37,17 @@ declaração vence). Ao editar `paper`, só o corte muda para tomate,
 porque a planta ainda tem o overlay preto. Remover `plan.overlay`
 devolve à planta o mesmo fundo tomate do corte.
 
-## Base e investigação
+## Conteúdo e representação
 
-Cada `bim.View()` começa com `base` e `overlay` vazios. Atribuir
-`plan.base = night` troca a base da planta e conserva suas
-investigações. Editar um Style compartilhado afeta todas as vistas que
-ainda o utilizam.
+Cada `bim.View()` começa vazia. A `View` reúne dois domínios:
 
-A vista resolve a base e depois o overlay, na ordem da sequência.
-Para cada propriedade, vale a última declaração aplicável, inclusive
-`False` ou `0`.
+- **Conteúdo** (`source`, `exclude`): quais elementos a vista representa.
+- **Representação** (`style`, `overlay`): como eles aparecem. O `style`
+  é a representação principal; o `overlay` é investigação transitória,
+  aplicada depois, sem alterar o `style`.
+
+O conteúdo é processado antes da representação. Sem `source`, nenhum
+elemento aparece; `exclude` é exclusão absoluta e nenhum Style a reverte.
 
 ```python
 import rebimboca as bim
@@ -54,7 +55,7 @@ import rebimboca as bim
 walls = {"w1", "w2"}
 paper = bim.Style(background="ivory", opacity=0.8)
 night = bim.Style(background="#263648", opacity=0.6)
-plan = bim.View(base=paper)
+plan = bim.View(source={"w1", "w2", "door"}, style=paper)
 plan.overlay = (
     bim.ghost @ walls,
     bim.Style(opacity=0.5) @ "w1",
@@ -71,67 +72,33 @@ plan.overlay[0].opacity = 0.1
 assert plan.resolve("w1")["opacity"] == 0.1
 del plan.overlay[0].opacity
 plan.overlay = ()
-plan.base = night
+plan.style = night
 assert plan.resolve("w1") == {"opacity": 0.6}
 plan.overlay = saved
 assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
 ```
 
-`base` e `overlay` aceitam um Style ou uma sequência de Styles,
+`source` e `exclude` aceitam um elemento ou uma coleção e guardam um
+`frozenset` (um instantâneo da seleção). `del` devolve ao vazio. Um
+elemento fora de `source` ou em `exclude` resolve para
+`{"visible": False}`.
+
+`style` e `overlay` aceitam um Style ou uma sequência de Styles,
 normalizados internamente para tuplas. `del plan.overlay` zera as
-investigações e conserva a base. Para desligá-las sem perder, guarde a
-tupla e reatribua depois. A tupla guarda referências: duas avaliações
+investigações e conserva o `style`. Para desligá-las sem perder, guarde
+a tupla e reatribua depois. A tupla guarda referências: duas avaliações
 de `bim.ghost @ walls` criam especializações distintas, mas se você
 guardar o resultado e inseri-lo em duas vistas, as edições serão
 compartilhadas.
 
 `view.resolve()` e `view.resolve(element)` devolvem dicionários novos,
 mesmo sem janela. `show()` reutiliza a apresentação aberta. Fechar a
-janela ou chamar `close()` conserva a base e o overlay para a próxima
-abertura.
+janela ou chamar `close()` conserva conteúdo e representação para a
+próxima abertura.
 
 `background` é declarado no Style, nunca na View. Aceita uma string, uma
 tupla ou um `pygfx.Color` válido. Se não houver fundo declarado, a
 apresentação usa branco; `view.resolve()` não inclui esse valor padrão.
-
-## Modelos e geometria
-
-Um `Model` é a estrutura que um conversor produz e a apresentação
-consome: triângulos e, por triângulo, o id do elemento. Ainda não há
-conversão de IFC; você o constrói diretamente.
-
-```python
-import numpy as np
-import rebimboca as bim
-
-model = bim.Model(
-    positions=np.array(
-        [[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype=np.float32
-    ),
-    indices=np.array([[0, 1, 2]], dtype=np.uint32),
-    element_ids=np.array([0], dtype=np.int32),
-)
-
-bim.models.add(model)
-
-plan = bim.View(base=bim.ghost @ {0})
-plan.show()
-```
-
-`bim.models` é um registro forte compartilhado por todas as Views:
-`models.add(*models)`, `models.remove(*models)` e `models.clear()`.
-Adicionar ou remover um modelo atualiza as vistas abertas.
-
-`View.overlay` investiga por elemento, usando os ids de `element_ids`:
-
-```python
-plan.overlay = bim.hidden @ {0}
-del plan.overlay
-```
-
-`visible=False` não desenha os triângulos do elemento; `opacity` agrupa
-os triângulos por transparência. `bim.Model` valida formas, tipos e
-limites dos índices.
 
 ## Marimo, Jupyter e scripts
 
@@ -143,7 +110,7 @@ expressão da célula para exibir o canvas nativo:
 import rebimboca as bim
 
 paper = bim.Style(background="white")
-plan = bim.View(base=paper)
+plan = bim.View(style=paper)
 plan.show()
 ```
 
@@ -153,6 +120,19 @@ primeira vista. O shell e os notebooks já têm um loop de eventos. Em um
 script desktop síncrono, `show()` inicia o loop e bloqueia até fechar as
 janelas. Para abrir várias em sequência, use o shell ou uma função
 assíncrona com `asyncio`.
+
+## Gramática da View
+
+| Expressão | Operação |
+|---|---|
+| `bim.View(source=..., exclude=..., style=..., overlay=...)` | Criar |
+| `view.source = ...` | Definir o universo |
+| `view.exclude = ...` | Excluir elementos |
+| `view.style = ...` | Representação principal |
+| `view.overlay = ...` | Investigação |
+| `del view.source` / `del view.exclude` | Zerar o conteúdo |
+| `del view.style` / `del view.overlay` | Zerar a representação |
+| `view.resolve()` / `view.resolve(element)` | Resolver |
 
 ## Gramática dos Styles
 
@@ -257,7 +237,10 @@ walls = {"wall_1", "wall_2"}
 doors = {"door_1", "door_2"}
 first_floor = {"wall_1", "door_1", "slab_1"}
 
-study = bim.View(base=hidden)
+study = bim.View(
+    source=walls | doors | {"slab_1"},
+    style=hidden,
+)
 study.overlay = visible @ (walls | doors) @ first_floor
 assert study.resolve("wall_1") == {"visible": True}
 assert study.resolve("door_1") == {"visible": True}
@@ -265,9 +248,9 @@ assert study.resolve("wall_2") == {"visible": False}
 assert study.resolve("slab_1") == {"visible": False}
 ```
 
-Aqui `walls | doors` une conjuntos Python. A base oculta todos os
-elementos. O overlay torna visíveis as paredes e portas do primeiro
-pavimento. Com uma base vazia, os demais elementos ficariam sem
+Aqui `walls | doors` une conjuntos Python. O `style` oculta todos os
+elementos; o `overlay` torna visíveis as paredes e portas do primeiro
+pavimento. Com um `style` vazio, os demais elementos ficariam sem
 declaração de visibilidade.
 
 A leitura de `style.visible` devolve o valor efetivo, herdado da origem

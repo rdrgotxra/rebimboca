@@ -6,7 +6,13 @@ _MISSING = object()
 
 
 def _is_single_element(value):
-    """Return True when value denotes one element, not a collection."""
+    """Return True when value denotes one element, not a collection.
+
+    Strings and bytes are single elements (not sequences of chars).
+    IFC entities are iterable over their attributes, so they must be
+    detected as single elements; ifcopenshell is imported lazily so
+    the library works without IFC installed.
+    """
     if isinstance(value, (str, bytes)):
         return True
     try:
@@ -16,18 +22,26 @@ def _is_single_element(value):
     return isinstance(value, entity_instance)
 
 
-def _notify_observers(observers):
-    """Refresh every observer, reporting failures after the fan-out."""
-    errors = []
-    for observer in tuple(observers):
+def selection_set(selection):
+    """Normalize a selection into a frozen set of elements.
+
+    Shared by `Style @ selection` and `View.source`/`exclude`: both
+    accept None (nothing), a single element (str/bytes, IFC entity or
+    any non-iterable), or an iterable of elements. The result is a
+    snapshot: mutating the input later does not change the selection.
+    """
+    if selection is None:
+        elements = ()
+    elif isinstance(selection, Style):
+        raise TypeError("selection expects elements, not Styles")
+    elif _is_single_element(selection):
+        elements = (selection,)
+    else:
         try:
-            observer._refresh()
-        except Exception as error:  # noqa: BLE001 - report after fan-out
-            errors.append(error)
-    if len(errors) == 1:
-        raise errors[0]
-    if errors:
-        raise ExceptionGroup("View updates failed", errors)
+            elements = iter(selection)
+        except TypeError:
+            elements = (selection,)
+    return frozenset(elements)
 
 
 class Setting:
@@ -44,24 +58,33 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
+        # Reads return the effective value (walking the lineage is the
+        # Style's responsibility, not the descriptor's).
         return instance._effective_setting(self.name)
 
     def __set__(self, instance, value):
+        # Validate before storing so a failure leaves the previous
+        # declaration untouched.
         if not isinstance(value, self.types):
             expected = " or ".join(t.__name__ for t in self.types)
             raise TypeError(f"{self.name} expects {expected}")
         if self.validate is not None:
             self.validate(value)
+        # View-wide settings carry a global context, so they cannot be
+        # restricted to a subset of elements.
         if not self.per_element and instance._scope is not None:
             raise ValueError(
                 f"{self.name} cannot be declared on a restricted Style"
             )
         previous = instance._declared.get(self.name, _MISSING)
         instance._declared[self.name] = value
+        # Notify only when the stored value actually changes.
         if previous is _MISSING or previous != value:
             instance._notify()
 
     def __delete__(self, instance):
+        # Deletion removes only the local declaration, revealing the
+        # source's contribution again (if any).
         if self.name in instance._declared:
             del instance._declared[self.name]
             instance._notify()
@@ -122,12 +145,10 @@ class Style:
         global context of its source.
         """
         setting = getattr(type(self), name)
-        node = self
-        while node is not None:
+        for node in self._lineage():
             if not setting.per_element and node._scope is not None:
                 return
             yield node
-            node = node._source
 
     def _effective_setting(self, name):
         """Return the first declared value for `name` in the lineage."""
@@ -177,30 +198,11 @@ class Style:
         return specialized
 
     def __matmul__(self, selection):
-        """Restrict this style to an element or a snapshot of elements.
-
-        Strings, bytes and IFC entities are individual elements. Other
-        iterables supply elements; None selects nothing. Wrap an
-        iterable key in a list to target it.
-        """
-        if selection is None:
-            elements = ()
-        elif isinstance(selection, Style):
-            raise TypeError(
-                "@ selects elements, not Styles; compose Styles in a View"
-            )
-        elif _is_single_element(selection):
-            elements = (selection,)
-        else:
-            try:
-                elements = iter(selection)
-            except TypeError:
-                elements = (selection,)
-
-        scope = frozenset(elements)
+        """Restrict this style to a frozen selection of elements."""
+        scope = selection_set(selection)
+        # Successive restrictions narrow the scope by intersection.
         if self._scope is not None:
             scope = self._scope & scope
-
         scoped = self()
         scoped._scope = scope
         return scoped
@@ -213,29 +215,32 @@ class Style:
             node = node._source
 
     def _notify(self):
-        _notify_observers(self._observers)
-
-    def _resolve_element(self):
-        """Resolve per-element declarations, ignoring scope."""
-        result = {}
-        for node in self._lineage():
-            for name, value in node._declared.items():
-                if getattr(type(self), name).per_element:
-                    result.setdefault(name, value)
-        return result
+        # Refresh every observer, but report failures only after the
+        # fan-out so one broken View does not skip the others.
+        errors = []
+        for view in tuple(self._observers):
+            try:
+                view._refresh()
+            except Exception as error:  # noqa: BLE001
+                errors.append(error)
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise ExceptionGroup("View updates failed", errors)
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
-        if element is _MISSING:
-            return self._resolve_view_wide()
-        if self._scope is not None and element not in self._scope:
+        per_element = element is not _MISSING
+        # A restricted style only contributes for elements in scope.
+        if (
+            per_element
+            and self._scope is not None
+            and element not in self._scope
+        ):
             return {}
-        return self._resolve_element()
-
-    def _resolve_view_wide(self):
         result = {}
         for name, setting in self._settings():
-            if setting.per_element:
+            if setting.per_element != per_element:
                 continue
             value = self._effective_setting(name)
             if value is not None:
