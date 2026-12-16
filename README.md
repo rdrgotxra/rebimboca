@@ -1,9 +1,9 @@
 # Rebimboca — Styles e overlays em sequência
 
 Nesta branch, `Style` define a representação e `View` guarda a vista,
-mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado.
-`visible` e `opacity` são resolvidos sobre chaves fictícias, sem modelos
-ou IFC.
+mesmo quando não há janela aberta. A geometria entra como um `Model`
+convencional (sem conversão de IFC por enquanto); `visible` e `opacity`
+atuam sobre os elementos desse modelo.
 
 ## Duas vistas no shell
 
@@ -93,6 +93,45 @@ abertura.
 `background` é declarado no Style, nunca na View. Aceita uma string, uma
 tupla ou um `pygfx.Color` válido. Se não houver fundo declarado, a
 apresentação usa branco; `view.resolve()` não inclui esse valor padrão.
+
+## Modelos e geometria
+
+Um `Model` é a estrutura que um conversor produz e a apresentação
+consome: triângulos e, por triângulo, o id do elemento. Ainda não há
+conversão de IFC; você o constrói diretamente.
+
+```python
+import numpy as np
+import rebimboca as bim
+
+model = bim.Model(
+    positions=np.array(
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype=np.float32
+    ),
+    indices=np.array([[0, 1, 2]], dtype=np.uint32),
+    element_ids=np.array([0], dtype=np.int32),
+)
+
+bim.models.add(model)
+
+plan = bim.View(base=bim.ghost @ {0})
+plan.show()
+```
+
+`bim.models` é um registro forte compartilhado por todas as Views:
+`models.add(*models)`, `models.remove(*models)` e `models.clear()`.
+Adicionar ou remover um modelo atualiza as vistas abertas.
+
+`View.overlay` investiga por elemento, usando os ids de `element_ids`:
+
+```python
+plan.overlay = bim.hidden @ {0}
+del plan.overlay
+```
+
+`visible=False` não desenha os triângulos do elemento; `opacity` agrupa
+os triângulos por transparência. `bim.Model` valida formas, tipos e
+limites dos índices.
 
 ## Marimo, Jupyter e scripts
 

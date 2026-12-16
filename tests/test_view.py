@@ -5,6 +5,7 @@ import sys
 import weakref
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 import rebimboca as bim
@@ -13,6 +14,7 @@ import rebimboca as bim
 class FakeViewport:
     def __init__(self, effects, *, on_close):
         self.colors = [effects.get("background")]
+        self.syncs = []
         self.on_close = on_close
 
     def show(self):
@@ -20,6 +22,9 @@ class FakeViewport:
 
     def update(self, effects):
         self.colors.append(effects.get("background"))
+
+    def sync(self, models, rules):
+        self.syncs.append((len(models), len(rules)))
 
     def close(self):
         self.on_close(self)
@@ -224,3 +229,27 @@ def test_failure_does_not_undo_a_declaration_or_skip_other_views():
         style.background = "red"
     assert style.background == "red"
     assert good.colors == [None, "red"]
+    bad.close()
+    good.close()
+
+
+def _model():
+    positions = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype=np.float32)
+    return bim.Model(
+        positions,
+        np.array([[0, 1, 2]], dtype=np.uint32),
+        np.array([0], dtype=np.int32),
+    )
+
+
+def test_view_follows_the_shared_model_registry():
+    view = bim.View()
+    viewport = view.show()
+    assert viewport.syncs == [(0, 0)]
+    model = _model()
+    bim.models.add(model)
+    assert viewport.syncs[-1][0] == 1
+    bim.models.remove(model)
+    assert viewport.syncs[-1][0] == 0
+    view.close()
+    assert not bim.models._observers

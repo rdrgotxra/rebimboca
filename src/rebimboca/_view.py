@@ -1,5 +1,6 @@
 """Keep an architectural view independent of its presentation."""
 
+from ._models import models
 from ._style import _MISSING, Style, resolve_sequence
 
 
@@ -49,9 +50,9 @@ class View:
 
     __slots__ = (
         "__weakref__",
+        "_base",
         "_observed",
         "_overlay",
-        "_base",
         "_viewport",
     )
 
@@ -77,6 +78,13 @@ class View:
         """Resolve each property in sequence order, even when closed."""
         return resolve_sequence(self.base + self.overlay, element)
 
+    def _rules(self):
+        """Return ordered (scope, effects) pairs for the graphics."""
+        return tuple(
+            (style.scope, style._resolve_element())
+            for style in self.base + self.overlay
+        )
+
     def _dependencies(self):
         return {
             node
@@ -99,6 +107,7 @@ class View:
     def _refresh(self):
         if self._viewport is not None:
             self._viewport.update(self.resolve())
+            self._viewport.sync(models, self._rules())
 
     def show(self):
         """Open or reuse a viewport. Return its canvas in notebooks."""
@@ -111,6 +120,8 @@ class View:
         self._viewport = viewport
         try:
             self._observe(self._dependencies())
+            models._observers.add(self)
+            viewport.sync(models, self._rules())
             return viewport.show()
         except Exception:
             viewport.close()
@@ -124,4 +135,5 @@ class View:
     def _closed(self, viewport):
         if self._viewport is viewport:
             self._observe(set())
+            models._observers.discard(self)
             self._viewport = None

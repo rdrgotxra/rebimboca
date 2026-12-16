@@ -16,6 +16,20 @@ def _is_single_element(value):
     return isinstance(value, entity_instance)
 
 
+def _notify_observers(observers):
+    """Refresh every observer, reporting failures after the fan-out."""
+    errors = []
+    for observer in tuple(observers):
+        try:
+            observer._refresh()
+        except Exception as error:  # noqa: BLE001 - report after fan-out
+            errors.append(error)
+    if len(errors) == 1:
+        raise errors[0]
+    if errors:
+        raise ExceptionGroup("View updates failed", errors)
+
+
 class Setting:
     """Store a validated local declaration on a Style."""
 
@@ -199,16 +213,16 @@ class Style:
             node = node._source
 
     def _notify(self):
-        errors = []
-        for view in tuple(self._observers):
-            try:
-                view._refresh()
-            except Exception as error:  # noqa: BLE001 - report after fan-out
-                errors.append(error)
-        if len(errors) == 1:
-            raise errors[0]
-        if errors:
-            raise ExceptionGroup("View updates failed", errors)
+        _notify_observers(self._observers)
+
+    def _resolve_element(self):
+        """Resolve per-element declarations, ignoring scope."""
+        result = {}
+        for node in self._lineage():
+            for name, value in node._declared.items():
+                if getattr(type(self), name).per_element:
+                    result.setdefault(name, value)
+        return result
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
@@ -216,12 +230,7 @@ class Style:
             return self._resolve_view_wide()
         if self._scope is not None and element not in self._scope:
             return {}
-        result = {}
-        for node in self._lineage():
-            for name, value in node._declared.items():
-                if getattr(type(self), name).per_element:
-                    result.setdefault(name, value)
-        return result
+        return self._resolve_element()
 
     def _resolve_view_wide(self):
         result = {}
