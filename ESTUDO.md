@@ -229,17 +229,18 @@ sem consultar nenhum Style.
 ```python
 plan = bim.View(source=["wall", "door"], style=hidden)
 print(plan.source, plan.style)
-print(plan.resolve("door"))
+print("door" in plan, plan.resolve("door"))
 plan.exclude = "door"
-print(plan.resolve("door"))
+print("door" in plan, plan.resolve("door"))
 plan.overlay = visible
 print(plan.resolve("wall"), plan.resolve("door"))
 del plan.exclude
 print(plan.resolve("door"))
 ```
 
-Os dois primeiros resultados da porta são iguais. Para descobrir o
-motivo da invisibilidade, olhe também para `source` e `exclude`.
+A resolução da porta é igual nas duas linhas, mas o pertencimento
+muda de `True` para `False`. Siga `in` até `View.__contains__` e procure
+onde `resolve` usa a mesma pergunta.
 O overlay torna a parede visível imediatamente. A porta só volta a
 responder aos Styles quando você remove a exclusão.
 

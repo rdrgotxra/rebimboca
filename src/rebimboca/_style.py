@@ -1,6 +1,7 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
 import sys
+from copy import copy
 from weakref import WeakSet
 
 _MISSING = object()
@@ -158,11 +159,15 @@ class Style:
 
     def __call__(self, **settings):
         """Specialize this live style without widening its scope."""
-        specialized = Style()
+        # Preserve subclass state and scope without replaying defaults.
+        specialized = copy(self)
+        if specialized is self or type(specialized) is not type(self):
+            raise TypeError("Expected a new instance of the same Style type")
+        specialized._declared = {}
+        specialized._observers = WeakSet()
         specialized._source = self
-        specialized._scope = self._scope
         for name, value in settings.items():
-            if not isinstance(getattr(Style, name, None), Setting):
+            if not isinstance(getattr(type(self), name, None), Setting):
                 raise TypeError(f"Unknown setting: {name!r}")
             setattr(specialized, name, value)
         return specialized

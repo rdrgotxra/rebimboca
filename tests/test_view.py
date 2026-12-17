@@ -321,3 +321,43 @@ def test_failure_does_not_undo_a_declaration_or_skip_other_views():
     assert good.colors == [None, "red"]
     bad.close()
     good.close()
+
+
+def test_specialization_does_not_copy_source_subscriptions():
+    class Paper(bim.Style):
+        pass
+
+    paper = Paper(background="white")
+    plan = bim.View(style=paper)
+    left = plan.show()
+    detail = paper(background="black")
+    section = bim.View(style=detail)
+    right = section.show()
+    detail.background = "blue"
+    assert left.colors == ["white"]
+    assert right.colors == ["black", "blue"]
+    section.close()
+    paper.background = "red"
+    assert left.colors == ["white", "red"]
+    assert right.colors == ["black", "blue"]
+    plan.close()
+
+
+@pytest.mark.parametrize("attribute", ["style", "overlay"])
+def test_deletion_resets_only_one_sequence_and_its_observers(attribute):
+    paper = bim.Style(background="white")
+    ink = bim.Style(background="black")
+    view = bim.View(style=paper, overlay=ink)
+    viewport = view.show()
+    removed, kept = (paper, ink) if attribute == "style" else (ink, paper)
+    delattr(view, attribute)
+    assert getattr(view, attribute) == ()
+    assert view.resolve() == {"background": kept.background}
+    removed.background = "red"
+    kept.background = "blue"
+    assert viewport.colors == [
+        "black",
+        "black" if kept is ink else "white",
+        "blue",
+    ]
+    view.close()

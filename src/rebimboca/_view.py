@@ -85,11 +85,13 @@ class View:
             f"open={self._viewport is not None})"
         )
 
+    def __contains__(self, element):
+        """Return whether the element belongs to the view's content."""
+        return element in self.source and element not in self.exclude
+
     def resolve(self, element=_MISSING):
         """Resolve each property in sequence order, even when closed."""
-        if element is not _MISSING and (
-            element not in self.source or element in self.exclude
-        ):
+        if element is not _MISSING and element not in self:
             return {"visible": False}
         return resolve_sequence(self.style + self.overlay, element)
 

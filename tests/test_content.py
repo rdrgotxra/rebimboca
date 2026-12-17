@@ -9,6 +9,18 @@ import pytest
 import rebimboca as bim
 
 
+def test_membership_is_independent_of_visibility():
+    view = bim.View(source="wall", style=bim.hidden)
+    assert "wall" in view
+    assert "door" not in view
+    assert view.resolve("wall") == {"visible": False}
+    view.exclude = "wall"
+    assert "wall" not in view
+    assert view.resolve("wall") == {"visible": False}
+    del view.exclude
+    assert "wall" in view
+
+
 def test_content_starts_empty_and_deletes_to_empty():
     view = bim.View()
     assert view.source == frozenset()
@@ -110,3 +122,57 @@ def test_ifc_entity_is_a_single_source_element():
     view = bim.View(source=wall, exclude=None)
     assert view.source == frozenset({wall})
     assert view.exclude == frozenset()
+
+
+def test_unpacking_selections_preserves_composite_element_keys():
+    walls = [("arch", 1), ("arch", 2)]
+    columns = [("struct", 1)]
+    view = bim.View()
+    view.source = *walls, *columns
+    view.exclude = [walls[1]]
+    view.overlay = bim.ghost @ walls
+    assert view.source == frozenset({*walls, *columns})
+    assert view.resolve(walls[0]) == {"opacity": 0.3}
+    assert walls[1] not in view
+    assert columns[0] in view
+    assert view.resolve(columns[0]) == {}
+
+
+@pytest.mark.parametrize("attribute", ["source", "exclude"])
+def test_nested_lists_do_not_replace_existing_selection(attribute):
+    view = bim.View(source="wall", exclude="door")
+    before = getattr(view, attribute)
+    with pytest.raises(TypeError):
+        setattr(view, attribute, (["w1"], ["d1"]))
+    assert getattr(view, attribute) == before
+
+
+def test_exclusion_survives_source_replacement():
+    view = bim.View(exclude="wall", overlay=bim.visible)
+    assert "wall" not in view
+    view.source = "wall"
+    assert "wall" not in view
+    del view.source
+    assert view.exclude == frozenset({"wall"})
+    view.source = "wall", "door"
+    assert "door" in view
+    assert "wall" not in view
+    del view.exclude
+    assert "wall" in view
+
+
+def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
+    import ifcopenshell as ifc
+
+    arch = ifc.file(schema="IFC4")
+    struct = ifc.file(schema="IFC4")
+    wall = arch.create_entity("IfcWall")
+    column = struct.create_entity("IfcColumn")
+    assert wall.id() == column.id()
+    view = bim.View(source=(wall, column), exclude=wall)
+    assert wall not in view
+    assert column in view
+    del view.exclude
+    view.style = bim.ghost @ wall
+    assert view.resolve(wall) == {"opacity": 0.3}
+    assert view.resolve(column) == {}

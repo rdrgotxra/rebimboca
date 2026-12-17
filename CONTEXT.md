@@ -51,9 +51,10 @@ propriedade é por elemento ou da vista.
   declara na especialização. `del a.opacity` remove só a declaração local.
 - `declared`, `source` e `scope` expõem as declarações locais, o vínculo
   e o alcance.
-- Subclasses simples herdam os settings na leitura, resolução e
-  representação textual. `a()` e `a @ selection` produzem um `Style`
-  ligado a `a`, sem invocar o construtor da subclasse.
+- `a()` e `a @ selection` preservam o tipo concreto e seus settings.
+  A cópia rasa mantém o alcance e os atributos extras sem repetir o
+  construtor. Declarações e observadores começam vazios na nova
+  instância. Atributos extras mutáveis podem continuar compartilhados.
 
 ## Alcance e precedência
 
@@ -82,6 +83,7 @@ propriedade é por elemento ou da vista.
   Edições preservam a ordem. `set` e `frozenset` são rejeitados como
   composição porque não garantem a ordem de aplicação.
 
+`element in view` consulta o pertencimento, mesmo para elementos ocultos.
 O conteúdo é processado **antes** da representação. Sem `source`, nenhum
 elemento aparece. `exclude` é exclusão absoluta: um elemento excluído
 resolve para `{"visible": False}` e nenhum Style pode revertê-la; fora do

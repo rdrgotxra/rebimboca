@@ -74,10 +74,36 @@ def test_subclass_inherits_settings_and_specializes_as_a_live_style():
     scoped = source @ "wall"
     source.opacity = 0.2
     for style in (derived, scoped):
-        assert type(style) is bim.Style
+        assert type(style) is Faint
+        assert style.declared == {}
         assert style.source is source
         assert style.resolve("wall") == {"opacity": 0.2}
     assert scoped.resolve("door") == {}
+
+
+def test_custom_settings_survive_restriction_and_specialization():
+    class Ink(bim.Style):
+        width = Setting(int)
+
+        def __init__(self, name):
+            super().__init__(opacity=0.5)
+            self.name = name
+            self.width = 3
+
+    ink = Ink("outline")
+    ink.opacity = 0.8
+    scoped = ink @ "wall"
+    assert scoped.name == "outline"
+    assert scoped.resolve("wall") == {"opacity": 0.8, "width": 3}
+    detail = scoped(width=1)
+    assert detail.declared == {"width": 1}
+    assert detail.resolve("door") == {}
+    ink.width = 4
+    assert detail.width == 1
+    del detail.width
+    assert detail.width == 4
+    with pytest.raises(TypeError, match="width"):
+        ink(width="thin")
 
 
 def test_specialization_declares_locally_and_preserves_scope():
@@ -319,3 +345,48 @@ def test_view_wide_settings_do_not_cross_a_restriction():
     assert paper.background == "ivory"
     assert restricted.background is None
     assert restricted.declared == {}
+
+
+def test_inherited_custom_settings_follow_view_and_element_scope():
+    class Ink(bim.Style):
+        width = Setting(int)
+        paper_size = Setting(str, per_element=False)
+
+    class Pen(Ink):
+        __slots__ = ("label",)
+
+        def __init__(self, label):
+            super().__init__()
+            self.label = label
+
+    base = Pen("cut")
+    ink = base(width=2, paper_size="A3")
+    detail = ink @ {"wall", "door"} @ "wall"
+    assert type(detail) is Pen
+    assert detail.label == "cut"
+    assert ink.resolve() == {"paper_size": "A3"}
+    assert detail.resolve() == {}
+    assert detail.paper_size is None
+    with pytest.raises(ValueError, match="paper_size"):
+        detail(paper_size="A4")
+    plan = bim.View(
+        source=("wall", "door"), style=ink, overlay=detail(width=0)
+    )
+    assert plan.resolve("wall") == {"width": 0}
+    assert plan.resolve("door") == {"width": 2}
+    del plan.overlay[0].width
+    ink.width = 4
+    assert plan.resolve("wall") == {"width": 4}
+
+
+@pytest.mark.parametrize("reuse_source", [True, False])
+def test_invalid_copy_cannot_corrupt_specialization(reuse_source):
+    class Broken(bim.Style):
+        def __copy__(self):
+            return self if reuse_source else bim.Style()
+
+    source = Broken(opacity=0.4)
+    with pytest.raises(TypeError, match="same Style type"):
+        source()
+    assert source.source is None
+    assert source.declared == {"opacity": 0.4}

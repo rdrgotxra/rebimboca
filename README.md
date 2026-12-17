@@ -135,6 +135,7 @@ assíncrona com `asyncio`.
 | Expressão | Operação |
 |---|---|
 | `bim.View(source=..., exclude=..., style=..., overlay=...)` | Criar |
+| `element in view` | Consultar pertencimento, independentemente da visibilidade |
 | `view.source = ...` | Definir o universo |
 | `view.exclude = ...` | Excluir elementos |
 | `view.style = ...` | Representação principal |
