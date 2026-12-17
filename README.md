@@ -1,5 +1,7 @@
 # Rebimboca — conteúdo, Styles e overlays
 
+Para acompanhar a implementação no editor e no shell, siga o [roteiro de estudo](ESTUDO.md).
+
 Nesta branch, `Style` define a representação e `View` guarda a vista,
 mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado;
 `visible` e `opacity` são resolvidos sobre elementos abstratos, sem
