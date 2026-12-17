@@ -16,7 +16,7 @@ def _is_single_element(value):
     return isinstance(value, getattr(ifc, "entity_instance", ()))
 
 
-def selection_set(selection):
+def element_set(selection):
     """Freeze a single element or iterable for content or scope."""
     if selection is None:
         return frozenset()
@@ -169,7 +169,7 @@ class Style:
 
     def __matmul__(self, selection):
         """Restrict this style to a frozen selection of elements."""
-        scope = selection_set(selection)
+        scope = element_set(selection)
         if self._scope is not None:
             scope = self._scope & scope
         scoped = self()

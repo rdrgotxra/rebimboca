@@ -31,8 +31,8 @@ e Python em profundidade.
 | Módulo | Responsabilidade |
 | --- | --- |
 | `__init__` | Fachada `bim`: exporta `Style`, `View` e os presets. |
-| `_style` | `Setting`, `Style`, `selection_set` e `resolve_sequence`: declaração, normalização e resolução. |
-| `_view` | `View` e o descriptor `Component`: conteúdo, composição e observação. |
+| `_style` | `Setting`, `Style`, `element_set` e `resolve_sequence`: declaração, normalização e resolução. |
+| `_view` | `View`, `Component` e `style_sequence`: conteúdo, composição e observação. |
 | `_viewport` | `Viewport`: apresenta o fundo resolvido com pygfx/RenderCanvas. |
 | `styles` | Presets compartilhados `ghost`, `hidden`, `visible`. |
 | `__main__` | Console `asyncio` com `bim` e os presets no namespace. |
@@ -58,7 +58,7 @@ propriedade é por elemento ou da vista.
 ## Alcance e precedência
 
 - `a @ selection` captura a seleção num `frozenset` pelo mesmo mecanismo
-  de `View.source`/`exclude` (`selection_set`): `None` seleciona vazio;
+  de `View.source`/`exclude` (`element_set`): `None` seleciona vazio;
   strings, bytes e entidades IFC são elementos únicos; outros iteráveis
   fornecem elementos; um `Style` é rejeitado inclusive em coleções.
   A seleção reconhece entidades do IfcOpenShell já carregado sem
@@ -103,6 +103,9 @@ permanecem vinculados, com atualização geométrica a discutir. A
 proveniência (`view.explain(element)`) é direção futura.
 
 ## Observação e ciclo de vida
+
+`Component` normaliza cada coleção e identifica o atributo alterado
+ao chamar `View._on_change`. A vista decide quando rever as inscrições.
 
 Uma vista aberta observa o conjunto de Styles distintos da sequência
 ativa e suas fontes, com referências fracas. Trocar `style` ou `overlay`

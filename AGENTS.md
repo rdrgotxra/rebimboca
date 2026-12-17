@@ -81,7 +81,7 @@ contradictions; do not silently turn hypotheses into requirements.
   is absolute. Inside content, `style` then `overlay` resolve in order;
   the last applicable declaration wins per property. Content normalizes
   to frozensets of elements, representation to tuples of Styles.
-- Reuse `selection_set` for element normalization instead of adding
+- Reuse `element_set` for element normalization instead of adding
   per-feature normalizers. `View.source` is the element universe;
   `Style.source` is the specialization parent.
 - Keep declarations and resolution (`_style.py`), composition and

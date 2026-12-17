@@ -221,6 +221,21 @@ def test_dropping_an_occurrence_unsubscribes_only_that_view():
     assert set(paper._observers) == {section}
 
 
+def test_style_assignment_and_deletion_update_live_sources():
+    paper = bim.Style(background="white")
+    night = bim.Style(background="black")
+    view = bim.View()
+    viewport = view.show()
+    view.style = paper, night
+    assert view.style == (paper, night)
+    del view.style
+    assert view.style == ()
+    paper.background = "red"
+    night.background = "blue"
+    assert viewport.colors == [None, "black", None]
+    view.close()
+
+
 def test_equal_components_and_empty_deletions_do_not_refresh():
     paper = bim.Style()
     view = bim.View(source="wall", style=paper)

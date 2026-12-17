@@ -1,9 +1,9 @@
 """Keep an architectural view independent of its presentation."""
 
-from ._style import _MISSING, Style, resolve_sequence, selection_set
+from ._style import _MISSING, Style, element_set, resolve_sequence
 
 
-def _coerce_styles(value):
+def style_sequence(value):
     """Capture a Style or an ordered iterable of Styles as a tuple."""
     if isinstance(value, Style):
         return (value,)
@@ -21,30 +21,28 @@ def _coerce_styles(value):
 
 
 class Component:
-    """Normalize one View attribute and refresh on change."""
+    """Normalize a collection and notify its View when it changes."""
 
-    def __init__(self, normalize, empty, *, observe=False):
+    def __init__(self, normalize):
         self.normalize = normalize
-        self.empty = empty
-        self.observe = observe
 
     def __set_name__(self, owner, name):
-        self.storage = f"_{name}"
+        self._name = f"_{name}"
 
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        return getattr(instance, self.storage)
+        return getattr(instance, self._name)
 
     def __set__(self, instance, value):
         value = self.normalize(value)
-        if getattr(instance, self.storage, _MISSING) == value:
+        if getattr(instance, self._name, _MISSING) == value:
             return
-        setattr(instance, self.storage, value)
-        instance._refresh(update_dependencies=self.observe)
+        setattr(instance, self._name, value)
+        instance._on_change(self)
 
     def __delete__(self, instance):
-        self.__set__(instance, self.empty)
+        self.__set__(instance, ())
 
 
 class View:
@@ -65,10 +63,10 @@ class View:
         "_viewport",
     )
 
-    source = Component(selection_set, frozenset())
-    exclude = Component(selection_set, frozenset())
-    style = Component(_coerce_styles, (), observe=True)
-    overlay = Component(_coerce_styles, (), observe=True)
+    source = Component(element_set)
+    exclude = Component(element_set)
+    style = Component(style_sequence)
+    overlay = Component(style_sequence)
 
     def __init__(self, *, source=(), exclude=(), style=(), overlay=()):
         self._viewport = None
@@ -110,12 +108,16 @@ class View:
             node._observers.add(self)
         self._observed = dependencies
 
-    def _refresh(self, *, update_dependencies=False):
+    def _on_change(self, component):
         if self._viewport is None:
             return
-        if update_dependencies:
+        if component in (View.style, View.overlay):
             self._observe(self._dependencies())
-        self._viewport.update(self.resolve())
+        self._refresh()
+
+    def _refresh(self):
+        if self._viewport is not None:
+            self._viewport.update(self.resolve())
 
     def show(self):
         """Open or reuse a viewport. Return its canvas in notebooks."""
