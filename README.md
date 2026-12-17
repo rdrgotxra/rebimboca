@@ -84,10 +84,35 @@ assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
 Editar um Style conserva sua posição. O segundo overlay continua
 definindo a opacidade de `w1`. Em `w2`, vale a edição do primeiro.
 
-`source`, `exclude` e `@` aceitam um elemento ou uma coleção e guardam
-um `frozenset` (um instantâneo da seleção). Um Style é inválido como
-elemento, mesmo dentro de uma coleção. Um elemento fora de `source` ou
-em `exclude` resolve para `{"visible": False}`.
+### Combinar seleções
+
+`source`, `exclude` e `@` aceitam elementos e coleções na mesma expressão.
+Cada operação captura a união em um `frozenset`, sem repetições.
+
+```python
+walls = ["w1", "w2"]
+doors = ("d1", "d2")
+plan = bim.View()
+plan.source = walls, doors
+plan.exclude = "w2", ["d2"]
+plan.overlay = bim.ghost @ (walls, doors)
+
+assert plan.source == frozenset({"w1", "w2", "d1", "d2"})
+assert plan.resolve("d1") == {"opacity": 0.3}
+assert plan.resolve("w2") == {"visible": False}
+```
+
+Uma única restrição `ghost @ (walls, doors)` alcança a união. Duas
+restrições sucessivas `ghost @ walls @ doors` calculam a interseção.
+
+Strings, bytes e entidades IFC são elementos individuais. `None` representa
+uma seleção vazia. Outros iteráveis são percorridos recursivamente.
+Assim, mesmo dentro de uma lista, uma tupla como `("wall", 1)` fornece
+dois elementos. Para uma chave indivisível, use um identificador como
+`"wall:1"`. Um Style é inválido em qualquer nível da seleção.
+
+Um elemento fora de `source` ou em `exclude` resolve para
+`{"visible": False}`.
 
 `style` e `overlay` aceitam um Style ou um iterável ordenado de Styles,
 como uma lista, tupla ou gerador. A vista guarda uma tupla e rejeita

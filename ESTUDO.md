@@ -205,6 +205,19 @@ de `background` devolve `None` e a resolução global devolve `{}`.
 Localize em `__get__` e `__set__` como o código trata, respectivamente,
 ler um fundo herdado e tentar declarar um fundo local sob restrição.
 
+**União ou interseção?** Compare as duas formas de usar a vírgula e
+o operador `@` com as seleções atuais. Lembre que `walls` ganhou `w3`.
+
+```python
+print((paper @ (walls, floor)).scope)
+print((paper @ walls @ floor).scope)
+```
+
+Na primeira linha, siga o `yield from` de `_elements` até o `frozenset`
+de `element_set`. As duas coleções fornecem elementos à mesma seleção.
+Na segunda, localize em `__matmul__` onde a nova restrição reduz a
+seleção anterior a `w1`.
+
 **Compare os extremos.**
 
 ```python

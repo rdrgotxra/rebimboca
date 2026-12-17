@@ -61,7 +61,8 @@ propriedade é por elemento ou da vista.
 - `a @ selection` captura a seleção num `frozenset` pelo mesmo mecanismo
   de `View.source`/`exclude` (`element_set`): `None` seleciona vazio;
   strings, bytes e entidades IFC são elementos únicos; outros iteráveis
-  fornecem elementos; um `Style` é rejeitado inclusive em coleções.
+  formam uma união recursiva. Tuplas aninhadas também são seleções.
+  Um `Style` em qualquer nível ou uma seleção cíclica é inválida.
   A seleção reconhece entidades do IfcOpenShell já carregado sem
   importar o pacote para seleções comuns.
 - Restrições sucessivas calculam a interseção. `a()` preserva o alcance.

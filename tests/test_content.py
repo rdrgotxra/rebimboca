@@ -124,27 +124,41 @@ def test_ifc_entity_is_a_single_source_element():
     assert view.exclude == frozenset()
 
 
-def test_unpacking_selections_preserves_composite_element_keys():
-    walls = [("arch", 1), ("arch", 2)]
-    columns = [("struct", 1)]
+def test_content_unites_mixed_selections_and_freezes_the_result():
+    walls = ["w1", "w2"]
+    doors = ("d1", "d2")
     view = bim.View()
-    view.source = *walls, *columns
-    view.exclude = [walls[1]]
-    view.overlay = bim.ghost @ walls
-    assert view.source == frozenset({*walls, *columns})
-    assert view.resolve(walls[0]) == {"opacity": 0.3}
-    assert walls[1] not in view
-    assert columns[0] in view
-    assert view.resolve(columns[0]) == {}
+    view.source = walls, doors
+    view.exclude = ["w1"], ("d2",)
+    walls.clear()
+    assert view.source == frozenset({"w1", "w2", "d1", "d2"})
+    assert view.exclude == frozenset({"w1", "d2"})
+    assert "w2" in view and "d1" in view
+    assert "w1" not in view and "d2" not in view
+    assert doors not in view
+
+
+def test_nested_generators_and_repeated_collections():
+    walls = {"w1", "w2"}
+    groups = (group for group in [walls, [None, (b"d1", 7)]])
+    view = bim.View(source=("w1", groups, walls, []))
+    assert view.source == frozenset({"w1", "w2", b"d1", 7})
 
 
 @pytest.mark.parametrize("attribute", ["source", "exclude"])
-def test_nested_lists_do_not_replace_existing_selection(attribute):
+def test_invalid_nested_selection_preserves_previous_value(attribute):
     view = bim.View(source="wall", exclude="door")
     before = getattr(view, attribute)
-    with pytest.raises(TypeError):
-        setattr(view, attribute, (["w1"], ["d1"]))
+    with pytest.raises(TypeError, match="not Styles"):
+        setattr(view, attribute, (["w1"], [("d1", bim.hidden)]))
     assert getattr(view, attribute) == before
+
+
+def test_cyclic_selection_is_rejected():
+    selection = ["wall"]
+    selection.append(selection)
+    with pytest.raises(ValueError, match="cyclic"):
+        bim.View(source=selection)
 
 
 def test_exclusion_survives_source_replacement():
@@ -169,7 +183,7 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     wall = arch.create_entity("IfcWall")
     column = struct.create_entity("IfcColumn")
     assert wall.id() == column.id()
-    view = bim.View(source=(wall, column), exclude=wall)
+    view = bim.View(source=([wall], column), exclude=wall)
     assert wall not in view
     assert column in view
     del view.exclude

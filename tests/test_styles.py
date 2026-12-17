@@ -182,15 +182,23 @@ def test_selection_is_captured_and_empty_selection_matches_nothing():
     assert a.resolve("wall") == {"visible": True}
     assert a.resolve("door") == {}
     assert (hidden @ 17).resolve(17) == {"visible": False}
-    key = ("wall", 1)
-    assert (hidden @ [key]).resolve(key) == {"visible": False}
     assert (hidden @ []).resolve("wall") == {}
     assert hidden.resolve("wall") == {"visible": False}
-    with pytest.raises(TypeError):
-        hidden @ [["wall"]]
     empty = hidden @ None
     assert empty.scope == frozenset()
     assert empty.resolve("wall") == empty.resolve(None) == {}
+
+
+def test_nested_selections_unite_before_scopes_intersect():
+    walls = ["w1", "w2"]
+    doors = ("d1", "d2")
+    scoped = hidden @ (walls, doors)
+    walls.clear()
+    assert scoped.scope == frozenset({"w1", "w2", "d1", "d2"})
+    detail = scoped @ ("w1", [["d2", "slab"]])
+    assert detail.scope == frozenset({"w1", "d2"})
+    with pytest.raises(TypeError, match="not Styles"):
+        hidden @ (doors, [bim.ghost])
 
 
 def test_styles_are_not_selection_targets():

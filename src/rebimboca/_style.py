@@ -17,22 +17,34 @@ def _is_single_element(value):
     return isinstance(value, getattr(ifc, "entity_instance", ()))
 
 
-def element_set(selection):
-    """Freeze a single element or iterable for content or scope."""
+def _elements(selection, active):
+    """Yield individual elements from nested selections."""
     if selection is None:
-        return frozenset()
-    if _is_single_element(selection) or isinstance(selection, Style):
-        elements = (selection,)
-    else:
-        try:
-            elements = iter(selection)
-        except TypeError:
-            elements = (selection,)
-
-    snapshot = frozenset(elements)
-    if any(isinstance(element, Style) for element in snapshot):
+        return
+    if isinstance(selection, Style):
         raise TypeError("selection expects elements, not Styles")
-    return snapshot
+    if _is_single_element(selection):
+        yield selection
+        return
+    try:
+        items = iter(selection)
+    except TypeError:
+        yield selection
+        return
+
+    # Only ancestors form cycles. Siblings may reuse a collection.
+    key = id(selection)
+    if key in active:
+        raise ValueError("cyclic selection")
+    active.add(key)
+    for item in items:
+        yield from _elements(item, active)
+    active.remove(key)
+
+
+def element_set(selection):
+    """Freeze the union of elements and nested selections."""
+    return frozenset(_elements(selection, set()))
 
 
 class Setting:
