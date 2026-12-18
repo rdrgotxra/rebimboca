@@ -1,9 +1,10 @@
 # Rebimboca — mapa de contexto
 
-## `experiment/ifc-comparison` — protótipo
+## `experiment/view-geometry` — preparo síncrono
 
-Derivada de `experiment/overlays` em `8dbb098`. O [relatório](RELATORIO.md)
-define o escopo. A branch de origem permanece com a apresentação do fundo.
+Derivada de `experiment/ifc-comparison` em `c34d139`. A [comparação
+de ciclos de vida](RELATÓRIO.md) mantém a estratégia agrupada do
+[experimento de malhas](RELATORIO.md).
 Aqui `Viewport` também apresenta produtos IFC em coordenadas mundiais.
 A seleção é do interpretador, com realce compartilhado entre as vistas.
 `bim.update(model)` atualiza arquivos em memória. O registro fraco de
@@ -35,6 +36,7 @@ e Python em profundidade.
 | `_view` | `View`, `Component` e `style_sequence`: conteúdo, composição e observação. |
 | `_viewport` | `Viewport`: apresenta superfícies, câmera interna e seleção com pygfx/RenderCanvas. |
 | `_ifc` | Seleção de produtos e tesselação. |
+| `_geometry` | Acervos por arquivo e índice de triângulos por vista. |
 | `_meshes` | Malhas individuais ou agrupadas e identificação por face. |
 | `styles` | Presets compartilhados `ghost`, `hidden`, `visible`. |
 | `__main__` | Console `asyncio` com `bim` e os presets no namespace. |
@@ -110,6 +112,14 @@ permite recalcular a união quando o chamador informa uma edição de IFC.
 pertencimento, resultado e origem de cada propriedade vencedora.
 
 ## Observação e ciclo de vida
+
+Atribuir `source` prepara de modo síncrono a geometria IFC da fonte
+inteira, inclusive elementos temporariamente excluídos. Cada vista
+mantém referências fortes aos acervos dos arquivos usados pelos seus
+elementos. O registro compartilhado tem valores fracos. Fechar a janela
+libera a apresentação e conserva os dados da vista. `bim.update(model)`
+reconstrói a união solicitada desse arquivo para vistas abertas e
+fechadas antes de atualizar as apresentações.
 
 `Component` normaliza cada coleção e identifica o atributo alterado
 ao chamar `View._on_change`. A vista decide quando rever as inscrições.

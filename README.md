@@ -1,6 +1,7 @@
 # Rebimboca — experiência com IFC
 
-Compare as [duas estratégias de malhas](RELATORIO.md) ou abra o
+Compare o [preparo da geometria](RELATÓRIO.md) e as
+[duas estratégias de malhas](RELATORIO.md) ou abra o
 [roteiro de estudo](ESTUDO.md) para acompanhar os conceitos de Python.
 
 Com o ambiente Poetry preparado, experimente duas vistas no Marimo:
@@ -32,6 +33,11 @@ view = bim.View(source=arch, style=paper)
 view.overlay = styles.alert @ walls
 view.show()
 ```
+
+A criação da vista e a atribuição de `source` aguardam o preparo da
+geometria IFC, inclusive para os elementos de `exclude`. Vistas que usam
+o mesmo arquivo aberto compartilham os dados preparados. Fechar a janela
+conserva esses dados enquanto uma vista ainda usar o arquivo.
 
 Após clicar em uma parede, experimente:
 

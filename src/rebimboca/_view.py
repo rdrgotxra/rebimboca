@@ -2,7 +2,8 @@
 
 from weakref import WeakSet
 
-from ._ifc import is_entity, is_model, products
+from ._geometry import Geometry, rebuild
+from ._ifc import is_model, products
 from ._style import _MISSING, Style, _elements, element_set, resolve_sequence
 
 _views = WeakSet()
@@ -38,17 +39,24 @@ def update(model):
     """Refresh products and geometry after in-memory IFC edits."""
     if not is_model(model):
         raise TypeError("Expected an open IFC file")
-    affected = []
+    affected = {}
     current = frozenset(products(model))
     for view in tuple(_views):
         if model in view._models:
+            models = view._models | {model: current}
+            affected[view] = view._explicit.union(*models.values())
+        elif model in view._geometry.stores:
+            affected[view] = view.source
+
+    for view, geometry in rebuild(model, affected).items():
+        if view._viewport is not None and all(
+            e.file == model or e in view.exclude for e in view._geometry.shapes
+        ):
+            view._viewport.reset_framing()
+        if model in view._models:
             view._models[model] = current
-            view._source = view._explicit.union(*view._models.values())
-        elif not any(is_entity(e) and e.file == model for e in view._explicit):
-            continue
-        if view._viewport is not None:
-            view._viewport.invalidate(model)
-            affected.append(view)
+        view._source = affected[view]
+        view._geometry = geometry
     _refresh_views(affected)
 
 
@@ -105,9 +113,13 @@ class _Source(Component):
                 models[item] = frozenset(products(item))
             else:
                 explicit.add(item)
-        instance._explicit = frozenset(explicit)
+        explicit = frozenset(explicit)
+        source = explicit.union(*models.values())
+        if getattr(instance, self._name, _MISSING) != source:
+            instance._geometry = Geometry(source)
+        instance._explicit = explicit
         instance._models = models
-        super().__set__(instance, instance._explicit.union(*models.values()))
+        super().__set__(instance, source)
 
 
 class View:
@@ -122,6 +134,7 @@ class View:
         "__weakref__",
         "_exclude",
         "_explicit",
+        "_geometry",
         "_models",
         "_observed",
         "_overlay",

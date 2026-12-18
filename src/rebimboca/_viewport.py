@@ -5,7 +5,6 @@ import asyncio
 import pygfx as gfx
 from rendercanvas.auto import RenderCanvas, loop
 
-from ._ifc import is_entity, triangulate
 from ._meshes import Batched
 from ._view import select, selection
 
@@ -13,8 +12,7 @@ _DEFAULT_BACKGROUND = "white"
 _DEFAULT_COLOR = "#c1c9d2"
 _SELECTED = tuple(gfx.Color("#ff9d00"))
 
-# Keep the presentation alive for View().show() and share CPU arrays
-# only while a presentation still needs the corresponding elements.
+# Keep the presentation alive for View().show().
 _open_viewports = set()
 
 
@@ -42,7 +40,7 @@ class Viewport:
             view.resolve().get("background", _DEFAULT_BACKGROUND)
         )
         self._layout = Batched()
-        self._shapes = {}
+        self._has_content = False
         self._camera = gfx.OrthographicCamera()
         sun = gfx.DirectionalLight(intensity=2)
         sun.local.position = (3, -4, 8)
@@ -90,30 +88,20 @@ class Viewport:
         else:
             select(element)
 
-    def invalidate(self, model):
-        """Drop stale triangles before any view reuses them."""
-        self._shapes = {
-            e: s for e, s in self._shapes.items() if e.file != model
-        }
+    def reset_framing(self):
+        """Fit again when the entire scene has been invalidated."""
+        self._has_content = False
 
     def _sync(self, view):
-        previous = self._shapes.keys()
-        wanted = {e for e in view.source - view.exclude if is_entity(e)}
-        shapes = {e: self._shapes[e] for e in wanted & previous}
-        missing = wanted - shapes.keys()
-        for other in _open_viewports:
-            if not missing:
-                break
-            common = missing.intersection(other._shapes)
-            shapes.update((e, other._shapes[e]) for e in common)
-            missing -= common
-        if missing:
-            new = triangulate(missing)
-            shapes.update((e, new.get(e)) for e in missing)
-        self._shapes = shapes
+        previous = self._has_content
+        shapes = view._geometry.shapes
+        self._has_content = False
         active = selection()
         appearances = {}
         for e, shape in shapes.items():
+            if e in view.exclude:
+                continue
+            self._has_content = True
             if shape is None:
                 continue
             props = view.resolve(e)
@@ -159,7 +147,7 @@ class Viewport:
             material.set_colors(color)
         had_shapes = bool(self._layout.group.children)
         self._sync(view)
-        if changed or had_shapes or self._shapes:
+        if changed or had_shapes or self._has_content:
             self._canvas.request_draw()
 
     def close(self):
@@ -172,7 +160,6 @@ class Viewport:
     def _release(self, event=None):
         _open_viewports.discard(self)
         self._layout.clear()
-        self._shapes.clear()
         callback, self._on_close = self._on_close, None
         if callback is not None:
             callback(self)

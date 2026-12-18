@@ -53,8 +53,8 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         left.show()
         right.show()
         a, b = left._viewport, right._viewport
-        old = a._shapes[wall]
-        assert old is b._shapes[wall]
+        old = left._geometry.shapes[wall]
+        assert old is right._geometry.shapes[wall]
         a._canvas.draw()
         before = np.asarray(b._canvas.draw()).copy()
         x, y = (v / 2 for v in a._canvas.get_logical_size())
@@ -87,22 +87,41 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         assert not b._layout.group.children
         del right.overlay
         matrix = np.eye(4)
-        matrix[0, 3] = 5
+        matrix[0, 3] = 100
         geometry.edit_object_placement(model, product=wall, matrix=matrix)
         bim.update(model)
-        assert a._shapes[wall] is b._shapes[wall]
-        assert a._shapes[wall] is not old
-        assert a._shapes[wall][0][:, 0].min() == pytest.approx(5)
+        new = left._geometry.shapes[wall]
+        assert new is right._geometry.shapes[wall]
+        assert new is not old
+        assert new[0][:, 0].min() == pytest.approx(100)
+        # The second controller has no pending pointer events.
+        frame = np.asarray(b._canvas.draw())
+        assert np.any(frame != frame[0, 0])
     finally:
         left.close()
         right.close()
         bim.select()
 
 
-def test_render_is_independent_of_open_windows():
+def test_render_is_independent_of_open_windows(monkeypatch):
+    from rebimboca import _ifc
+
     model, _ = _wall(0)
     view = bim.View(source=model, style=bim.Style(color="red"))
+
+    def unexpected(elements):
+        pytest.fail("The view already owns all geometry")
+
+    monkeypatch.setattr(_ifc, "triangulate", unexpected)
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    for _ in range(2):
+        try:
+            view.show()
+        finally:
+            view.close()
     image = view.render((160, 120))
+    np.testing.assert_array_equal(image, view.render((160, 120)))
     assert image.shape == (120, 160, 4)
     assert image[60, 80, 0] > image[60, 80, 1]
     assert view._viewport is None
