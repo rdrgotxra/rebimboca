@@ -2,8 +2,18 @@
 
 from ._style import Style
 
-__all__ = ["ghost", "hidden", "visible"]
+__all__ = ["alert", "ghost", "hidden", "highlight", "visible"]  # noqa: F822
 
 hidden = Style(visible=False)
 visible = Style(visible=True)
 ghost = Style(opacity=0.3)
+
+
+def __getattr__(name):
+    # Defer importing pygfx until the first color preset is used.
+    colors = {"highlight": "#ffb000", "alert": "tomato"}
+    if name not in colors:
+        raise AttributeError(name)
+    preset = Style(color=colors[name])
+    globals()[name] = preset
+    return preset

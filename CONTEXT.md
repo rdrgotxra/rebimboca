@@ -1,13 +1,13 @@
 # Rebimboca — mapa de contexto
 
-## `experiment/overlays` — marco consolidado
+## `experiment/ifc-comparison` — protótipo
 
-Esta é a branch consolidada. `Style` guarda declarações reutilizáveis;
-`View` reúne conteúdo (`source`, `exclude`) e representação (`style`,
-`overlay`); `Viewport` apresenta o fundo resolvido. Geometria, IFC,
-tessellation e reconciliação de meshes ficam fora desta branch. O
-histórico da `dev` permanece no Git; os documentos antigos foram
-removidos.
+Derivada de `experiment/overlays` em `8dbb098`. O [relatório](RELATORIO.md)
+define o escopo. A branch de origem permanece com a apresentação do fundo.
+Aqui `Viewport` também apresenta produtos IFC em coordenadas mundiais.
+A seleção é do interpretador, com realce compartilhado entre as vistas.
+`bim.update(model)` atualiza arquivos em memória. O registro fraco de
+Views inclui vistas fechadas, sem manter seus objetos vivos.
 
 ## Como ler
 
@@ -33,7 +33,9 @@ e Python em profundidade.
 | `__init__` | Fachada `bim`: exporta `Style`, `View` e os presets. |
 | `_style` | `Setting`, `Style`, `element_set` e `resolve_sequence`: declaração, normalização e resolução. |
 | `_view` | `View`, `Component` e `style_sequence`: conteúdo, composição e observação. |
-| `_viewport` | `Viewport`: apresenta o fundo resolvido com pygfx/RenderCanvas. |
+| `_viewport` | `Viewport`: apresenta superfícies, câmera interna e seleção com pygfx/RenderCanvas. |
+| `_ifc` | Seleção de produtos e tesselação. |
+| `_meshes` | Malhas individuais ou agrupadas e identificação por face. |
 | `styles` | Presets compartilhados `ghost`, `hidden`, `visible`. |
 | `__main__` | Console `asyncio` com `bim` e os presets no namespace. |
 
@@ -42,7 +44,7 @@ e Python em profundidade.
 `Style` guarda declarações locais. `Setting` valida o tipo e decide se a
 propriedade é por elemento ou da vista.
 
-- `visible` e `opacity` são por elemento; `background` é da vista e não
+- `visible`, `color` e `opacity` são por elemento; `background` é da vista e não
   pode ser declarado num Style restrito.
 - Ler um setting devolve o valor efetivo: percorre a linhagem (o próprio
   Style e depois cada fonte) e devolve a primeira declaração; sem
@@ -100,10 +102,12 @@ O universo global implícito foi abandonado: não há `bim.models`,
 modelos não se propagam automaticamente às vistas; um `Source` reativo
 explícito é horizonte futuro.
 
-Identidade futura: por instância do arquivo IFC e STEP ID; arquivos
-abertos independentemente representam modelos independentes; arquivos
-permanecem vinculados, com atualização geométrica a discutir. A
-proveniência (`view.explain(element)`) é direção futura.
+A identidade é a da entidade nativa em seu arquivo. `source` continua
+devolvendo um conjunto congelado. O descritor especializado `_Source`
+também registra internamente os arquivos e os elementos avulsos. Isso
+permite recalcular a união quando o chamador informa uma edição de IFC.
+`exclude` e `@` conservam instantâneos. `view.explain(element)` informa
+pertencimento, resultado e origem de cada propriedade vencedora.
 
 ## Observação e ciclo de vida
 
@@ -135,9 +139,9 @@ restaurar o valor inicial; para uma variação local use `ghost()` ou
 
 ## Em aberto
 
-- Geometria, importer IFC e reconciliação de meshes entre Views.
-- Identidade por (arquivo IFC, STEP ID) e seleções dinâmicas.
-- `explain(element)` para procedência.
+- Georreferenciamento, precisão e atualização incremental de malhas.
+- Reabertura de arquivos e seleções dinâmicas.
+- Procedência dos valores padrão usados pelo renderer.
 - Camera (observação).
 - Marimo/Jupyter: verificar se reexecutar ou remover uma célula libera
   a apresentação anterior antes de alterar a gestão de janelas.

@@ -1,6 +1,55 @@
 """Keep an architectural view independent of its presentation."""
 
-from ._style import _MISSING, Style, element_set, resolve_sequence
+from weakref import WeakSet
+
+from ._ifc import is_entity, is_model, products
+from ._style import _MISSING, Style, _elements, element_set, resolve_sequence
+
+_views = WeakSet()
+_selection = frozenset()
+
+
+def selection():
+    """Return the current application selection."""
+    return _selection
+
+
+def select(*elements):
+    """Replace the selection, or clear it with no arguments."""
+    global _selection
+    previous = _selection
+    _selection = element_set(elements)
+    changed = previous ^ _selection
+    _refresh_views(v for v in _views if not changed.isdisjoint(v.source))
+
+
+def _refresh_views(views):
+    errors = []
+    for view in tuple(views):
+        try:
+            view._refresh()
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+    if errors:
+        raise ExceptionGroup("View updates failed", errors)
+
+
+def update(model):
+    """Refresh products and geometry after in-memory IFC edits."""
+    if not is_model(model):
+        raise TypeError("Expected an open IFC file")
+    affected = []
+    current = frozenset(products(model))
+    for view in tuple(_views):
+        if model in view._models:
+            view._models[model] = current
+            view._source = view._explicit.union(*view._models.values())
+        elif not any(is_entity(e) and e.file == model for e in view._explicit):
+            continue
+        if view._viewport is not None:
+            view._viewport.invalidate(model)
+            affected.append(view)
+    _refresh_views(affected)
 
 
 def style_sequence(value):
@@ -45,6 +94,22 @@ class Component:
         self.__set__(instance, ())
 
 
+class _Source(Component):
+    """Keep file origins even when membership is unchanged."""
+
+    def __set__(self, instance, value):
+        explicit = set()
+        models = {}
+        for item in _elements(value, set()):
+            if is_model(item):
+                models[item] = frozenset(products(item))
+            else:
+                explicit.add(item)
+        instance._explicit = frozenset(explicit)
+        instance._models = models
+        super().__set__(instance, instance._explicit.union(*models.values()))
+
+
 class View:
     """Compose content and representation for one presentation.
 
@@ -56,6 +121,8 @@ class View:
     __slots__ = (
         "__weakref__",
         "_exclude",
+        "_explicit",
+        "_models",
         "_observed",
         "_overlay",
         "_source",
@@ -63,7 +130,7 @@ class View:
         "_viewport",
     )
 
-    source = Component(element_set)
+    source = _Source(frozenset)
     exclude = Component(element_set)
     style = Component(style_sequence)
     overlay = Component(style_sequence)
@@ -75,6 +142,7 @@ class View:
         self.exclude = exclude
         self.style = style
         self.overlay = overlay
+        _views.add(self)
 
     def __repr__(self):
         """Summarize content, representation counts and open state."""
@@ -94,6 +162,36 @@ class View:
         if element is not _MISSING and element not in self:
             return {"visible": False}
         return resolve_sequence(self.style + self.overlay, element)
+
+    def explain(self, element):
+        """Explain membership and winning declarations."""
+        reason = "included"
+        if element not in self.source:
+            reason = "outside"
+        elif element in self.exclude:
+            reason = "excluded"
+        origins = {}
+        if reason == "included":
+            for name in ("style", "overlay"):
+                for index, style in enumerate(getattr(self, name)):
+                    for key in style.resolve(element):
+                        owner = next(
+                            node
+                            for node in style._lineage()
+                            if key in node._declared
+                        )
+                        origins[key] = (name, index, owner)
+        return {
+            "content": reason,
+            "resolved": self.resolve(element),
+            "origins": origins,
+        }
+
+    def render(self, size=(800, 600)):
+        """Return a fitted RGBA image as a NumPy array."""
+        from ._viewport import render
+
+        return render(self, size)
 
     def _dependencies(self):
         # Repeated styles affect precedence but need one subscription.
@@ -119,7 +217,7 @@ class View:
 
     def _refresh(self):
         if self._viewport is not None:
-            self._viewport.update(self.resolve())
+            self._viewport.update(self)
 
     def show(self):
         """Open or reuse a viewport. Return its canvas in notebooks."""
@@ -128,7 +226,7 @@ class View:
 
         from ._viewport import Viewport
 
-        viewport = Viewport(self.resolve(), on_close=self._closed)
+        viewport = Viewport(self, on_close=self._closed)
         self._viewport = viewport
         try:
             # Subscribe only while a viewport exists; a closed view

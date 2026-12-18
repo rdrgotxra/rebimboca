@@ -1,20 +1,11 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
-import sys
 from copy import copy
 from weakref import WeakSet
 
+from ._ifc import is_entity, is_model, products
+
 _MISSING = object()
-
-
-def _is_single_element(value):
-    """Recognize iterable elements without importing IfcOpenShell."""
-    if isinstance(value, (str, bytes)):
-        return True
-    # IFC entities iterate over attributes. Their package will already
-    # be loaded if the caller has an entity to pass us.
-    ifc = sys.modules.get("ifcopenshell")
-    return isinstance(value, getattr(ifc, "entity_instance", ()))
 
 
 def _elements(selection, active):
@@ -23,7 +14,11 @@ def _elements(selection, active):
         return
     if isinstance(selection, Style):
         raise TypeError("selection expects elements, not Styles")
-    if _is_single_element(selection):
+    if (
+        is_model(selection)
+        or is_entity(selection)
+        or isinstance(selection, (str, bytes))
+    ):
         yield selection
         return
     try:
@@ -44,7 +39,11 @@ def _elements(selection, active):
 
 def element_set(selection):
     """Freeze the union of elements and nested selections."""
-    return frozenset(_elements(selection, set()))
+    return frozenset(
+        item
+        for element in _elements(selection, set())
+        for item in (products(element) if is_model(element) else (element,))
+    )
 
 
 class Setting:
@@ -90,11 +89,11 @@ class Setting:
             instance._notify()
 
 
-def _validate_background(value):
+def _validate_color(value):
     from pygfx import Color
 
     if not isinstance(value, (str, tuple, Color)):
-        raise TypeError("background expects a color string, tuple or Color")
+        raise TypeError("Expected a color string, tuple or Color")
     Color(value)
 
 
@@ -112,12 +111,16 @@ class Style:
 
     visible = Setting(bool)
     opacity = Setting(int, float, validate=_validate_opacity)
-    background = Setting(
-        object, validate=_validate_background, per_element=False
-    )
+    color = Setting(object, validate=_validate_color)
+    background = Setting(object, validate=_validate_color, per_element=False)
 
     def __init__(
-        self, *, visible=_MISSING, opacity=_MISSING, background=_MISSING
+        self,
+        *,
+        visible=_MISSING,
+        opacity=_MISSING,
+        color=_MISSING,
+        background=_MISSING,
     ):
         self._declared = {}
         self._source = None
@@ -127,6 +130,8 @@ class Style:
             self.visible = visible
         if opacity is not _MISSING:
             self.opacity = opacity
+        if color is not _MISSING:
+            self.color = color
         if background is not _MISSING:
             self.background = background
 
@@ -147,7 +152,7 @@ class Style:
             value = getattr(self, name)
             if value is not None:
                 values.append(f"{name}={value!r}")
-        text = f"Style({', '.join(values)})"
+        text = f"{type(self).__name__}({', '.join(values)})"
         if self._scope is not None:
             count = len(self._scope)
             noun = "element" if count == 1 else "elements"

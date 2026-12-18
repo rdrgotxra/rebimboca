@@ -11,15 +11,15 @@ import rebimboca as bim
 
 
 class FakeViewport:
-    def __init__(self, effects, *, on_close):
-        self.colors = [effects.get("background")]
+    def __init__(self, view, *, on_close):
+        self.colors = [view.resolve().get("background")]
         self.on_close = on_close
 
     def show(self):
         return self
 
-    def update(self, effects):
-        self.colors.append(effects.get("background"))
+    def update(self, view):
+        self.colors.append(view.resolve().get("background"))
 
     def close(self):
         self.on_close(self)

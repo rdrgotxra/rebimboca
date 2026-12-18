@@ -1,0 +1,100 @@
+"""Check CPU tessellation with small in-memory IFC files."""
+
+import ifcopenshell as ifc
+import numpy as np
+from ifcopenshell.api import context, geometry, root, unit
+
+from rebimboca._ifc import is_entity, is_model, products, triangulate
+
+
+def _wall(x):
+    model = ifc.file(schema="IFC4")
+    root.create_entity(model, ifc_class="IfcProject")
+    unit.assign_unit(model, length={"is_metric": True, "raw": "MILLIMETERS"})
+    scene = context.add_context(model, context_type="Model")
+    body = context.add_context(
+        model,
+        context_type="Model",
+        context_identifier="Body",
+        target_view="MODEL_VIEW",
+        parent=scene,
+    )
+    wall = root.create_entity(model, ifc_class="IfcWall")
+    shape = geometry.add_wall_representation(
+        model, context=body, length=2, thickness=0.2, height=3
+    )
+    geometry.assign_representation(model, product=wall, representation=shape)
+    matrix = np.eye(4)
+    matrix[:3, 3] = (x, -2, 1)
+    geometry.edit_object_placement(model, product=wall, matrix=matrix)
+    return model, wall
+
+
+def test_products_skip_volumes_and_empty_products():
+    model, wall = _wall(1)
+    assert is_model(model) and not is_entity(model)
+    assert is_entity(wall) and not is_model(wall)
+    model.create_entity("IfcWall")
+    for name in ("IfcSpace", "IfcOpeningElement"):
+        model.create_entity(name, Representation=wall.Representation)
+    assert set(products(model)) == {wall}
+
+
+def test_products_skip_linework_but_keep_a_mixed_representation():
+    model, wall = _wall(1)
+    line = model.create_entity(
+        "IfcShapeRepresentation", RepresentationType="GeometricCurveSet"
+    )
+    shape = model.create_entity(
+        "IfcProductDefinitionShape", Representations=(line,)
+    )
+    grid = model.create_entity("IfcGrid", Representation=shape)
+    assert set(products(model)) == {wall}
+    shape.Representations += wall.Representation.Representations
+    assert set(products(model)) == {wall, grid}
+
+
+def test_triangulate_ignores_abstract_keys_and_missing_geometry():
+    model = ifc.file(schema="IFC4")
+    empty = model.create_entity("IfcWall")
+    project = model.create_entity("IfcProject")
+    assert triangulate(["wall", None, project, empty]) == {}
+
+
+def test_incomplete_products_do_not_reach_the_iterator(monkeypatch):
+    from ifcopenshell import geom
+
+    def unexpected_iterator(*args, **kwargs):
+        raise AssertionError("Invalid input may stall the native iterator")
+
+    monkeypatch.setattr(geom, "iterator", unexpected_iterator)
+    model, wall = _wall(1)
+    invalid = model.create_entity(
+        "IfcWall", Representation=wall.Representation
+    )
+    empty = model.create_entity(
+        "IfcWall",
+        GlobalId=ifc.guid.new(),
+        Representation=model.create_entity("IfcProductDefinitionShape"),
+    )
+    assert empty not in products(model)
+    assert triangulate([invalid, empty]) == {}
+
+
+def test_triangle_buffers_are_world_metres_and_step_ids_are_file_local():
+    first, a = _wall(4)
+    second, b = _wall(9)
+    assert a.id() == b.id()
+    original = first.to_string(), second.to_string()
+    meshes = triangulate(iter([a, b, "wall", a]))
+    assert (first.to_string(), second.to_string()) == original
+    assert set(meshes) == {a, b}
+    for wall, x in ((a, 4), (b, 9)):
+        positions, indices = meshes[wall]
+        assert positions.dtype == np.float32
+        assert indices.dtype == np.uint32
+        assert positions.shape[1] == 3
+        assert indices.shape == (12, 3)
+        assert indices.max() < len(positions)
+        np.testing.assert_allclose(positions.min(axis=0), [x, -2, 1])
+        np.testing.assert_allclose(positions.max(axis=0), [x + 2, -1.8, 4])

@@ -1,11 +1,55 @@
-# Rebimboca — conteúdo, Styles e overlays
+# Rebimboca — experiência com IFC
 
-Para acompanhar a implementação no editor e no shell, siga o [roteiro de estudo](ESTUDO.md).
+Compare as [duas estratégias de malhas](RELATORIO.md) ou abra o
+[roteiro de estudo](ESTUDO.md) para acompanhar os conceitos de Python.
 
-Nesta branch, `Style` define a representação e `View` guarda a vista,
-mesmo quando não há janela aberta. Por enquanto, só o fundo é desenhado;
-`visible` e `opacity` são resolvidos sobre elementos abstratos, sem
-modelos ou IFC.
+Com o ambiente Poetry preparado, experimente duas vistas no Marimo:
+
+```sh
+poetry run marimo edit examples/ifc_marimo.py
+```
+
+Ajuste o caminho do C20 na segunda célula. As paredes ficam em tomate
+na primeira vista e translúcidas na segunda. Use o controle de opacidade.
+Clique em uma superfície para realçá-la em laranja nas vistas onde
+estiver visível. Shift + clique alterna um item, clique no fundo limpa.
+Clique em **Consultar seleção** para ler a procedência na primeira vista.
+Feche as vistas antes de recriar a célula que as abriu.
+
+No shell `poetry run rebimboca`, execute uma linha por vez:
+
+```python
+from pathlib import Path
+import ifcopenshell as ifc
+import rebimboca as bim
+from rebimboca import styles
+
+folder = Path.home() / "Documents/examples_ifc"
+arch = ifc.open(str(folder / "C20-Institute-Var-2.ifc"))
+walls = arch.by_type("IfcWall")
+paper = bim.Style(background="ivory", color="#afbaca")
+view = bim.View(source=arch, style=paper)
+view.overlay = styles.alert @ walls
+view.show()
+```
+
+Após clicar em uma parede, experimente:
+
+```python
+selected = bim.selection()
+[view.explain(item) for item in selected]
+bim.select()
+view.overlay = styles.ghost @ selected
+image = view.render(size=(800, 600))
+view.close()
+```
+
+`render` devolve pixels RGBA com novo enquadramento ortográfico.
+Para reunir arquivos já abertos, use `view.source = arch, struct`.
+Após editar um arquivo em memória, use `bim.update(arch)`. A operação
+atualiza as vistas vinculadas ao arquivo. Refaça seleções explícitas
+se quiser incluir novos elementos. Veja o [escopo](RELATORIO.md)
+antes de remover entidades ou trocar de arquivo.
 
 ## Duas vistas no shell
 

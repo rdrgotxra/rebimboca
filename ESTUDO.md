@@ -1,6 +1,6 @@
 # Rebimboca por dentro
 
-Roteiro de leitura de `experiment/overlays` · leitura guiada
+Roteiro do núcleo de `experiment/overlays` adaptado à experiência IFC
 
 **Como uma linha como `del faint.opacity` pode mudar o resultado de
 duas vistas sem escrever em nenhuma delas?** Ao terminar o percurso,
@@ -39,7 +39,7 @@ dos retângulos. Essa convenção vai fazer diferença já no primeiro dia.
 
 Reserve cerca de meia hora por encontro. Os seis primeiros independem
 de uma janela. Nos dois últimos, use o shell em um desktop com GLFW.
-Nesta versão, **só o fundo é desenhado**. As paredes e portas são
+Nos exemplos com identificadores abstratos, só o fundo é desenhado. As paredes e portas são
 identificadores com os quais podemos investigar a representação.
 
 ## 1 · Quantos objetos eu criei?
@@ -179,7 +179,7 @@ contém as classes na ordem de busca de atributos. Compare com
 
 ## 4 · Uma seleção congelada pode ter uma aparência viva?
 
-Leia `element_set`, `_is_single_element` e `Style.__matmul__` em
+Leia `element_set`, `_elements` e `Style.__matmul__` em
 [`_style.py`](src/rebimboca/_style.py). O último método implementa `@`.
 
 ```python
@@ -386,7 +386,7 @@ Siga a edição de `paper.background` com o dedo no código:
 ```text
 Setting.__set__       valida e grava a declaração
   Style._notify       percorre as vistas inscritas
-    View._refresh     pede a resolução global da vista
+    View._refresh     encaminha a vista à apresentação
       View.resolve    combina as contribuições
       Viewport.update compara a cor resolvida com a do material
         request_draw  solicita desenho se a cor mudou
