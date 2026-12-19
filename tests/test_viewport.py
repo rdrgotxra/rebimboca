@@ -1,3 +1,5 @@
+# [Estudo] Os eventos simulados permitem verificar o ciclo de vida da
+# [Estudo] janela separadamente da renderização na GPU.
 """Exercise native canvas events without a window or GPU."""
 
 import asyncio

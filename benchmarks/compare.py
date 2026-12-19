@@ -1,3 +1,6 @@
+# [Estudo] Cada processo mede um critério de agrupamento. Os cliques
+# [Estudo] conferem se as mesmas faces continuam apontando para os
+# [Estudo] mesmos produtos.
 """Measure IFC mesh layouts in separate processes on one Linux host."""
 
 import argparse
@@ -13,7 +16,7 @@ import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
 from rebimboca._ifc import products, triangulate
-from rebimboca._meshes import Batched, BySurface
+from rebimboca._meshes import Layout, by_material, by_surface
 
 
 def elapsed(start):
@@ -43,7 +46,7 @@ def measure(path, layout, output):
     accent = gfx.MeshPhongMaterial(color="tomato", pick_write=True)
     colors = dict.fromkeys(shapes, base)
     start = perf_counter()
-    layout = layout()
+    layout = Layout(layout)
     layout.update(shapes, colors)
     data["build_ms"] = elapsed(start)
     data["meshes"] = len(layout.group.children)
@@ -111,6 +114,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     measure(
         args.model,
-        BySurface if args.layout == "bysurface" else Batched,
+        by_surface if args.layout == "bysurface" else by_material,
         args.output,
     )

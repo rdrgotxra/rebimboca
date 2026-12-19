@@ -1,3 +1,6 @@
+# [Estudo] A janela simulada registra as atualizações recebidas. Assim
+# [Estudo] conseguimos contar notificações sem depender do desenho
+# [Estudo] real.
 """Test view lifetime and observation without a renderer or window."""
 
 import gc

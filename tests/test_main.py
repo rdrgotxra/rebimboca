@@ -1,3 +1,5 @@
+# [Estudo] A simulação do processo filho permite verificar a
+# [Estudo] inicialização sem bloquear a suíte em um console interativo.
 """Test how the interactive shell starts the asyncio console."""
 
 import os

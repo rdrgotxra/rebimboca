@@ -5,9 +5,14 @@ from weakref import WeakSet
 
 from ._ifc import is_entity, is_model, products
 
+# [Estudo] Uma sentinela distingue um argumento omitido de um valor
+# [Estudo] explícito. A mesma distinção permite consultar a vista sem
+# [Estudo] indicar um elemento.
 _MISSING = object()
 
 
+# [Estudo] A recursão abre coleções aninhadas. Entidades IFC também são
+# [Estudo] iteráveis, mas aqui cada entidade precisa permanecer inteira.
 def _elements(selection, active):
     """Yield individual elements from nested selections."""
     if selection is None:
@@ -28,6 +33,9 @@ def _elements(selection, active):
         return
 
     # Only ancestors form cycles. Siblings may reuse a collection.
+    # [Estudo] O conjunto active registra o caminho atual. Retirar a
+    # [Estudo] chave ao sair permite repetir uma lista em outro ramo da
+    # [Estudo] seleção.
     key = id(selection)
     if key in active:
         raise ValueError("cyclic selection")
@@ -37,6 +45,8 @@ def _elements(selection, active):
     active.remove(key)
 
 
+# [Estudo] A seleção vira um instantâneo. Alterar depois a lista
+# [Estudo] original não muda o alcance de um Style já criado.
 def element_set(selection):
     """Freeze the union of elements and nested selections."""
     return frozenset(
@@ -46,6 +56,9 @@ def element_set(selection):
     )
 
 
+# [Estudo] Um descritor pertence à classe. Ler, atribuir ou apagar
+# [Estudo] paper.opacity chama o método correspondente deste objeto, que
+# [Estudo] guarda os valores no próprio paper.
 class Setting:
     """Read effective values and manage local declarations."""
 
@@ -56,20 +69,27 @@ class Setting:
         self.domain = domain
         self.validate = validate
 
+    # [Estudo] O Python informa o nome usado no corpo da classe. Assim o
+    # [Estudo] mesmo descritor serve para propriedades diferentes.
     def __set_name__(self, owner, name):
         self.name = name
 
+    # [Estudo] Style.opacity devolve o descritor. paper.opacity consulta
+    # [Estudo] a primeira declaração encontrada na cadeia de
+    # [Estudo] especializações.
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
         # Specializations never widen their source's scope.
         if self.domain == "view" and instance.scope is not None:
             return None
-        for style in instance._lineage():
-            if self.name in style._declared:
-                return style._declared[self.name]
+        owner = instance._owner(self.name)
+        if owner is not None:
+            return owner._declared[self.name]
         return None
 
+    # [Estudo] A validação antecede a escrita. Uma falha ao redesenhar
+    # [Estudo] ocorre depois da escrita e preserva a declaração válida.
     def __set__(self, instance, value):
         if not isinstance(value, self.types):
             expected = " or ".join(t.__name__ for t in self.types)
@@ -86,12 +106,17 @@ class Setting:
         if callable(value) or previous is _MISSING or previous != value:
             instance._notify()
 
+    # [Estudo] Apagar o valor local pode revelar novamente o valor da
+    # [Estudo] fonte.
     def __delete__(self, instance):
         if self.name in instance._declared:
             del instance._declared[self.name]
             instance._notify()
 
 
+# [Estudo] Os validadores complementam a verificação de tipo. Importar
+# [Estudo] pygfx aqui evita carregar a biblioteca gráfica ao usar apenas
+# [Estudo] visible.
 def _validate_color(value):
     from pygfx import Color
 
@@ -100,6 +125,8 @@ def _validate_color(value):
     Color(value)
 
 
+# [Estudo] Em Python bool é subclasse de int. Aceitar True como
+# [Estudo] opacidade poderia esconder um engano na chamada.
 def _validate_opacity(value):
     if isinstance(value, bool):
         raise TypeError("opacity expects int or float, excluding bool")
@@ -107,6 +134,8 @@ def _validate_opacity(value):
         raise ValueError("opacity must be between 0 and 1")
 
 
+# [Estudo] Uma função depende da superfície que receberá. Só poderemos
+# [Estudo] conferir o resultado na apresentação.
 def _validate_material(value):
     if callable(value):
         return
@@ -116,6 +145,9 @@ def _validate_material(value):
         raise TypeError("Expected a mesh material or surface interpreter")
 
 
+# [Estudo] Um Style descreve intenções reutilizáveis. O domínio do
+# [Estudo] Setting indica se a propriedade vale para a vista ou para
+# [Estudo] elementos.
 class Style:
     """Declare visual settings or specialize one live style."""
 
@@ -139,6 +171,8 @@ class Style:
         self._declared = {}
         self._source = None
         self._scope = None
+        # [Estudo] As referências fracas permitem que uma vista seja
+        # [Estudo] recolhida mesmo quando o Style continua vivo.
         self._observers = WeakSet()
         if visible is not _MISSING:
             self.visible = visible
@@ -151,6 +185,9 @@ class Style:
         if material is not _MISSING:
             self.material = material
 
+    # [Estudo] A ordem de busca de classes permite descobrir novos
+    # [Estudo] Settings de subclasses sem duplicar propriedades
+    # [Estudo] redefinidas.
     @classmethod
     def _settings(cls):
         """Yield local and inherited settings, respecting overrides."""
@@ -161,6 +198,9 @@ class Style:
                 if isinstance(value, Setting) and getattr(cls, name) is value:
                     yield name, value
 
+    # [Estudo] A representação no console mostra valores efetivos. A
+    # [Estudo] propriedade declared permite inspecionar só o que foi
+    # [Estudo] escrito localmente.
     def __repr__(self):
         """Summarize the effective values and the element scope."""
         values = []
@@ -190,6 +230,9 @@ class Style:
         """The frozen element selection, or None."""
         return self._scope
 
+    # [Estudo] paper(opacity=0.5) cria uma especialização ligada ao
+    # [Estudo] original. A cópia preserva o tipo, mas recebe declarações
+    # [Estudo] e observadores próprios.
     def __call__(self, **settings):
         """Specialize this live style without widening its scope."""
         # Preserve subclass state and scope without replaying defaults.
@@ -205,6 +248,9 @@ class Style:
             setattr(specialized, name, value)
         return specialized
 
+    # [Estudo] O operador @ cria uma especialização com alcance
+    # [Estudo] limitado. A interseção impede que uma nova restrição
+    # [Estudo] recupere elementos já removidos.
     def __matmul__(self, selection):
         """Restrict this style to a frozen selection of elements."""
         scope = element_set(selection)
@@ -214,6 +260,8 @@ class Style:
         scoped._scope = scope
         return scoped
 
+    # [Estudo] O gerador começa pelo próprio Style e sobe uma fonte por
+    # [Estudo] vez. A busca pode parar assim que encontrar a declaração.
     def _lineage(self):
         """Yield this style followed by its successive sources."""
         node = self
@@ -221,20 +269,22 @@ class Style:
             yield node
             node = node._source
 
-    def _notify(self):
-        # Refresh every observer, but report failures only after the
-        # fan-out so one broken View does not skip the others.
-        errors = []
-        for view in tuple(self._observers):
-            try:
-                view._refresh()
-            except Exception as error:  # noqa: BLE001
-                errors.append(error)
-        if len(errors) == 1:
-            raise errors[0]
-        if errors:
-            raise ExceptionGroup("View updates failed", errors)
+    # [Estudo] A leitura e a explicação usam a mesma regra para
+    # [Estudo] localizar quem declarou uma propriedade.
+    def _owner(self, name):
+        for node in self._lineage():
+            if name in node._declared:
+                return node
+        return None
 
+    # [Estudo] Uma edição no shell deve mostrar diretamente a exceção
+    # [Estudo] quando só uma vista falhar.
+    def _notify(self):
+        refresh_views(self._observers, group_single=False)
+
+    # [Estudo] Um Style fora do alcance contribui com um dicionário
+    # [Estudo] vazio. False e zero são contribuições válidas e precisam
+    # [Estudo] chegar à View.
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
         domain = "view" if element is _MISSING else "element"
@@ -254,9 +304,18 @@ class Style:
         return result
 
 
-def resolve_sequence(styles, element=_MISSING):
-    """Fold an ordered sequence of styles into one resolved mapping."""
-    result = {}
-    for style in styles:
-        result.update(style.resolve(element))
-    return result
+# [Estudo] A tupla congela os destinatários durante a atualização. Mesmo
+# [Estudo] que uma apresentação falhe, as demais ainda recebem a
+# [Estudo] mudança.
+def refresh_views(views, *, group_single=True):
+    """Try every view before reporting presentation errors."""
+    errors = []
+    for view in tuple(views):
+        try:
+            view._refresh()
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+    if len(errors) == 1 and not group_single:
+        raise errors[0]
+    if errors:
+        raise ExceptionGroup("View updates failed", errors)

@@ -1,10 +1,12 @@
+# [Estudo] Os pequenos arrays tornam os índices previsíveis. Compare a
+# [Estudo] identidade da geometria antes e depois de cada atualização.
 """Exercise real pygfx meshes and face ownership without a renderer."""
 
 import numpy as np
 import pygfx as gfx
 import pytest
 
-from rebimboca._meshes import Batched, BySurface
+from rebimboca._meshes import Layout, by_material, by_surface
 
 WHITE = gfx.MeshPhongMaterial()
 FAINT = gfx.MeshPhongMaterial(opacity=0.25)
@@ -26,7 +28,7 @@ def shapes():
 
 
 def test_updates_preserve_group_and_release_obsolete_meshes(shapes):
-    meshes = Batched()
+    meshes = Layout(by_material)
     group = meshes.group
     meshes.update(shapes, {"wall": BLUE})
     (wall,) = group.children
@@ -57,7 +59,7 @@ def test_updates_preserve_group_and_release_obsolete_meshes(shapes):
 
 
 def test_surface_swap_preserves_geometry_and_other_material(shapes):
-    meshes = BySurface()
+    meshes = Layout(by_surface)
     wall, roof = ("wall", "a"), ("roof", "b")
     parts = {wall: shapes["wall"], roof: shapes["roof"]}
     meshes.update(parts, {wall: WHITE, roof: WHITE})
@@ -71,7 +73,7 @@ def test_surface_swap_preserves_geometry_and_other_material(shapes):
 
 
 def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
-    meshes = Batched()
+    meshes = Layout(by_material)
     meshes.update(shapes, {"wall": WHITE, "roof": WHITE})
     (combined,) = meshes.group.children
     geometry = combined.geometry

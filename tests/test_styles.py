@@ -1,3 +1,5 @@
+# [Estudo] Usar chaves simples de Python separa as regras de
+# [Estudo] declaração, herança e alcance das particularidades do IFC.
 """Verify the style experiment with plain Python element keys."""
 
 import pytest

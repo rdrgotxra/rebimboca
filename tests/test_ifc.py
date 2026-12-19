@@ -1,3 +1,6 @@
+# [Estudo] A parede criada em memória fornece dimensões e posição
+# [Estudo] conhecidas. Isso permite conferir os arrays sem abrir uma
+# [Estudo] janela.
 """Check CPU tessellation with small in-memory IFC files."""
 
 import ifcopenshell as ifc

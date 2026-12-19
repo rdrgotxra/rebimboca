@@ -1,3 +1,6 @@
+# [Estudo] A função que envolve triangulate registra em qual operação
+# [Estudo] houve trabalho do importador. Compare abrir, reabrir e
+# [Estudo] atualizar.
 """Measure shared tessellation across offscreen presentations."""
 
 import argparse
@@ -14,7 +17,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _ifc, _viewport
-from rebimboca._meshes import Batched
+from rebimboca._meshes import by_material
 
 
 def building(count):
@@ -84,7 +87,7 @@ def measure(model):
         return np.asarray(view._viewport._canvas.draw())
 
     with (
-        patch.object(_viewport, "BySurface", Batched),
+        patch.object(_viewport, "by_surface", by_material),
         patch.object(_ifc, "triangulate", triangulate),
         patch.object(_viewport, "RenderCanvas", RenderCanvas),
         patch.object(_viewport.loop, "run", lambda: None),
@@ -96,7 +99,7 @@ def measure(model):
             timed("first", lambda: draw(a))
             port = a._viewport
             adapter = port._renderer.device.adapter.info["device"]
-            assert type(port._layout).__name__ == "Batched"
+            assert port._layout.key is by_material
             assert len(port._layout.group.children) == 1
             timed("assign", lambda: setattr(b, "source", model))
             b.style = a.style

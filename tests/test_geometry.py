@@ -1,3 +1,6 @@
+# [Estudo] O registro de chamadas ao importador distingue uma consulta
+# [Estudo] ao acervo de uma nova triangulação. As referências fracas
+# [Estudo] permitem verificar a liberação dos dados.
 """Exercise shared IFC storage without creating a viewport."""
 
 import gc

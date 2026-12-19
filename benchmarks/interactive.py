@@ -1,3 +1,6 @@
+# [Estudo] O tempo inclui a atualização e a leitura dos pixels.
+# [Estudo] Alternar seleção e overlay exercita o caminho público de uma
+# [Estudo] edição no shell.
 """Measure selection and overlays through the public API, offscreen."""
 
 import argparse
@@ -11,7 +14,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport, styles
-from rebimboca._meshes import Batched, BySurface
+from rebimboca._meshes import by_material, by_surface
 
 
 def measure(model, layout):
@@ -19,7 +22,7 @@ def measure(model, layout):
     view = bim.View(source=model)
     members = sorted(view.source, key=lambda e: e.id())
     results = {}
-    with patch.object(_viewport, "BySurface", layout):
+    with patch.object(_viewport, "by_surface", layout):
         view.show()
     try:
         canvas = view._viewport._canvas
@@ -62,6 +65,7 @@ if __name__ == "__main__":
         patch.object(_viewport, "RenderCanvas", RenderCanvas),
         patch.object(_viewport.loop, "run", lambda: None),
     ):
-        for layout in (BySurface, Batched):
-            report[layout.__name__] = measure(model, layout)
+        for layout in (by_surface, by_material):
+            name = "Batched" if layout is by_material else "BySurface"
+            report[name] = measure(model, layout)
             args.output.write_text(json.dumps(report, indent=2) + "\n")

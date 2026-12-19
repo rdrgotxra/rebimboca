@@ -1,3 +1,6 @@
+# [Estudo] A pergunta central é se um elemento pertence à vista. A
+# [Estudo] exclusão tem prioridade sobre qualquer declaração de
+# [Estudo] visibilidade.
 """Verify the View source/exclude content contract."""
 
 import subprocess

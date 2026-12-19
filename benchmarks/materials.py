@@ -1,3 +1,6 @@
+# [Estudo] Contamos as geometrias que mantiveram a identidade após uma
+# [Estudo] troca de material. A contagem complementa o tempo de
+# [Estudo] desenho.
 """Compare surface grouping and palette changes on one IFC file."""
 
 import json
@@ -12,7 +15,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport
-from rebimboca._meshes import Batched, BySurface
+from rebimboca._meshes import by_material, by_surface
 
 
 def elapsed(start):
@@ -34,11 +37,14 @@ def measure(model, layout):
     paper = bim.Style(material=white)
     start = perf_counter()
     view = bim.View(source=model, style=paper)
-    stats = {"layout": layout.__name__, "create_ms": elapsed(start)}
+    stats = {
+        "layout": ("Batched" if layout is by_material else "BySurface"),
+        "create_ms": elapsed(start),
+    }
     stats["owner"] = "view" if hasattr(view, "_geometry") else "viewport"
     stats["products"] = len(view.source)
     try:
-        with patch.object(_viewport, "BySurface", layout):
+        with patch.object(_viewport, "by_surface", layout):
             start = perf_counter()
             view.show()
             port = view._viewport
@@ -84,7 +90,7 @@ def measure(model, layout):
 
 
 if __name__ == "__main__":
-    layouts = {c.__name__: c for c in (Batched, BySurface)}
+    layouts = {"Batched": by_material, "BySurface": by_surface}
     with (
         patch.object(_viewport, "RenderCanvas", RenderCanvas),
         patch.object(_viewport.loop, "run", lambda: None),

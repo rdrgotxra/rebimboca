@@ -1,3 +1,6 @@
+# [Estudo] Estes testes percorrem o caminho entre o arquivo, a vista e
+# [Estudo] o canvas fora da tela. Os testes de procedência também
+# [Estudo] funcionam sem desenho.
 """Exercise IFC composition, manual updates and global selection."""
 
 import numpy as np
@@ -7,7 +10,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport
-from rebimboca._meshes import Batched, BySurface
+from rebimboca._meshes import by_material, by_surface
 
 from .test_ifc import _wall
 
@@ -41,9 +44,9 @@ def test_explain_tracks_inheritance_and_gate():
     assert bim.styles.alert is bim.styles.alert
 
 
-@pytest.mark.parametrize("layout", [Batched, BySurface])
+@pytest.mark.parametrize("layout", [by_material, by_surface])
 def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
-    monkeypatch.setattr(_viewport, "BySurface", layout)
+    monkeypatch.setattr(_viewport, "by_surface", layout)
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
     model, wall = _wall(0)
@@ -163,3 +166,56 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
     finally:
         a.close()
         b.close()
+
+
+def test_equal_source_can_change_its_origin():
+    model, wall = _wall(0)
+    view = bim.View(source=wall)
+    original = view._geometry
+    view.source = model
+    assert view._geometry is original
+    extra = model.create_entity("IfcWall", Representation=wall.Representation)
+    bim.update(model)
+    assert extra in view
+
+    view.source = model, wall
+    with pytest.raises(TypeError):
+        view.source = (extra, bim.hidden)
+    wall.Representation = None
+    bim.update(model)
+    assert view.source == {wall, extra}
+    del view.source
+    bim.update(model)
+    assert not view.source
+
+
+def test_explanation_tracks_inherited_owner_in_one_pass():
+    calls = []
+
+    class Traced(bim.Style):
+        def resolve(self, element):
+            calls.append(element)
+            return super().resolve(element)
+
+    parent = Traced(visible=False, opacity=0)
+    child = parent(opacity=0.7) @ "wall"
+    view = bim.View(source="wall", overlay=(bim.ghost, child))
+    assert view.explain("wall")["origins"]["opacity"][2] is child.source
+    del child.source.opacity
+    calls.clear()
+    report = view.explain("wall")
+    assert calls == ["wall"]
+    assert (
+        report["resolved"]
+        == view.resolve("wall")
+        == {
+            "visible": False,
+            "opacity": 0,
+        }
+    )
+    assert report["origins"]["opacity"] == ("overlay", 1, parent)
+    calls.clear()
+    view.exclude = ("wall", "door")
+    assert view.explain("door")["content"] == "outside"
+    assert view.explain("wall")["content"] == "excluded"
+    assert not calls

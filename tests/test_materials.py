@@ -1,3 +1,6 @@
+# [Estudo] Uma parede com duas superfícies permite verificar a
+# [Estudo] aplicação de materiais por face e a recuperação do elemento
+# [Estudo] pelo clique.
 """Check palette semantics and surface packing with real IFC faces."""
 
 import numpy as np
@@ -10,7 +13,7 @@ from rendercanvas.offscreen import RenderCanvas
 import rebimboca as bim
 from rebimboca import _viewport
 from rebimboca._materials import Palette, _variant
-from rebimboca._meshes import Batched, BySurface
+from rebimboca._meshes import Layout, by_material, by_surface
 
 from .test_ifc import _wall
 
@@ -90,7 +93,7 @@ def test_interpreter_runs_once_per_surface_and_cycle():
         calls.clear()
 
 
-@pytest.mark.parametrize("layout", [Batched, BySurface])
+@pytest.mark.parametrize("layout", [by_material, by_surface])
 def test_local_material_splits_one_surface_and_preserves_picking(layout):
     model, a = _wall(0)
     b = model.create_entity(
@@ -106,7 +109,7 @@ def test_local_material_splits_one_surface_and_preserves_picking(layout):
 
     view = bim.View(source=model, style=bim.Style(material=white))
     palette = Palette()
-    meshes = layout()
+    meshes = Layout(layout)
     shapes = view._geometry.shapes()
     meshes.update(*palette.resolve(view, shapes, set()))
     assert len(meshes.group.children) == 1
@@ -167,9 +170,9 @@ def test_local_effects_do_not_change_input_material(material):
             assert getattr(clone, prop) == getattr(material, prop)
 
 
-@pytest.mark.parametrize("layout", [Batched, BySurface])
+@pytest.mark.parametrize("layout", [by_material, by_surface])
 def test_surface_swaps_and_picking(monkeypatch, layout):
-    monkeypatch.setattr(_viewport, "BySurface", layout)
+    monkeypatch.setattr(_viewport, "by_surface", layout)
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
     model, wall, red, blue = _two_parts()
@@ -190,7 +193,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
             expected = "red" if surface == red else "blue"
             assert mesh.material.color == gfx.Color(expected)
         paper.material = white
-        assert len(group.children) == (1 if layout is Batched else 2)
+        assert len(group.children) == (1 if layout is by_material else 2)
         assert len({m.material for m in group.children}) == 1
         assert sum(m.geometry.indices.nitems for m in group.children) == 24
         assert {
@@ -205,7 +208,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
             (wall, red),
             (wall, blue),
         }
-        if layout is not Batched:
+        if layout is not by_material:
             assert {m.geometry for m in group.children} == geometries
         view.overlay = bim.ghost @ wall
         assert all(

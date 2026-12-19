@@ -18,9 +18,11 @@ por elemento, inclusive quando há várias superfícies. Para compor
 paletas com outros padrões, use funções Python.
 
 O importador guarda apenas as partes por superfície, sem reter também
-os arrays completos nos produtos com várias partes. `BySurface` agrupa
-por superfície e material efetivo. `Batched` agrupa por material para
-comparação. Ambos reutilizam malhas para conjuntos iguais de partes e
+os arrays completos nos produtos com várias partes. `Layout` recebe uma
+função de agrupamento. `by_surface` considera a superfície e o material.
+`by_material` considera apenas o material. Os benchmarks conservam
+os nomes históricos `BySurface` e `Batched`, respectivamente.
+Ambos reutilizam malhas para conjuntos iguais de partes e
 preservam a geometria quando os arrays das partes permanecem os mesmos.
 A divisão ou união de um lote exige novo empacotamento. `Individual` foi
 retirado. Um buffer único com índices por lote permanece uma hipótese.
@@ -47,8 +49,8 @@ e Python em profundidade.
 | Módulo | Responsabilidade |
 | --- | --- |
 | `__init__` | Fachada `bim`: exporta `Style`, `View` e os presets. |
-| `_style` | `Setting`, `Style`, `element_set` e `resolve_sequence`: declaração, normalização e resolução. |
-| `_view` | `View`, `Component` e `style_sequence`: conteúdo, composição e observação. |
+| `_style` | `Setting`, `Style` e `element_set` cuidam das declarações e seleções. `refresh_views` distribui as atualizações. |
+| `_view` | `View`, `_Content` e `Component` coordenam conteúdo, composição e observação. |
 | `_viewport` | `Viewport`: apresenta superfícies, câmera interna e seleção com pygfx/RenderCanvas. |
 | `_ifc` | Seleção de produtos e tesselação. |
 | `_geometry` | Acervos de triângulos por arquivo e solicitações por vista. |
@@ -121,8 +123,8 @@ modelos não se propagam automaticamente às vistas; um `Source` reativo
 explícito é horizonte futuro.
 
 A identidade é a da entidade nativa em seu arquivo. `source` continua
-devolvendo um conjunto congelado. O descritor especializado `_Source`
-também registra internamente os arquivos e os elementos avulsos. Isso
+devolvendo um conjunto congelado. A estrutura privada `_Content`
+reúne os arquivos, os elementos avulsos e o vínculo com `Geometry`. Isso
 permite recalcular a união quando o chamador informa uma edição de IFC.
 `exclude` e `@` conservam instantâneos. `view.explain(element)` informa
 pertencimento, resultado e origem de cada propriedade vencedora.
@@ -142,8 +144,11 @@ são comunicadas após tentar atualizar todas as vistas. Não há reversão
 das declarações nem publicação de resultados negativos em caso de erro
 na triangulação. É possível repetir `bim.update(model)` após a correção.
 
-`Component` normaliza cada coleção e identifica o atributo alterado
-ao chamar `View._on_change`. A vista decide quando rever as inscrições.
+`Component` normaliza `style`, `overlay` e `exclude` e informa a
+`View._on_change` qual atributo mudou. A propriedade `source` delega
+a atribuição a `_Content`, inclusive se apenas a origem mudou.
+`View._resolve` percorre as duas sequências na ordem de precedência.
+Só `explain` solicita o registro das origens na mesma passagem.
 
 Uma vista aberta observa o conjunto de Styles distintos da sequência
 ativa e suas fontes, com referências fracas. Trocar `style` ou `overlay`
