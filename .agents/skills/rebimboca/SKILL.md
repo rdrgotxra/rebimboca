@@ -1,48 +1,94 @@
 ---
 name: rebimboca
-description: Use Rebimboca para abrir IFC, explorar elementos, mudar estilos ou materiais e renderizar vistas em Python. Use para operar a biblioteca, não para editar o arquivo IFC.
+description: Use a Rebimboca em Python para investigar modelos IFC, compor vistas e estilos, interpretar materiais ou renderizar imagens.
 ---
 
-## Sessão interativa
+## Modelo conceitual
 
-Se houver um console ativo acessível, reutilize a vista e o modelo.
-Caso contrário, abra `poetry run rebimboca` em um terminal persistente
-na raiz do projeto. Envie os comandos ao mesmo processo. Use o arquivo
-pedido pelo usuário e adapte os nomes às variáveis existentes.
+O IfcOpenShell fornece os modelos e as entidades que identificam os
+elementos. Uma `View` define o conteúdo e sua representação. Um `Style`
+reúne declarações visuais reutilizáveis. A viewport apresenta a vista
+em uma janela. A vista também funciona fechada, inclusive para investigar
+as declarações ou renderizar uma imagem. O pygfx fornece os materiais.
+
+## Gramática
 
 ```python
 import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-estilo = bim.Style(background="ivory")
-vista = bim.View(source=modelo, style=estilo)
-vista.show()
+
+def paredes():
+    return modelo.by_type("IfcWall")
+
+base = bim.Style(background="ivory", opacity=0.4)
+destaque = base(opacity=1, color="tomato")
+vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
 ```
 
-- Para mudar o fundo, altere `estilo.background`.
-- Para destacar pilares, use `pilares = modelo.by_type("IfcColumn")`.
-  Confira `len(pilares)` antes de aplicar
-  `vista.overlay = bim.Style(color="red") @ pilares`.
-- Atribuir um overlay substitui os anteriores. Para acumular, use
-  `vista.overlay = (*vista.overlay, bim.ghost @ paredes)` com uma
-  seleção já definida. Para limpar todos, use `del vista.overlay`.
-- Consulte a seleção com `bim.selection()`. Feche com `vista.close()`.
+- `base()` cria uma especialização ligada à origem. Cada propriedade
+  procura primeiro uma declaração local e depois percorre as origens.
+  `del destaque.opacity` volta a acompanhar a opacidade de `base`.
+- `estilo @ seleção` cria uma especialização restrita. `estilo @ a @ b`
+  vale na interseção. A restrição preserva o vínculo com o estilo.
+- `vista.style = a, b` compõe estilos em ordem. Atribuir a `style` ou
+  `overlay` substitui a sequência daquela camada. Para acrescentar,
+  use `vista.overlay = (*vista.overlay, c)`. Para limpar a camada,
+  use `del vista.overlay`.
+- `bim.ghost`, `bim.hidden` e `bim.visible` são estilos compartilhados.
+  Especialize-os para fazer uma variação local.
+
+## Como prever o resultado
+
+1. O elemento precisa pertencer a `source` e ficar fora de `exclude`.
+   Nenhum estilo recoloca um elemento excluído. Ao receber um arquivo,
+   a vista filtra os produtos com representação gráfica e deixa de fora
+   espaços e volumes de abertura. Uma consulta IFC pode, portanto,
+   encontrar mais elementos do que a vista contém.
+2. A vista percorre `style` e depois `overlay`. A última declaração
+   aplicável vence **por propriedade**. Um overlay que só declara cor
+   preserva a opacidade anterior.
+3. `background` vale para a vista inteira e não atravessa `@`.
+   `visible`, `opacity`, `color` e `material` valem por elemento.
+
+No exemplo, as paredes ficam opacas e destacadas. Os demais elementos
+mantêm opacidade 0.4. O fundo vem de `base`.
+
+Para investigar um resultado, use `vista.resolve()` para a vista,
+`vista.resolve(elemento)` para as propriedades do elemento e
+`vista.explain(elemento)` para a inclusão e a origem de cada valor.
+O realce da seleção é aplicado depois, na apresentação.
 
 ## Consultas e materiais
 
-Use `@ paredes()` para fixar o resultado de uma função ou `@ paredes`
-para manter a consulta vinculada. Após editar o modelo em memória,
-`bim.update(modelo)` limita a invalidação geométrica ao arquivo.
-Todas as consultas vinculadas vivas no interpretador são reavaliadas.
-Use `bim.update()` para invalidar a geometria de todos os modelos.
+Use Python e IfcOpenShell para definir critérios de investigação a partir
+de propriedades, relações, medidas ou cálculos entre modelos. A mesma
+consulta pode definir o conteúdo, uma exclusão ou o alcance de um estilo.
 
-Use `bim.Style(material=material)` com um material de malha pygfx ou
-uma função que receba uma superfície IFC ou `None`. Retornar `None`
-recupera a aparência original.
+Em `source`, `exclude` e `@`, passar `paredes()` fixa os elementos obtidos.
+Passar `paredes` vincula a função sem argumentos. Após mudanças em memória,
+`bim.update()` reavalia as consultas vinculadas e invalida a geometria.
+Em `bim.update(modelo)`, só a invalidação geométrica fica limitada ao
+arquivo. As consultas vivas de todo o interpretador participam do ciclo.
 
-## Sem janela
+O alcance escolhe **quais elementos** recebem um estilo. Dentro deles,
+`material` aceita um material de malha pygfx ou uma função que recebe
+cada `IfcSurfaceStyle` ou `None` quando falta a referência. Assim, um
+elemento pode ter acabamentos distintos. Se a função retornar `None`,
+vale a aparência IFC original, sem voltar ao estilo anterior. A cor e
+a opacidade declaradas continuam valendo sobre o material escolhido.
 
-Para obter uma imagem, substitua `vista.show()` por
-`rgba = vista.render(size=(1200, 800))`. Confira `rgba.shape`.
-Informe se verificou a imagem fora da tela ou a janela interativa.
+## Sessão
+
+Para interação contínua, reutilize o interpretador, o modelo e a vista.
+Na raiz do projeto, `poetry run rebimboca` inicia um console persistente.
+`vista.show()` abre a janela e `vista.close()` a fecha. Alterar um estilo
+atualiza as vistas abertas que dependem dele.
+
+`bim.selection()` consulta a seleção compartilhada. `bim.select(*elementos)`
+a substitui e `bim.select()` a limpa.
+
+Para obter uma imagem sem abrir a janela, use
+`rgba = vista.render(size=(1200, 800))`. Ao verificar o resultado,
+distinga a resolução das declarações, a imagem gerada e a janela interativa.
