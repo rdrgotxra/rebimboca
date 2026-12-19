@@ -6,15 +6,13 @@ import pygfx as gfx
 from rendercanvas.auto import RenderCanvas, loop
 
 from ._ifc import is_entity, triangulate
-from ._meshes import Batched
+from ._materials import Palette
+from ._meshes import BySurface
 from ._view import select, selection
 
 _DEFAULT_BACKGROUND = "white"
-_DEFAULT_COLOR = "#c1c9d2"
-_SELECTED = tuple(gfx.Color("#ff9d00"))
 
-# Keep the presentation alive for View().show() and share CPU arrays
-# only while a presentation still needs the corresponding elements.
+# Keep the presentation alive for View().show().
 _open_viewports = set()
 
 
@@ -41,7 +39,8 @@ class Viewport:
         self._background = gfx.Background.from_color(
             view.resolve().get("background", _DEFAULT_BACKGROUND)
         )
-        self._layout = Batched()
+        self._layout = BySurface()
+        self._palette = Palette()
         self._shapes = {}
         self._camera = gfx.OrthographicCamera()
         sun = gfx.DirectionalLight(intensity=2)
@@ -80,9 +79,10 @@ class Viewport:
         ):
             return
         info = event.pick_info
-        element = self._layout.pick(
+        part = self._layout.pick(
             info.get("world_object"), info.get("face_index", -1)
         )
+        element = part[0] if part is not None else None
         if element is None:
             select()
         elif "Shift" in event.modifiers:
@@ -111,20 +111,8 @@ class Viewport:
             new = triangulate(missing)
             shapes.update((e, new.get(e)) for e in missing)
         self._shapes = shapes
-        active = selection()
-        appearances = {}
-        for e, shape in shapes.items():
-            if shape is None:
-                continue
-            props = view.resolve(e)
-            opacity = props.get("opacity", 1)
-            if not props.get("visible", True) or opacity == 0:
-                continue
-            color = tuple(gfx.Color(props.get("color", _DEFAULT_COLOR)))
-            appearances[e] = (
-                (_SELECTED, 1) if e in active else (color, opacity)
-            )
-        self._layout.update(shapes, appearances)
+        parts, appearances = self._palette.resolve(view, shapes, selection())
+        self._layout.update(parts, appearances)
         if appearances and (not previous or self._controller is None):
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
@@ -173,6 +161,7 @@ class Viewport:
         _open_viewports.discard(self)
         self._layout.clear()
         self._shapes.clear()
+        self._palette = None
         callback, self._on_close = self._on_close, None
         if callback is not None:
             callback(self)

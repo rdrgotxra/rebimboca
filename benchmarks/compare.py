@@ -31,7 +31,7 @@ def measure(path, layout, output):
     start = perf_counter()
     raw = triangulate(source)
     data["geometry_ms"] = elapsed(start)
-    shapes = {e: raw[e] for e in sorted(raw, key=lambda e: e.id())}
+    shapes = {e: raw[e][:2] for e in sorted(raw, key=lambda e: e.id())}
     data["elements"] = len(shapes)
     data["triangles"] = sum(len(f) for _, f in shapes.values())
     data["missing"] = sorted({e.is_a() for e in source if e not in raw})

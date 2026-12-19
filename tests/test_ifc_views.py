@@ -7,7 +7,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport
-from rebimboca._meshes import Batched, Individual
+from rebimboca._meshes import Batched, BySurface, Individual
 
 from .test_ifc import _wall
 
@@ -41,9 +41,9 @@ def test_explain_tracks_inheritance_and_gate():
     assert bim.styles.alert is bim.styles.alert
 
 
-@pytest.mark.parametrize("layout", [Batched, Individual])
+@pytest.mark.parametrize("layout", [Batched, BySurface, Individual])
 def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
-    monkeypatch.setattr(_viewport, "Batched", layout)
+    monkeypatch.setattr(_viewport, "BySurface", layout)
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
     model, wall = _wall(0)
@@ -107,3 +107,35 @@ def test_render_is_independent_of_open_windows():
     assert image[60, 80, 0] > image[60, 80, 1]
     assert view._viewport is None
     assert not _viewport._open_viewports
+
+
+def test_material_switch_reuses_only_open_geometry(monkeypatch):
+    import pygfx as gfx
+
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, wall = _wall(0)
+    calls = []
+    triangulate = _viewport.triangulate
+
+    def record(elements):
+        calls.append(frozenset(elements))
+        return triangulate(elements)
+
+    monkeypatch.setattr(_viewport, "triangulate", record)
+    paper = bim.Style(materials=gfx.MeshPhongMaterial())
+    a = bim.View(source=model, style=paper)
+    b = bim.View(source=wall)
+    assert not calls
+    try:
+        a.show()
+        b.show()
+        paper.materials = {}
+        assert calls == [{wall}]
+        a.close()
+        b.close()
+        a.show()
+        assert calls == [{wall}, {wall}]
+    finally:
+        a.close()
+        b.close()

@@ -1,6 +1,8 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
+from collections.abc import Mapping
 from copy import copy
+from types import MappingProxyType
 from weakref import WeakSet
 
 from ._ifc import is_entity, is_model, products
@@ -104,6 +106,27 @@ def _validate_opacity(value):
         raise ValueError("opacity must be between 0 and 1")
 
 
+class _Materials(Setting):
+    """Capture a single mesh material or a shallow surface palette."""
+
+    def __set__(self, instance, value):
+        from pygfx import MeshAbstractMaterial
+
+        if isinstance(value, Mapping):
+            palette = dict(value)
+            for surface, material in palette.items():
+                if not (
+                    is_entity(surface) and surface.is_a("IfcSurfaceStyle")
+                ):
+                    raise TypeError("Expected IfcSurfaceStyle keys")
+                if not isinstance(material, MeshAbstractMaterial):
+                    raise TypeError("Expected pygfx mesh materials")
+            value = MappingProxyType(palette)
+        elif not isinstance(value, MeshAbstractMaterial):
+            raise TypeError("Expected a mesh material or surface mapping")
+        super().__set__(instance, value)
+
+
 class Style:
     """Declare visual settings or specialize one live style."""
 
@@ -113,6 +136,7 @@ class Style:
     opacity = Setting(int, float, validate=_validate_opacity)
     color = Setting(object, validate=_validate_color)
     background = Setting(object, validate=_validate_color, per_element=False)
+    materials = _Materials(object, per_element=False)
 
     def __init__(
         self,
@@ -121,6 +145,7 @@ class Style:
         opacity=_MISSING,
         color=_MISSING,
         background=_MISSING,
+        materials=_MISSING,
     ):
         self._declared = {}
         self._source = None
@@ -134,6 +159,8 @@ class Style:
             self.color = color
         if background is not _MISSING:
             self.background = background
+        if materials is not _MISSING:
+            self.materials = materials
 
     @classmethod
     def _settings(cls):

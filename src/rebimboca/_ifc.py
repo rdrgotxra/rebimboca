@@ -1,6 +1,58 @@
 """Select IFC products and tessellate them in world coordinates."""
 
 import sys
+from typing import NamedTuple
+
+
+class Shape(NamedTuple):
+    """Whole product and stable triangle subsets by source surface."""
+
+    positions: object
+    indices: object
+    parts: dict
+
+
+def _shape(model, geometry, positions, indices):
+    import numpy as np
+
+    # Indices into materials are local to this triangulation.
+    surfaces = []
+    for style in geometry.materials:
+        key = style.instance_id()
+        surface = model.by_id(key) if key > 0 else None
+        if surface is not None and not surface.is_a("IfcSurfaceStyle"):
+            surface = None
+        surfaces.append(surface)
+    ids = np.asarray(geometry.material_ids)
+    if not ids.size:
+        return Shape(positions, indices, {None: (positions, indices)})
+    groups = {}
+    for i in np.unique(ids):
+        surface = surfaces[i] if 0 <= i < len(surfaces) else None
+        groups.setdefault(surface, []).append(i)
+    if len(groups) == 1:
+        parts = {next(iter(groups)): (positions, indices)}
+    else:
+        parts = {}
+        for surface, slots in groups.items():
+            faces = indices[np.isin(ids, slots)]
+            used, local = np.unique(faces.ravel(), return_inverse=True)
+            parts[surface] = (
+                positions[used],
+                local.reshape(-1, 3).astype(np.uint32),
+            )
+    return Shape(positions, indices, parts)
+
+
+def appearance(surface):
+    """Read IFC shading color and convert transparency to opacity."""
+    if surface is not None:
+        for style in surface.Styles:
+            if style.is_a("IfcSurfaceStyleShading"):
+                c = style.SurfaceColour
+                alpha = 1 - (getattr(style, "Transparency", None) or 0)
+                return (c.Red, c.Green, c.Blue), alpha
+    return "#c1c9d2", 1.0
 
 
 def is_model(value):
@@ -63,7 +115,9 @@ def triangulate(elements):
             if not faces.size:
                 continue
             vertices = np.frombuffer(geometry.verts_buffer, np.float64)
-            meshes[selected[shape.id]] = (
+            meshes[selected[shape.id]] = _shape(
+                model,
+                geometry,
                 vertices.reshape(-1, 3).astype(np.float32),
                 faces.reshape(-1, 3).astype(np.uint32),
             )

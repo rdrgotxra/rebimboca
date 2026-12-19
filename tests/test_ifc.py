@@ -90,7 +90,7 @@ def test_triangle_buffers_are_world_metres_and_step_ids_are_file_local():
     assert (first.to_string(), second.to_string()) == original
     assert set(meshes) == {a, b}
     for wall, x in ((a, 4), (b, 9)):
-        positions, indices = meshes[wall]
+        positions, indices, _ = meshes[wall]
         assert positions.dtype == np.float32
         assert indices.dtype == np.uint32
         assert positions.shape[1] == 3
