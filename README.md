@@ -1,47 +1,72 @@
-# rebimboca
+# Rebimboca
 
-Biblioteca Python experimental para explorar modelos IFC com código e uma viewport 3D. O `ifcopenshell` continua sendo a API para consultar e modificar os modelos; a rebimboca coordena modelos, geometria e views.
+Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
+Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
+destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
 
-## Status
+## Primeira vista
 
-**v0 em desenvolvimento.** A API ainda pode mudar. A viewport básica está disponível; recursos como materiais IFC, seleção interativa e atualização incremental ainda não estão implementados.
+Com Python 3.15 e Poetry, na raiz do repositório da branch `dev`, execute
 
-## API pública
-
-- `Project`: registra modelos IFC, extrai geometria com `update()` e coordena views.
-- `View`: representa uma visualização; `show()` abre a viewport, `close()` a fecha e `fit()` reenquadra a câmera.
-- `Viewport`: infraestrutura gráfica criada por `View.show()`.
-- `ModelGeometry`: geometria extraída de um elemento IFC, em arrays NumPy.
-
-`Project.add_model(arch)` recebe um `ifcopenshell.file` já aberto. O modelo é identificado pelo próprio arquivo. `Project.models` retorna uma tupla com os arquivos registrados.
-
-As views são identificadas por nome e criadas depois, para que o usuário as guarde em variáveis:
-
-```python
-view = project.create_view("perspective")
-section = project.create_view("section")
+```sh
+poetry install
+poetry run rebimboca
 ```
 
-`create_view(name)` exige um nome único e não exibe a view. `get_view(name)` retorna uma view já registrada, e `remove_view(name)` desregistra pelo nome. Nomes são chaves: para renomear, remova o nome antigo antes de criar o novo.
-
-`update()` é o único ponto de sincronização: alterações nos arquivos IFC ou a remoção de modelos só aparecem nas views depois de chamar `project.update()`.
-
-## Exemplo mínimo
+No console, substitua o caminho pelo do seu arquivo IFC.
 
 ```python
-import ifcopenshell
-import rebimboca
+import ifcopenshell as ifc
+import rebimboca as bim
 
-arch = ifcopenshell.open("modelo.ifc")
+modelo = ifc.open("projeto.ifc")
+vista = bim.View(source=modelo)
+vista.show()
 
-project = rebimboca.Project(arch)
-project.update()
-
-# O modelo continua sendo um ifcopenshell.file comum.
-print(arch.by_type("IfcWall"))
-
-view = project.create_view("principal")
-view.show()
+paredes = modelo.by_type("IfcWall")
+vista.overlay = bim.ghost @ paredes
 ```
 
-Execute o exemplo em um ambiente com a rebimboca e suas dependências instaladas. Em Jupyter, exiba `view.viewport.canvas` como última expressão da célula.
+As paredes ficam translúcidas. Experimente trocar o destaque com a
+janela aberta.
+
+```python
+vista.overlay = bim.Style(color="tomato") @ paredes
+del vista.overlay
+```
+
+## Aparência inicial
+
+Por padrão, as vistas compartilham `bim.styles.default`, com fundo
+cinza-azulado claro e as aparências originais do IFC. O destaque da
+seleção é laranja. Para mudar o fundo em apenas uma vista, especialize
+o estilo.
+
+```python
+vista.style = bim.styles.default(background="ivory")
+```
+
+Passar `style=` substitui o padrão. Use `style=()` para começar sem
+estilos ou `vista.style = bim.styles.default` para restaurar o padrão.
+
+## Seleção
+
+Clique para selecionar, use Shift + clique para adicionar ou retirar
+elementos e clique no fundo para limpar. A seleção é comum às vistas.
+
+```python
+bim.selected.color = "cyan"
+vista.overlay = bim.Style(color="tomato") @ bim.selection
+```
+
+O destaque fica ciano nas demais vistas e vermelho nesta. Use
+`@ bim.selection()` para fixar os elementos selecionados naquele instante.
+
+## Recursos
+
+- **Vistas** combinam modelos e elementos. Use `exclude` para retirar partes da vista.
+- **Estilos** controlam cor, opacidade, visibilidade e materiais [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
+- **Consultas vinculadas** permitem passar uma função em vez de uma lista de elementos. `bim.update()` refaz as consultas após mudanças no modelo.
+- **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.
+
+A biblioteca está em desenvolvimento. Veja os [exemplos em marimo](examples/) para explorar a API.

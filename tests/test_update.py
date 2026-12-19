@@ -1,0 +1,305 @@
+"""Exercise general and targeted updates with linked selections."""
+
+import gc
+import weakref
+from collections import Counter
+from unittest.mock import Mock
+
+import pytest
+from rendercanvas.offscreen import RenderCanvas
+
+import rebimboca as bim
+from rebimboca import _ifc, _viewport
+
+from .test_ifc import _wall
+
+
+def test_live_selection_reuses_other_queries_and_preserves_snapshots():
+    query = Mock(return_value=["a", "b"])
+    try:
+        bim.select("a")
+        fixed = bim.hidden @ bim.selection()
+        linked = bim.ghost @ query @ bim.selection
+        mixed = bim.hidden @ (query, bim.selection) @ ("a", "c")
+        view = bim.View(source=bim.selection)
+        other = bim.View(source=query, exclude=bim.selection)
+        query.reset_mock()
+        bim.select("b", "c")
+        assert view.source == {"b", "c"}
+        assert "a" in other and "b" not in other
+        assert fixed.scope == {"a"}
+        assert linked.scope == {"b"}
+        assert mixed.scope == {"a", "c"}
+        query.assert_not_called()
+        query.return_value = ["c"]
+        bim.update()
+        query.assert_called_once_with()
+        assert linked.scope == mixed.scope == {"c"}
+        bim.select()
+        assert not linked.scope and not view.source
+        assert mixed.scope == {"c"}
+    finally:
+        bim.select()
+
+
+def extra_wall(model, wall):
+    return model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+
+
+@pytest.mark.parametrize("targeted", [False, True])
+def test_all_geometry_bindings_are_current_before_first_draw(targeted):
+    first, wall = _wall(0)
+    second, column = _wall(4)
+    items = [wall]
+    views = [bim.View(source=lambda: items) for _ in range(2)]
+    closed = bim.View(source=lambda: items)
+    drawn = []
+
+    def draw(view):
+        for peer in (*views, closed):
+            assert peer.source == {column}
+            assert set(peer._geometry.files) == {second}
+        drawn.append(view)
+
+    for view in views:
+        view._viewport = Mock()
+        view._viewport.update.side_effect = draw
+    try:
+        items[:] = [column]
+        if targeted:
+            bim.update(first)
+        else:
+            bim.update()
+        assert len(drawn) == 2 and set(drawn) == set(views)
+        for view in views:
+            view._viewport.reset_framing.assert_called_once_with()
+    finally:
+        for view in views:
+            view._viewport = None
+
+
+def test_targeted_invalidation_still_depends_on_all_live_queries():
+    model, wall = _wall(0)
+    view = bim.View(source=model)
+    original = view._geometry.shapes()[wall]
+    query = Mock(return_value=["other"])
+    independent = bim.hidden @ query
+    query.side_effect = ValueError("unrelated query failed")
+    with pytest.raises(ValueError, match="unrelated query"):
+        bim.update(model)
+    assert view._geometry.shapes()[wall] is original
+    assert independent.scope == {"other"}
+    query.side_effect = None
+    bim.update(model)
+    assert view._geometry.shapes()[wall] is not original
+
+
+def test_general_update_shares_calls_and_keeps_explicit_choices():
+    model, first = _wall(0)
+    calls = []
+
+    def walls():
+        calls.append(1)
+        return iter(model.by_type("IfcWall"))
+
+    manual = list(model.by_type("IfcWall"))
+    fixed = bim.ghost @ manual
+    study = bim.ghost @ walls
+    alone = bim.hidden @ walls
+    view = bim.View(source=(walls, "key"), exclude=walls, overlay=study)
+    other = bim.View(source=walls)
+    manual.clear()
+    second = extra_wall(model, first)
+    calls.clear()
+    bim.update()
+    assert calls == [1]
+    assert fixed.scope == {first}
+    assert view.source == {first, second, "key"}
+    assert view.exclude == alone.scope == study.scope == other.source
+    assert other.source == {first, second}
+    assert view.resolve(first) == {"visible": False}
+    assert calls == [1]
+
+
+def test_each_file_expands_once_even_for_exclusion_and_standalone_styles(
+    monkeypatch,
+):
+    model, first = _wall(0)
+    view = bim.View(source=model, exclude=model)
+    study = bim.ghost @ model
+    second_file, column = _wall(4)
+    other = bim.View(source=(model, first, second_file))
+    second = extra_wall(model, first)
+    products = Mock(wraps=_ifc.products)
+    monkeypatch.setattr(_ifc, "products", products)
+    bim.update(model, model)
+    counts = Counter(call.args[0] for call in products.call_args_list)
+    assert counts[model] == counts[second_file] == 1
+    assert set(counts.values()) == {1}
+    assert view.source == view.exclude == study.scope
+    assert other.source == study.scope | {column}
+    assert study.scope == {first, second}
+
+
+def test_intersection_can_grow_again_and_survives_specialization():
+    left, right = ["a"], ["b"]
+    parent = bim.ghost @ (lambda: left)
+    child = parent @ (lambda: right)
+    specialized = child(opacity=0.5)
+    assert not child.scope
+    left.append("b")
+    bim.update()
+    assert parent.scope == {"a", "b"}
+    assert specialized.scope == child.scope == {"b"}
+    right.clear()
+    bim.update()
+    assert not specialized.scope
+
+
+def test_failure_does_not_publish_partial_results_or_invalidate_geometry():
+    model, wall = _wall(0)
+    keys = ["a"]
+    fail = False
+
+    def query():
+        if fail:
+            raise ValueError("invalid study")
+        return keys
+
+    view = bim.View(source=(model, lambda: keys), exclude=query)
+    shape = view._geometry.shapes()[wall]
+    keys.append("b")
+    fail = True
+    with pytest.raises(ValueError, match="invalid study"):
+        bim.update()
+    assert "b" not in view.source and "b" not in view.exclude
+    assert view._geometry.shapes()[wall] is shape
+    fail = False
+    bim.update()
+    assert "b" in view.source and "b" in view.exclude
+
+
+def test_replacing_equal_snapshots_releases_queries():
+    query = Mock(return_value=["a"])
+    view = bim.View(source=query, exclude=query)
+    study = bim.ghost @ query
+    reference = weakref.ref(query)
+    view.source = view.source
+    view.exclude = view.exclude
+    del query, study
+    gc.collect()
+    assert reference() is None
+    bim.update()
+    assert view.source == view.exclude == {"a"}
+
+
+def test_targeted_update_refreshes_queries_across_files_once():
+    model, wall = _wall(0)
+    other, column = _wall(1)
+    keys = []
+    view = bim.View(source=other, overlay=bim.hidden @ (lambda: keys))
+    both = bim.View(source=(model, other))
+    before = both._geometry.shapes()
+    view._viewport = Mock()
+    both._viewport = Mock()
+    try:
+        keys.append(column)
+        bim.update(model=model)
+        assert view.resolve(column) == {"visible": False}
+        view._viewport.update.assert_called_once_with(view)
+        both._viewport.reset_framing.assert_not_called()
+        assert both._geometry.shapes()[column] is before[column]
+        assert both._geometry.shapes()[wall] is not before[wall]
+        both._viewport.reset_mock()
+        bim.update(model, other)
+        both._viewport.update.assert_called_once_with(both)
+        both._viewport.reset_framing.assert_called_once_with()
+        assert both._geometry.shapes()[column] is not before[column]
+    finally:
+        view._viewport = both._viewport = None
+
+
+def test_invalid_argument_rejected_before_queries():
+    model, _ = _wall(0)
+    query = Mock(return_value=[])
+    view = bim.View(source=query)
+    query.reset_mock()
+    with pytest.raises(TypeError):
+        bim.update(model, "file.ifc")
+    query.assert_not_called()
+    assert not view.source
+
+
+def test_offscreen_update_reuses_shared_shapes_and_defers_closed_files(
+    monkeypatch,
+):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    a, wall = _wall(0)
+    b, other = _wall(4)
+    excluded = []
+    first = bim.View(source=a, exclude=lambda: excluded)
+    second = bim.View(source=wall)
+    closed = bim.View(source=b)
+    try:
+        first.show()
+        second.show()
+        old = closed._geometry.shapes()[other]
+        tri = Mock(wraps=_ifc.triangulate)
+        monkeypatch.setattr(_ifc, "triangulate", tri)
+        excluded.append(wall)
+        bim.update()
+        tri.assert_called_once_with({wall})
+        assert not first._viewport._layout.group.children
+        assert second._viewport._layout.group.children
+        assert closed._geometry.shapes()[other] is not old
+        assert tri.call_count == 2
+    finally:
+        first.close()
+        second.close()
+
+
+def test_bound_method_runs_once_and_its_generator_is_shared():
+    class Query:
+        calls = 0
+
+        def walls(self):
+            self.calls += 1
+            yield self.calls
+
+    query = Query()
+    style = bim.hidden @ query.walls
+    view = bim.View(source=query.walls, exclude=query.walls, style=style)
+    query.calls = 0
+    bim.update()
+    assert query.calls == 1
+    assert view.source == view.exclude == style.scope == {1}
+
+
+def test_nested_update_fails_without_publishing_or_blocking_retry():
+    nested = False
+
+    def query():
+        if nested:
+            bim.update()
+        return "wall"
+
+    view = bim.View(source=query)
+    nested = True
+    with pytest.raises(RuntimeError, match="during an update"):
+        bim.update()
+    nested = False
+    bim.update()
+    assert view.source == {"wall"}
+
+
+def test_direct_and_queried_files_use_same_products_on_targeted_update():
+    a, _ = _wall(0)
+    b, wall = _wall(1)
+    direct = bim.View(source=b)
+    linked = bim.View(source=lambda: b)
+    extra = extra_wall(b, wall)
+    bim.update(a)
+    assert direct.source == linked.source == {wall, extra}

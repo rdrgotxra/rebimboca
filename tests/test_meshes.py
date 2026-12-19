@@ -1,0 +1,103 @@
+"""Exercise real pygfx meshes and face ownership without a renderer."""
+
+import numpy as np
+import pygfx as gfx
+import pytest
+
+from rebimboca._meshes import Layout, by_material, by_surface
+
+WHITE = gfx.MeshPhongMaterial()
+FAINT = gfx.MeshPhongMaterial(opacity=0.25)
+BLUE = gfx.MeshPhongMaterial(color="blue")
+
+
+@pytest.fixture
+def shapes():
+    return {
+        "wall": (
+            np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], "f4"),
+            np.array([(0, 1, 2), (0, 2, 3)], "u4"),
+        ),
+        "roof": (
+            np.array([(0, 1, 0), (1, 1, 0), (0.5, 2, 0)], "f4"),
+            np.array([(0, 1, 2)], "u4"),
+        ),
+    }
+
+
+def test_updates_preserve_group_and_release_obsolete_meshes(shapes):
+    meshes = Layout(by_material)
+    group = meshes.group
+    meshes.update(shapes, {"wall": BLUE})
+    (wall,) = group.children
+    assert isinstance(wall, gfx.Mesh)
+    assert isinstance(wall.material, gfx.MeshPhongMaterial)
+    assert wall.material is BLUE
+    assert meshes.pick(wall, 1) == "wall"
+    assert meshes.pick(wall, -1) is meshes.pick(wall, 2) is None
+    assert meshes.pick(gfx.Mesh(), 0) is None
+
+    old = wall.geometry
+    shapes["wall"] = shapes["roof"]
+    meshes.update(shapes, {"wall": BLUE})
+    assert wall.geometry is not old
+    assert meshes.pick(wall, 0) == "wall"
+    assert meshes.pick(wall, 1) is None
+
+    meshes.update(shapes, {})
+    assert not group.children and wall.parent is None
+    assert meshes.pick(wall, 0) is None
+    meshes.update(shapes, {"roof": FAINT})
+    (roof,) = group.children
+    assert roof.material.opacity == FAINT.opacity
+    assert meshes.pick(roof, 0) == "roof"
+    meshes.clear()
+    assert meshes.group is group and not group.children
+    assert meshes.pick(roof, 0) is None
+
+
+def test_surface_swap_preserves_geometry_and_other_material(shapes):
+    meshes = Layout(by_surface)
+    wall, roof = ("wall", "a"), ("roof", "b")
+    parts = {wall: shapes["wall"], roof: shapes["roof"]}
+    meshes.update(parts, {wall: WHITE, roof: WHITE})
+    first, second = meshes.group.children
+    geometry = first.geometry
+    meshes.update(parts, {wall: FAINT, roof: WHITE})
+    assert meshes.group.children == (first, second)
+    assert first.geometry is geometry
+    assert first.material is FAINT
+    assert second.material is WHITE
+
+
+def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
+    meshes = Layout(by_material)
+    meshes.update(shapes, {"wall": WHITE, "roof": WHITE})
+    (combined,) = meshes.group.children
+    geometry = combined.geometry
+    np.testing.assert_array_equal(
+        geometry.positions.data,
+        np.concatenate([shapes["wall"][0], shapes["roof"][0]]),
+    )
+    np.testing.assert_array_equal(
+        geometry.indices.data, [(0, 1, 2), (0, 2, 3), (4, 5, 6)]
+    )
+    np.testing.assert_array_equal(shapes["roof"][1], [(0, 1, 2)])
+    meshes.update(shapes, {"roof": WHITE, "wall": WHITE})
+    assert combined.geometry is geometry
+    assert [meshes.pick(combined, i) for i in range(3)] == [
+        "wall",
+        "wall",
+        "roof",
+    ]
+
+    meshes.update(shapes, {"roof": WHITE, "wall": FAINT})
+    roof, wall = meshes.group.children
+    assert meshes.pick(combined, 0) is None
+    assert roof.geometry is not geometry
+    assert meshes.pick(roof, 0) == "roof"
+    assert meshes.pick(wall, 1) == "wall"
+    unchanged = roof.geometry
+    meshes.update(shapes, {"roof": WHITE})
+    assert roof.geometry is unchanged
+    assert meshes.pick(wall, 1) is None
