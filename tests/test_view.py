@@ -51,12 +51,31 @@ def test_selection_propagates_a_single_failure_after_refreshing_peers():
         bim.select()
 
 
+def test_default_style_is_live_and_can_be_replaced_or_omitted():
+    default = bim.styles.default
+    original = default.background
+    view = bim.View(source="wall")
+    local = bim.View(style=default(background="black"))
+    bare = bim.View(style=())
+    assert view.resolve("wall") == {}
+    assert bare.resolve() == {}
+    viewport = view.show()
+    try:
+        default.background = "ivory"
+        assert viewport.colors == [original, "ivory"]
+        assert local.resolve() == {"background": "black"}
+        assert bare.resolve() == {}
+    finally:
+        view.close()
+        default.background = original
+
+
 def test_view_keeps_its_definition_without_a_viewport():
     paper = bim.Style()
     view = bim.View(style=paper)
     assert view.style == (paper,)
     empty = bim.View()
-    assert empty.style == () and empty.overlay == ()
+    assert empty.style == (bim.styles.default,) and empty.overlay == ()
     assert empty.source == frozenset() and empty.exclude == frozenset()
     assert not paper._observers
     with pytest.raises(AttributeError):
@@ -235,7 +254,7 @@ def test_dropping_an_occurrence_unsubscribes_only_that_view():
     left, right = plan.show(), section.show()
     plan.overlay = ()
     paper.background = "blue"
-    assert left.colors == ["white", None]
+    assert left.colors == ["white", bim.styles.default.background]
     assert right.colors == ["white", "blue"]
     assert set(review._observers) == {section}
     assert set(paper._observers) == {section}
@@ -252,7 +271,7 @@ def test_style_assignment_and_deletion_update_live_sources():
     assert view.style == ()
     paper.background = "red"
     night.background = "blue"
-    assert viewport.colors == [None, "black", None]
+    assert viewport.colors == [bim.styles.default.background, "black", None]
     view.close()
 
 

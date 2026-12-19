@@ -11,6 +11,12 @@ reúne declarações visuais reutilizáveis. A viewport apresenta a vista
 em uma janela. A vista também funciona fechada, inclusive para investigar
 as declarações ou renderizar uma imagem. O pygfx fornece os materiais.
 
+Sem `style=`, a vista usa `bim.styles.default`, com fundo cinza-azulado
+claro e as aparências do IFC. Alterar o preset afeta todas as vistas
+que o compartilham. Para personalizar só uma, use por exemplo
+`vista.style = bim.styles.default(background="ivory")`. Um estilo
+explícito substitui o padrão. Use `style=()` para omiti-lo.
+
 ## Gramática
 
 ```python

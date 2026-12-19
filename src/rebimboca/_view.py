@@ -123,7 +123,9 @@ class View:
     style = Component(style_sequence)
     overlay = Component(style_sequence)
 
-    def __init__(self, *, source=(), exclude=(), style=(), overlay=()):
+    def __init__(
+        self, *, source=(), exclude=(), style=styles.default, overlay=()
+    ):
         self._viewport = None
         self._observed = set()
         self._source = Selection(source)

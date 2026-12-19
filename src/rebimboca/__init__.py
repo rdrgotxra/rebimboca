@@ -3,7 +3,7 @@
 from . import styles
 from ._style import Style
 from ._view import View, select, selection, update
-from .styles import ghost, hidden, visible
+from .styles import ghost, hidden, selected, visible
 
 __all__ = [
     "Style",
@@ -17,9 +17,3 @@ __all__ = [
     "update",
     "visible",
 ]
-
-
-def __getattr__(name):
-    if name == "selected":
-        return styles.selected
-    raise AttributeError(name)

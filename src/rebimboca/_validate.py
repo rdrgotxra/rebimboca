@@ -1,5 +1,7 @@
 """Check style declarations without converting their values."""
 
+from re import fullmatch
+
 
 def opacity(value):
     """Accept numbers in the unit interval, excluding booleans."""
@@ -11,6 +13,10 @@ def opacity(value):
 
 def color(value):
     """Check a color declaration using pygfx's parser."""
+    # Built-in RGB presets should not load pygfx in headless sessions.
+    if isinstance(value, str) and fullmatch(r"#[0-9a-fA-F]{6}", value):
+        return
+
     from pygfx import Color
 
     if not isinstance(value, (str, tuple, Color)):

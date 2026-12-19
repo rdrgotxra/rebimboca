@@ -20,7 +20,7 @@ import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(source=modelo, style=bim.Style(background="ivory"))
+vista = bim.View(source=modelo)
 vista.show()
 
 paredes = modelo.by_type("IfcWall")
@@ -34,6 +34,20 @@ janela aberta.
 vista.overlay = bim.Style(color="tomato") @ paredes
 del vista.overlay
 ```
+
+## Aparência inicial
+
+Por padrão, as vistas compartilham `bim.styles.default`, com fundo
+cinza-azulado claro e as aparências originais do IFC. O destaque da
+seleção é laranja. Para mudar o fundo em apenas uma vista, especialize
+o estilo.
+
+```python
+vista.style = bim.styles.default(background="ivory")
+```
+
+Passar `style=` substitui o padrão. Use `style=()` para começar sem
+estilos ou `vista.style = bim.styles.default` para restaurar o padrão.
 
 ## Seleção
 
