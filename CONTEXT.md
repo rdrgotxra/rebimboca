@@ -2,6 +2,12 @@
 
 ## Atualização geral em `experiment/general-update`
 
+Cada interpretador Python tem um contexto de investigação. Todas as
+consultas vinculadas vivas participam de cada atualização. Os arquivos
+passados a `bim.update` limitam a invalidação geométrica. Uma consulta
+que falha pode interromper a atualização de outro arquivo no mesmo
+interpretador antes da publicação dos resultados.
+
 A base publicada é `experiment/geometry-store` em `b96d0be`.
 `_selection.Selection` separa elementos explícitos, arquivos, consultas
 e a restrição anterior de uma cadeia de `@`. Um registro fraco permite
@@ -60,7 +66,7 @@ e Python em profundidade.
 | `__init__` | Fachada `bim`: exporta `Style`, `View` e os presets. |
 | `_style` | `Setting` e `Style` cuidam das declarações. `refresh_views` distribui as atualizações. |
 | `_selection` | Normalização, escolhas explícitas e consultas vinculadas. |
-| `_view` | `View`, `_Content` e `Component` coordenam conteúdo, composição e observação. |
+| `_view` | `View` e `Component` coordenam conteúdo, composição e observação. |
 | `_viewport` | `Viewport`: apresenta superfícies, câmera interna e seleção com pygfx/RenderCanvas. |
 | `_ifc` | Seleção de produtos e tesselação. |
 | `_geometry` | Acervos de triângulos por arquivo e solicitações por vista. |
@@ -135,9 +141,10 @@ modelos não se propagam automaticamente às vistas; um `Source` reativo
 explícito é horizonte futuro.
 
 A identidade é a da entidade nativa em seu arquivo. `source` continua
-devolvendo um conjunto congelado. A estrutura privada `_Content`
-reúne os arquivos, os elementos avulsos e o vínculo com `Geometry`. Isso
-permite recalcular a união quando o chamador informa uma edição de IFC.
+devolvendo um conjunto congelado. A vista guarda as seleções privadas
+`_source` e `_exclude`. O vínculo `_geometry` deriva dos elementos da
+fonte. Substituir a definição por outra com resultado idêntico mantém
+o vínculo geométrico.
 `exclude` e `@` também aceitam consultas. `view.explain(element)` informa
 pertencimento, resultado e origem de cada propriedade vencedora.
 
@@ -151,7 +158,9 @@ depois. Fechar a janela libera a apresentação e conserva o acervo.
 
 `bim.update()` reavalia todas as definições e invalida os acervos das
 vistas. Com um ou mais arquivos, a invalidação geométrica fica restrita
-a eles. Cada vista afetada recebe uma única atualização. Uma falha de
+a eles. Cada `View._apply_update` decide se é preciso renovar vínculos,
+reenquadrar ou redesenhar. `refresh_views` recebe a lista completa das
+vistas afetadas só depois dessa etapa. Uma falha de
 consulta impede a publicação dos conjuntos e a invalidação. Falhas de
 apresentação são comunicadas após tentar atualizar todas as vistas,
 preservando as declarações válidas.

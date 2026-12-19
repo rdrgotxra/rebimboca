@@ -74,7 +74,7 @@ Aqui `instance` é `base`, `self.name` é `"opacity"` e `value` é `0.8`. Um val
 
 ### `recorte = estudo @ parede`
 
-[`Style.__matmul__`](src/rebimboca/_style.py#L202) cria uma especialização e usa [`Selection`](src/rebimboca/_selection.py#L104) para guardar um `frozenset` com a parede. Aplicar `@` novamente calcula a interseção. A seleção fica congelada e os vínculos entre Styles permanecem vivos.
+[`Style.__matmul__`](src/rebimboca/_style.py#L202) cria uma especialização e usa [`Selection`](src/rebimboca/_selection.py#L110) para guardar um `frozenset` com a parede. Aplicar `@` novamente calcula a interseção. A seleção fica congelada e os vínculos entre Styles permanecem vivos.
 
 ```text
 objeto       declaração local                 fonte       alcance
@@ -96,9 +96,9 @@ assert view.source == {parede, vizinha}
 assert view.overlay == (recorte,)
 ```
 
-**Primeira linha.** [`View.__init__`](src/rebimboca/_view.py#L172) cria [`_Content`](src/rebimboca/_view.py#L138). `Selection` distingue arquivos inteiros, funções e elementos avulsos. `rebind` cria o vínculo com [`Geometry`](src/rebimboca/_geometry.py#L44). Cada arquivo tem um acervo compartilhável. Nenhuma dessas operações pede triângulos.
+**Primeira linha.** [`View.__init__`](src/rebimboca/_view.py#L141) guarda duas seleções, `_source` e `_exclude`. `Selection` distingue arquivos inteiros, funções e elementos avulsos. [`View._rebind`](src/rebimboca/_view.py#L189) usa os elementos da fonte para criar o vínculo com [`Geometry`](src/rebimboca/_geometry.py#L47). Cada arquivo tem um acervo compartilhável. Nenhuma dessas operações pede triângulos.
 
-**Segunda linha.** [`Component.__set__`](src/rebimboca/_view.py#L124) recebe o valor e usa [`style_sequence`](src/rebimboca/_view.py#L91) para transformá-lo em uma tupla. A ordem importa porque declarações posteriores podem vencer. [`_on_change`](src/rebimboca/_view.py#L304) encontra a vista fechada e termina ali.
+**Segunda linha.** [`Component.__set__`](src/rebimboca/_view.py#L106) recebe o valor e usa [`style_sequence`](src/rebimboca/_view.py#L73) para transformá-lo em uma tupla. A ordem importa porque declarações posteriores podem vencer. [`_on_change`](src/rebimboca/_view.py#L298) encontra a vista fechada e termina ali.
 
 **As verificações** mostram a diferença entre conteúdo, que elimina duplicatas, e representação, que preserva ordem e repetições. Compare `view.source`, o universo de elementos, com `recorte.source`, o Style do qual ele herda.
 
@@ -114,7 +114,7 @@ relato = view.explain(parede)
 assert relato["origins"]["opacity"] == ("overlay", 0, estudo)
 ```
 
-**Por dentro** · trecho de [`View._resolve`](src/rebimboca/_view.py#L242)
+**Por dentro** · trecho de [`View._resolve`](src/rebimboca/_view.py#L236)
 
 ```python
 for index, style in enumerate(styles):
@@ -133,7 +133,7 @@ O laço externo visita primeiro `style`, depois `overlay`. Para simular o laço 
 | `parede` | Opacidade 0,8 | Opacidade 0,25 | Opacidade 0,25 |
 | `vizinha` | Opacidade 0,8 | `{}` | Opacidade 0,8 |
 
-[`explain`](src/rebimboca/_view.py#L264) pede o mesmo percurso com registro de procedência. O primeiro item do overlay é `recorte`, mas quem escreveu `0.25` foi `estudo`. Por isso aparecem juntos `"overlay"`, o índice `0` e o objeto `estudo`.
+[`explain`](src/rebimboca/_view.py#L258) pede o mesmo percurso com registro de procedência. O primeiro item do overlay é `recorte`, mas quem escreveu `0.25` foi `estudo`. Por isso aparecem juntos `"overlay"`, o índice `0` e o objeto `estudo`.
 
 **Shell**
 
@@ -144,7 +144,7 @@ assert view.explain(vizinha)["content"] == "excluded"
 assert view.resolve(vizinha) == {"visible": False}
 ```
 
-`exclude` congela a seleção. [`View.__contains__`](src/rebimboca/_view.py#L235) consulta a fonte e desconta a exclusão. A resolução termina antes dos Styles. Um elemento fora da fonte receberia o motivo `"outside"`. Vamos manter a exclusão para observar seu efeito na primeira abertura.
+`exclude` congela a seleção. [`View.__contains__`](src/rebimboca/_view.py#L229) consulta a fonte e desconta a exclusão. A resolução termina antes dos Styles. Um elemento fora da fonte receberia o motivo `"outside"`. Vamos manter a exclusão para observar seu efeito na primeira abertura.
 
 ## 5. Desenhar
 
@@ -154,7 +154,7 @@ assert view.resolve(vizinha) == {"visible": False}
 view.show()
 ```
 
-A primeira janela enquadra apenas `parede`. [`View.show`](src/rebimboca/_view.py#L320) constrói uma [`Viewport`](src/rebimboca/_viewport.py#L43). Durante a construção ocorre a primeira sincronização. Depois a vista se inscreve nos Styles e solicita o desenho ao canvas.
+A primeira janela enquadra apenas `parede`. [`View.show`](src/rebimboca/_view.py#L314) constrói uma [`Viewport`](src/rebimboca/_viewport.py#L43). Durante a construção ocorre a primeira sincronização. Depois a vista se inscreve nos Styles e solicita o desenho ao canvas.
 
 **Por dentro** · as três linhas centrais de [`Viewport._sync`](src/rebimboca/_viewport.py#L118)
 
@@ -166,7 +166,7 @@ self._layout.update(parts, appearances)
 
 | Etapa | Dado que chega | Dado que sai neste exemplo |
 |---|---|---|
-| [`Geometry.shapes`](src/rebimboca/_geometry.py#L74) | Dois arquivos e uma exclusão | Só a parede do arquivo `a` |
+| [`Geometry.shapes`](src/rebimboca/_geometry.py#L77) | Dois arquivos e uma exclusão | Só a parede do arquivo `a` |
 | [`_Store.prepare`](src/rebimboca/_geometry.py#L25) | Produtos incluídos sem resultado salvo | Triângulos guardados no acervo do arquivo |
 | [`triangulate`](src/rebimboca/_ifc.py#L100) e [`_parts`](src/rebimboca/_ifc.py#L9) | Representação IFC | Posições em metros e índices de triângulos por superfície |
 | [`Palette.resolve`](src/rebimboca/_materials.py#L54) | Geometria, declarações e seleção | Dois mapas com a mesma chave `(parede, None)`, um de triângulos e outro de materiais |
@@ -182,7 +182,7 @@ del view.exclude
 assert vizinha in view
 ```
 
-[O deleter de `exclude`](src/rebimboca/_view.py#L214) reatribui uma coleção vazia. Agora há uma janela, então `_refresh → Viewport.update → _sync`. O acervo de `a` já contém a primeira parede. Só `b` precisa triangular. O enquadramento anterior pode deixar a vizinha fora da tela, pois a câmera já estava ativa. Afaste a câmera ou execute a sequência abaixo.
+[O deleter de `exclude`](src/rebimboca/_view.py#L186) reatribui uma coleção vazia. Agora há uma janela, então `_refresh → Viewport.update → _sync`. O acervo de `a` já contém a primeira parede. Só `b` precisa triangular. O enquadramento anterior pode deixar a vizinha fora da tela, pois a câmera já estava ativa. Afaste a câmera ou execute a sequência abaixo.
 
 **Shell**
 
@@ -191,7 +191,7 @@ view.close()
 view.show()
 ```
 
-[`_release`](src/rebimboca/_viewport.py#L183) desmonta a apresentação. [`_closed`](src/rebimboca/_view.py#L345) desfaz as inscrições. A nova janela enquadra as duas paredes, reutilizando os triângulos. A câmera atual pertence à apresentação e é recriada na reabertura. Outra chamada a `show()` com a janela ainda aberta reutilizaria a janela.
+[`_release`](src/rebimboca/_viewport.py#L183) desmonta a apresentação. [`_closed`](src/rebimboca/_view.py#L339) desfaz as inscrições. A nova janela enquadra as duas paredes, reutilizando os triângulos. A câmera atual pertence à apresentação e é recriada na reabertura. Outra chamada a `show()` com a janela ainda aberta reutilizaria a janela.
 
 ## 6. Editar
 
@@ -206,7 +206,7 @@ assert view.resolve(parede)["opacity"] == 0.4
 assert view.explain(parede)["origins"]["opacity"] == ("overlay", 0, base)
 ```
 
-**Primeira escrita.** A janela observa [os Styles e seus ancestrais](src/rebimboca/_view.py#L285). A nova declaração em `base` chega à vizinha. Na primeira parede, a busca que começa em `recorte` ainda encontra `estudo.opacity` antes de alcançar `base`.
+**Primeira escrita.** A janela observa [os Styles e seus ancestrais](src/rebimboca/_view.py#L279). A nova declaração em `base` chega à vizinha. Na primeira parede, a busca que começa em `recorte` ainda encontra `estudo.opacity` antes de alcançar `base`.
 
 **Exclusão da declaração.** [`Setting.__delete__`](src/rebimboca/_style.py#L59) remove apenas a chave local. A busca passa por `recorte` e `estudo` até encontrar `base`. A última verificação mostra que a contribuição vencedora continua chegando pelo overlay.
 
@@ -353,7 +353,7 @@ del outra.source
 | Comando | O que permanece e o que muda |
 |---|---|
 | `outra.close()` e `view.close()` | As janelas e inscrições são liberadas. As vistas conservam definições e referências aos acervos. |
-| `view.source = parede, vizinha` | [A propriedade `source`](src/rebimboca/_view.py#L189) passa a registrar elementos avulsos. A união continua igual. |
+| `view.source = parede, vizinha` | [A propriedade `source`](src/rebimboca/_view.py#L159) passa a registrar elementos avulsos. A união continua igual. |
 | `view.source = a, b` | Os mesmos elementos voltam a vir de arquivos inteiros. Um produto novo poderá entrar após uma atualização. |
 | `bim.update(a)` | [`update`](src/rebimboca/_view.py#L38) reavalia as seleções vinculadas e [invalida seu acervo](src/rebimboca/_geometry.py#L35). Fizemos isso sem editar o IFC para observar o ciclo. As vistas fechadas aguardam a próxima apresentação. |
 | `imagem = view.render(...)` | [`render`](src/rebimboca/_viewport.py#L23) cria uma apresentação temporária. Só `a` precisa de nova triangulação. O canvas é fechado depois da cópia dos pixels. |
@@ -384,8 +384,10 @@ assert detalhe.source == vinculada.scope == {vizinha}
 
 - A chamada `consultar()` entrega a lista. O operador `@` captura os elementos naquele instante.
 - Passar `consultar` guarda a função e calcula o primeiro resultado. Cada atribuição inicial faz sua própria consulta.
-- A mudança na lista fica pendente até [`update`](src/rebimboca/_view.py#L38). [`renew`](src/rebimboca/_selection.py#L120) calcula todos os conjuntos antes de publicá-los. Nesta atualização, uma só chamada atende o estudo e a vista fechada.
+- A mudança na lista fica pendente até [`update`](src/rebimboca/_view.py#L38). [`renew`](src/rebimboca/_selection.py#L125) calcula todos os conjuntos antes de publicá-los. Nesta atualização, uma só chamada atende o estudo e a vista fechada.
 - `bim.update(a, b)` também reavalia as consultas, mas invalida a geometria apenas dos arquivos informados. Sem argumentos, todos os acervos das vistas são invalidados.
+
+Para acompanhar a ordem no depurador, pare em [`_update`](src/rebimboca/_view.py#L57) e entre em [`View._apply_update`](src/rebimboca/_view.py#L193). Cada vista confere as mudanças nas seleções e nos arquivos. Se a fonte mudou, ela renova o vínculo geométrico, inclusive quando está fechada. Só depois de visitar todas as vistas o coordenador chama `refresh_views`. Assim, quando a primeira janela desenha, as outras vistas já conhecem o novo conteúdo.
 
 Em um IFC com pilares e vigas, experimente a mesma ideia com uma função que devolva `arch.by_type(tipo)`. Comece com `tipo = "IfcColumn"`, guarde a escolha fixa e a vinculada, depois execute `tipo = "IfcBeam"` e `bim.update()`. A primeira continua apontando para os pilares e a segunda passa a acompanhar as vigas.
 
@@ -395,8 +397,8 @@ Na raiz, execute `poetry run pytest tests/test_ifc_views.py tests/test_geometry.
 
 | Se sua pergunta for… | Abra primeiro |
 |---|---|
-| Quem declarou o valor que estou lendo? | [`Style._owner`](src/rebimboca/_style.py#L219) e [`View.explain`](src/rebimboca/_view.py#L264) |
-| Por que a janela recebeu uma edição? | [`View._observe`](src/rebimboca/_view.py#L295) e [testes de observação](tests/test_view.py) |
+| Quem declarou o valor que estou lendo? | [`Style._owner`](src/rebimboca/_style.py#L219) e [`View.explain`](src/rebimboca/_view.py#L258) |
+| Por que a janela recebeu uma edição? | [`View._observe`](src/rebimboca/_view.py#L289) e [testes de observação](tests/test_view.py) |
 | Por que o importador rodou novamente? | [`_Store.prepare`](src/rebimboca/_geometry.py#L25) e [testes de acervo](tests/test_geometry.py) |
 | Por que a imagem mudou se `resolve` devolveu a mesma coisa? | [`Palette.resolve`](src/rebimboca/_materials.py#L54) e [testes de materiais](tests/test_materials.py) |
 | O agrupamento mudou a identidade do clique? | [`Layout.pick`](src/rebimboca/_meshes.py#L103) e [testes de malhas](tests/test_meshes.py) |

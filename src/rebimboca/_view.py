@@ -57,32 +57,14 @@ def update(model=_MISSING, *others):
 def _update(models):
     views = tuple(_views)
     changed = renew()
-    invalid = (
-        models
-        if models is not None
-        else {file for view in views for file in view._geometry.files}
-    )
-    for file in invalid:
-        invalidate(file)
+    invalidate(models)
 
+    # [Estudo] A lista precisa estar completa antes de desenhar. Uma
+    # [Estudo] apresentação pode consultar outra vista no mesmo ciclo.
     affected = []
     for view in views:
-        content = view._content
-        if models is not None and not (
-            content.source in changed
-            or view._exclude in changed
-            or not models.isdisjoint(view._geometry.files)
-            or any(s._scope in changed for s in view.style + view.overlay)
-        ):
-            continue
-        if view._viewport is not None and (
-            view._geometry.only(invalid, view.exclude)
-            or content.source in changed
-        ):
-            view._viewport.reset_framing()
-        if content.source in changed:
-            content.rebind()
-        affected.append(view)
+        if view._apply_update(models, changed):
+            affected.append(view)
     refresh_views(affected)
 
 
@@ -132,20 +114,6 @@ class Component:
         self.__set__(instance, ())
 
 
-# [Estudo] Duas fontes podem produzir os mesmos elementos hoje. Um
-# [Estudo] arquivo acompanhará produtos novos após update, enquanto uma
-# [Estudo] seleção explícita continuará fixa.
-class _Content:
-    """Bind one source definition to the geometry it currently needs."""
-
-    def __init__(self, source):
-        self.source = Selection(source)
-        self.rebind()
-
-    def rebind(self):
-        self.geometry = Geometry(self.source.elements)
-
-
 # [Estudo] A vista conserva a investigação mesmo fechada. A janela só
 # [Estudo] existe enquanto houver uma apresentação ativa.
 class View:
@@ -158,10 +126,11 @@ class View:
 
     __slots__ = (
         "__weakref__",
-        "_content",
         "_exclude",
+        "_geometry",
         "_observed",
         "_overlay",
+        "_source",
         "_style",
         "_viewport",
     )
@@ -172,7 +141,8 @@ class View:
     def __init__(self, *, source=(), exclude=(), style=(), overlay=()):
         self._viewport = None
         self._observed = set()
-        self._content = _Content(source)
+        self._source = Selection(source)
+        self._rebind()
         self.exclude = exclude
         self.style = style
         self.overlay = overlay
@@ -183,15 +153,17 @@ class View:
     @property
     def source(self):
         """The frozen union of explicit elements and file products."""
-        return self._content.source.elements
+        return self._source.elements
 
     @source.setter
     def source(self, value):
         source = Selection(value)
         changed = source.elements != self.source
-        self._content.source = source
+        # [Estudo] Uma consulta e uma lista podem coincidir hoje e
+        # [Estudo] divergir amanhã. Sempre guardamos a nova definição.
+        self._source = source
         if changed:
-            self._content.rebind()
+            self._rebind()
             self._refresh()
 
     @source.deleter
@@ -214,12 +186,34 @@ class View:
     def exclude(self):
         self.exclude = ()
 
-    # [Estudo] Este acesso interno entrega à apresentação o acervo
-    # [Estudo] associado ao conteúdo atual, sem duplicar estado na
-    # [Estudo] vista.
-    @property
-    def _geometry(self):
-        return self._content.geometry
+    def _rebind(self):
+        """Bind the current source to stores without triangulating."""
+        self._geometry = Geometry(self.source)
+
+    def _apply_update(self, models, changed):
+        """Apply new selections and report whether to redraw."""
+        source_changed = self._source in changed
+        affected = (
+            models is None
+            or source_changed
+            or self._exclude in changed
+            or not models.isdisjoint(self._geometry.files)
+            or any(s._scope in changed for s in self.style + self.overlay)
+        )
+        if not affected:
+            return False
+
+        if source_changed:
+            self._rebind()
+        # [Estudo] Preservamos o enquadramento se apenas uma parte
+        # [Estudo] dos arquivos visíveis teve a geometria invalidada.
+        if self._viewport is not None and (
+            source_changed
+            or models is None
+            or self._geometry.only(models, self.exclude)
+        ):
+            self._viewport.reset_framing()
+        return True
 
     def __repr__(self):
         """Summarize content, representation counts and open state."""

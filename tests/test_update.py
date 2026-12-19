@@ -2,6 +2,7 @@
 
 import gc
 import weakref
+from collections import Counter
 from unittest.mock import Mock
 
 import pytest
@@ -17,6 +18,54 @@ def extra_wall(model, wall):
     return model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
+
+
+@pytest.mark.parametrize("targeted", [False, True])
+def test_all_geometry_bindings_are_current_before_first_draw(targeted):
+    first, wall = _wall(0)
+    second, column = _wall(4)
+    items = [wall]
+    views = [bim.View(source=lambda: items) for _ in range(2)]
+    closed = bim.View(source=lambda: items)
+    drawn = []
+
+    def draw(view):
+        for peer in (*views, closed):
+            assert peer.source == {column}
+            assert set(peer._geometry.files) == {second}
+        drawn.append(view)
+
+    for view in views:
+        view._viewport = Mock()
+        view._viewport.update.side_effect = draw
+    try:
+        items[:] = [column]
+        if targeted:
+            bim.update(first)
+        else:
+            bim.update()
+        assert len(drawn) == 2 and set(drawn) == set(views)
+        for view in views:
+            view._viewport.reset_framing.assert_called_once_with()
+    finally:
+        for view in views:
+            view._viewport = None
+
+
+def test_targeted_invalidation_still_depends_on_all_live_queries():
+    model, wall = _wall(0)
+    view = bim.View(source=model)
+    original = view._geometry.shapes()[wall]
+    query = Mock(return_value=["other"])
+    independent = bim.hidden @ query
+    query.side_effect = ValueError("unrelated query failed")
+    with pytest.raises(ValueError, match="unrelated query"):
+        bim.update(model)
+    assert view._geometry.shapes()[wall] is original
+    assert independent.scope == {"other"}
+    query.side_effect = None
+    bim.update(model)
+    assert view._geometry.shapes()[wall] is not original
 
 
 def test_general_update_shares_calls_and_keeps_explicit_choices():
@@ -52,13 +101,19 @@ def test_each_file_expands_once_even_for_exclusion_and_standalone_styles(
     model, first = _wall(0)
     view = bim.View(source=model, exclude=model)
     study = bim.ghost @ model
-    other = bim.View(source=(model, first))
+    second_file, column = _wall(4)
+    other = bim.View(source=(model, first, second_file))
     second = extra_wall(model, first)
     products = Mock(wraps=_ifc.products)
     monkeypatch.setattr(_ifc, "products", products)
     bim.update(model, model)
-    products.assert_called_once_with(model)
-    assert view.source == view.exclude == study.scope == other.source
+    # [Estudo] O limite é por arquivo, inclusive em uma atualização
+    # [Estudo] direcionada. Outras vistas podem estar vivas no contexto.
+    counts = Counter(call.args[0] for call in products.call_args_list)
+    assert counts[model] == counts[second_file] == 1
+    assert set(counts.values()) == {1}
+    assert view.source == view.exclude == study.scope
+    assert other.source == study.scope | {column}
     assert study.scope == {first, second}
 
 
@@ -128,11 +183,13 @@ def test_targeted_update_refreshes_queries_across_files_once():
         bim.update(model=model)
         assert view.resolve(column) == {"visible": False}
         view._viewport.update.assert_called_once_with(view)
+        both._viewport.reset_framing.assert_not_called()
         assert both._geometry.shapes()[column] is before[column]
         assert both._geometry.shapes()[wall] is not before[wall]
         both._viewport.reset_mock()
         bim.update(model, other)
         both._viewport.update.assert_called_once_with(both)
+        both._viewport.reset_framing.assert_called_once_with()
         assert both._geometry.shapes()[column] is not before[column]
     finally:
         view._viewport = both._viewport = None

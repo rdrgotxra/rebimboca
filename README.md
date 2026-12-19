@@ -162,6 +162,11 @@ print(len(fixed.scope), len(linked.scope))
 - `bim.select(...)` mantém a escolha manual. `bim.ghost @ bim.selection`
   consulta essa escolha na atribuição e a cada atualização explícita.
 
+As vistas e os estudos compartilham um contexto por interpretador Python.
+Mesmo `bim.update(arch)` executa consultas ligadas a outros arquivos.
+Uma falha em qualquer delas interrompe a atualização antes de invalidar
+a geometria de `arch`.
+
 As funções devem ser síncronas, sem argumentos e sem efeitos colaterais.
 Devolva elementos, arquivos ou coleções deles. Evite consultar resultados
 de outras vistas esperando que já estejam atualizados. Todas as seleções

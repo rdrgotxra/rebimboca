@@ -32,11 +32,14 @@ class _Store:
 # [Estudo] Limpar o mesmo dicionário torna a edição visível a todas as
 # [Estudo] vistas ligadas ao arquivo. A reconstrução fica para a próxima
 # [Estudo] apresentação.
-def invalidate(model):
-    """Forget even negative results without forcing a presentation."""
-    store = _stores.get(model)
-    if store is not None:
-        store.shapes.clear()
+def invalidate(models):
+    """Clear selected stores or all live stores."""
+    if models is None:
+        models = tuple(_stores)
+    for model in models:
+        store = _stores.get(model)
+        if store is not None:
+            store.shapes.clear()
 
 
 # [Estudo] Cada vista tem um índice próprio de elementos por arquivo.

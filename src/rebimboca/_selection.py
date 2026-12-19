@@ -46,6 +46,15 @@ class _Cycle:
         self.queries = {}
         self.pending = {}
 
+    def expand(self, fixed, files, queries=()):
+        """Combine fixed elements with the results of this cycle."""
+        if not files and not queries:
+            return fixed
+        return fixed.union(
+            *(self.file(model) for model in files),
+            *(self.query(fn) for fn in queries),
+        )
+
     def file(self, model):
         if model not in self.products:
             self.products[model] = frozenset(_ifc.products(model))
@@ -67,9 +76,8 @@ class _Cycle:
     def resolve(self, selection):
         if selection in self.pending:
             return self.pending[selection]
-        elements = selection.fixed.union(
-            *(self.file(model) for model in selection.files),
-            *(self.query(fn) for fn in selection.queries),
+        elements = self.expand(
+            selection.fixed, selection.files, selection.queries
         )
         if selection.parent is not None:
             elements &= self.resolve(selection.parent)
@@ -95,10 +103,8 @@ def element_set(selection, cycle=None):
     fixed, files, queries = _split(selection)
     if queries:
         raise TypeError("Expected elements as a selection result")
-    if not files:
-        return fixed
     cycle = cycle or _Cycle()
-    return fixed.union(*(cycle.file(model) for model in files))
+    return cycle.expand(fixed, files)
 
 
 class Selection:
@@ -109,10 +115,9 @@ class Selection:
         self.fixed, self.files, self.queries = _split(value)
         # [Estudo] Criar um recorte usa o alcance atual da fonte.
         # [Estudo] Só update deve executar de novo a consulta anterior.
-        cycle = _Cycle()
+        self.elements = _Cycle().expand(self.fixed, self.files, self.queries)
         if parent is not None:
-            cycle.pending[parent] = parent.elements
-        self.elements = cycle.resolve(self)
+            self.elements &= parent.elements
         if self.files or self.queries or parent in _linked:
             _linked.add(self)
 
