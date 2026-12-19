@@ -6,6 +6,13 @@ from weakref import WeakSet
 from . import _ifc
 
 _linked = WeakSet()
+_interactive = WeakSet()
+_active = frozenset()
+
+
+def selection():
+    """Return the current application selection."""
+    return _active
 
 
 def _elements(selection, active):
@@ -41,7 +48,8 @@ def _elements(selection, active):
 class _Cycle:
     """Share query results across all definitions in one update."""
 
-    def __init__(self):
+    def __init__(self, *, interactive=False):
+        self.interactive = interactive
         self.products = {}
         self.queries = {}
         self.pending = {}
@@ -71,13 +79,19 @@ class _Cycle:
 
     def resolve(self, selection):
         if selection in self.pending:
-            return self.pending[selection]
-        elements = self.expand(
-            selection.fixed, selection.files, selection.queries
-        )
+            return self.pending[selection][1]
+        if self.interactive:
+            if selection not in _interactive:
+                return selection.elements
+            local = selection.local
+        else:
+            local = self.expand(
+                selection.fixed, selection.files, selection.queries
+            )
+        elements = selection.combine(local)
         if selection.parent is not None:
             elements &= self.resolve(selection.parent)
-        self.pending[selection] = elements
+        self.pending[selection] = local, elements
         return elements
 
 
@@ -109,20 +123,38 @@ class Selection:
     def __init__(self, value, parent=None):
         self.parent = parent
         self.fixed, self.files, self.queries = _split(value)
-        self.elements = _Cycle().expand(self.fixed, self.files, self.queries)
+        self.active = any(fn is selection for fn in self.queries)
+        if self.active:
+            self.queries = [fn for fn in self.queries if fn is not selection]
+        self.local = _Cycle().expand(self.fixed, self.files, self.queries)
+        self.elements = self.combine(self.local)
         if parent is not None:
             self.elements &= parent.elements
         if self.files or self.queries or parent in _linked:
             _linked.add(self)
+        if self.active or parent in _interactive:
+            _interactive.add(self)
+
+    def combine(self, local):
+        """Keep cached query results separate from cursor changes."""
+        return local | _active if self.active else local
 
 
-def renew():
+def set_active(elements):
+    """Refresh selection bindings without rerunning IFC queries."""
+    global _active
+    _active = elements
+    return renew(interactive=True)
+
+
+def renew(*, interactive=False):
     """Publish new snapshots only after every query succeeds."""
-    cycle = _Cycle()
-    for selection in tuple(_linked):
+    cycle = _Cycle(interactive=interactive)
+    for selection in tuple(_interactive if interactive else _linked):
         cycle.resolve(selection)
     changed = set()
-    for selection, elements in cycle.pending.items():
+    for selection, (local, elements) in cycle.pending.items():
+        selection.local = local
         if elements != selection.elements:
             changed.add(selection)
             selection.elements = elements

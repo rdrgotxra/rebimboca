@@ -35,6 +35,19 @@ vista.overlay = bim.Style(color="tomato") @ paredes
 del vista.overlay
 ```
 
+## Seleção
+
+Clique para selecionar, use Shift + clique para adicionar ou retirar
+elementos e clique no fundo para limpar. A seleção é comum às vistas.
+
+```python
+bim.selected.color = "cyan"
+vista.overlay = bim.Style(color="tomato") @ bim.selection
+```
+
+O destaque fica ciano nas demais vistas e vermelho nesta. Use
+`@ bim.selection()` para fixar os elementos selecionados naquele instante.
+
 ## Recursos
 
 - **Vistas** combinam modelos e elementos. Use `exclude` para retirar partes da vista.

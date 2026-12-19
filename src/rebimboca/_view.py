@@ -2,28 +2,24 @@
 
 from weakref import WeakSet
 
+from . import styles
 from ._geometry import Geometry, invalidate
 from ._ifc import is_model
-from ._selection import Selection, element_set, renew
+from ._selection import Selection, element_set, renew, selection, set_active
 from ._style import _MISSING, Style, refresh_views
 
 _views = WeakSet()
-_selection = frozenset()
 _updating = False
-
-
-def selection():
-    """Return the current application selection."""
-    return _selection
 
 
 def select(*elements):
     """Replace the selection, or clear it with no arguments."""
-    global _selection
-    previous = _selection
-    _selection = element_set(elements)
-    changed = previous ^ _selection
-    refresh_views(v for v in _views if not changed.isdisjoint(v.source))
+    current = element_set(elements)
+    delta = selection() ^ current
+    if not delta:
+        return
+    changed = set_active(current)
+    _refresh_affected(tuple(_views), frozenset(), changed, delta)
 
 
 def update(model=_MISSING, *others):
@@ -49,10 +45,16 @@ def _update(models):
     views = tuple(_views)
     changed = renew()
     invalidate(models)
+    _refresh_affected(views, models, changed)
 
+
+def _refresh_affected(views, models, changed, delta=frozenset()):
+    """Rebind all sources before the first viewport redraws."""
     affected = []
     for view in views:
-        if view._apply_update(models, changed):
+        if view._apply_update(models, changed) or not delta.isdisjoint(
+            view.source
+        ):
             affected.append(view)
     refresh_views(affected)
 
@@ -187,7 +189,7 @@ class View:
         if self._viewport is not None and (
             source_changed
             or models is None
-            or self._geometry.only(models, self.exclude)
+            or (models and self._geometry.only(models, self.exclude))
         ):
             self._viewport.reset_framing()
         return True
@@ -205,20 +207,23 @@ class View:
         """Return whether the element belongs to the view's content."""
         return element in self.source and element not in self.exclude
 
-    def _resolve(self, element, origins=None):
+    def _resolve(self, element, origins=None, *, highlight=False):
         if element is not _MISSING and element not in self:
             return {"visible": False}
         result = {}
-        for layer, styles in (
+        for layer, sequence in (
             ("style", self.style),
             ("overlay", self.overlay),
         ):
-            for index, style in enumerate(styles):
+            for index, style in enumerate(sequence):
                 values = style.resolve(element)
                 result.update(values)
                 if origins is not None:
                     for key in values:
                         origins[key] = (layer, index, style._owner(key))
+            # Highlight only drawn elements. Explicit overlays win.
+            if layer == "style" and highlight and result.get("opacity") != 0:
+                result.update(styles.selected.resolve(element))
         return result
 
     def resolve(self, element=_MISSING):
@@ -246,7 +251,7 @@ class View:
         # Repeated styles affect precedence but need one subscription.
         return {
             node
-            for style in self.style + self.overlay
+            for style in self.style + self.overlay + (styles.selected,)
             for node in style._iter_sources()
         }
 

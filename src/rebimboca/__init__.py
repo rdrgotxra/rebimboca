@@ -11,8 +11,15 @@ __all__ = [
     "ghost",
     "hidden",
     "select",
+    "selected",
     "selection",
     "styles",
     "update",
     "visible",
 ]
+
+
+def __getattr__(name):
+    if name == "selected":
+        return styles.selected
+    raise AttributeError(name)

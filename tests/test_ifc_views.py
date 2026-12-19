@@ -78,8 +78,21 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         after = np.asarray(b._canvas.draw()).copy()
         assert not np.array_equal(before, after)
         assert right.resolve(wall) == {}
+        assert bim.selected is bim.styles.selected
+        original = bim.selected.color
+        try:
+            bim.selected.color = "cyan"
+            for viewport in (a, b):
+                (mesh,) = viewport._layout.group.children
+                assert tuple(mesh.material.color) == (0, 1, 1, 1)
+            right.overlay = bim.Style(color="red") @ bim.selection
+            (mesh,) = b._layout.group.children
+            assert tuple(mesh.material.color) == (1, 0, 0, 1)
+        finally:
+            bim.selected.color = original
         click(("Shift",))
         assert not bim.selection()
+        assert right.resolve(wall) == {}
         right.overlay = bim.styles.ghost
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.3)

@@ -14,6 +14,34 @@ from rebimboca import _ifc, _viewport
 from .test_ifc import _wall
 
 
+def test_live_selection_reuses_other_queries_and_preserves_snapshots():
+    query = Mock(return_value=["a", "b"])
+    try:
+        bim.select("a")
+        fixed = bim.hidden @ bim.selection()
+        linked = bim.ghost @ query @ bim.selection
+        mixed = bim.hidden @ (query, bim.selection) @ ("a", "c")
+        view = bim.View(source=bim.selection)
+        other = bim.View(source=query, exclude=bim.selection)
+        query.reset_mock()
+        bim.select("b", "c")
+        assert view.source == {"b", "c"}
+        assert "a" in other and "b" not in other
+        assert fixed.scope == {"a"}
+        assert linked.scope == {"b"}
+        assert mixed.scope == {"a", "c"}
+        query.assert_not_called()
+        query.return_value = ["c"]
+        bim.update()
+        query.assert_called_once_with()
+        assert linked.scope == mixed.scope == {"c"}
+        bim.select()
+        assert not linked.scope and not view.source
+        assert mixed.scope == {"c"}
+    finally:
+        bim.select()
+
+
 def extra_wall(model, wall):
     return model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation

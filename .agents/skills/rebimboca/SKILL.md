@@ -19,8 +19,10 @@ import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
 
+
 def paredes():
     return modelo.by_type("IfcWall")
+
 
 base = bim.Style(background="ivory", opacity=0.4)
 destaque = base(opacity=1, color="tomato")
@@ -58,7 +60,11 @@ mantêm opacidade 0.4. O fundo vem de `base`.
 Para investigar um resultado, use `vista.resolve()` para a vista,
 `vista.resolve(elemento)` para as propriedades do elemento e
 `vista.explain(elemento)` para a inclusão e a origem de cada valor.
-O realce da seleção é aplicado depois, na apresentação.
+Na apresentação, o estilo global `bim.selected` intervém entre `style`
+e `overlay` nos elementos selecionados. Suas declarações iniciais são
+laranja e opacidade 1. Para usar a cor e a opacidade de um material
+próprio, remova essas declarações com `del bim.selected.color` e
+`del bim.selected.opacity`.
 
 ## Consultas e materiais
 
@@ -87,7 +93,11 @@ Na raiz do projeto, `poetry run rebimboca` inicia um console persistente.
 atualiza as vistas abertas que dependem dele.
 
 `bim.selection()` consulta a seleção compartilhada. `bim.select(*elementos)`
-a substitui e `bim.select()` a limpa.
+a substitui e `bim.select()` a limpa. Clique seleciona e Shift + clique
+alterna um elemento. Em `source`, `exclude` e `@`, a referência direta
+`bim.selection` acompanha cada clique. Usar `bim.selection()` fixa o
+conjunto atual. Uma função que chama `bim.selection()` internamente
+segue o ciclo normal de `bim.update()`.
 
 Para obter uma imagem sem abrir a janela, use
 `rgba = vista.render(size=(1200, 800))`. Ao verificar o resultado,

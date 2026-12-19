@@ -51,18 +51,15 @@ class Palette:
         for element, shape in shapes.items():
             if shape is None:
                 continue
-            props = view.resolve(element)
+            props = view._resolve(element, highlight=element in active)
             color = props.get("color")
             opacity = props.get("opacity")
             if not props.get("visible", True) or opacity == 0:
                 continue
-            selected = element in active
-            if selected:
-                color, opacity = "#ff9d00", 1
             if color is not None:
                 color = tuple(gfx.Color(color))
 
-            declaration = None if selected else props.get("material")
+            declaration = props.get("material")
             for surface, triangles in shape.items():
                 base = _interpret(declaration, surface, interpreted)
                 if base is None:
