@@ -3,13 +3,15 @@
 from weakref import WeakSet
 
 from ._geometry import Geometry, invalidate
-from ._ifc import is_model, products
-from ._style import _MISSING, Style, _elements, element_set, refresh_views
+from ._ifc import is_model
+from ._selection import Selection, element_set, renew
+from ._style import _MISSING, Style, refresh_views
 
 # [Estudo] O registro fraco permite localizar vistas interessadas em uma
 # [Estudo] edição IFC sem prolongar a vida dessas vistas.
 _views = WeakSet()
 _selection = frozenset()
+_updating = False
 
 
 # [Estudo] A seleção é compartilhada por todas as vistas deste
@@ -31,28 +33,55 @@ def select(*elements):
     refresh_views(v for v in _views if not changed.isdisjoint(v.source))
 
 
-# [Estudo] Depois de uma edição IFC, recalculamos os produtos uma vez
-# [Estudo] por arquivo. Primeiro atualizamos o conteúdo de todas as
-# [Estudo] vistas, depois pedimos o redesenho.
-def update(model):
-    """Refresh products and geometry after in-memory IFC edits."""
-    if not is_model(model):
-        raise TypeError("Expected an open IFC file")
-    current = frozenset(products(model))
-    invalidate(model)
+# [Estudo] As consultas podem ler vários arquivos. Avaliamos todas
+# [Estudo] uma vez e usamos os argumentos para limitar a invalidação.
+def update(model=_MISSING, *others):
+    """Refresh all queries and invalidate all or selected IFC files."""
+    global _updating
+    if _updating:
+        raise RuntimeError("Cannot call update() during an update")
+    models = None
+    if model is not _MISSING:
+        files = (model, *others)
+        if not all(is_model(file) for file in files):
+            raise TypeError("Expected open IFC files")
+        models = set(files)
+
+    _updating = True
+    try:
+        _update(models)
+    finally:
+        _updating = False
+
+
+def _update(models):
+    views = tuple(_views)
+    changed = renew()
+    invalid = (
+        models
+        if models is not None
+        else {file for view in views for file in view._geometry.files}
+    )
+    for file in invalid:
+        invalidate(file)
+
     affected = []
-    for view in tuple(_views):
+    for view in views:
         content = view._content
-        if not content.uses(model):
+        if models is not None and not (
+            content.source in changed
+            or view._exclude in changed
+            or not models.isdisjoint(view._geometry.files)
+            or any(s._scope in changed for s in view.style + view.overlay)
+        ):
             continue
-        # [Estudo] Reenquadrar uma vista com vários arquivos poderia
-        # [Estudo] deslocar o enquadramento de modelos que permaneceram
-        # [Estudo] intactos.
-        if view._viewport is not None and content.geometry.only(
-            model, view.exclude
+        if view._viewport is not None and (
+            view._geometry.only(invalid, view.exclude)
+            or content.source in changed
         ):
             view._viewport.reset_framing()
-        content.update(model, current)
+        if content.source in changed:
+            content.rebind()
         affected.append(view)
     refresh_views(affected)
 
@@ -107,46 +136,14 @@ class Component:
 # [Estudo] arquivo acompanhará produtos novos após update, enquanto uma
 # [Estudo] seleção explícita continuará fixa.
 class _Content:
-    """Keep file origins, explicit elements and geometry together."""
+    """Bind one source definition to the geometry it currently needs."""
 
     def __init__(self, source):
-        self.assign(source)
+        self.source = Selection(source)
+        self.rebind()
 
-    # [Estudo] Consumimos a entrada uma vez, inclusive quando for um
-    # [Estudo] gerador. Montar as coleções locais primeiro preserva os
-    # [Estudo] vínculos se a entrada for inválida.
-    def assign(self, source):
-        explicit = set()
-        models = {}
-        for item in _elements(source, set()):
-            if is_model(item):
-                models[item] = frozenset(products(item))
-            else:
-                explicit.add(item)
-        self.explicit = frozenset(explicit)
-        self.models = models
-        self._bind()
-
-    # [Estudo] A união elimina duplicatas. Se a origem mudou mas a união
-    # [Estudo] ficou igual, podemos conservar o vínculo geométrico.
-    def _bind(self):
-        elements = self.explicit.union(*self.models.values())
-        if elements != getattr(self, "elements", None):
-            self.geometry = Geometry(elements)
-            self.elements = elements
-
-    # [Estudo] Um arquivo vazio ainda pode ganhar produtos. Uma entidade
-    # [Estudo] avulsa também precisa saber quando seu arquivo foi
-    # [Estudo] editado.
-    def uses(self, model):
-        return model in self.models or model in self.geometry.files
-
-    # [Estudo] Só a parcela proveniente do arquivo informado é
-    # [Estudo] recalculada. Os elementos explícitos continuam na união.
-    def update(self, model, current):
-        if model in self.models:
-            self.models[model] = current
-            self._bind()
+    def rebind(self):
+        self.geometry = Geometry(self.source.elements)
 
 
 # [Estudo] A vista conserva a investigação mesmo fechada. A janela só
@@ -169,7 +166,6 @@ class View:
         "_viewport",
     )
 
-    exclude = Component(element_set)
     style = Component(style_sequence)
     overlay = Component(style_sequence)
 
@@ -187,18 +183,36 @@ class View:
     @property
     def source(self):
         """The frozen union of explicit elements and file products."""
-        return self._content.elements
+        return self._content.source.elements
 
     @source.setter
     def source(self, value):
-        previous = self.source
-        self._content.assign(value)
-        if self.source != previous:
+        source = Selection(value)
+        changed = source.elements != self.source
+        self._content.source = source
+        if changed:
+            self._content.rebind()
             self._refresh()
 
     @source.deleter
     def source(self):
         self.source = ()
+
+    @property
+    def exclude(self):
+        """Current elements excluded before applying styles."""
+        return self._exclude.elements
+
+    @exclude.setter
+    def exclude(self, value):
+        previous = getattr(self, "_exclude", None)
+        self._exclude = Selection(value)
+        if previous is not None and previous.elements != self.exclude:
+            self._refresh()
+
+    @exclude.deleter
+    def exclude(self):
+        self.exclude = ()
 
     # [Estudo] Este acesso interno entrega à apresentação o acervo
     # [Estudo] associado ao conteúdo atual, sem duplicar estado na

@@ -5,57 +5,12 @@ from functools import cache
 from weakref import WeakSet
 
 from . import _validate
-from ._ifc import is_entity, is_model, products
+from ._selection import Selection
 
 # [Estudo] Uma sentinela distingue um argumento omitido de um valor
 # [Estudo] explícito. A mesma distinção permite consultar a vista sem
 # [Estudo] indicar um elemento.
 _MISSING = object()
-
-
-# [Estudo] A recursão abre coleções aninhadas. Entidades IFC também são
-# [Estudo] iteráveis, mas aqui cada entidade precisa permanecer inteira.
-def _elements(selection, active):
-    """Yield individual elements from nested selections."""
-    if selection is None:
-        return
-    if isinstance(selection, Style):
-        raise TypeError("selection expects elements, not Styles")
-    if (
-        is_model(selection)
-        or is_entity(selection)
-        or isinstance(selection, (str, bytes))
-    ):
-        yield selection
-        return
-    try:
-        items = iter(selection)
-    except TypeError:
-        yield selection
-        return
-
-    # Only ancestors form cycles. Siblings may reuse a collection.
-    # [Estudo] O conjunto active registra o caminho atual. Retirar a
-    # [Estudo] chave ao sair permite repetir uma lista em outro ramo da
-    # [Estudo] seleção.
-    key = id(selection)
-    if key in active:
-        raise ValueError("cyclic selection")
-    active.add(key)
-    for item in items:
-        yield from _elements(item, active)
-    active.remove(key)
-
-
-# [Estudo] A seleção vira um instantâneo. Alterar depois a lista
-# [Estudo] original não muda o alcance de um Style já criado.
-def element_set(selection):
-    """Freeze the union of elements and nested selections."""
-    return frozenset(
-        item
-        for element in _elements(selection, set())
-        for item in (products(element) if is_model(element) else (element,))
-    )
 
 
 # [Estudo] Um descritor pertence à classe. Ler, atribuir ou apagar
@@ -203,7 +158,7 @@ class Style:
                 values.append(f"{name}={value!r}")
         text = f"{type(self).__name__}({', '.join(values)})"
         if self._scope is not None:
-            count = len(self._scope)
+            count = len(self.scope)
             noun = "element" if count == 1 else "elements"
             text += f" @ {count} {noun}"
         return text
@@ -220,8 +175,8 @@ class Style:
 
     @property
     def scope(self):
-        """The frozen element selection, or None."""
-        return self._scope
+        """The current frozen selection, or None when unrestricted."""
+        return None if self._scope is None else self._scope.elements
 
     # [Estudo] paper(opacity=0.5) cria uma especialização ligada ao
     # [Estudo] original. A cópia preserva o tipo, mas recebe declarações
@@ -245,12 +200,9 @@ class Style:
     # [Estudo] limitado. A interseção impede que uma nova restrição
     # [Estudo] recupere elementos já removidos.
     def __matmul__(self, selection):
-        """Restrict this style to a frozen selection of elements."""
-        scope = element_set(selection)
-        if self._scope is not None:
-            scope = self._scope & scope
+        """Restrict this style to elements, files or a query."""
         scoped = self()
-        scoped._scope = scope
+        scoped._scope = Selection(selection, self._scope)
         return scoped
 
     # [Estudo] O gerador começa pelo próprio Style e sobe uma fonte por
@@ -284,7 +236,7 @@ class Style:
         if (
             domain is ElementSetting
             and self._scope is not None
-            and element not in self._scope
+            and element not in self._scope.elements
         ):
             return {}
         result = {}

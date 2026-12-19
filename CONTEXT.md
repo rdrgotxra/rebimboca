@@ -1,5 +1,14 @@
 # Rebimboca — mapa de contexto
 
+## Atualização geral em `experiment/general-update`
+
+A base publicada é `experiment/geometry-store` em `b96d0be`.
+`_selection.Selection` separa elementos explícitos, arquivos, consultas
+e a restrição anterior de uma cadeia de `@`. Um registro fraco permite
+atualizar também estudos sem vista. Cada `_Cycle` guarda produtos por
+arquivo e resultados por função até a publicação conjunta. As consultas
+devem ser puras. Atualizações reentrantes são rejeitadas.
+
 ## Convergência em `experiment/geometry-store`
 
 A base é `experiment/view-geometry` em `a8a8308`. O preparo passa a ser
@@ -49,7 +58,8 @@ e Python em profundidade.
 | Módulo | Responsabilidade |
 | --- | --- |
 | `__init__` | Fachada `bim`: exporta `Style`, `View` e os presets. |
-| `_style` | `Setting`, `Style` e `element_set` cuidam das declarações e seleções. `refresh_views` distribui as atualizações. |
+| `_style` | `Setting` e `Style` cuidam das declarações. `refresh_views` distribui as atualizações. |
+| `_selection` | Normalização, escolhas explícitas e consultas vinculadas. |
 | `_view` | `View`, `_Content` e `Component` coordenam conteúdo, composição e observação. |
 | `_viewport` | `Viewport`: apresenta superfícies, câmera interna e seleção com pygfx/RenderCanvas. |
 | `_ifc` | Seleção de produtos e tesselação. |
@@ -83,7 +93,7 @@ reutilizada por classe. Os valores de cada instância continuam vivos.
 ## Alcance e precedência
 
 - `a @ selection` captura a seleção num `frozenset` pelo mesmo mecanismo
-  de `View.source`/`exclude` (`element_set`): `None` seleciona vazio;
+  de `View.source`/`exclude` (`Selection`). `None` seleciona vazio;
   strings, bytes e entidades IFC são elementos únicos; outros iteráveis
   formam uma união recursiva. Tuplas aninhadas também são seleções.
   Um `Style` em qualquer nível ou uma seleção cíclica é inválida.
@@ -128,7 +138,7 @@ A identidade é a da entidade nativa em seu arquivo. `source` continua
 devolvendo um conjunto congelado. A estrutura privada `_Content`
 reúne os arquivos, os elementos avulsos e o vínculo com `Geometry`. Isso
 permite recalcular a união quando o chamador informa uma edição de IFC.
-`exclude` e `@` conservam instantâneos. `view.explain(element)` informa
+`exclude` e `@` também aceitam consultas. `view.explain(element)` informa
 pertencimento, resultado e origem de cada propriedade vencedora.
 
 ## Observação e ciclo de vida
@@ -139,16 +149,15 @@ tem valores fracos. A apresentação síncrona pede as partes ainda
 ausentes, descontando `exclude`. Estilos de ocultação são avaliados
 depois. Fechar a janela libera a apresentação e conserva o acervo.
 
-`bim.update(model)` invalida o arquivo inteiro, inclusive resultados
-negativos, e atualiza o conteúdo das vistas vinculadas. Apenas vistas
-abertas solicitam triângulos imediatamente. Falhas de apresentação
-são comunicadas após tentar atualizar todas as vistas. Não há reversão
-das declarações nem publicação de resultados negativos em caso de erro
-na triangulação. É possível repetir `bim.update(model)` após a correção.
+`bim.update()` reavalia todas as definições e invalida os acervos das
+vistas. Com um ou mais arquivos, a invalidação geométrica fica restrita
+a eles. Cada vista afetada recebe uma única atualização. Uma falha de
+consulta impede a publicação dos conjuntos e a invalidação. Falhas de
+apresentação são comunicadas após tentar atualizar todas as vistas,
+preservando as declarações válidas.
 
-`Component` normaliza `style`, `overlay` e `exclude` e informa a
-`View._on_change` qual atributo mudou. A propriedade `source` delega
-a atribuição a `_Content`, inclusive se apenas a origem mudou.
+`Component` normaliza `style` e `overlay`. As propriedades `source` e
+`exclude` guardam os novos vínculos mesmo quando os elementos coincidem.
 `View._resolve` percorre as duas sequências na ordem de precedência.
 Só `explain` solicita o registro das origens na mesma passagem.
 
@@ -178,7 +187,7 @@ restaurar o valor inicial; para uma variação local use `ghost()` ou
 ## Em aberto
 
 - Georreferenciamento, precisão e atualização incremental de malhas.
-- Reabertura de arquivos e seleções dinâmicas.
+- Reabertura de arquivos e remoção física de entidades referenciadas.
 - Procedência dos valores padrão usados pelo renderer.
 - Camera (observação).
 - Marimo/Jupyter: verificar se reexecutar ou remover uma célula libera

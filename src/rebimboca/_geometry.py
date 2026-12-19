@@ -61,10 +61,10 @@ class Geometry:
     # [Estudo] O enquadramento depende dos arquivos que restam após
     # [Estudo] excluir elementos. Aqui basta examinar os vínculos, sem
     # [Estudo] pedir geometria.
-    def only(self, model, exclude):
-        """Check if one file contains all included IFC elements."""
+    def only(self, models, exclude):
+        """Check if the invalidation covers all included products."""
         return all(
-            file == model or elements <= exclude
+            file in models or elements <= exclude
             for file, (_, elements) in self.files.items()
         )
 

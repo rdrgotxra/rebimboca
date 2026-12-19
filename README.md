@@ -122,11 +122,57 @@ view.close()
 
 `render` devolve pixels RGBA com novo enquadramento ortográfico.
 Para reunir arquivos já abertos, use `view.source = arch, struct`.
-Após editar um arquivo em memória, use `bim.update(arch)`. A operação
-invalida os triângulos e atualiza as vistas vinculadas. Vistas fechadas
-adiam o novo preparo até a próxima apresentação. Refaça seleções explícitas
-se quiser incluir novos elementos. Veja o [escopo](RELATORIO.md)
-antes de remover entidades ou trocar de arquivo.
+## Atualizar modelos e seleções
+
+Depois de editar os arquivos IFC em memória, use `bim.update()`.
+A chamada recalcula as seleções vinculadas e invalida a geometria de
+todos os arquivos usados pelas vistas. Se souber quais arquivos editou,
+use `bim.update(arch)` ou `bim.update(arch, struct)` para restringir
+a invalidação geométrica. Inclua todos os arquivos modificados.
+O comando trabalha com os objetos abertos em memória, sem reler o disco.
+
+Com `arch` aberto, compare uma função com o resultado de chamá-la.
+
+```python
+def walls():
+    return arch.by_type("IfcWall")
+
+
+fixed = bim.ghost @ walls()
+linked = bim.ghost @ walls
+view = bim.View(source=arch, overlay=linked)
+detail = bim.View(source=walls)
+context = bim.View(source=arch, exclude=walls)
+
+# [Estudo] Depois de criar outra parede no arquivo em memória,
+# [Estudo] confira os alcances dos dois estudos.
+bim.update()
+print(len(fixed.scope), len(linked.scope))
+```
+
+- `walls()` entrega os elementos escolhidos naquele momento. Listas,
+  tuplas e geradores fornecidos diretamente também ficam congelados.
+- `walls` entrega a função. A Rebimboca a chama ao receber a definição
+  e uma vez por atualização, mesmo se várias vistas a compartilharem.
+  Uma parede nova passa a integrar `linked`, `detail.source` e
+  `context.exclude`. O estudo `fixed` conserva os elementos originais.
+- Arquivos inteiros em `source`, `exclude` ou `@` acompanham seus produtos.
+  Restrições sucessivas recalculam a interseção. Um estudo guardado
+  separadamente também acompanha as atualizações.
+- `bim.select(...)` mantém a escolha manual. `bim.ghost @ bim.selection`
+  consulta essa escolha na atribuição e a cada atualização explícita.
+
+As funções devem ser síncronas, sem argumentos e sem efeitos colaterais.
+Devolva elementos, arquivos ou coleções deles. Evite consultar resultados
+de outras vistas esperando que já estejam atualizados. Todas as seleções
+vinculadas são avaliadas antes de publicar os resultados, inclusive numa
+atualização direcionada. Se uma consulta falhar, as seleções anteriores
+permanecem e a exceção chega ao chamador. Corrija a causa e repita a
+atualização. Alterações feitas no próprio IFC permanecem.
+
+Vistas fechadas adiam a triangulação até a próxima apresentação.
+Remover fisicamente entidades ainda referenciadas ou reabrir arquivos
+exige refazer as referências. Veja o [escopo](RELATORIO.md).
 
 ## Duas vistas no shell
 
@@ -348,7 +394,7 @@ definição sem vínculo com o preset, use `bim.Style(opacity=0.1)`.
 
 ### Restringir o alcance
 
-`@` captura uma seleção no momento da operação. Uma nova restrição
+`@` captura os elementos explícitos e vincula arquivos e consultas. Uma nova restrição
 calcula a interseção com a anterior. Uma seleção vazia não atinge
 nenhum elemento. O alcance se aplica inclusive às edições posteriores.
 
