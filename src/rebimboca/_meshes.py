@@ -1,17 +1,26 @@
 """Reconcile visible world-space triangles with native pygfx meshes.
 
-A shape is a pair of position and triangle arrays. Replace the pair
-when either array changes. Appearances map only visible elements to
-(RGBA, opacity), independently of how their triangles are grouped.
+Each part owns a stable pair of position and triangle arrays. A batch
+may follow the assigned material or the original surface and effects.
 """
 
 from bisect import bisect_right
+from typing import NamedTuple
 
 import numpy as np
 import pygfx as gfx
 
 
+class Finish(NamedTuple):
+    """Separate a stable surface group from its current material."""
+
+    group: tuple
+    material: gfx.MeshAbstractMaterial
+
+
 def _material(appearance):
+    if isinstance(appearance, Finish):
+        return appearance.material
     color, opacity = appearance
     return gfx.MeshPhongMaterial(
         color=color,
@@ -105,11 +114,19 @@ class Batched:
         self._members = {}
         self._ranges = {}
 
+    def _key(self, appearance):
+        if isinstance(appearance, Finish):
+            return appearance.material
+        return appearance
+
     def update(self, shapes, appearances):
         """Rebuild only batches with changed membership or shapes."""
         batches = {}
+        finishes = {}
         for element, appearance in appearances.items():
-            batches.setdefault(appearance, {})[element] = shapes[element]
+            key = self._key(appearance)
+            batches.setdefault(key, {})[element] = shapes[element]
+            finishes[key] = appearance
 
         for appearance in self._meshes.keys() - batches.keys():
             mesh = self._meshes.pop(appearance)
@@ -117,6 +134,14 @@ class Batched:
             del self._ranges[mesh]
 
         for appearance, members in batches.items():
+            mesh = self._meshes.get(appearance)
+            finish = finishes[appearance]
+            if (
+                mesh is not None
+                and isinstance(finish, Finish)
+                and mesh.material is not finish.material
+            ):
+                mesh.material = finish.material
             previous = self._members.get(appearance, {})
             # Shape identity avoids comparing the arrays themselves.
             if len(previous) == len(members) and all(
@@ -124,9 +149,8 @@ class Batched:
             ):
                 continue
             geometry, ends = _combine(members)
-            mesh = self._meshes.get(appearance)
             if mesh is None:
-                mesh = gfx.Mesh(geometry, _material(appearance))
+                mesh = gfx.Mesh(geometry, _material(finish))
                 self._meshes[appearance] = mesh
                 self.group.add(mesh)
             else:
@@ -149,3 +173,10 @@ class Batched:
         self._meshes.clear()
         self._members.clear()
         self._ranges.clear()
+
+
+class BySurface(Batched):
+    """Keep triangles packed by source surface and local overrides."""
+
+    def _key(self, appearance):
+        return appearance.group

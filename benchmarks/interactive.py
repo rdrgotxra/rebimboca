@@ -19,7 +19,7 @@ def measure(model, layout):
     view = bim.View(source=model)
     members = sorted(view.source, key=lambda e: e.id())
     results = {}
-    with patch.object(_viewport, "Batched", layout):
+    with patch.object(_viewport, "BySurface", layout):
         view.show()
     try:
         canvas = view._viewport._canvas

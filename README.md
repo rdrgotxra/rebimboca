@@ -1,5 +1,54 @@
 # Rebimboca — experiência com IFC
 
+## Materiais por superfície
+
+Sem uma declaração de `materials`, a vista usa a cor de superfície e a
+transparência do IFC. Onde não há dados de sombreamento, usa cinza azulado.
+O exemplo pressupõe um arquivo aberto em `arch` com estilos de superfície.
+
+```python
+import pygfx as gfx
+import rebimboca as bim
+
+surfaces = arch.by_type("IfcSurfaceStyle")
+for s in surfaces:
+    print(s.id(), s.Name)
+
+paper = bim.Style(materials=gfx.MeshPhongMaterial(color="ivory"))
+view = bim.View(source=arch, style=paper)
+view.show()
+
+metal = gfx.MeshStandardMaterial(color="silver", metalness=0.9)
+paper.materials = {
+    s: metal for s in surfaces if "aço" in (s.Name or "").lower()
+}
+view.overlay = bim.ghost @ arch.by_type("IfcColumn")
+del view.overlay
+del paper.materials
+```
+
+No shell, o edifício começa em marfim. A segunda atribuição troca as
+superfícies com “aço” no nome e recupera a aparência IFC das demais.
+O overlay altera apenas os pilares. A última linha remove a declaração
+local e volta a mostrar as superfícies originais.
+
+`materials` é global como `background`. A última declaração aplicável
+substitui o mapa completo. Um Style restrito com `@` não o transporta.
+Use entidades `IfcSurfaceStyle` como chaves, inclusive ao reunir arquivos.
+O Style captura uma cópia rasa protegida do mapa. Para alterar uma entrada
+de um mapa existente, reatribua `paper.materials = paper.materials | {s: metal}`.
+Para substituir um material, atribua uma nova instância. Edições internas
+de objetos pygfx não notificam as vistas.
+Mantenha referências aos arquivos IFC abertos enquanto usar suas entidades.
+
+`color` e `opacity` explícitos prevalecem sobre os valores do material.
+O realce de seleção é temporário. Use materiais de malha compatíveis com
+triângulos e os atributos disponíveis. A importação não traz texturas,
+UVs ou outros canais de shaders especializados. Veja a
+[comparação dos agrupamentos](MATERIAIS.md).
+
+## Experimentos anteriores
+
 Compare o [preparo da geometria](RELATÓRIO.md) e as
 [duas estratégias de malhas](RELATORIO.md) ou abra o
 [roteiro de estudo](ESTUDO.md) para acompanhar os conceitos de Python.

@@ -1,5 +1,15 @@
 # Rebimboca — mapa de contexto
 
+## Materiais por superfície
+
+`Style.materials` é uma declaração global indivisível. A origem visual
+é a entidade `IfcSurfaceStyle` identificada por triângulo. O importador
+conserva partes estáveis por produto e superfície. `_materials.py`
+resolve as substituições, os efeitos e a seleção em cada apresentação.
+`BySurface` é o agrupamento padrão. Trocar apenas a paleta conserva
+as geometrias. O [ensaio de materiais](MATERIAIS.md) compara também
+`Batched` e `Individual`. O ciclo de vida a seguir permanece em uso.
+
 ## `experiment/view-geometry` — preparo síncrono
 
 Derivada de `experiment/ifc-comparison` em `c34d139`. A [comparação

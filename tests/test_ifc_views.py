@@ -7,7 +7,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport
-from rebimboca._meshes import Batched, Individual
+from rebimboca._meshes import Batched, BySurface, Individual
 
 from .test_ifc import _wall
 
@@ -41,9 +41,9 @@ def test_explain_tracks_inheritance_and_gate():
     assert bim.styles.alert is bim.styles.alert
 
 
-@pytest.mark.parametrize("layout", [Batched, Individual])
+@pytest.mark.parametrize("layout", [Batched, Individual, BySurface])
 def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
-    monkeypatch.setattr(_viewport, "Batched", layout)
+    monkeypatch.setattr(_viewport, "BySurface", layout)
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
     model, wall = _wall(0)

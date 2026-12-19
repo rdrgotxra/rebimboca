@@ -13,6 +13,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _ifc, _viewport
+from rebimboca._meshes import Batched
 
 
 def building(count):
@@ -64,7 +65,9 @@ def measure(model):
             {
                 "ms": round(1000 * (perf_counter() - start), 2),
                 "shapes": len(shapes),
-                "bytes": sum(p.nbytes + f.nbytes for p, f in shapes.values()),
+                "bytes": sum(
+                    s[0].nbytes + s[1].nbytes for s in shapes.values()
+                ),
             }
         )
         return shapes
@@ -75,12 +78,17 @@ def measure(model):
 
     # The baseline imports triangulate directly into _viewport.
     with (
+        patch.object(_viewport, "BySurface", Batched, create=True),
         patch.object(_ifc, "triangulate", triangulate),
         patch.object(_viewport, "triangulate", triangulate, create=True),
         patch.object(_viewport, "RenderCanvas", RenderCanvas),
         patch.object(_viewport.loop, "run", lambda: None),
     ):
         a = timed("create", lambda: bim.View(source=model))
+        if hasattr(bim.Style, "materials"):
+            import pygfx as gfx
+
+            a.style = bim.Style(materials=gfx.MeshPhongMaterial())
         b = bim.View()
         try:
             timed("first", lambda: draw(a))
@@ -89,6 +97,7 @@ def measure(model):
             assert type(port._layout).__name__ == "Batched"
             assert len(port._layout.group.children) == 1
             timed("assign", lambda: setattr(b, "source", model))
+            b.style = a.style
             timed("second", lambda: draw(b))
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
