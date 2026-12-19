@@ -1,6 +1,3 @@
-# [Estudo] As duas vistas compartilham o arquivo e a seleção. Observe
-# [Estudo] como a representação pode variar sem alterar os elementos
-# [Estudo] escolhidos.
 """Compare two views with a shared IFC selection."""
 
 import marimo

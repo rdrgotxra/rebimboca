@@ -1,6 +1,3 @@
-# [Estudo] Estes testes percorrem o caminho entre o arquivo, a vista e
-# [Estudo] o canvas fora da tela. Os testes de procedência também
-# [Estudo] funcionam sem desenho.
 """Exercise IFC composition, manual updates and global selection."""
 
 import numpy as np

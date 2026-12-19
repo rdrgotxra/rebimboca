@@ -1,6 +1,3 @@
-# [Estudo] Uma parede com duas superfícies permite verificar a
-# [Estudo] aplicação de materiais por face e a recuperação do elemento
-# [Estudo] pelo clique.
 """Check palette semantics and surface packing with real IFC faces."""
 
 import numpy as np

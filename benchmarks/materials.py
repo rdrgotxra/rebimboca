@@ -1,6 +1,3 @@
-# [Estudo] Contamos as geometrias que mantiveram a identidade após uma
-# [Estudo] troca de material. A contagem complementa o tempo de
-# [Estudo] desenho.
 """Compare surface grouping and palette changes on one IFC file."""
 
 import json

@@ -7,16 +7,11 @@ from ._ifc import is_model
 from ._selection import Selection, element_set, renew
 from ._style import _MISSING, Style, refresh_views
 
-# [Estudo] O registro fraco permite localizar vistas interessadas em uma
-# [Estudo] edição IFC sem prolongar a vida dessas vistas.
 _views = WeakSet()
 _selection = frozenset()
 _updating = False
 
 
-# [Estudo] A seleção é compartilhada por todas as vistas deste
-# [Estudo] interpretador. O frozenset impede alterações que escapariam à
-# [Estudo] notificação.
 def selection():
     """Return the current application selection."""
     return _selection
@@ -27,14 +22,10 @@ def select(*elements):
     global _selection
     previous = _selection
     _selection = element_set(elements)
-    # [Estudo] A diferença simétrica contém quem entrou e quem saiu. Só
-    # [Estudo] esses elementos podem ter mudado de realce.
     changed = previous ^ _selection
     refresh_views(v for v in _views if not changed.isdisjoint(v.source))
 
 
-# [Estudo] As consultas podem ler vários arquivos. Avaliamos todas
-# [Estudo] uma vez e usamos os argumentos para limitar a invalidação.
 def update(model=_MISSING, *others):
     """Refresh all queries and invalidate all or selected IFC files."""
     global _updating
@@ -59,8 +50,6 @@ def _update(models):
     changed = renew()
     invalidate(models)
 
-    # [Estudo] A lista precisa estar completa antes de desenhar. Uma
-    # [Estudo] apresentação pode consultar outra vista no mesmo ciclo.
     affected = []
     for view in views:
         if view._apply_update(models, changed):
@@ -68,8 +57,6 @@ def _update(models):
     refresh_views(affected)
 
 
-# [Estudo] A ordem define a precedência. Uma tupla guarda essa ordem
-# [Estudo] mesmo se o usuário modificar a lista original.
 def style_sequence(value):
     """Capture a Style or an ordered iterable of Styles as a tuple."""
     if isinstance(value, Style):
@@ -87,8 +74,6 @@ def style_sequence(value):
     return styles
 
 
-# [Estudo] Assim como Setting, é um descritor. Aqui ele normaliza
-# [Estudo] coleções da View e só avisa quando o valor normalizado mudou.
 class Component:
     """Normalize a collection and notify its View when it changes."""
 
@@ -114,8 +99,6 @@ class Component:
         self.__set__(instance, ())
 
 
-# [Estudo] A vista conserva a investigação mesmo fechada. A janela só
-# [Estudo] existe enquanto houver uma apresentação ativa.
 class View:
     """Compose content and representation for one presentation.
 
@@ -148,8 +131,6 @@ class View:
         self.overlay = overlay
         _views.add(self)
 
-    # [Estudo] A propriedade expõe o conjunto de elementos e esconde a
-    # [Estudo] distinção entre arquivos e elementos avulsos.
     @property
     def source(self):
         """The frozen union of explicit elements and file products."""
@@ -159,8 +140,6 @@ class View:
     def source(self, value):
         source = Selection(value)
         changed = source.elements != self.source
-        # [Estudo] Uma consulta e uma lista podem coincidir hoje e
-        # [Estudo] divergir amanhã. Sempre guardamos a nova definição.
         self._source = source
         if changed:
             self._rebind()
@@ -205,8 +184,6 @@ class View:
 
         if source_changed:
             self._rebind()
-        # [Estudo] Preservamos o enquadramento se apenas uma parte
-        # [Estudo] dos arquivos visíveis teve a geometria invalidada.
         if self._viewport is not None and (
             source_changed
             or models is None
@@ -224,15 +201,10 @@ class View:
             f"open={self._viewport is not None})"
         )
 
-    # [Estudo] O operador in verifica pertencimento. Um elemento oculto
-    # [Estudo] por um Style continua pertencendo à vista.
     def __contains__(self, element):
         """Return whether the element belongs to the view's content."""
         return element in self.source and element not in self.exclude
 
-    # [Estudo] A exclusão é absoluta. Dentro do conteúdo, cada
-    # [Estudo] contribuição sobrescreve somente as chaves que fornece. A
-    # [Estudo] explicação registra a origem na mesma ordem.
     def _resolve(self, element, origins=None):
         if element is not _MISSING and element not in self:
             return {"visible": False}
@@ -253,8 +225,6 @@ class View:
         """Resolve each property in sequence order, even when closed."""
         return self._resolve(element)
 
-    # [Estudo] A posição na sequência e o Style que declarou o valor
-    # [Estudo] podem ser diferentes quando há especializações.
     def explain(self, element):
         """Explain membership and winning declarations."""
         reason = "included"
@@ -266,16 +236,12 @@ class View:
         resolved = self._resolve(element, origins)
         return {"content": reason, "resolved": resolved, "origins": origins}
 
-    # [Estudo] A importação tardia mantém consultas de conteúdo
-    # [Estudo] independentes da inicialização do sistema gráfico.
     def render(self, size=(800, 600)):
         """Return a fitted RGBA image as a NumPy array."""
         from ._viewport import render
 
         return render(self, size)
 
-    # [Estudo] Para observar mudanças, basta uma inscrição por Style,
-    # [Estudo] mesmo quando ele ocupa várias posições na composição.
     def _dependencies(self):
         # Repeated styles affect precedence but need one subscription.
         return {
@@ -284,8 +250,6 @@ class View:
             for node in style._iter_sources()
         }
 
-    # [Estudo] As diferenças de conjuntos identificam inscrições
-    # [Estudo] obsoletas e novas. As demais continuam válidas.
     def _observe(self, dependencies):
         for node in self._observed - dependencies:
             node._observers.discard(self)
@@ -293,8 +257,6 @@ class View:
             node._observers.add(self)
         self._observed = dependencies
 
-    # [Estudo] Mudar a exclusão altera o desenho. Trocar um overlay
-    # [Estudo] também altera quais Styles precisamos observar.
     def _on_change(self, component):
         if self._viewport is None:
             return
@@ -302,15 +264,10 @@ class View:
             self._observe(self._dependencies())
         self._refresh()
 
-    # [Estudo] Todas as mudanças que pedem uma apresentação passam por
-    # [Estudo] aqui. Uma vista fechada não solicita triângulos.
     def _refresh(self):
         if self._viewport is not None:
             self._viewport.update(self)
 
-    # [Estudo] A segunda chamada reutiliza a janela. Na primeira,
-    # [Estudo] guardamos a apresentação e passamos a observar as fontes
-    # [Estudo] dos Styles.
     def show(self):
         """Open or reuse a viewport. Return its canvas in notebooks."""
         if self._viewport is not None:
@@ -329,8 +286,6 @@ class View:
             viewport.close()
             raise
 
-    # [Estudo] Tanto fechar pelo código como fechar pela janela termina
-    # [Estudo] em _closed, que desfaz as inscrições.
     def close(self):
         """Close the presentation without discarding the view."""
         if self._viewport is not None:

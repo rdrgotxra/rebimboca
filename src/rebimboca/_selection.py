@@ -61,10 +61,6 @@ class _Cycle:
         return self.products[model]
 
     def query(self, function):
-        # [Estudo] Uma função pode devolver um gerador. Guardamos o
-        # [Estudo] resultado consumido para todas as vistas deste ciclo.
-        # [Estudo] Cada leitura de objeto.metodo cria um novo método
-        # [Estudo] vinculado, com a mesma instância e função.
         if isinstance(function, MethodType):
             key = id(function.__self__), function.__func__
         else:
@@ -113,8 +109,6 @@ class Selection:
     def __init__(self, value, parent=None):
         self.parent = parent
         self.fixed, self.files, self.queries = _split(value)
-        # [Estudo] Criar um recorte usa o alcance atual da fonte.
-        # [Estudo] Só update deve executar de novo a consulta anterior.
         self.elements = _Cycle().expand(self.fixed, self.files, self.queries)
         if parent is not None:
             self.elements &= parent.elements

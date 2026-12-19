@@ -107,8 +107,6 @@ def test_each_file_expands_once_even_for_exclusion_and_standalone_styles(
     products = Mock(wraps=_ifc.products)
     monkeypatch.setattr(_ifc, "products", products)
     bim.update(model, model)
-    # [Estudo] O limite é por arquivo, inclusive em uma atualização
-    # [Estudo] direcionada. Outras vistas podem estar vivas no contexto.
     counts = Counter(call.args[0] for call in products.call_args_list)
     assert counts[model] == counts[second_file] == 1
     assert set(counts.values()) == {1}

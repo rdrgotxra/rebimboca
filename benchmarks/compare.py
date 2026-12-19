@@ -1,6 +1,3 @@
-# [Estudo] Cada processo mede um critério de agrupamento. Os cliques
-# [Estudo] conferem se as mesmas faces continuam apontando para os
-# [Estudo] mesmos produtos.
 """Measure IFC mesh layouts in separate processes on one Linux host."""
 
 import argparse

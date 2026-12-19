@@ -1,6 +1,3 @@
-# [Estudo] Cada célula do Marimo recebe suas dependências como
-# [Estudo] argumentos. Acompanhe quais objetos são compartilhados entre
-# [Estudo] as células.
 import marimo
 
 __generated_with = "0.26.0"

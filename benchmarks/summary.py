@@ -1,5 +1,3 @@
-# [Estudo] Aqui lemos resultados salvos. Calcular medianas ajuda a
-# [Estudo] reduzir a influência de medições isoladas muito lentas.
 """Compare paired JSON runs and optional NPY images."""
 
 import json

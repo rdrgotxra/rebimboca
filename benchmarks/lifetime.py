@@ -1,6 +1,3 @@
-# [Estudo] A função que envolve triangulate registra em qual operação
-# [Estudo] houve trabalho do importador. Compare abrir, reabrir e
-# [Estudo] atualizar.
 """Measure shared tessellation across offscreen presentations."""
 
 import argparse

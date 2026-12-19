@@ -1,6 +1,3 @@
-# [Estudo] O tempo inclui a atualização e a leitura dos pixels.
-# [Estudo] Alternar seleção e overlay exercita o caminho público de uma
-# [Estudo] edição no shell.
 """Measure selection and overlays through the public API, offscreen."""
 
 import argparse

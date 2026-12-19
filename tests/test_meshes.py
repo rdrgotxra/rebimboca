@@ -1,5 +1,3 @@
-# [Estudo] Os pequenos arrays tornam os índices previsíveis. Compare a
-# [Estudo] identidade da geometria antes e depois de cada atualização.
 """Exercise real pygfx meshes and face ownership without a renderer."""
 
 import numpy as np

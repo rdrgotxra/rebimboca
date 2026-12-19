@@ -3,9 +3,6 @@
 import sys
 
 
-# [Estudo] O importador devolve um mapa de superfície para posições e
-# [Estudo] índices. A chave None reúne faces sem estilo de superfície
-# [Estudo] identificado.
 def _parts(model, geometry, positions, indices):
     import numpy as np
 
@@ -17,9 +14,6 @@ def _parts(model, geometry, positions, indices):
         if surface is not None and not surface.is_a("IfcSurfaceStyle"):
             surface = None
         surfaces.append(surface)
-    # [Estudo] Cada triângulo guarda um índice local. Primeiro
-    # [Estudo] traduzimos esses índices para entidades do próprio
-    # [Estudo] arquivo.
     ids = np.asarray(geometry.material_ids)
     if not ids.size:
         return {None: (positions, indices)}
@@ -27,18 +21,12 @@ def _parts(model, geometry, positions, indices):
     for i in np.unique(ids):
         surface = surfaces[i] if 0 <= i < len(surfaces) else None
         groups.setdefault(surface, []).append(i)
-    # [Estudo] Com uma superfície, os arrays já estão prontos. Com
-    # [Estudo] várias, cada parte precisa de índices válidos para seus
-    # [Estudo] próprios vértices.
     if len(groups) == 1:
         parts = {next(iter(groups)): (positions, indices)}
     else:
         parts = {}
         for surface, slots in groups.items():
             faces = indices[np.isin(ids, slots)]
-            # [Estudo] unique devolve os vértices utilizados e o caminho
-            # [Estudo] inverso. O inverso permite renumerar as faces sem
-            # [Estudo] alterar os triângulos.
             used, local = np.unique(faces.ravel(), return_inverse=True)
             parts[surface] = (
                 positions[used],
@@ -47,9 +35,6 @@ def _parts(model, geometry, positions, indices):
     return parts
 
 
-# [Estudo] O IFC expressa transparência e o pygfx usa opacidade. A
-# [Estudo] subtração inverte a escala. O cinza é a escolha padrão da
-# [Estudo] apresentação.
 def appearance(surface):
     """Read IFC shading color and convert transparency to opacity."""
     if surface is not None:
@@ -61,9 +46,6 @@ def appearance(surface):
     return "#c1c9d2", 1.0
 
 
-# [Estudo] Consultar sys.modules permite reconhecer objetos de uma
-# [Estudo] biblioteca que o usuário já carregou, sem importá-la em
-# [Estudo] seleções comuns.
 def is_model(value):
     """Recognize an open file without importing IfcOpenShell."""
     ifc = sys.modules.get("ifcopenshell")
@@ -76,8 +58,6 @@ def is_entity(value):
     return isinstance(value, getattr(ifc, "entity_instance", ()))
 
 
-# [Estudo] Aqui definimos quais produtos entram ao receber um arquivo
-# [Estudo] inteiro. Uma seleção explícita pode ter outros elementos.
 def products(model):
     """Yield surface candidates except spaces and opening volumes."""
     for product in model.by_type("IfcProduct"):
@@ -94,9 +74,6 @@ def products(model):
             yield product
 
 
-# [Estudo] O identificador numérico vale dentro de um arquivo. Separar
-# [Estudo] os pedidos por arquivo evita confundir entidades com o mesmo
-# [Estudo] número.
 def triangulate(elements):
     """Map products to surface parts with vertices in metres."""
     # STEP identifiers are unique only within their own file.
@@ -114,9 +91,6 @@ def triangulate(elements):
     import numpy as np
     from ifcopenshell import geom
 
-    # [Estudo] A transformação para coordenadas mundiais é feita pelo
-    # [Estudo] importador. Isso permite reunir vários produtos na mesma
-    # [Estudo] malha.
     settings = geom.settings()
     settings.set("use-world-coords", True)
     # Keep sharp edges when the renderer derives normals from vertices.
@@ -128,10 +102,6 @@ def triangulate(elements):
         )
         for shape in shapes:
             geometry = shape.geometry
-            # [Estudo] frombuffer interpreta os bytes do iterador. A
-            # [Estudo] conversão de tipo abaixo gera arrays
-            # [Estudo] independentes que sobrevivem ao avanço do
-            # [Estudo] iterador.
             faces = np.frombuffer(geometry.faces_buffer, np.int32)
             if not faces.size:
                 continue

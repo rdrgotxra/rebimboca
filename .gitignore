@@ -17,4 +17,8 @@ venv/
 
 # Local drafts
 /draft/
+/learn/
+/benchmarks/*.json
+/benchmarks/*.jsonl
+/benchmarks/*.npy
 .aider*
