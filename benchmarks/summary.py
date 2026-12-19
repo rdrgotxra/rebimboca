@@ -14,10 +14,11 @@ def summarize(folder, prefix):
         (folder / f"{prefix}-interactive.json").read_text()
     )
     print(interactive["model"])
+    layouts = tuple(name for name in interactive if name != "model")
     for suffix in ("", "-2"):
         files = [
             folder / f"{prefix}-{k}{suffix}.json"
-            for k in ("individual", "batched")
+            for k in map(str.lower, layouts)
         ]
         a, b = [json.loads(p.read_text()) for p in files]
         assert a["hits"] == b["hits"] and a["hits"]
@@ -27,7 +28,7 @@ def summarize(folder, prefix):
             np.testing.assert_array_equal(x, y)
             print("Identical frames")
         print(len(a["hits"]), "matching picks")
-    for layout in ("Individual", "Batched"):
+    for layout in layouts:
         runs = [
             json.loads(
                 (folder / f"{prefix}-{layout.lower()}{s}.json").read_text()

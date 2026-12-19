@@ -1,53 +1,69 @@
 # Rebimboca — experiência com IFC
 
-## Materiais por superfície
+## Materiais e superfícies
 
-Sem uma declaração de `materials`, a vista usa a cor de superfície e a
-transparência do IFC. Onde não há dados de sombreamento, usa cinza azulado.
-O exemplo pressupõe um arquivo aberto em `arch` com estilos de superfície.
+`Style.material` aceita um material de malha do pygfx ou uma função que
+recebe a superfície de origem. Ambos podem ser restritos com `@`.
+O exemplo pressupõe um arquivo IFC aberto em `arch`.
 
 ```python
 import pygfx as gfx
 import rebimboca as bim
 
-surfaces = arch.by_type("IfcSurfaceStyle")
-for s in surfaces:
-    print(s.id(), s.Name)
-
-paper = bim.Style(materials=gfx.MeshPhongMaterial(color="ivory"))
+white = gfx.MeshPhongMaterial(color="ivory")
+metal = gfx.MeshStandardMaterial(color="silver", metalness=0.9)
+paper = bim.Style(material=white)
 view = bim.View(source=arch, style=paper)
 view.show()
 
-metal = gfx.MeshStandardMaterial(color="silver", metalness=0.9)
-paper.materials = {
-    s: metal for s in surfaces if "aço" in (s.Name or "").lower()
-}
-view.overlay = bim.ghost @ arch.by_type("IfcColumn")
+columns = arch.by_type("IfcColumn")
+view.overlay = bim.Style(material=metal) @ columns
 del view.overlay
-del paper.materials
+
+palette = {
+    s: metal
+    for s in arch.by_type("IfcSurfaceStyle")
+    if "aço" in (s.Name or "").lower()
+}
+paper.material = palette.get
+del paper.material
 ```
 
-No shell, o edifício começa em marfim. A segunda atribuição troca as
-superfícies com “aço” no nome e recupera a aparência IFC das demais.
-O overlay altera apenas os pilares. A última linha remove a declaração
-local e volta a mostrar as superfícies originais.
+No shell, o edifício começa em marfim. O overlay metaliza apenas os
+pilares, mesmo quando compartilham uma superfície com outros elementos.
+Remover o overlay recupera o marfim. A função `palette.get` metaliza o
+aço e devolve às outras superfícies a aparência do IFC. A última linha
+recupera o IFC inteiro.
 
-`materials` é global como `background`. A última declaração aplicável
-substitui o mapa completo. Um Style restrito com `@` não o transporta.
-Use entidades `IfcSurfaceStyle` como chaves, inclusive ao reunir arquivos.
-O Style captura uma cópia rasa protegida do mapa. Para alterar uma entrada
-de um mapa existente, reatribua `paper.materials = paper.materials | {s: metal}`.
-Para substituir um material, atribua uma nova instância. Edições internas
-de objetos pygfx não notificam as vistas.
-Mantenha referências aos arquivos IFC abertos enquanto usar suas entidades.
+A última declaração aplicável de `material` vence por elemento.
+A apresentação chama a função uma vez por superfície distinta usada
+por ela em cada atualização. O argumento é a entidade `IfcSurfaceStyle`
+ou `None` se a superfície não foi identificada. O retorno deve ser um
+material de malha ou `None`. Este último pede a cor e a transparência
+do IFC, mesmo que um Style anterior tenha definido outro material.
+Sem sombreamento IFC, a apresentação usa cinza azulado.
 
-`color` e `opacity` explícitos prevalecem sobre os valores do material.
-O realce de seleção é temporário. Use materiais de malha compatíveis com
-triângulos e os atributos disponíveis. A importação não traz texturas,
-UVs ou outros canais de shaders especializados. Veja a
-[comparação dos agrupamentos](MATERIAIS.md).
+Para manter o resto da maquete em marfim, explicite o padrão em Python.
+
+```python
+paper.material = lambda surface: palette.get(surface, white)
+```
+
+A API experimental anterior `materials=palette` passa a ser
+`material=palette.get`. Editar a paleta ou o próprio objeto pygfx não
+notifica a vista. Reatribua a função após uma edição ou atribua uma
+nova instância de material. Guarde os arquivos enquanto usar as entidades.
+
+`color` e `opacity` explícitos prevalecem sobre o material. O realce de
+seleção é temporário. Para aplicar efeitos e habilitar o clique, o
+visualizador pode reconstruir uma variante pelos parâmetros públicos
+do material. Subclasses com construtores especiais podem exigir ajustes.
+A importação não traz texturas, UVs ou canais de shaders especializados.
 
 ## Experimentos anteriores
+
+Os [resultados da convergência](MATERIAIS.md) mostram o custo da
+primeira apresentação e da reabertura com a API atual.
 
 Compare o [preparo da geometria](RELATÓRIO.md) e as
 [duas estratégias de malhas](RELATORIO.md) ou abra o
@@ -83,10 +99,12 @@ view.overlay = styles.alert @ walls
 view.show()
 ```
 
-A criação da vista e a atribuição de `source` aguardam o preparo da
-geometria IFC, inclusive para os elementos de `exclude`. Vistas que usam
-o mesmo arquivo aberto compartilham os dados preparados. Fechar a janela
-conserva esses dados enquanto uma vista ainda usar o arquivo.
+Atribuir `source` a uma vista fechada registra os produtos. A primeira
+chamada a `show()` ou `render()` triangula de forma síncrona os produtos
+incluídos, descontando `exclude`. Ao mudar o conteúdo de uma vista aberta,
+somente a geometria ausente é solicitada. Vistas do mesmo arquivo aberto
+compartilham os triângulos. Fechar a janela conserva esses dados enquanto
+alguma vista mantiver o arquivo entre suas fontes.
 
 Após clicar em uma parede, experimente:
 
@@ -102,7 +120,8 @@ view.close()
 `render` devolve pixels RGBA com novo enquadramento ortográfico.
 Para reunir arquivos já abertos, use `view.source = arch, struct`.
 Após editar um arquivo em memória, use `bim.update(arch)`. A operação
-atualiza as vistas vinculadas ao arquivo. Refaça seleções explícitas
+invalida os triângulos e atualiza as vistas vinculadas. Vistas fechadas
+adiam o novo preparo até a próxima apresentação. Refaça seleções explícitas
 se quiser incluir novos elementos. Veja o [escopo](RELATORIO.md)
 antes de remover entidades ou trocar de arquivo.
 

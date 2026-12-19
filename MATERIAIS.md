@@ -1,5 +1,67 @@
 # Troca de materiais e estabilidade das geometrias
 
+## Convergência em `experiment/geometry-store`
+
+**A vista compartilha os triângulos e a apresentação pede o preparo.**
+Na quadra de 388 produtos, criar a vista levou cerca de 5 ms. Ainda
+é preciso aguardar o primeiro quadro. A reabertura conservou a vantagem
+de reutilizar a geometria. Manteria `BySurface` como padrão pela
+estabilidade dos lotes. Os tempos de troca foram próximos demais para
+escolher o agrupamento pela velocidade.
+
+| Estratégia | Criar vista | Abrir e desenhar | Trocar e desenhar | Selecionar | Reabrir | Geometrias preservadas |
+|---|---:|---:|---:|---:|---:|---:|
+| BySurface | 4,9 ms | 1685,6 ms | 17,0 ms | 20,1 ms | 28,7 ms | 6 de 6 |
+| Batched | 5,2 ms | 1739,3 ms | 17,5 ms | 19,2 ms | 26,8 ms | 0 de 1 |
+
+A troca alterna `material=white` e `material=palette.get`. Com
+`BySurface` há seis malhas nas duas situações. Com `Batched` há uma
+e depois seis. Os dois agrupamentos separam as partes quando os
+materiais efetivos divergem. Um overlay local pode dividir um lote,
+inclusive se os elementos tiverem a mesma superfície IFC. A geometria
+dos demais lotes permanece. Os testes incluem um produto com duas
+superfícies e dois produtos com uma superfície em comum.
+
+No ensaio de ciclo de vida com `Batched`, houve duas triangulações.
+A primeira levou 679 ms. A segunda vista abriu em 20 ms e a reabertura
+levou outros 20 ms. Ambas mostraram os mesmos pixels da primeira.
+Duas chamadas a `render()` também reutilizaram os triângulos.
+`bim.update(model)` com as vistas fechadas levou 6 ms. A triangulação
+seguinte ocorreu ao reapresentar a vista e levou 664 ms.
+
+O acervo retém apenas os arrays das partes. As malhas agrupadas ainda
+têm seus próprios buffers. A comparação não mede o pico de memória.
+As variantes de materiais do usuário são reutilizadas dentro de cada
+atualização. Recriá-las na atualização seguinte evita mostrar cópias
+obsoletas de objetos mutáveis. Isso pode pesar em modelos com muitas
+superfícies. A quadra tem só seis.
+
+### Como reproduzir
+
+Com o arquivo da quadra já disponível, execute no PowerShell.
+
+```powershell
+foreach ($layout in "BySurface", "Batched", "Batched", "BySurface") {
+    poetry run python benchmarks/materials.py $file $layout
+}
+poetry run python benchmarks/lifetime.py --file $file
+```
+
+[Dados brutos](benchmarks/convergence.jsonl) em ordem de execução.
+Windows, Intel(R) Graphics, Python 3.15.0, pygfx 0.18.0 e IfcOpenShell
+0.9.0.post1. Os tempos excluem a leitura do arquivo e incluem leitura
+de pixels nas apresentações fora da tela. Medianas por estratégia de
+20 trocas, 10 seleções e duas observações das demais etapas. O ensaio
+de ciclo de vida foi executado uma vez. As medições históricas abaixo
+foram feitas em outra sessão. Evite atribuir diferenças de tempo
+entre sessões exclusivamente à arquitetura.
+
+## Histórico das branches anteriores
+
+O restante descreve `view-geometry` em `a8a8308` e `ifc-comparison`
+em `67f28fc`. Para repetir os ensaios com `Individual` e a antiga
+propriedade `materials`, use os scripts das respectivas revisões.
+
 **Manteria BySurface como padrão quando a prioridade é preservar a
 geometria.** Na quadra, trocar o material uniforme por uma paleta
 preservou as seis geometrias. Batched substituiu sua geometria

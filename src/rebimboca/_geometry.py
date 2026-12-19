@@ -1,6 +1,5 @@
 """Share CPU triangles across views of the same open IFC file."""
 
-from collections import ChainMap
 from weakref import WeakValueDictionary
 
 from . import _ifc
@@ -21,44 +20,35 @@ class _Store:
             self.shapes.update((e, shapes.get(e)) for e in missing)
 
 
-class Geometry:
-    """Retain file stores and index just the shapes in one source."""
+def invalidate(model):
+    """Forget even negative results without forcing a presentation."""
+    store = _stores.get(model)
+    if store is not None:
+        store.shapes.clear()
 
-    def __init__(self, source, registry=_stores):
+
+class Geometry:
+    """Bind a source to shared stores without requesting triangles."""
+
+    def __init__(self, source):
         groups = {}
         for element in source:
             if _ifc.is_entity(element):
                 groups.setdefault(element.file, set()).add(element)
 
-        self.stores = {}
-        self.shapes = {}
+        self.files = {}
         for model, elements in groups.items():
-            store = registry.get(model)
+            store = _stores.get(model)
             if store is None:
                 store = _Store()
-                registry[model] = store
-            store.prepare(elements)
-            self.stores[model] = store
-            # Preserve the original packing order for a full file.
-            # Copy the index since another view may grow the store.
-            if len(elements) == len(store.shapes):
-                self.shapes.update(store.shapes)
-            else:
-                self.shapes.update((e, store.shapes[e]) for e in elements)
+                _stores[model] = store
+            self.files[model] = store, elements
 
-
-def rebuild(model, sources):
-    """Tessellate the union once before replacing any view's index."""
-    elements = {
-        e
-        for source in sources.values()
-        for e in source
-        if _ifc.is_entity(e) and e.file == model
-    }
-    store = _Store()
-    store.prepare(elements)
-    # Keep the old registry intact until every index is ready.
-    staged = ChainMap({model: store}, _stores)
-    result = {key: Geometry(source, staged) for key, source in sources.items()}
-    _stores[model] = store
-    return result
+    def shapes(self, exclude=frozenset()):
+        """Request only missing elements in the current content."""
+        result = {}
+        for store, elements in self.files.values():
+            included = elements - exclude
+            store.prepare(included)
+            result.update((e, store.shapes[e]) for e in included)
+        return result

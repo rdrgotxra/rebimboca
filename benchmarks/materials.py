@@ -12,7 +12,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport
-from rebimboca._meshes import Batched, BySurface, Individual
+from rebimboca._meshes import Batched, BySurface
 
 
 def elapsed(start):
@@ -30,7 +30,8 @@ def measure(model, layout):
         )
         for i, s in enumerate(surfaces)
     }
-    paper = bim.Style(materials=white)
+    interpret = palette.get
+    paper = bim.Style(material=white)
     start = perf_counter()
     view = bim.View(source=model, style=paper)
     stats = {"layout": layout.__name__, "create_ms": elapsed(start)}
@@ -48,7 +49,7 @@ def measure(model, layout):
             stats["uniform"] = len(group.children)
             stats["adapter"] = port._renderer.device.adapter.info["device"]
             before = {m.geometry for m in group.children}
-            paper.materials = palette
+            paper.material = interpret
             assert not np.array_equal(frame, canvas.draw())
             stats["mapped"] = len(group.children)
             stats["retained"] = sum(
@@ -56,9 +57,9 @@ def measure(model, layout):
             )
             stats["switch_ms"] = []
             stats["sync_ms"] = []
-            for value in (white, palette) * 5:
+            for value in (white, interpret) * 5:
                 start = perf_counter()
-                paper.materials = value
+                paper.material = value
                 stats["sync_ms"].append(elapsed(start))
                 canvas.draw()
                 stats["switch_ms"].append(elapsed(start))
@@ -83,7 +84,7 @@ def measure(model, layout):
 
 
 if __name__ == "__main__":
-    layouts = {c.__name__: c for c in (Individual, Batched, BySurface)}
+    layouts = {c.__name__: c for c in (Batched, BySurface)}
     with (
         patch.object(_viewport, "RenderCanvas", RenderCanvas),
         patch.object(_viewport.loop, "run", lambda: None),

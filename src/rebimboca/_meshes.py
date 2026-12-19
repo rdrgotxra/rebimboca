@@ -5,88 +5,9 @@ may follow the assigned material or the original surface and effects.
 """
 
 from bisect import bisect_right
-from typing import NamedTuple
 
 import numpy as np
 import pygfx as gfx
-
-
-class Finish(NamedTuple):
-    """Separate a stable surface group from its current material."""
-
-    group: tuple
-    material: gfx.MeshAbstractMaterial
-
-
-def _material(appearance):
-    if isinstance(appearance, Finish):
-        return appearance.material
-    color, opacity = appearance
-    return gfx.MeshPhongMaterial(
-        color=color,
-        opacity=opacity,
-        flat_shading=True,
-        side="both",
-        pick_write=True,
-    )
-
-
-class Individual:
-    """Keep one mesh per visible element and share equal materials."""
-
-    def __init__(self):
-        self.group = gfx.Group()
-        self._meshes = {}
-        self._elements = {}
-        self._shapes = {}
-        self._materials = {}
-
-    def update(self, shapes, appearances):
-        """Reuse each mesh while its element remains visible."""
-        for element in self._meshes.keys() - appearances.keys():
-            mesh = self._meshes.pop(element)
-            self.group.remove(mesh)
-            del self._elements[mesh]
-            del self._shapes[element]
-
-        self._materials = {
-            key: self._materials.get(key) or _material(key)
-            for key in set(appearances.values())
-        }
-        for element, appearance in appearances.items():
-            shape = shapes[element]
-            material = self._materials[appearance]
-            mesh = self._meshes.get(element)
-            if mesh is None:
-                mesh = gfx.Mesh()
-                self._meshes[element] = mesh
-                self._elements[mesh] = element
-                self.group.add(mesh)
-            if self._shapes.get(element) is not shape:
-                positions, indices = shape
-                mesh.geometry = gfx.Geometry(
-                    positions=positions, indices=indices
-                )
-                self._shapes[element] = shape
-            if mesh.material is not material:
-                mesh.material = material
-
-    def pick(self, mesh, face_index):
-        """Identify an element from a current mesh and triangle."""
-        if (
-            mesh in self._elements
-            and 0 <= face_index < mesh.geometry.indices.nitems
-        ):
-            return self._elements[mesh]
-        return None
-
-    def clear(self):
-        """Detach meshes and release references to their resources."""
-        self.group.clear()
-        self._meshes.clear()
-        self._elements.clear()
-        self._shapes.clear()
-        self._materials.clear()
 
 
 def _combine(members):
@@ -114,49 +35,41 @@ class Batched:
         self._members = {}
         self._ranges = {}
 
-    def _key(self, appearance):
-        if isinstance(appearance, Finish):
-            return appearance.material
-        return appearance
+    def _key(self, part, material):
+        return material
 
-    def update(self, shapes, appearances):
-        """Rebuild only batches with changed membership or shapes."""
+    def update(self, shapes, materials):
+        """Repack only when the parts or their triangles change."""
         batches = {}
-        finishes = {}
-        for element, appearance in appearances.items():
-            key = self._key(appearance)
-            batches.setdefault(key, {})[element] = shapes[element]
-            finishes[key] = appearance
+        for part, material in materials.items():
+            key = self._key(part, material)
+            batches.setdefault(key, {})[part] = shapes[part]
 
-        for appearance in self._meshes.keys() - batches.keys():
-            mesh = self._meshes.pop(appearance)
+        # The material determines which parts belong together. The
+        # parts alone identify a batch across changes of material.
+        groups = {frozenset(parts): parts for parts in batches.values()}
+        for key in self._meshes.keys() - groups.keys():
+            mesh = self._meshes.pop(key)
             self.group.remove(mesh)
             del self._ranges[mesh]
 
-        for appearance, members in batches.items():
-            mesh = self._meshes.get(appearance)
-            finish = finishes[appearance]
-            if (
-                mesh is not None
-                and isinstance(finish, Finish)
-                and mesh.material is not finish.material
-            ):
-                mesh.material = finish.material
-            previous = self._members.get(appearance, {})
-            # Shape identity avoids comparing the arrays themselves.
-            if len(previous) == len(members) and all(
-                previous.get(key) is shape for key, shape in members.items()
-            ):
-                continue
-            geometry, ends = _combine(members)
+        for key, members in groups.items():
+            material = materials[next(iter(members))]
+            mesh = self._meshes.get(key)
             if mesh is None:
-                mesh = gfx.Mesh(geometry, _material(finish))
-                self._meshes[appearance] = mesh
+                geometry, ends = _combine(members)
+                mesh = gfx.Mesh(geometry, material)
+                self._meshes[key] = mesh
                 self.group.add(mesh)
             else:
-                mesh.geometry = geometry
+                if mesh.material is not material:
+                    mesh.material = material
+                previous = self._members[key]
+                if all(previous[p] is shape for p, shape in members.items()):
+                    continue
+                mesh.geometry, ends = _combine(members)
             self._ranges[mesh] = tuple(members), ends
-        self._members = batches
+        self._members = groups
 
     def pick(self, mesh, face_index):
         """Locate a triangle in its element's contiguous face range."""
@@ -178,5 +91,5 @@ class Batched:
 class BySurface(Batched):
     """Keep triangles packed by source surface and local overrides."""
 
-    def _key(self, appearance):
-        return appearance.group
+    def _key(self, part, material):
+        return part[1], material

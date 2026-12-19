@@ -2,7 +2,7 @@
 
 from weakref import WeakSet
 
-from ._geometry import Geometry, rebuild
+from ._geometry import Geometry, invalidate
 from ._ifc import is_model, products
 from ._style import _MISSING, Style, _elements, element_set, resolve_sequence
 
@@ -39,24 +39,25 @@ def update(model):
     """Refresh products and geometry after in-memory IFC edits."""
     if not is_model(model):
         raise TypeError("Expected an open IFC file")
-    affected = {}
     current = frozenset(products(model))
+    invalidate(model)
+    affected = []
     for view in tuple(_views):
-        if model in view._models:
-            models = view._models | {model: current}
-            affected[view] = view._explicit.union(*models.values())
-        elif model in view._geometry.stores:
-            affected[view] = view.source
-
-    for view, geometry in rebuild(model, affected).items():
+        groups = view._geometry.files
+        if model not in view._models and model not in groups:
+            continue
         if view._viewport is not None and all(
-            e.file == model or e in view.exclude for e in view._geometry.shapes
+            file == model or elements <= view.exclude
+            for file, (_, elements) in groups.items()
         ):
             view._viewport.reset_framing()
         if model in view._models:
             view._models[model] = current
-        view._source = affected[view]
-        view._geometry = geometry
+            source = view._explicit.union(*view._models.values())
+            if source != view.source:
+                view._geometry = Geometry(source)
+                view._source = source
+        affected.append(view)
     _refresh_views(affected)
 
 

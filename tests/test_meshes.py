@@ -4,11 +4,11 @@ import numpy as np
 import pygfx as gfx
 import pytest
 
-from rebimboca._meshes import Batched, Individual
+from rebimboca._meshes import Batched, BySurface
 
-WHITE = (1.0, 1.0, 1.0, 1.0), 1.0
-FAINT = WHITE[0], 0.25
-BLUE = (0.0, 0.0, 1.0, 0.5), 1.0
+WHITE = gfx.MeshPhongMaterial()
+FAINT = gfx.MeshPhongMaterial(opacity=0.25)
+BLUE = gfx.MeshPhongMaterial(color="blue")
 
 
 @pytest.fixture
@@ -25,17 +25,14 @@ def shapes():
     }
 
 
-@pytest.mark.parametrize("strategy", [Individual, Batched])
-def test_updates_preserve_group_and_release_obsolete_meshes(strategy, shapes):
-    meshes = strategy()
+def test_updates_preserve_group_and_release_obsolete_meshes(shapes):
+    meshes = Batched()
     group = meshes.group
     meshes.update(shapes, {"wall": BLUE})
     (wall,) = group.children
     assert isinstance(wall, gfx.Mesh)
     assert isinstance(wall.material, gfx.MeshPhongMaterial)
-    assert wall.material.flat_shading and wall.material.pick_write
-    assert wall.material.side == "both"
-    assert tuple(wall.material.color) == BLUE[0]
+    assert wall.material is BLUE
     assert meshes.pick(wall, 1) == "wall"
     assert meshes.pick(wall, -1) is meshes.pick(wall, 2) is None
     assert meshes.pick(gfx.Mesh(), 0) is None
@@ -52,27 +49,25 @@ def test_updates_preserve_group_and_release_obsolete_meshes(strategy, shapes):
     assert meshes.pick(wall, 0) is None
     meshes.update(shapes, {"roof": FAINT})
     (roof,) = group.children
-    assert roof.material.opacity == FAINT[1]
+    assert roof.material.opacity == FAINT.opacity
     assert meshes.pick(roof, 0) == "roof"
     meshes.clear()
     assert meshes.group is group and not group.children
     assert meshes.pick(roof, 0) is None
 
 
-def test_individual_appearance_change_keeps_geometry_and_other_material(
-    shapes,
-):
-    meshes = Individual()
-    meshes.update(shapes, {"wall": WHITE, "roof": WHITE})
-    wall, roof = meshes.group.children
-    geometry = wall.geometry
-    original = roof.material
-    assert wall.material is original
-    meshes.update(shapes, {"wall": FAINT, "roof": WHITE})
-    assert meshes.group.children == (wall, roof)
-    assert wall.geometry is geometry
-    assert wall.material.opacity == FAINT[1]
-    assert roof.material is original and roof.material.opacity == 1.0
+def test_surface_swap_preserves_geometry_and_other_material(shapes):
+    meshes = BySurface()
+    wall, roof = ("wall", "a"), ("roof", "b")
+    parts = {wall: shapes["wall"], roof: shapes["roof"]}
+    meshes.update(parts, {wall: WHITE, roof: WHITE})
+    first, second = meshes.group.children
+    geometry = first.geometry
+    meshes.update(parts, {wall: FAINT, roof: WHITE})
+    assert meshes.group.children == (first, second)
+    assert first.geometry is geometry
+    assert first.material is FAINT
+    assert second.material is WHITE
 
 
 def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
@@ -98,7 +93,8 @@ def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
 
     meshes.update(shapes, {"roof": WHITE, "wall": FAINT})
     roof, wall = meshes.group.children
-    assert roof is combined and roof.geometry is not geometry
+    assert meshes.pick(combined, 0) is None
+    assert roof.geometry is not geometry
     assert meshes.pick(roof, 0) == "roof"
     assert meshes.pick(wall, 1) == "wall"
     unchanged = roof.geometry

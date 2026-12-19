@@ -1,8 +1,6 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
-from collections.abc import Mapping
 from copy import copy
-from types import MappingProxyType
 from weakref import WeakSet
 
 from ._ifc import is_entity, is_model, products
@@ -51,9 +49,11 @@ def element_set(selection):
 class Setting:
     """Read effective values and manage local declarations."""
 
-    def __init__(self, *types, validate=None, per_element=True):
+    def __init__(self, *types, validate=None, domain="element"):
+        if domain not in ("element", "view"):
+            raise ValueError("Expected domain 'element' or 'view'")
         self.types = types
-        self.per_element = per_element
+        self.domain = domain
         self.validate = validate
 
     def __set_name__(self, owner, name):
@@ -63,7 +63,7 @@ class Setting:
         if instance is None:
             return self
         # Specializations never widen their source's scope.
-        if not self.per_element and instance.scope is not None:
+        if self.domain == "view" and instance.scope is not None:
             return None
         for style in instance._lineage():
             if self.name in style._declared:
@@ -76,13 +76,14 @@ class Setting:
             raise TypeError(f"{self.name} expects {expected}")
         if self.validate is not None:
             self.validate(value)
-        if not self.per_element and instance.scope is not None:
+        if self.domain == "view" and instance.scope is not None:
             raise ValueError(
                 f"{self.name} cannot be declared on a restricted Style"
             )
         previous = instance._declared.get(self.name, _MISSING)
         instance._declared[self.name] = value
-        if previous is _MISSING or previous != value:
+        # A reassigned interpreter may read an edited external palette.
+        if callable(value) or previous is _MISSING or previous != value:
             instance._notify()
 
     def __delete__(self, instance):
@@ -106,25 +107,13 @@ def _validate_opacity(value):
         raise ValueError("opacity must be between 0 and 1")
 
 
-class _Materials(Setting):
-    """Capture a single mesh material or a shallow surface palette."""
+def _validate_material(value):
+    if callable(value):
+        return
+    from pygfx import MeshAbstractMaterial
 
-    def __set__(self, instance, value):
-        from pygfx import MeshAbstractMaterial
-
-        if isinstance(value, Mapping):
-            palette = dict(value)
-            for surface, material in palette.items():
-                if not (
-                    is_entity(surface) and surface.is_a("IfcSurfaceStyle")
-                ):
-                    raise TypeError("Expected IfcSurfaceStyle keys")
-                if not isinstance(material, MeshAbstractMaterial):
-                    raise TypeError("Expected pygfx mesh materials")
-            value = MappingProxyType(palette)
-        elif not isinstance(value, MeshAbstractMaterial):
-            raise TypeError("Expected a mesh material or surface mapping")
-        super().__set__(instance, value)
+    if not isinstance(value, MeshAbstractMaterial):
+        raise TypeError("Expected a mesh material or surface interpreter")
 
 
 class Style:
@@ -135,8 +124,8 @@ class Style:
     visible = Setting(bool)
     opacity = Setting(int, float, validate=_validate_opacity)
     color = Setting(object, validate=_validate_color)
-    background = Setting(object, validate=_validate_color, per_element=False)
-    materials = _Materials(object, per_element=False)
+    background = Setting(object, validate=_validate_color, domain="view")
+    material = Setting(object, validate=_validate_material)
 
     def __init__(
         self,
@@ -145,7 +134,7 @@ class Style:
         opacity=_MISSING,
         color=_MISSING,
         background=_MISSING,
-        materials=_MISSING,
+        material=_MISSING,
     ):
         self._declared = {}
         self._source = None
@@ -159,8 +148,8 @@ class Style:
             self.color = color
         if background is not _MISSING:
             self.background = background
-        if materials is not _MISSING:
-            self.materials = materials
+        if material is not _MISSING:
+            self.material = material
 
     @classmethod
     def _settings(cls):
@@ -248,16 +237,16 @@ class Style:
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
-        per_element = element is not _MISSING
+        domain = "view" if element is _MISSING else "element"
         if (
-            per_element
+            domain == "element"
             and self._scope is not None
             and element not in self._scope
         ):
             return {}
         result = {}
         for name, setting in self._settings():
-            if setting.per_element != per_element:
+            if setting.domain != domain:
                 continue
             value = getattr(self, name)
             if value is not None:

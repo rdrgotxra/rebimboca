@@ -11,7 +11,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport, styles
-from rebimboca._meshes import Batched, Individual
+from rebimboca._meshes import Batched, BySurface
 
 
 def measure(model, layout):
@@ -62,6 +62,6 @@ if __name__ == "__main__":
         patch.object(_viewport, "RenderCanvas", RenderCanvas),
         patch.object(_viewport.loop, "run", lambda: None),
     ):
-        for layout in (Individual, Batched):
+        for layout in (BySurface, Batched):
             report[layout.__name__] = measure(model, layout)
             args.output.write_text(json.dumps(report, indent=2) + "\n")

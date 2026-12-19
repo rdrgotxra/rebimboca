@@ -1,24 +1,29 @@
 # Rebimboca — mapa de contexto
 
-## Materiais por superfície
+## Convergência em `experiment/geometry-store`
 
-`Style.materials` é uma declaração global indivisível. A origem visual
-é a entidade `IfcSurfaceStyle` identificada por triângulo. O importador
-conserva partes estáveis por produto e superfície. `_materials.py`
-resolve as substituições, os efeitos e a seleção em cada apresentação.
-`BySurface` é o agrupamento padrão. Trocar apenas a paleta conserva
-as geometrias. O [ensaio de materiais](MATERIAIS.md) compara também
-`Batched` e `Individual`. O ciclo de vida a seguir permanece em uso.
+A base é `experiment/view-geometry` em `a8a8308`. O preparo passa a ser
+sob demanda, como em `experiment/ifc-comparison`. A vista continua
+mantendo o acervo entre apresentações. Veja os
+[resultados da convergência](MATERIAIS.md) e os ensaios anteriores de
+[ciclo de vida](RELATÓRIO.md) e [malhas](RELATORIO.md).
 
-## `experiment/view-geometry` — preparo síncrono
+`Style.material` substitui a paleta global `materials`. Aceita uma
+instância de material ou uma função. `resolve` e `explain` devolvem
+a declaração vencedora sem invocar código do usuário. A apresentação
+interpreta cada par de função e superfície uma vez por atualização.
+A função recebe a entidade `IfcSurfaceStyle` ou `None`. O retorno
+`None` pede a aparência IFC. A composição permanece uma única passagem
+por elemento, inclusive quando há várias superfícies. Para compor
+paletas com outros padrões, use funções Python.
 
-Derivada de `experiment/ifc-comparison` em `c34d139`. A [comparação
-de ciclos de vida](RELATÓRIO.md) mantém a estratégia agrupada do
-[experimento de malhas](RELATORIO.md).
-Aqui `Viewport` também apresenta produtos IFC em coordenadas mundiais.
-A seleção é do interpretador, com realce compartilhado entre as vistas.
-`bim.update(model)` atualiza arquivos em memória. O registro fraco de
-Views inclui vistas fechadas, sem manter seus objetos vivos.
+O importador guarda apenas as partes por superfície, sem reter também
+os arrays completos nos produtos com várias partes. `BySurface` agrupa
+por superfície e material efetivo. `Batched` agrupa por material para
+comparação. Ambos reutilizam malhas para conjuntos iguais de partes e
+preservam a geometria quando os arrays das partes permanecem os mesmos.
+A divisão ou união de um lote exige novo empacotamento. `Individual` foi
+retirado. Um buffer único com índices por lote permanece uma hipótese.
 
 ## Como ler
 
@@ -46,8 +51,9 @@ e Python em profundidade.
 | `_view` | `View`, `Component` e `style_sequence`: conteúdo, composição e observação. |
 | `_viewport` | `Viewport`: apresenta superfícies, câmera interna e seleção com pygfx/RenderCanvas. |
 | `_ifc` | Seleção de produtos e tesselação. |
-| `_geometry` | Acervos por arquivo e índice de triângulos por vista. |
-| `_meshes` | Malhas individuais ou agrupadas e identificação por face. |
+| `_geometry` | Acervos de triângulos por arquivo e solicitações por vista. |
+| `_materials` | Interpretação de superfícies, efeitos e realce da seleção. |
+| `_meshes` | Agrupamento de partes e identificação por face. |
 | `styles` | Presets compartilhados `ghost`, `hidden`, `visible`. |
 | `__main__` | Console `asyncio` com `bim` e os presets no namespace. |
 
@@ -56,8 +62,8 @@ e Python em profundidade.
 `Style` guarda declarações locais. `Setting` valida o tipo e decide se a
 propriedade é por elemento ou da vista.
 
-- `visible`, `color` e `opacity` são por elemento; `background` é da vista e não
-  pode ser declarado num Style restrito.
+- `visible`, `material`, `color` e `opacity` têm `domain="element"`.
+  `background` tem `domain="view"` e exige um Style sem restrição.
 - Ler um setting devolve o valor efetivo: percorre a linhagem (o próprio
   Style e depois cada fonte) e devolve a primeira declaração; sem
   declaração, `None`.
@@ -123,13 +129,18 @@ pertencimento, resultado e origem de cada propriedade vencedora.
 
 ## Observação e ciclo de vida
 
-Atribuir `source` prepara de modo síncrono a geometria IFC da fonte
-inteira, inclusive elementos temporariamente excluídos. Cada vista
-mantém referências fortes aos acervos dos arquivos usados pelos seus
-elementos. O registro compartilhado tem valores fracos. Fechar a janela
-libera a apresentação e conserva os dados da vista. `bim.update(model)`
-reconstrói a união solicitada desse arquivo para vistas abertas e
-fechadas antes de atualizar as apresentações.
+Atribuir `source` associa produtos aos acervos por arquivo. Cada vista
+mantém referências fortes a esses acervos. O registro compartilhado
+tem valores fracos. A apresentação síncrona pede as partes ainda
+ausentes, descontando `exclude`. Estilos de ocultação são avaliados
+depois. Fechar a janela libera a apresentação e conserva o acervo.
+
+`bim.update(model)` invalida o arquivo inteiro, inclusive resultados
+negativos, e atualiza o conteúdo das vistas vinculadas. Apenas vistas
+abertas solicitam triângulos imediatamente. Falhas de apresentação
+são comunicadas após tentar atualizar todas as vistas. Não há reversão
+das declarações nem publicação de resultados negativos em caso de erro
+na triangulação. É possível repetir `bim.update(model)` após a correção.
 
 `Component` normaliza cada coleção e identifica o atributo alterado
 ao chamar `View._on_change`. A vista decide quando rever as inscrições.

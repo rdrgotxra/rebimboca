@@ -1,12 +1,10 @@
 """Translate IFC surface styles into view-local mesh materials."""
 
-from collections.abc import Mapping
 from inspect import signature
 
 import pygfx as gfx
 
 from ._ifc import appearance
-from ._meshes import Finish
 
 
 def _variant(base, color, opacity):
@@ -37,20 +35,21 @@ def _variant(base, color, opacity):
 
 
 class Palette:
-    """Reuse material variants for as long as they are displayed."""
+    """Reuse IFC materials and interpret user declarations per cycle."""
 
     def __init__(self):
-        self._cache = {}
+        self._originals = {}
 
     def resolve(self, view, shapes, active):
         """Return triangle parts and finishes for one presentation."""
-        mapping = view.resolve().get("materials")
+        interpreted = {}
         cache = {}
         originals = {}
+        variants = {}
         parts = {}
         finishes = {}
         for element, shape in shapes.items():
-            if shape is None or element in view.exclude:
+            if shape is None:
                 continue
             props = view.resolve(element)
             color = props.get("color")
@@ -63,39 +62,53 @@ class Palette:
             if color is not None:
                 color = tuple(gfx.Color(color))
 
-            for surface, triangles in shape.parts.items():
-                base = mapping
-                if isinstance(mapping, Mapping):
-                    base = mapping.get(surface)
-                if selected:
-                    base = None
+            declaration = None if selected else props.get("material")
+            for surface, triangles in shape.items():
+                base = declaration
+                if callable(declaration):
+                    token = id(declaration), surface
+                    if token not in interpreted:
+                        interpreted[token] = _interpret(declaration, surface)
+                    base = interpreted[token]
                 if base is None:
                     if surface not in originals:
                         originals[surface] = appearance(surface)
                     original, alpha = originals[surface]
                     key = (
-                        None,
                         original if color is None else color,
                         alpha if opacity is None else opacity,
                     )
+                    if key not in cache:
+                        material = self._originals.get(key)
+                        if material is None:
+                            material = _make(*key)
+                        cache[key] = material
+                    material = cache[key]
                 else:
+                    # User materials can change between draws.
                     key = base, color, opacity
-                if key not in cache:
-                    material = self._cache.get(key)
-                    if material is None:
-                        material = _make(*key)
-                    cache[key] = material
+                    if key not in variants:
+                        variants[key] = _variant(*key)
+                    material = variants[key]
                 part = element, surface
                 parts[part] = triangles
-                group = surface, color, opacity, selected
-                finishes[part] = Finish(group, cache[key])
-        self._cache = cache
+                finishes[part] = material
+        self._originals = cache
         return parts, finishes
 
 
-def _make(base, color, opacity):
-    if base is not None:
-        return _variant(base, color, opacity)
+def _interpret(function, surface):
+    material = function(surface)
+    if material is not None and not isinstance(
+        material, gfx.MeshAbstractMaterial
+    ):
+        raise TypeError(
+            "Expected interpreter to return a mesh material or None"
+        )
+    return material
+
+
+def _make(color, opacity):
     return gfx.MeshPhongMaterial(
         color=color,
         opacity=opacity,

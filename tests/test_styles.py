@@ -7,6 +7,13 @@ from rebimboca._style import Setting
 from rebimboca.styles import hidden, visible
 
 
+def test_setting_domains_are_independent_of_style_scope():
+    assert bim.Style.material.domain == "element"
+    assert bim.Style.background.domain == "view"
+    with pytest.raises(ValueError, match="domain"):
+        Setting(str, domain="surface")
+
+
 def test_effect_stores_only_valid_local_declarations():
     style = bim.Style()
     assert isinstance(bim.Style.visible, Setting)
@@ -358,7 +365,7 @@ def test_view_wide_settings_do_not_cross_a_restriction():
 def test_inherited_custom_settings_follow_view_and_element_scope():
     class Ink(bim.Style):
         width = Setting(int)
-        paper_size = Setting(str, per_element=False)
+        paper_size = Setting(str, domain="view")
 
     class Pen(Ink):
         __slots__ = ("label",)

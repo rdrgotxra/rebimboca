@@ -95,10 +95,10 @@ class Viewport:
 
     def _sync(self, view):
         previous = self._has_content
-        shapes = view._geometry.shapes
-        self._has_content = any(e not in view.exclude for e in shapes)
+        shapes = view._geometry.shapes(view.exclude)
         parts, appearances = self._palette.resolve(view, shapes, selection())
         self._layout.update(parts, appearances)
+        self._has_content = bool(shapes)
         if appearances and (not previous or self._controller is None):
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)

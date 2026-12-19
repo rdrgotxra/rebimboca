@@ -7,7 +7,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport
-from rebimboca._meshes import Batched, BySurface, Individual
+from rebimboca._meshes import Batched, BySurface
 
 from .test_ifc import _wall
 
@@ -41,7 +41,7 @@ def test_explain_tracks_inheritance_and_gate():
     assert bim.styles.alert is bim.styles.alert
 
 
-@pytest.mark.parametrize("layout", [Batched, Individual, BySurface])
+@pytest.mark.parametrize("layout", [Batched, BySurface])
 def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
     monkeypatch.setattr(_viewport, "BySurface", layout)
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
@@ -53,8 +53,8 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         left.show()
         right.show()
         a, b = left._viewport, right._viewport
-        old = left._geometry.shapes[wall]
-        assert old is right._geometry.shapes[wall]
+        old = left._geometry.shapes()[wall]
+        assert old is right._geometry.shapes()[wall]
         a._canvas.draw()
         before = np.asarray(b._canvas.draw()).copy()
         x, y = (v / 2 for v in a._canvas.get_logical_size())
@@ -90,10 +90,10 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         matrix[0, 3] = 100
         geometry.edit_object_placement(model, product=wall, matrix=matrix)
         bim.update(model)
-        new = left._geometry.shapes[wall]
-        assert new is right._geometry.shapes[wall]
+        new = left._geometry.shapes()[wall]
+        assert new is right._geometry.shapes()[wall]
         assert new is not old
-        assert new[0][:, 0].min() == pytest.approx(100)
+        assert new[None][0][:, 0].min() == pytest.approx(100)
         # The second controller has no pending pointer events.
         frame = np.asarray(b._canvas.draw())
         assert np.any(frame != frame[0, 0])
@@ -106,13 +106,17 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
 def test_render_is_independent_of_open_windows(monkeypatch):
     from rebimboca import _ifc
 
-    model, _ = _wall(0)
+    model, wall = _wall(0)
+    calls = []
+    triangulate = _ifc.triangulate
+
+    def record(elements):
+        calls.append(set(elements))
+        return triangulate(elements)
+
+    monkeypatch.setattr(_ifc, "triangulate", record)
     view = bim.View(source=model, style=bim.Style(color="red"))
-
-    def unexpected(elements):
-        pytest.fail("The view already owns all geometry")
-
-    monkeypatch.setattr(_ifc, "triangulate", unexpected)
+    assert not calls
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
     for _ in range(2):
@@ -126,3 +130,36 @@ def test_render_is_independent_of_open_windows(monkeypatch):
     assert image[60, 80, 0] > image[60, 80, 1]
     assert view._viewport is None
     assert not _viewport._open_viewports
+    assert calls == [{wall}]
+
+
+def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
+    from rebimboca import _ifc
+
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, wall = _wall(0)
+    a, b = bim.View(source=model), bim.View(source=wall)
+    calls = []
+
+    def fail(elements):
+        calls.append(elements)
+        raise RuntimeError("tessellation failed")
+
+    try:
+        a.show()
+        b.show()
+        old = a._geometry.shapes()[wall]
+        with monkeypatch.context() as patch:
+            patch.setattr(_ifc, "triangulate", fail)
+            with pytest.raises(ExceptionGroup) as error:
+                bim.update(model)
+            assert len(error.value.exceptions) == 2
+            assert calls == [{wall}, {wall}]
+        assert a._viewport is not None and b._viewport is not None
+        bim.update(model)
+        assert a._geometry.shapes()[wall] is not old
+        assert a._geometry.shapes()[wall] is b._geometry.shapes()[wall]
+    finally:
+        a.close()
+        b.close()

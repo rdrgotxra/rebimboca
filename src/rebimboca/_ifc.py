@@ -1,18 +1,9 @@
 """Select IFC products and tessellate them in world coordinates."""
 
 import sys
-from typing import NamedTuple
 
 
-class Shape(NamedTuple):
-    """Whole product and stable triangle subsets by source surface."""
-
-    positions: object
-    indices: object
-    parts: dict
-
-
-def _shape(model, geometry, positions, indices):
+def _parts(model, geometry, positions, indices):
     import numpy as np
 
     # Indices into materials are local to this triangulation.
@@ -25,7 +16,7 @@ def _shape(model, geometry, positions, indices):
         surfaces.append(surface)
     ids = np.asarray(geometry.material_ids)
     if not ids.size:
-        return Shape(positions, indices, {None: (positions, indices)})
+        return {None: (positions, indices)}
     groups = {}
     for i in np.unique(ids):
         surface = surfaces[i] if 0 <= i < len(surfaces) else None
@@ -41,7 +32,7 @@ def _shape(model, geometry, positions, indices):
                 positions[used],
                 local.reshape(-1, 3).astype(np.uint32),
             )
-    return Shape(positions, indices, parts)
+    return parts
 
 
 def appearance(surface):
@@ -84,7 +75,7 @@ def products(model):
 
 
 def triangulate(elements):
-    """Map selected IFC products to vertices in metres and triangles."""
+    """Map products to surface parts with vertices in metres."""
     # STEP identifiers are unique only within their own file.
     groups = {}
     for element in elements:
@@ -115,7 +106,7 @@ def triangulate(elements):
             if not faces.size:
                 continue
             vertices = np.frombuffer(geometry.verts_buffer, np.float64)
-            meshes[selected[shape.id]] = _shape(
+            meshes[selected[shape.id]] = _parts(
                 model,
                 geometry,
                 vertices.reshape(-1, 3).astype(np.float32),

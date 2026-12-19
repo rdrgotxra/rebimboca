@@ -13,7 +13,7 @@ import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
 from rebimboca._ifc import products, triangulate
-from rebimboca._meshes import Batched, Individual
+from rebimboca._meshes import Batched, BySurface
 
 
 def elapsed(start):
@@ -31,12 +31,16 @@ def measure(path, layout, output):
     start = perf_counter()
     raw = triangulate(source)
     data["geometry_ms"] = elapsed(start)
-    shapes = {e: raw[e][:2] for e in sorted(raw, key=lambda e: e.id())}
-    data["elements"] = len(shapes)
+    shapes = {
+        (e, surface): triangles
+        for e in sorted(raw, key=lambda e: e.id())
+        for surface, triangles in raw[e].items()
+    }
+    data["elements"] = len(raw)
     data["triangles"] = sum(len(f) for _, f in shapes.values())
     data["missing"] = sorted({e.is_a() for e in source if e not in raw})
-    base = (tuple(gfx.Color("#c1c9d2")), 1.0)
-    accent = (tuple(gfx.Color("tomato")), 1.0)
+    base = gfx.MeshPhongMaterial(color="#c1c9d2", pick_write=True)
+    accent = gfx.MeshPhongMaterial(color="tomato", pick_write=True)
     colors = dict.fromkeys(shapes, base)
     start = perf_counter()
     layout = layout()
@@ -63,14 +67,15 @@ def measure(path, layout, output):
         info = renderer.get_pick_info((int(x), int(y)))
         e = layout.pick(info["world_object"], info.get("face_index", -1))
         if e is not None:
-            hits[f"{x},{y}"] = e.id()
+            hits[f"{x},{y}"] = e[0].id()
     assert hits
     data["hits"] = hits
     picked = model.by_id(next(iter(hits.values())))
+    tenth = set(sorted(raw, key=lambda e: e.id())[::10])
     for name, change in (
         ("frame", {}),
-        ("one", {picked: accent}),
-        ("tenth", dict.fromkeys(list(shapes)[::10], accent)),
+        ("one", {p: accent for p in shapes if p[0] == picked}),
+        ("tenth", {p: accent for p in shapes if p[0] in tenth}),
     ):
         prepare = []
         draw = []
@@ -101,11 +106,11 @@ def measure(path, layout, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
-    parser.add_argument("layout", choices=["individual", "batched"])
+    parser.add_argument("layout", choices=["bysurface", "batched"])
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     measure(
         args.model,
-        Individual if args.layout == "individual" else Batched,
+        BySurface if args.layout == "bysurface" else Batched,
         args.output,
     )

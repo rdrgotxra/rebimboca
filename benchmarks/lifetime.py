@@ -1,4 +1,4 @@
-"""Compare the same offscreen Batched workload across two revisions."""
+"""Measure shared tessellation across offscreen presentations."""
 
 import argparse
 import hashlib
@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import ifcopenshell as ifc
 import numpy as np
+import pygfx as gfx
 from ifcopenshell.api import context, geometry, root, unit
 from rendercanvas.offscreen import RenderCanvas
 
@@ -48,9 +49,12 @@ def measure(model):
     times = {}
     frames = {}
     calls = []
+    next_operation = None
     original = _ifc.triangulate
 
     def timed(name, operation):
+        nonlocal next_operation
+        next_operation = name
         start = perf_counter()
         value = operation()
         times[name] = round(1000 * (perf_counter() - start), 2)
@@ -63,10 +67,13 @@ def measure(model):
         shapes = original(elements)
         calls.append(
             {
+                "operation": next_operation,
                 "ms": round(1000 * (perf_counter() - start), 2),
                 "shapes": len(shapes),
                 "bytes": sum(
-                    s[0].nbytes + s[1].nbytes for s in shapes.values()
+                    positions.nbytes + indices.nbytes
+                    for parts in shapes.values()
+                    for positions, indices in parts.values()
                 ),
             }
         )
@@ -76,19 +83,14 @@ def measure(model):
         view.show()
         return np.asarray(view._viewport._canvas.draw())
 
-    # The baseline imports triangulate directly into _viewport.
     with (
-        patch.object(_viewport, "BySurface", Batched, create=True),
+        patch.object(_viewport, "BySurface", Batched),
         patch.object(_ifc, "triangulate", triangulate),
-        patch.object(_viewport, "triangulate", triangulate, create=True),
         patch.object(_viewport, "RenderCanvas", RenderCanvas),
         patch.object(_viewport.loop, "run", lambda: None),
     ):
         a = timed("create", lambda: bim.View(source=model))
-        if hasattr(bim.Style, "materials"):
-            import pygfx as gfx
-
-            a.style = bim.Style(materials=gfx.MeshPhongMaterial())
+        a.style = bim.Style(material=gfx.MeshPhongMaterial())
         b = bim.View()
         try:
             timed("first", lambda: draw(a))
