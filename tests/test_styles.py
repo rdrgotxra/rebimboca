@@ -5,15 +5,33 @@
 import pytest
 
 import rebimboca as bim
-from rebimboca._style import Setting
+from rebimboca._style import ElementSetting, Setting, ViewSetting
 from rebimboca.styles import hidden, visible
 
 
 def test_setting_domains_are_independent_of_style_scope():
-    assert bim.Style.material.domain == "element"
-    assert bim.Style.background.domain == "view"
-    with pytest.raises(ValueError, match="domain"):
-        Setting(str, domain="surface")
+    assert isinstance(bim.Style.material, ElementSetting)
+    assert isinstance(bim.Style.background, ViewSetting)
+
+
+def test_cached_settings_follow_subclass_overrides_and_live_values():
+    class Ink(bim.Style):
+        width = ElementSetting(int)
+        color = ViewSetting(str)
+
+    class Pen(Ink):
+        width = None
+
+    ink = Ink(color="red")
+    ink.width = 1
+    assert ink.resolve("wall") == {"width": 1}
+    assert ink.resolve() == {"color": "red"}
+    assert Ink._settings() is Ink._settings()
+    assert Pen._settings() is not Ink._settings()
+    assert "width" not in Pen._settings()[Setting]
+    ink.width = 2
+    assert ink.resolve("wall") == {"width": 2}
+    assert bim.Style(color="red").resolve("wall") == {"color": "red"}
 
 
 def test_effect_stores_only_valid_local_declarations():
@@ -92,7 +110,7 @@ def test_subclass_inherits_settings_and_specializes_as_a_live_style():
 
 def test_custom_settings_survive_restriction_and_specialization():
     class Ink(bim.Style):
-        width = Setting(int)
+        width = ElementSetting(int)
 
         def __init__(self, name):
             super().__init__(opacity=0.5)
@@ -366,8 +384,8 @@ def test_view_wide_settings_do_not_cross_a_restriction():
 
 def test_inherited_custom_settings_follow_view_and_element_scope():
     class Ink(bim.Style):
-        width = Setting(int)
-        paper_size = Setting(str, domain="view")
+        width = ElementSetting(int)
+        paper_size = ViewSetting(str)
 
     class Pen(Ink):
         __slots__ = ("label",)

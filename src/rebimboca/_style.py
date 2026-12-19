@@ -1,8 +1,10 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
 from copy import copy
+from functools import cache
 from weakref import WeakSet
 
+from . import _validate
 from ._ifc import is_entity, is_model, products
 
 # [Estudo] Uma sentinela distingue um argumento omitido de um valor
@@ -62,12 +64,8 @@ def element_set(selection):
 class Setting:
     """Read effective values and manage local declarations."""
 
-    def __init__(self, *types, validate=None, domain="element"):
-        if domain not in ("element", "view"):
-            raise ValueError("Expected domain 'element' or 'view'")
-        self.types = types
-        self.domain = domain
-        self.validate = validate
+    def __init__(self, rule):
+        self.rule = rule
 
     # [Estudo] O Python informa o nome usado no corpo da classe. Assim o
     # [Estudo] mesmo descritor serve para propriedades diferentes.
@@ -80,9 +78,6 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        # Specializations never widen their source's scope.
-        if self.domain == "view" and instance.scope is not None:
-            return None
         owner = instance._owner(self.name)
         if owner is not None:
             return owner._declared[self.name]
@@ -91,15 +86,13 @@ class Setting:
     # [Estudo] A validação antecede a escrita. Uma falha ao redesenhar
     # [Estudo] ocorre depois da escrita e preserva a declaração válida.
     def __set__(self, instance, value):
-        if not isinstance(value, self.types):
-            expected = " or ".join(t.__name__ for t in self.types)
-            raise TypeError(f"{self.name} expects {expected}")
-        if self.validate is not None:
-            self.validate(value)
-        if self.domain == "view" and instance.scope is not None:
-            raise ValueError(
-                f"{self.name} cannot be declared on a restricted Style"
-            )
+        # [Estudo] Um tipo simples pede apenas isinstance. Uma função
+        # [Estudo] verifica o contrato inteiro sem converter o valor.
+        if isinstance(self.rule, type):
+            if not isinstance(value, self.rule):
+                raise TypeError(f"{self.name} expects {self.rule.__name__}")
+        else:
+            self.rule(value)
         previous = instance._declared.get(self.name, _MISSING)
         instance._declared[self.name] = value
         # A reassigned interpreter may read an edited external palette.
@@ -114,35 +107,26 @@ class Setting:
             instance._notify()
 
 
-# [Estudo] Os validadores complementam a verificação de tipo. Importar
-# [Estudo] pygfx aqui evita carregar a biblioteca gráfica ao usar apenas
-# [Estudo] visible.
-def _validate_color(value):
-    from pygfx import Color
-
-    if not isinstance(value, (str, tuple, Color)):
-        raise TypeError("Expected a color string, tuple or Color")
-    Color(value)
+class ElementSetting(Setting):
+    """Contribute to each element within the style's scope."""
 
 
-# [Estudo] Em Python bool é subclasse de int. Aceitar True como
-# [Estudo] opacidade poderia esconder um engano na chamada.
-def _validate_opacity(value):
-    if isinstance(value, bool):
-        raise TypeError("opacity expects int or float, excluding bool")
-    if not 0 <= value <= 1:
-        raise ValueError("opacity must be between 0 and 1")
+# [Estudo] Um recorte por elementos não tem fundo próprio. Apenas
+# [Estudo] este descritor precisa restringir a leitura e a escrita.
+class ViewSetting(Setting):
+    """Contribute to the whole view from unrestricted styles only."""
 
+    def __get__(self, instance, owner=None):
+        if instance is not None and instance.scope is not None:
+            return None
+        return super().__get__(instance, owner)
 
-# [Estudo] Uma função depende da superfície que receberá. Só poderemos
-# [Estudo] conferir o resultado na apresentação.
-def _validate_material(value):
-    if callable(value):
-        return
-    from pygfx import MeshAbstractMaterial
-
-    if not isinstance(value, MeshAbstractMaterial):
-        raise TypeError("Expected a mesh material or surface interpreter")
+    def __set__(self, instance, value):
+        if instance.scope is not None:
+            raise ValueError(
+                f"{self.name} cannot be declared on a restricted Style"
+            )
+        super().__set__(instance, value)
 
 
 # [Estudo] Um Style descreve intenções reutilizáveis. O domínio do
@@ -153,11 +137,11 @@ class Style:
 
     __slots__ = ("_declared", "_observers", "_scope", "_source")
 
-    visible = Setting(bool)
-    opacity = Setting(int, float, validate=_validate_opacity)
-    color = Setting(object, validate=_validate_color)
-    background = Setting(object, validate=_validate_color, domain="view")
-    material = Setting(object, validate=_validate_material)
+    visible = ElementSetting(bool)
+    opacity = ElementSetting(_validate.opacity)
+    color = ElementSetting(_validate.color)
+    background = ViewSetting(_validate.color)
+    material = ElementSetting(_validate.material)
 
     def __init__(
         self,
@@ -188,15 +172,24 @@ class Style:
     # [Estudo] A ordem de busca de classes permite descobrir novos
     # [Estudo] Settings de subclasses sem duplicar propriedades
     # [Estudo] redefinidas.
+    # [Estudo] Descobrimos os nomes uma vez e separamos por domínio.
+    # [Estudo] Guardamos tuplas reutilizáveis, sem congelar os valores.
     @classmethod
+    @cache
     def _settings(cls):
-        """Yield local and inherited settings, respecting overrides."""
+        """Group setting names by domain in declaration order."""
+        groups = {Setting: [], ElementSetting: [], ViewSetting: []}
         for base in cls.__mro__:
             if base is object:
                 break
             for name, value in vars(base).items():
                 if isinstance(value, Setting) and getattr(cls, name) is value:
-                    yield name, value
+                    groups[Setting].append(name)
+                    if isinstance(value, ViewSetting):
+                        groups[ViewSetting].append(name)
+                    else:
+                        groups[ElementSetting].append(name)
+        return {domain: tuple(names) for domain, names in groups.items()}
 
     # [Estudo] A representação no console mostra valores efetivos. A
     # [Estudo] propriedade declared permite inspecionar só o que foi
@@ -204,7 +197,7 @@ class Style:
     def __repr__(self):
         """Summarize the effective values and the element scope."""
         values = []
-        for name, _ in self._settings():
+        for name in self._settings()[Setting]:
             value = getattr(self, name)
             if value is not None:
                 values.append(f"{name}={value!r}")
@@ -262,42 +255,40 @@ class Style:
 
     # [Estudo] O gerador começa pelo próprio Style e sobe uma fonte por
     # [Estudo] vez. A busca pode parar assim que encontrar a declaração.
-    def _lineage(self):
+    def _iter_sources(self):
         """Yield this style followed by its successive sources."""
-        node = self
-        while node is not None:
-            yield node
-            node = node._source
+        style = self
+        while style is not None:
+            yield style
+            style = style._source
 
     # [Estudo] A leitura e a explicação usam a mesma regra para
     # [Estudo] localizar quem declarou uma propriedade.
     def _owner(self, name):
-        for node in self._lineage():
-            if name in node._declared:
-                return node
+        for style in self._iter_sources():
+            if name in style._declared:
+                return style
         return None
 
     # [Estudo] Uma edição no shell deve mostrar diretamente a exceção
     # [Estudo] quando só uma vista falhar.
     def _notify(self):
-        refresh_views(self._observers, group_single=False)
+        refresh_views(self._observers)
 
     # [Estudo] Um Style fora do alcance contribui com um dicionário
     # [Estudo] vazio. False e zero são contribuições válidas e precisam
     # [Estudo] chegar à View.
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
-        domain = "view" if element is _MISSING else "element"
+        domain = ViewSetting if element is _MISSING else ElementSetting
         if (
-            domain == "element"
+            domain is ElementSetting
             and self._scope is not None
             and element not in self._scope
         ):
             return {}
         result = {}
-        for name, setting in self._settings():
-            if setting.domain != domain:
-                continue
+        for name in self._settings()[domain]:
             value = getattr(self, name)
             if value is not None:
                 result[name] = value
@@ -307,7 +298,7 @@ class Style:
 # [Estudo] A tupla congela os destinatários durante a atualização. Mesmo
 # [Estudo] que uma apresentação falhe, as demais ainda recebem a
 # [Estudo] mudança.
-def refresh_views(views, *, group_single=True):
+def refresh_views(views):
     """Try every view before reporting presentation errors."""
     errors = []
     for view in tuple(views):
@@ -315,7 +306,7 @@ def refresh_views(views, *, group_single=True):
             view._refresh()
         except Exception as error:  # noqa: BLE001
             errors.append(error)
-    if len(errors) == 1 and not group_single:
+    if len(errors) == 1:
         raise errors[0]
     if errors:
         raise ExceptionGroup("View updates failed", errors)

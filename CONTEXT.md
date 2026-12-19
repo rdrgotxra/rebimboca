@@ -62,10 +62,12 @@ e Python em profundidade.
 ## Style e Setting
 
 `Style` guarda declarações locais. `Setting` valida o tipo e decide se a
-propriedade é por elemento ou da vista.
+propriedade é por elemento ou da vista. O módulo `_validate` reúne as
+regras de opacidade, cor e material. A descoberta de descritores é
+reutilizada por classe. Os valores de cada instância continuam vivos.
 
-- `visible`, `material`, `color` e `opacity` têm `domain="element"`.
-  `background` tem `domain="view"` e exige um Style sem restrição.
+- `visible`, `material`, `color` e `opacity` usam `ElementSetting`.
+  `background` usa `ViewSetting` e exige um Style sem restrição.
 - Ler um setting devolve o valor efetivo: percorre a linhagem (o próprio
   Style e depois cada fonte) e devolve a primeira declaração; sem
   declaração, `None`.

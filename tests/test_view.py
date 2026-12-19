@@ -34,6 +34,26 @@ def fake_viewport(monkeypatch):
     monkeypatch.setitem(sys.modules, "rebimboca._viewport", module)
 
 
+def test_selection_propagates_a_single_failure_after_refreshing_peers():
+    first = bim.View(source="wall")
+    second = bim.View(source="wall")
+    bad = first.show()
+    good = second.show()
+
+    def fail(view):
+        raise RuntimeError("cannot select")
+
+    bad.update = fail
+    try:
+        with pytest.raises(RuntimeError, match="cannot select"):
+            bim.select("wall")
+        assert len(good.colors) == 2
+    finally:
+        first.close()
+        second.close()
+        bim.select()
+
+
 def test_view_keeps_its_definition_without_a_viewport():
     paper = bim.Style()
     view = bim.View(style=paper)

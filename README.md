@@ -1,5 +1,8 @@
 # Rebimboca — experiência com IFC
 
+No [guia do shell ao desenho](GUIA.md), acompanhe duas paredes IFC
+desde a declaração dos estilos até os pixels e a seleção por clique.
+
 ## Materiais e superfícies
 
 `Style.material` aceita um material de malha do pygfx ou uma função que

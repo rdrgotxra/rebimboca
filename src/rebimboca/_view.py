@@ -273,7 +273,7 @@ class View:
         return {
             node
             for style in self.style + self.overlay
-            for node in style._lineage()
+            for node in style._iter_sources()
         }
 
     # [Estudo] As diferenças de conjuntos identificam inscrições
