@@ -203,9 +203,10 @@ def test_explanation_tracks_inherited_owner_in_one_pass():
     calls = []
 
     class Traced(bim.Style):
-        def resolve(self, element):
-            calls.append(element)
-            return super().resolve(element)
+        def _apply(self, element, *args):
+            if self is parent:
+                calls.append(element)
+            super()._apply(element, *args)
 
     parent = Traced(visible=False, opacity=0)
     child = parent(opacity=0.7) @ "wall"

@@ -59,43 +59,41 @@ def _refresh_affected(views, models, changed, delta=frozenset()):
     refresh_views(affected)
 
 
-def style_sequence(value):
-    """Capture a Style or an ordered iterable of Styles as a tuple."""
+def as_style(value):
+    """Keep a single style or compose an ordered sequence."""
     if isinstance(value, Style):
-        return (value,)
+        return value
     if isinstance(value, (set, frozenset)):
         raise TypeError("Styles must be ordered")
-    try:
-        items = iter(value)
-    except TypeError:
-        raise TypeError("Expected a Style or an ordered iterable") from None
-    styles = tuple(items)
-    for style in styles:
-        if not isinstance(style, Style):
-            raise TypeError("Expected Style instances")
-    return styles
+    items = tuple(value)
+    if len(items) == 1 and isinstance(items[0], Style):
+        return items[0]
+    return Style(*items)
 
 
 class Component:
-    """Normalize a collection and notify its View when it changes."""
+    """Replace one of the two styles in the view's composition."""
 
-    def __init__(self, normalize):
-        self.normalize = normalize
-
-    def __set_name__(self, owner, name):
-        self._name = f"_{name}"
+    def __init__(self, position):
+        self.position = position
 
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        return getattr(instance, self._name)
+        return instance._composition.sources[self.position]
 
     def __set__(self, instance, value):
-        value = self.normalize(value)
-        if getattr(instance, self._name, _MISSING) == value:
+        value = as_style(value)
+        sources = list(instance._composition.sources)
+        previous = sources[self.position]
+        if previous is value:
             return
-        setattr(instance, self._name, value)
-        instance._on_change(self)
+        sources[self.position] = value
+        instance._composition = Style(*sources)
+        if instance._viewport is not None:
+            instance._observe(instance._dependencies())
+            if any(s.sources or s._declared for s in (previous, value)):
+                instance._refresh()
 
     def __delete__(self, instance):
         self.__set__(instance, ())
@@ -111,17 +109,16 @@ class View:
 
     __slots__ = (
         "__weakref__",
+        "_composition",
         "_exclude",
         "_geometry",
         "_observed",
-        "_overlay",
         "_source",
-        "_style",
         "_viewport",
     )
 
-    style = Component(style_sequence)
-    overlay = Component(style_sequence)
+    style = Component(0)
+    overlay = Component(1)
 
     def __init__(
         self, *, source=(), exclude=(), style=styles.default, overlay=()
@@ -131,8 +128,7 @@ class View:
         self._source = Selection(source)
         self._rebind()
         self.exclude = exclude
-        self.style = style
-        self.overlay = overlay
+        self._composition = Style(as_style(style), as_style(overlay))
         _views.add(self)
 
     @property
@@ -181,7 +177,9 @@ class View:
             or source_changed
             or self._exclude in changed
             or not models.isdisjoint(self._geometry.files)
-            or any(s._scope in changed for s in self.style + self.overlay)
+            or any(
+                s._scope in changed for s in self._composition._iter_sources()
+            )
         )
         if not affected:
             return False
@@ -197,11 +195,11 @@ class View:
         return True
 
     def __repr__(self):
-        """Summarize content, representation counts and open state."""
+        """Summarize content, styles and open state."""
         return (
             f"View(source={len(self.source)}, "
             f"exclude={len(self.exclude)}, "
-            f"style={len(self.style)}, overlay={len(self.overlay)}, "
+            f"style={self.style!r}, overlay={self.overlay!r}, "
             f"open={self._viewport is not None})"
         )
 
@@ -212,20 +210,13 @@ class View:
     def _resolve(self, element, origins=None, *, highlight=False):
         if element is not _MISSING and element not in self:
             return {"visible": False}
+        if origins is None and not highlight:
+            return self._composition.resolve(element)
         result = {}
-        for layer, sequence in (
-            ("style", self.style),
-            ("overlay", self.overlay),
-        ):
-            for index, style in enumerate(sequence):
-                values = style.resolve(element)
-                result.update(values)
-                if origins is not None:
-                    for key in values:
-                        origins[key] = (layer, index, style._owner(key))
-            # Highlight only drawn elements. Explicit overlays win.
-            if layer == "style" and highlight and result.get("opacity") != 0:
-                result.update(styles.selected.resolve(element))
+        self.style._apply(element, result, origins, "style")
+        if highlight and result.get("opacity") != 0:
+            styles.selected._apply(element, result)
+        self.overlay._apply(element, result, origins, "overlay")
         return result
 
     def resolve(self, element=_MISSING):
@@ -251,11 +242,7 @@ class View:
 
     def _dependencies(self):
         # Repeated styles affect precedence but need one subscription.
-        return {
-            node
-            for style in self.style + self.overlay + (styles.selected,)
-            for node in style._iter_sources()
-        }
+        return set(self._composition._iter_sources()) | {styles.selected}
 
     def _observe(self, dependencies):
         for node in self._observed - dependencies:
@@ -263,13 +250,6 @@ class View:
         for node in dependencies - self._observed:
             node._observers.add(self)
         self._observed = dependencies
-
-    def _on_change(self, component):
-        if self._viewport is None:
-            return
-        if component in (View.style, View.overlay):
-            self._observe(self._dependencies())
-        self._refresh()
 
     def _refresh(self):
         if self._viewport is not None:

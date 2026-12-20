@@ -90,7 +90,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert view._viewport is None
     assert not paper._observers and not review._observers
     assert not overlay._observers
-    assert view.style == (review,) and view.overlay == (overlay,)
+    assert view.style is review and view.overlay is overlay
     view.show()
     assert view._viewport._background.material.color_bottom_left == "red"
     del view.overlay

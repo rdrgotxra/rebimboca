@@ -4,9 +4,37 @@ Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
 Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
 destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
 
+## Experimento de composição
+
+Nesta branch, cada camada da vista devolve um único `Style`.
+
+```python
+import rebimboca as bim
+
+vidro = bim.Style(opacity=0.4)
+estudo = bim.Style(vidro @ "janela", bim.hidden @ "laje")
+vista = bim.View(source=["janela", "laje"], style=estudo)
+assert vista.style is estudo
+assert vista.resolve("janela") == {"opacity": 0.4}
+vidro.opacity = 0.6
+assert vista.resolve("janela") == {"opacity": 0.6}
+```
+
+As fontes em `estudo.sources` contribuem em ordem. As declarações locais
+vencem por propriedade. A leitura direta segue uma cadeia de especializações
+e para quando há várias fontes. Use `resolve(elemento)` para consultar o
+resultado da composição. `Style(a, b)` começa sem restrição própria.
+`estudo @ seleção` restringe o conjunto inteiro.
+
+Atribuir `vista.overlay = a, b` equivale a atribuir `bim.Style(a, b)`.
+Uma instância isolada ou uma sequência unitária mantém a referência
+original. Editá-la afeta quem a compartilha. Para acrescentar uma
+intervenção preservando a anterior, use `vista.overlay = vista.overlay, c`.
+Excluir a camada com `del vista.overlay` instala um estilo vazio independente.
+
 ## Primeira vista
 
-Com Python 3.15 e Poetry, na raiz do repositório da branch `dev`, execute
+Com Python 3.15 e Poetry, na raiz do repositório da branch `experiment/composite-styles`, execute
 
 ```sh
 poetry install

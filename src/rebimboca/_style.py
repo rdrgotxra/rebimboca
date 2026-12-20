@@ -66,9 +66,9 @@ class ViewSetting(Setting):
 
 
 class Style:
-    """Declare visual settings or specialize one live style."""
+    """Compose live styles in order, then apply local declarations."""
 
-    __slots__ = ("_declared", "_observers", "_scope", "_source")
+    __slots__ = ("_declared", "_observers", "_scope", "_sources")
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -78,7 +78,7 @@ class Style:
 
     def __init__(
         self,
-        *,
+        *sources,
         visible=_MISSING,
         opacity=_MISSING,
         color=_MISSING,
@@ -86,7 +86,9 @@ class Style:
         material=_MISSING,
     ):
         self._declared = {}
-        self._source = None
+        if not all(isinstance(source, Style) for source in sources):
+            raise TypeError("Expected Style instances")
+        self._sources = sources
         self._scope = None
         self._observers = WeakSet()
         if visible is not _MISSING:
@@ -119,7 +121,11 @@ class Style:
 
     def __repr__(self):
         """Summarize the effective values and the element scope."""
-        values = []
+        values = (
+            [repr(source) for source in self._sources]
+            if len(self._sources) > 1
+            else []
+        )
         for name in self._settings()[Setting]:
             value = getattr(self, name)
             if value is not None:
@@ -138,8 +144,13 @@ class Style:
 
     @property
     def source(self):
-        """The live style this one specializes, or None."""
-        return self._source
+        """The sole source, or None for zero or multiple sources."""
+        return self._sources[0] if len(self._sources) == 1 else None
+
+    @property
+    def sources(self):
+        """Live contributions in application order."""
+        return self._sources
 
     @property
     def scope(self):
@@ -154,7 +165,7 @@ class Style:
             raise TypeError("Expected a new instance of the same Style type")
         specialized._declared = {}
         specialized._observers = WeakSet()
-        specialized._source = self
+        specialized._sources = (self,)
         for name, value in settings.items():
             if not isinstance(getattr(type(self), name, None), Setting):
                 raise TypeError(f"Unknown setting: {name!r}")
@@ -168,35 +179,53 @@ class Style:
         return scoped
 
     def _iter_sources(self):
-        """Yield this style followed by its successive sources."""
-        style = self
-        while style is not None:
-            yield style
-            style = style._source
+        """Include empty and restricted dependencies."""
+        yield self
+        for source in self._sources:
+            yield from source._iter_sources()
 
     def _owner(self, name):
-        for style in self._iter_sources():
+        # A scalar read follows specialization, never picks a region.
+        style = self
+        while style is not None:
             if name in style._declared:
                 return style
+            if (
+                style._scope is None
+                and style.source is not None
+                and style.source._scope is not None
+            ):
+                break
+            style = style.source
         return None
 
     def _notify(self):
         refresh_views(self._observers)
 
+    def _apply(self, element, result, origins=None, layer=None, index=None):
+        """Apply sources in order, then overwrite only local keys."""
+        if self._scope is not None and (
+            element is _MISSING or element not in self._scope.elements
+        ):
+            return
+        for i, source in enumerate(self._sources):
+            source._apply(
+                element, result, origins, layer, i if index is None else index
+            )
+        if not self._declared:
+            return
+        domain = ViewSetting if element is _MISSING else ElementSetting
+        names = self._settings()[domain]
+        for name, value in self._declared.items():
+            if name in names:
+                result[name] = value
+                if origins is not None:
+                    origins[name] = (layer, index or 0, self)
+
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""
-        domain = ViewSetting if element is _MISSING else ElementSetting
-        if (
-            domain is ElementSetting
-            and self._scope is not None
-            and element not in self._scope.elements
-        ):
-            return {}
         result = {}
-        for name in self._settings()[domain]:
-            value = getattr(self, name)
-            if value is not None:
-                result[name] = value
+        self._apply(element, result)
         return result
 
 

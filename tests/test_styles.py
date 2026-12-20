@@ -407,7 +407,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     )
     assert plan.resolve("wall") == {"width": 0}
     assert plan.resolve("door") == {"width": 2}
-    del plan.overlay[0].width
+    del plan.overlay.width
     ink.width = 4
     assert plan.resolve("wall") == {"width": 4}
 
