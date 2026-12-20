@@ -1,5 +1,9 @@
 # Rebimboca
 
+**Keep BIM simple, stupid!**
+
+*An open-source Python library for exploring the beauty and complexity of BIM.*
+
 Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
 Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
 destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
