@@ -14,8 +14,8 @@ as declarações ou renderizar uma imagem. O pygfx fornece os materiais.
 Sem `style=`, a vista usa `bim.styles.default`, com fundo cinza-azulado
 claro e as aparências do IFC. Alterar o preset afeta todas as vistas
 que o compartilham. Para personalizar só uma, use por exemplo
-`vista.style = bim.styles.default(background="ivory")`. Um estilo
-explícito substitui o padrão. Use `style=()` para omiti-lo.
+`vista.style = bim.Style(bim.styles.default, background="ivory")`. Um estilo
+explícito substitui o padrão. Use `style=bim.Style()` para omiti-lo.
 
 ## Gramática
 
@@ -31,19 +31,20 @@ def paredes():
 
 
 base = bim.Style(background="ivory", opacity=0.4)
-destaque = base(opacity=1, color="tomato")
+destaque = bim.Style(base, opacity=1, color="tomato")
 vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
 ```
 
-- `base()` cria uma especialização ligada à origem. Cada propriedade
-  procura primeiro uma declaração local e depois percorre as origens.
-  `del destaque.opacity` volta a acompanhar a opacidade de `base`.
-- `estilo @ seleção` cria uma especialização restrita. `estilo @ a @ b`
-  vale na interseção. A restrição preserva o vínculo com o estilo.
-- `vista.style = a, b` compõe estilos em ordem. Atribuir a `style` ou
-  `overlay` substitui a sequência daquela camada. Para acrescentar,
-  use `vista.overlay = (*vista.overlay, c)`. Para limpar a camada,
-  use `del vista.overlay`.
+- Cada camada recebe um Style e preserva a referência. Use
+  `bim.Style(base)` para editar uma variação vinculada e
+  `bim.Style(a, b)` para compor fontes em ordem. As declarações locais
+  vencem. `del destaque.opacity` volta a acompanhar a fonte.
+- Só `@` restringe. Em `bim.Style(a @ paredes, opacity=0.5)` a opacidade
+  é geral. Em `bim.Style(a, opacity=0.5) @ paredes` tudo fica restrito.
+  Restrições sucessivas se intersectam. A leitura direta ignora fontes
+  restritas. Use `resolve(elemento)` para considerar o alcance.
+- Use `vista.overlay = bim.Style(vista.overlay, c)` para acrescentar
+  uma contribuição e `del vista.overlay` para esvaziar a camada.
 - `bim.ghost`, `bim.hidden` e `bim.visible` são estilos compartilhados.
   Especialize-os para fazer uma variação local.
 

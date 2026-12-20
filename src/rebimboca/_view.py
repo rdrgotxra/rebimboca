@@ -59,20 +59,11 @@ def _refresh_affected(views, models, changed, delta=frozenset()):
     refresh_views(affected)
 
 
-def as_style(value):
-    """Keep a single style or compose an ordered sequence."""
-    if isinstance(value, Style):
-        return value
-    if isinstance(value, (set, frozenset)):
-        raise TypeError("Styles must be ordered")
-    items = tuple(value)
-    if len(items) == 1 and isinstance(items[0], Style):
-        return items[0]
-    return Style(*items)
+_highlight = styles.selected @ selection
 
 
 class Component:
-    """Replace one of the two styles in the view's composition."""
+    """Replace one of the public styles in the view's composition."""
 
     def __init__(self, position):
         self.position = position
@@ -83,7 +74,8 @@ class Component:
         return instance._composition.sources[self.position]
 
     def __set__(self, instance, value):
-        value = as_style(value)
+        if not isinstance(value, Style):
+            raise TypeError("Expected a Style. Compose with Style(a, b).")
         sources = list(instance._composition.sources)
         previous = sources[self.position]
         if previous is value:
@@ -96,7 +88,7 @@ class Component:
                 instance._refresh()
 
     def __delete__(self, instance):
-        self.__set__(instance, ())
+        self.__set__(instance, Style())
 
 
 class View:
@@ -118,17 +110,19 @@ class View:
     )
 
     style = Component(0)
-    overlay = Component(1)
+    overlay = Component(2)
 
     def __init__(
-        self, *, source=(), exclude=(), style=styles.default, overlay=()
+        self, *, source=(), exclude=(), style=styles.default, overlay=_MISSING
     ):
         self._viewport = None
         self._observed = set()
         self._source = Selection(source)
         self._rebind()
         self.exclude = exclude
-        self._composition = Style(as_style(style), as_style(overlay))
+        if overlay is _MISSING:
+            overlay = Style()
+        self._composition = Style(style, _highlight, overlay)
         _views.add(self)
 
     @property
@@ -178,7 +172,9 @@ class View:
             or self._exclude in changed
             or not models.isdisjoint(self._geometry.files)
             or any(
-                s._scope in changed for s in self._composition._iter_sources()
+                s._scope in changed
+                for layer in (self.style, self.overlay)
+                for s in layer._iter_sources()
             )
         )
         if not affected:
@@ -210,13 +206,15 @@ class View:
     def _resolve(self, element, origins=None, *, highlight=False):
         if element is not _MISSING and element not in self:
             return {"visible": False}
-        if origins is None and not highlight:
-            return self._composition.resolve(element)
         result = {}
-        self.style._apply(element, result, origins, "style")
-        if highlight and result.get("opacity") != 0:
-            styles.selected._apply(element, result)
-        self.overlay._apply(element, result, origins, "overlay")
+        for layer, style in zip(
+            ("style", "selection", "overlay"), self._composition.sources
+        ):
+            if layer == "selection" and (
+                not highlight or result.get("opacity") == 0
+            ):
+                continue
+            style._apply(element, result, origins, layer)
         return result
 
     def resolve(self, element=_MISSING):
@@ -242,7 +240,7 @@ class View:
 
     def _dependencies(self):
         # Repeated styles affect precedence but need one subscription.
-        return set(self._composition._iter_sources()) | {styles.selected}
+        return set(self._composition._iter_sources())
 
     def _observe(self, dependencies):
         for node in self._observed - dependencies:

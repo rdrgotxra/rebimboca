@@ -55,8 +55,8 @@ def test_default_style_is_live_and_can_be_replaced_or_omitted():
     default = bim.styles.default
     original = default.background
     view = bim.View(source="wall")
-    local = bim.View(style=default(background="black"))
-    bare = bim.View(style=())
+    local = bim.View(style=bim.Style(default, background="black"))
+    bare = bim.View(style=bim.Style())
     assert view.resolve("wall") == {}
     assert bare.resolve() == {}
     viewport = view.show()
@@ -101,7 +101,7 @@ def test_views_share_a_style_and_keep_independent_overlays():
     faint = bim.Style(opacity=0.3)
     plan = bim.View(style=paper, source={"w1", "w2", "door"})
     section = bim.View(style=paper, source={"w1", "w2", "door"})
-    plan.overlay = (
+    plan.overlay = bim.Style(
         faint @ walls,
         bim.Style(opacity=0.5) @ {"w1"},
         bim.hidden @ walls,
@@ -122,12 +122,12 @@ def test_views_share_a_style_and_keep_independent_overlays():
     assert plan.resolve("w2")["opacity"] == 0.4
 
     saved = plan.overlay
-    plan.overlay = ()
+    del plan.overlay
     plan.style = bim.Style(background="#263648", opacity=0.6)
     assert plan.resolve("w1") == {"opacity": 0.6}
     plan.overlay = saved
     assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
-    plan.overlay = ()
+    del plan.overlay
     assert plan.resolve("w1") == {"opacity": 0.6}
     assert section.resolve("w1") == {"opacity": 0.8}
 
@@ -135,8 +135,10 @@ def test_views_share_a_style_and_keep_independent_overlays():
 def test_overlay_contributes_inherited_values_at_its_own_position():
     paper = bim.Style(opacity=0.8)
     accent = bim.Style(opacity=0.5)
-    faint = paper(opacity=0.3)
-    plan = bim.View(source="wall", style=(paper, accent), overlay=faint)
+    faint = bim.Style(paper, opacity=0.3)
+    plan = bim.View(
+        source="wall", style=bim.Style(paper, accent), overlay=faint
+    )
     assert plan.resolve("wall") == {"opacity": 0.3}
     del faint.opacity
     assert plan.resolve("wall") == {"opacity": 0.8}
@@ -150,7 +152,7 @@ def test_resolution_is_fresh_and_preserves_zero_and_false():
         style=bim.Style(opacity=1, visible=True),
     )
     assert view.resolve() == {}
-    view.overlay = (
+    view.overlay = bim.Style(
         bim.Style(opacity=0, background="blue"),
         bim.hidden @ "wall",
     )
@@ -173,16 +175,14 @@ def test_view_rejects_unknown_attributes_and_non_style_values():
         view.overlay = 42
 
 
-@pytest.mark.parametrize("unordered", [set, frozenset])
-def test_style_sequences_preserve_generator_order_and_reject_sets(unordered):
-    styles = (bim.hidden, bim.visible, bim.hidden)
-    view = bim.View(style=(s for s in styles), overlay=bim.visible)
-    with pytest.raises(TypeError, match="ordered"):
-        view.style = unordered(styles)
-    with pytest.raises(TypeError, match="ordered"):
-        view.overlay = unordered(styles)
-    assert view.style.sources == styles
-    assert view.overlay is bim.visible
+@pytest.mark.parametrize("value", [(), (bim.hidden,), [bim.visible], None])
+def test_layers_require_explicit_composition(value):
+    with pytest.raises(TypeError):
+        bim.View(style=value)
+    view = bim.View()
+    with pytest.raises(TypeError):
+        view.overlay = value
+    assert view.overlay.sources == ()
 
 
 def test_overlays_are_temporary_and_do_not_change_other_views():
@@ -210,15 +210,15 @@ def test_shared_occurrences_resolve_in_order_and_notify_once():
     paper = bim.Style(background="white")
     night = bim.Style(background="black")
     view = bim.View(style=paper)
-    view.overlay = (paper, night, paper)
+    view.overlay = bim.Style(paper, night, paper)
     viewport = view.show()
     paper.background = "red"
     assert viewport.colors == ["white", "red"]
-    view.overlay = (paper, night)
+    view.overlay = bim.Style(paper, night)
     assert viewport.colors == ["white", "red", "black"]
-    view.overlay = (paper,)
+    view.overlay = paper
     assert viewport.colors == ["white", "red", "black", "red"]
-    view.overlay = ()
+    del view.overlay
     assert viewport.colors == ["white", "red", "black", "red", "red"]
     paper.background = "blue"
     assert viewport.colors == ["white", "red", "black", "red", "red", "blue"]
@@ -248,11 +248,11 @@ def test_replacing_sequences_tracks_only_current_sources():
 
 def test_dropping_an_occurrence_unsubscribes_only_that_view():
     paper = bim.Style(background="white")
-    review = paper()
+    review = bim.Style(paper)
     plan, section = bim.View(), bim.View()
     plan.overlay = section.overlay = review
     left, right = plan.show(), section.show()
-    plan.overlay = ()
+    del plan.overlay
     paper.background = "blue"
     assert left.colors == ["white", bim.styles.default.background]
     assert right.colors == ["white", "blue"]
@@ -265,7 +265,7 @@ def test_style_assignment_and_deletion_update_live_sources():
     night = bim.Style(background="black")
     view = bim.View()
     viewport = view.show()
-    view.style = paper, night
+    view.style = bim.Style(paper, night)
     assert view.style.sources == (paper, night)
     del view.style
     assert view.style.sources == ()
@@ -280,7 +280,7 @@ def test_equal_components_and_empty_deletions_do_not_refresh():
     view = bim.View(source="wall", style=paper)
     viewport = view.show()
     view.source = ["wall", "wall"]
-    view.style = [paper]
+    view.style = paper
     del view.overlay
     del view.exclude
     assert viewport.colors == [None]
@@ -319,7 +319,7 @@ def test_view_repr_shows_composition_and_open_state():
     view = bim.View(
         source={"w1", "w2"},
         exclude={"w2"},
-        style=(paper, bim.ghost),
+        style=bim.Style(paper, bim.ghost),
         overlay=bim.hidden,
     )
     assert repr(view) == (
@@ -372,7 +372,7 @@ def test_specialization_does_not_copy_source_subscriptions():
     paper = Paper(background="white")
     plan = bim.View(style=paper)
     left = plan.show()
-    detail = paper(background="black")
+    detail = bim.Style(paper, background="black")
     section = bim.View(style=detail)
     right = section.show()
     detail.background = "blue"
@@ -424,10 +424,26 @@ def test_composition_keeps_scopes_and_local_precedence():
     assert plan.resolve("door") == {}
 
 
+def test_deep_composition_keeps_live_sources_without_recursion():
+    base = bim.Style(opacity=0.3)
+    study = base
+    for _ in range(1200):
+        study = bim.Style(study, bim.visible)
+    view = bim.View(source="wall", overlay=study)
+    assert view.overlay is study
+    assert "..." in repr(view)
+    port = view.show()
+    base.opacity = 0.6
+    assert len(port.colors) == 2
+    assert study.opacity == view.resolve("wall")["opacity"] == 0.6
+    assert view.explain("wall")["origins"]["opacity"][2] is base
+    view.close()
+
+
 def test_nested_sources_refresh_once_and_keep_the_winning_owner():
     base = bim.Style(opacity=0.2)
     middle = bim.Style(base, bim.ghost)
-    view = bim.View(source="w", style=(middle, base))
+    view = bim.View(source="w", style=bim.Style(middle, base))
     port = view.show()
     assert view.resolve("w") == {"opacity": 0.2}
     base.opacity = 0.1

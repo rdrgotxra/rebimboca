@@ -32,7 +32,7 @@ def test_mixed_sources_and_updated_membership():
 
 def test_explain_tracks_inheritance_and_gate():
     paper = bim.Style(color="blue")
-    plan = bim.View(source="w", style=paper, overlay=paper() @ "w")
+    plan = bim.View(source="w", style=paper, overlay=bim.Style(paper) @ "w")
     assert plan.explain("w")["origins"]["color"] == ("overlay", 0, paper)
     plan.exclude = "w"
     assert plan.explain("w")["content"] == "excluded"
@@ -203,19 +203,19 @@ def test_explanation_tracks_inherited_owner_in_one_pass():
     calls = []
 
     class Traced(bim.Style):
-        def _apply(self, element, *args):
-            if self is parent:
-                calls.append(element)
-            super()._apply(element, *args)
+        @classmethod
+        def _settings(cls):
+            calls.append(cls)
+            return super()._settings()
 
     parent = Traced(visible=False, opacity=0)
-    child = parent(opacity=0.7) @ "wall"
-    view = bim.View(source="wall", overlay=(bim.ghost, child))
-    assert view.explain("wall")["origins"]["opacity"][2] is child.source
-    del child.source.opacity
+    child = bim.Style(parent, opacity=0.7) @ "wall"
+    view = bim.View(source="wall", overlay=bim.Style(bim.ghost, child))
+    assert view.explain("wall")["origins"]["opacity"][2] is child.sources[0]
+    del child.sources[0].opacity
     calls.clear()
     report = view.explain("wall")
-    assert calls == ["wall"]
+    assert calls == [Traced]
     assert (
         report["resolved"]
         == view.resolve("wall")

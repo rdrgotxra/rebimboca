@@ -96,7 +96,7 @@ class Viewport:
     def _sync(self, view):
         previous = self._has_content
         shapes = view._geometry.shapes(view.exclude)
-        parts, appearances = self._palette.resolve(view, shapes, selection())
+        parts, appearances = self._palette.resolve(view, shapes)
         self._layout.update(parts, appearances)
         self._has_content = bool(shapes)
         if appearances and (not previous or self._controller is None):

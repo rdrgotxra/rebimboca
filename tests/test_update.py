@@ -147,12 +147,13 @@ def test_intersection_can_grow_again_and_survives_specialization():
     left, right = ["a"], ["b"]
     parent = bim.ghost @ (lambda: left)
     child = parent @ (lambda: right)
-    specialized = child(opacity=0.5)
+    specialized = bim.Style(child, opacity=0.5) @ (lambda: right)
     assert not child.scope
     left.append("b")
     bim.update()
     assert parent.scope == {"a", "b"}
-    assert specialized.scope == child.scope == {"b"}
+    assert specialized.resolve("b") == {"opacity": 0.5}
+    assert child.scope == {"b"}
     right.clear()
     bim.update()
     assert not specialized.scope

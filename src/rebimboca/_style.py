@@ -120,16 +120,14 @@ class Style:
         return {domain: tuple(names) for domain, names in groups.items()}
 
     def __repr__(self):
-        """Summarize the effective values and the element scope."""
-        values = (
-            [repr(source) for source in self._sources]
-            if len(self._sources) > 1
-            else []
-        )
-        for name in self._settings()[Setting]:
-            value = getattr(self, name)
-            if value is not None:
-                values.append(f"{name}={value!r}")
+        """Display sources, local declarations and scope."""
+        return self._describe(4)
+
+    def _describe(self, depth):
+        if not depth:
+            return "..."
+        values = [source._describe(depth - 1) for source in self._sources]
+        values.extend(f"{k}={v!r}" for k, v in self._declared.items())
         text = f"{type(self).__name__}({', '.join(values)})"
         if self._scope is not None:
             count = len(self.scope)
@@ -143,11 +141,6 @@ class Style:
         return dict(self._declared)
 
     @property
-    def source(self):
-        """The sole source, or None for zero or multiple sources."""
-        return self._sources[0] if len(self._sources) == 1 else None
-
-    @property
     def sources(self):
         """Live contributions in application order."""
         return self._sources
@@ -157,70 +150,66 @@ class Style:
         """The current frozen selection, or None when unrestricted."""
         return None if self._scope is None else self._scope.elements
 
-    def __call__(self, **settings):
-        """Specialize this live style without widening its scope."""
-        # Preserve subclass state and scope without replaying defaults.
-        specialized = copy(self)
-        if specialized is self or type(specialized) is not type(self):
-            raise TypeError("Expected a new instance of the same Style type")
-        specialized._declared = {}
-        specialized._observers = WeakSet()
-        specialized._sources = (self,)
-        for name, value in settings.items():
-            if not isinstance(getattr(type(self), name, None), Setting):
-                raise TypeError(f"Unknown setting: {name!r}")
-            setattr(specialized, name, value)
-        return specialized
-
     def __matmul__(self, selection):
-        """Restrict this style to elements, files or a query."""
-        scoped = self()
+        """Restrict the whole composition, retaining subclass state."""
+        scoped = copy(self)
+        if scoped is self or type(scoped) is not type(self):
+            raise TypeError("Expected a new instance of the same Style type")
+        scoped._declared = {}
+        scoped._observers = WeakSet()
+        scoped._sources = (self,)
         scoped._scope = Selection(selection, self._scope)
         return scoped
 
-    def _iter_sources(self):
-        """Include empty and restricted dependencies."""
-        yield self
-        for source in self._sources:
-            yield from source._iter_sources()
-
     def _owner(self, name):
-        # A scalar read follows specialization, never picks a region.
-        style = self
-        while style is not None:
+        for style, _ in self._walk():
             if name in style._declared:
                 return style
-            if (
-                style._scope is None
-                and style.source is not None
-                and style.source._scope is not None
-            ):
-                break
-            style = style.source
         return None
 
     def _notify(self):
         refresh_views(self._observers)
 
-    def _apply(self, element, result, origins=None, layer=None, index=None):
-        """Apply sources in order, then overwrite only local keys."""
-        if self._scope is not None and (
-            element is _MISSING or element not in self._scope.elements
-        ):
-            return
-        for i, source in enumerate(self._sources):
-            source._apply(
-                element, result, origins, layer, i if index is None else index
-            )
-        if not self._declared:
+    def _walk(self, element=_MISSING, *, dependencies=False):
+        """Visit sources by priority, keeping their top-level index."""
+        pending = [(self, None)]
+        visited = set()
+        while pending:
+            style, index = pending.pop()
+            if style in visited:
+                continue
+            visited.add(style)
+            if not dependencies and style._scope is not None:
+                if element is _MISSING and style is not self:
+                    continue
+                if element is not _MISSING and element not in style.scope:
+                    continue
+            yield style, index
+            # The last source is popped first, after local declarations.
+            for i, source in enumerate(style._sources):
+                pending.append((source, i if index is None else index))
+
+    def _iter_sources(self):
+        """Include restricted sources even when their scope is empty."""
+        for style, _ in self._walk(dependencies=True):
+            yield style
+
+    def _apply(self, element, result, origins=None, layer=None):
+        """Keep the first value encountered for each property."""
+        if element is _MISSING and self._scope is not None:
             return
         domain = ViewSetting if element is _MISSING else ElementSetting
-        names = self._settings()[domain]
-        for name, value in self._declared.items():
-            if name in names:
-                result[name] = value
-                if origins is not None:
-                    origins[name] = (layer, index or 0, self)
+        seen = set()
+        for style, index in self._walk(element):
+            if not style._declared:
+                continue
+            names = style._settings()[domain]
+            for name, value in style._declared.items():
+                if name in names and name not in seen:
+                    seen.add(name)
+                    result[name] = value
+                    if origins is not None:
+                        origins[name] = (layer, index or 0, style)
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations, or those for one element."""

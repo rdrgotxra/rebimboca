@@ -20,17 +20,25 @@ vidro.opacity = 0.6
 assert vista.resolve("janela") == {"opacity": 0.6}
 ```
 
-As fontes em `estudo.sources` contribuem em ordem. As declarações locais
-vencem por propriedade. A leitura direta segue uma cadeia de especializações
-e para quando há várias fontes. Use `resolve(elemento)` para consultar o
-resultado da composição. `Style(a, b)` começa sem restrição própria.
-`estudo @ seleção` restringe o conjunto inteiro.
+Cada camada aceita um único Style. A atribuição preserva a identidade.
+Use `bim.Style(a)` para criar uma variação ligada a uma fonte ou
+`bim.Style(a, b)` para combinar várias. A última fonte vence por
+propriedade e as declarações locais têm prioridade. Consulte as fontes
+em `.sources`. Uma leitura como `estudo.opacity` ignora fontes restritas.
+Use `estudo.resolve(elemento)` para considerar as restrições.
 
-Atribuir `vista.overlay = a, b` equivale a atribuir `bim.Style(a, b)`.
-Uma instância isolada ou uma sequência unitária mantém a referência
-original. Editá-la afeta quem a compartilha. Para acrescentar uma
-intervenção preservando a anterior, use `vista.overlay = vista.overlay, c`.
-Excluir a camada com `del vista.overlay` instala um estilo vazio independente.
+A posição de `@` determina o alcance. Compare as duas formas.
+
+```python
+azul = bim.Style(color="blue")
+geral = bim.Style(azul @ "janela", opacity=0.5)
+local = bim.Style(azul, opacity=0.5) @ "janela"
+assert geral.resolve("porta") == {"opacity": 0.5}
+assert local.resolve("porta") == {}
+```
+
+Use `vista.overlay = bim.Style(vista.overlay, estudo)` para acrescentar
+uma contribuição e `del vista.overlay` para instalar um estilo vazio.
 
 ## Primeira vista
 
@@ -71,10 +79,10 @@ seleção é laranja. Para mudar o fundo em apenas uma vista, especialize
 o estilo.
 
 ```python
-vista.style = bim.styles.default(background="ivory")
+vista.style = bim.Style(bim.styles.default, background="ivory")
 ```
 
-Passar `style=` substitui o padrão. Use `style=()` para começar sem
+Passar `style=` substitui o padrão. Use `style=bim.Style()` para começar sem
 estilos ou `vista.style = bim.styles.default` para restaurar o padrão.
 
 ## Seleção

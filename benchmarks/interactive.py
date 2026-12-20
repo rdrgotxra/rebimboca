@@ -25,9 +25,11 @@ def measure(model, layout):
         canvas = view._viewport._canvas
         canvas.draw()
         for n in (1, 10):
-            view.style = tuple(
-                bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
-                for i in range(n)
+            view.style = bim.Style(
+                *(
+                    bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
+                    for i in range(n)
+                )
             )
             canvas.draw()
             hits, overlays = [], []

@@ -40,7 +40,7 @@ class Palette:
     def __init__(self):
         self._originals = {}
 
-    def resolve(self, view, shapes, active):
+    def resolve(self, view, shapes):
         """Return triangle parts and finishes for one presentation."""
         interpreted = {}
         cache = {}
@@ -51,7 +51,7 @@ class Palette:
         for element, shape in shapes.items():
             if shape is None:
                 continue
-            props = view._resolve(element, highlight=element in active)
+            props = view._resolve(element, highlight=True)
             color = props.get("color")
             opacity = props.get("opacity")
             if not props.get("visible", True) or opacity == 0:

@@ -83,7 +83,7 @@ def test_interpreter_runs_once_per_surface_and_cycle():
     palette = Palette()
     shapes = view._geometry.shapes()
     for _ in range(2):
-        _, finishes = palette.resolve(view, shapes, set())
+        _, finishes = palette.resolve(view, shapes)
         assert set(calls) == {red, blue} and len(calls) == 2
         assert finishes[a, red] is finishes[b, red] is green
         assert finishes[a, blue].color == gfx.Color("blue")
@@ -98,15 +98,17 @@ def test_selection_material_and_visibility():
     palette = Palette()
     color, opacity = bim.selected.color, bim.selected.opacity
     try:
+        bim.select(wall)
         bim.selected.material = material
         del bim.selected.color
         del bim.selected.opacity
-        _, finishes = palette.resolve(view, shapes, {wall})
+        _, finishes = palette.resolve(view, shapes)
         assert set(finishes.values()) == {material}
         for style in (bim.hidden, bim.Style(opacity=0)):
             view.style = style
-            assert palette.resolve(view, shapes, {wall}) == ({}, {})
+            assert palette.resolve(view, shapes) == ({}, {})
     finally:
+        bim.select()
         del bim.selected.material
         bim.selected.color = color
         bim.selected.opacity = opacity
@@ -130,17 +132,17 @@ def test_local_material_splits_one_surface_and_preserves_picking(layout):
     palette = Palette()
     meshes = Layout(layout)
     shapes = view._geometry.shapes()
-    meshes.update(*palette.resolve(view, shapes, set()))
+    meshes.update(*palette.resolve(view, shapes))
     assert len(meshes.group.children) == 1
     view.overlay = bim.Style(material=interpret) @ a
-    meshes.update(*palette.resolve(view, shapes, set()))
+    meshes.update(*palette.resolve(view, shapes))
     assert calls == [None]
     assert {meshes.pick(m, 0): m.material for m in meshes.group.children} == {
         (a, None): metal,
         (b, None): white,
     }
     del view.overlay
-    meshes.update(*palette.resolve(view, shapes, set()))
+    meshes.update(*palette.resolve(view, shapes))
     assert len(meshes.group.children) == 1
 
 
@@ -165,7 +167,7 @@ def test_surface_ids_are_local_to_the_file():
     assert red.id() == other_red.id()
     green = gfx.MeshPhongMaterial(color="lime")
     view = bim.View(source=(a, b), style=bim.Style(material={red: green}.get))
-    _, finishes = Palette().resolve(view, triangulate(view.source), set())
+    _, finishes = Palette().resolve(view, triangulate(view.source))
     assert finishes[a, red].color == green.color
     assert finishes[b, other_red].color == gfx.Color("red")
 
