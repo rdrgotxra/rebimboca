@@ -138,7 +138,7 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         return triangulate(elements)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
-    view = bim.View(source=model, overlay=bim.Style(color="red"))
+    view = bim.View(source=model, style=bim.Style(color="red"))
     assert not calls
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
@@ -148,6 +148,10 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         finally:
             view.close()
     image = view.render((160, 120))
+    view.overlay = bim.Style(color="blue") @ wall
+    study = view.render((160, 120))
+    assert study[60, 80, 2] > study[60, 80, 0]
+    del view.overlay
     np.testing.assert_array_equal(image, view.render((160, 120)))
     assert image.shape == (120, 160, 4)
     assert image[60, 80, 0] > image[60, 80, 1]

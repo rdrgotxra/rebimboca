@@ -11,11 +11,15 @@ reúne declarações visuais reutilizáveis. A viewport apresenta a vista
 em uma janela. A vista também funciona fechada, inclusive para investigar
 as declarações ou renderizar uma imagem. O pygfx fornece os materiais.
 
-A base global é `bim.styles.default`. Cada vista tem uma única camada
-pública, `vista.overlay`, inicialmente um Style vazio independente.
-Um overlay explícito é compartilhado por referência. Para manter o
-estudo existente ao mudar o fundo, use
-`vista.overlay = bim.Style(vista.overlay, background="ivory")`.
+A base global é `bim.styles.default`. Use `vista.style` para a representação
+de trabalho e `vista.overlay` para estudos temporários. Cada camada começa
+com um Style vazio independente. Uma atribuição preserva a referência.
+Para remover só o estudo, use `del vista.overlay`. Para redefinir a base
+local mantendo o estudo, use `del vista.style`.
+
+Para mudar o fundo, use `vista.style.background = "ivory"`. Se o estilo
+de trabalho for restrito ou compartilhado e a mudança for local, use
+`vista.style = bim.Style(vista.style, background="ivory")`.
 
 ## Gramática
 
@@ -31,14 +35,14 @@ def paredes():
 
 
 base = bim.Style(background="ivory", opacity=0.4)
-destaque = bim.Style(base, opacity=1, color="tomato")
-vista = bim.View(source=modelo, overlay=bim.Style(base, destaque @ paredes))
+destaque = bim.Style(opacity=1, color="tomato")
+vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
 ```
 
-- Atribua um único Style a `vista.overlay`. Use
+- Atribua um único Style a cada camada. Use
   `bim.Style(base)` para editar uma variação vinculada e
   `bim.Style(a, b)` para compor fontes em ordem. As declarações locais
-  vencem. `del destaque.opacity` volta a acompanhar a fonte.
+  vencem. `del destaque.opacity` deixa prevalecer a opacidade de `base`.
 - Só `@` restringe. Em `bim.Style(a @ paredes, opacity=0.5)` a opacidade
   é geral. Em `bim.Style(a, opacity=0.5) @ paredes` tudo fica restrito.
   Restrições sucessivas se intersectam e preservam a leitura direta
@@ -56,7 +60,7 @@ vista = bim.View(source=modelo, overlay=bim.Style(base, destaque @ paredes))
    a vista filtra os produtos com representação gráfica e deixa de fora
    espaços e volumes de abertura. Uma consulta IFC pode, portanto,
    encontrar mais elementos do que a vista contém.
-2. A vista combina `bim.styles.default` e `vista.overlay`. A última declaração
+2. A vista combina `bim.styles.default`, `vista.style` e `vista.overlay`. A última declaração
    aplicável vence **por propriedade**. Um overlay que só declara cor
    preserva a opacidade anterior.
 3. `background` vale para a vista inteira e não atravessa `@`.

@@ -33,7 +33,7 @@ def measure(model, layout):
     interpret = palette.get
     paper = bim.Style(material=white)
     start = perf_counter()
-    view = bim.View(source=model, overlay=paper)
+    view = bim.View(source=model, style=paper)
     stats = {
         "layout": ("Batched" if layout is by_material else "BySurface"),
         "create_ms": elapsed(start),

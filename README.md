@@ -42,20 +42,24 @@ del vista.overlay
 ## Aparência inicial
 
 As vistas usam `bim.styles.default` como base, com fundo cinza-azulado
-claro e as aparências do IFC. Cada vista começa com um `overlay` vazio.
+claro e as aparências do IFC. Use `vista.style` para a representação de
+trabalho e `vista.overlay` para estudos temporários.
 
 ```python
-vista.overlay.background = "ivory"  # Altera apenas esta vista
+vista.style.background = "ivory"  # Altera apenas esta vista
 bim.styles.default.background = "gray"  # Altera o padrão
-del vista.overlay.background  # Volta a acompanhar o padrão
+vista.overlay = bim.Style(color="tomato") @ paredes
+del vista.overlay  # Remove o estudo e preserva o fundo marfim
+del vista.style  # Volta ao padrão cinza
 ```
 
-Ao passar `overlay=papel`, a vista usa o próprio objeto `papel`. Para
-personalizá-lo sem alterar outras vistas, use `overlay=bim.Style(papel)`.
+Cada camada começa vazia e independente. Ao passar `style=papel`, a vista
+usa o próprio objeto `papel`. Para personalizá-lo sem alterar outras
+vistas, use `style=bim.Style(papel)`.
 
 ## Composição
 
-`vista.overlay` recebe um único `Style`. Combine fontes com
+`vista.style` e `vista.overlay` recebem um `Style` cada. Combine fontes com
 `bim.Style(a, b)`. A última fonte vence por propriedade e declarações
 locais têm prioridade. A posição de `@` determina o alcance.
 
@@ -67,8 +71,8 @@ vista.overlay = local
 ```
 
 Para acrescentar uma intervenção, use `vista.overlay = bim.Style(vista.overlay, estudo)`.
-Use `del vista.overlay` para voltar ao padrão e `vista.resolve(elemento)`
-para consultar as propriedades sem o realce do cursor.
+Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
+do estilo de trabalho e do estudo, sem o realce do cursor.
 
 ## Seleção
 

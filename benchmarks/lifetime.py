@@ -91,7 +91,7 @@ def measure(model):
     ):
         a = timed("create", lambda: bim.View(source=model))
         base = bim.Style(material=gfx.MeshPhongMaterial())
-        a.overlay = base
+        a.style = base
         b = bim.View()
         try:
             timed("first", lambda: draw(a))
@@ -100,16 +100,16 @@ def measure(model):
             assert port._layout.key is by_material
             assert len(port._layout.group.children) == 1
             timed("assign", lambda: setattr(b, "source", model))
-            b.overlay = base
+            b.style = base
             timed("second", lambda: draw(b))
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
             def overlay():
-                a.overlay = bim.Style(base, bim.ghost @ subset)
+                a.overlay = bim.ghost @ subset
                 return np.asarray(a._viewport._canvas.draw())
 
             timed("overlay", overlay)
-            a.overlay = base
+            del a.overlay
             del port
             a.close()
             b.close()

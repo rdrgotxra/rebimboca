@@ -62,11 +62,40 @@ def _refresh_affected(views, models, changed, delta=frozenset()):
 _highlight = styles.selected @ selection
 
 
-class View:
-    """Present included elements using one editable overlay.
+class _Layer:
+    """Expose one editable contribution to the composition."""
 
-    The overlay overrides the shared defaults. Selection feedback
-    applies last, only during presentation.
+    def __init__(self, index):
+        self.index = index
+
+    def __get__(self, view, owner=None):
+        if view is None:
+            return self
+        return view._composition.sources[self.index]
+
+    def __set__(self, view, value):
+        if not isinstance(value, Style):
+            raise TypeError("Expected a Style. Compose with Style(a, b).")
+        sources = list(view._composition.sources)
+        previous = sources[self.index]
+        if previous is value:
+            return
+        sources[self.index] = value
+        view._composition = Style(*sources)
+        if view._viewport is not None:
+            view._observe(view._dependencies())
+            if any(s.sources or s._declared for s in (previous, value)):
+                view._refresh()
+
+    def __delete__(self, view):
+        self.__set__(view, Style())
+
+
+class View:
+    """Compose a working style and a temporary overlay.
+
+    Both layers override shared defaults. Selection feedback applies
+    last, only during presentation.
     """
 
     __slots__ = (
@@ -79,38 +108,23 @@ class View:
         "_viewport",
     )
 
-    def __init__(self, *, source=(), exclude=(), overlay=_MISSING):
+    style = _Layer(1)
+    overlay = _Layer(2)
+
+    def __init__(
+        self, *, source=(), exclude=(), style=_MISSING, overlay=_MISSING
+    ):
         self._viewport = None
         self._observed = set()
         self._source = Selection(source)
         self._rebind()
         self.exclude = exclude
+        if style is _MISSING:
+            style = Style()
         if overlay is _MISSING:
             overlay = Style()
-        self._composition = Style(styles.default, overlay)
+        self._composition = Style(styles.default, style, overlay)
         _views.add(self)
-
-    @property
-    def overlay(self):
-        """The user's Style, shared by reference when supplied."""
-        return self._composition.sources[1]
-
-    @overlay.setter
-    def overlay(self, value):
-        if not isinstance(value, Style):
-            raise TypeError("Expected a Style. Compose with Style(a, b).")
-        previous = self.overlay
-        if previous is value:
-            return
-        self._composition = Style(styles.default, value)
-        if self._viewport is not None:
-            self._observe(self._dependencies())
-            if any(s.sources or s._declared for s in (previous, value)):
-                self._refresh()
-
-    @overlay.deleter
-    def overlay(self):
-        self.overlay = Style()
 
     @property
     def source(self):
@@ -160,7 +174,7 @@ class View:
             or not models.isdisjoint(self._geometry.files)
             or any(
                 s._scope in changed
-                for s in self.overlay._walk(dependencies=True)
+                for s in self._composition._walk(dependencies=True)
             )
         )
         if not affected:
@@ -177,11 +191,11 @@ class View:
         return True
 
     def __repr__(self):
-        """Summarize content, overlay and open state."""
+        """Summarize content, style, overlay and open state."""
         return (
             f"View(source={len(self.source)}, "
             f"exclude={len(self.exclude)}, "
-            f"overlay={self.overlay!r}, "
+            f"style={self.style!r}, overlay={self.overlay!r}, "
             f"open={self._viewport is not None})"
         )
 
@@ -190,7 +204,7 @@ class View:
         return element in self.source and element not in self.exclude
 
     def resolve(self, element=_MISSING):
-        """Resolve the default and overlay without cursor feedback."""
+        """Resolve the composition without cursor feedback."""
         if element is not _MISSING and element not in self:
             return {"visible": False}
         return self._composition.resolve(element)
