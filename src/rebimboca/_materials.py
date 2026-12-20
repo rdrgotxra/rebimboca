@@ -51,7 +51,7 @@ class Palette:
         for element, shape in shapes.items():
             if shape is None:
                 continue
-            props = view._resolve(element, highlight=True)
+            props = view._appearance(element)
             color = props.get("color")
             opacity = props.get("opacity")
             if not props.get("visible", True) or opacity == 0:

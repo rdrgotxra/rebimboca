@@ -127,7 +127,7 @@ def test_custom_settings_survive_restriction_and_specialization():
     ink.width = 4
     assert detail.width == 1
     del detail.width
-    assert detail.width is None
+    assert detail.width == 4
     assert detail.resolve("wall")["width"] == 4
     with pytest.raises(TypeError, match="width"):
         ink.width = "thin"
@@ -159,6 +159,33 @@ def test_composed_reads_skip_restricted_sources():
     study.opacity = 0.2
     del study.opacity
     assert study.opacity == 0.7
+
+
+def test_direct_reads_follow_restrictions_but_stop_at_compositions():
+    walls = bim.ghost @ {"wall", "door"}
+    floor = walls @ "wall"
+    repeated = floor @ "wall"
+    assert repeated.opacity == floor.opacity == walls.opacity == 0.3
+    walls.opacity = 0.7
+    assert repeated.opacity == repeated.resolve("wall")["opacity"] == 0.7
+    assert repeated.resolve("door") == {}
+    study = bim.Style(repeated)
+    assert study.opacity is None
+    assert (study @ "wall").opacity is None
+    assert study.resolve("wall") == {"opacity": 0.7}
+    del walls.opacity
+    assert repeated.opacity == 0.3
+
+
+def test_direct_reads_do_not_depend_on_current_query_membership():
+    floor = []
+    detail = bim.ghost @ "wall" @ (lambda: floor)
+    assert detail.opacity == 0.3
+    assert detail.resolve("wall") == {}
+    floor.append("wall")
+    bim.update()
+    assert detail.opacity == 0.3
+    assert detail.resolve("wall") == {"opacity": 0.3}
 
 
 def test_specialization_accepts_only_named_declarations():
@@ -413,11 +440,11 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     assert detail.paper_size is None
     with pytest.raises(ValueError, match="paper_size"):
         detail.paper_size = "A4"
-    plan = bim.View(source=("wall", "door"), style=ink, overlay=detail)
+    plan = bim.View(source=("wall", "door"), overlay=bim.Style(ink, detail))
     detail.width = 0
     assert plan.resolve("wall") == {"width": 0}
     assert plan.resolve("door") == {"width": 2}
-    del plan.overlay.width
+    del detail.width
     ink.width = 4
     assert plan.resolve("wall") == {"width": 4}
 

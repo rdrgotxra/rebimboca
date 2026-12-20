@@ -25,12 +25,13 @@ def measure(model, layout):
         canvas = view._viewport._canvas
         canvas.draw()
         for n in (1, 10):
-            view.style = bim.Style(
+            base = bim.Style(
                 *(
                     bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
                     for i in range(n)
                 )
             )
+            view.overlay = base
             canvas.draw()
             hits, overlays = [], []
             for i in range(5):
@@ -41,10 +42,10 @@ def measure(model, layout):
                 bim.select()
                 canvas.draw()
                 start = perf_counter()
-                view.overlay = styles.ghost @ members[i::10]
+                view.overlay = bim.Style(base, styles.ghost @ members[i::10])
                 canvas.draw()
                 overlays.append(round(1000 * (perf_counter() - start), 2))
-                del view.overlay
+                view.overlay = base
                 canvas.draw()
             results[n] = {"selection_ms": hits, "ghost_ms": overlays}
     finally:

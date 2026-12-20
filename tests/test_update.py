@@ -272,7 +272,7 @@ def test_bound_method_runs_once_and_its_generator_is_shared():
 
     query = Query()
     style = bim.hidden @ query.walls
-    view = bim.View(source=query.walls, exclude=query.walls, style=style)
+    view = bim.View(source=query.walls, exclude=query.walls, overlay=style)
     query.calls = 0
     bim.update()
     assert query.calls == 1

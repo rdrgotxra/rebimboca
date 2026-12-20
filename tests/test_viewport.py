@@ -19,7 +19,7 @@ def test_view_construction_does_not_choose_a_backend():
 
         bim.View().close()
         assert "pygfx" not in sys.modules
-        bim.View(style=bim.Style(background="red"))
+        bim.View(overlay=bim.Style(background="red"))
         assert "rendercanvas.auto" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
@@ -37,17 +37,17 @@ def test_desktop_loop_and_native_close(monkeypatch):
         _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
     )
     paper = bim.Style()
-    view = bim.View(style=paper)
+    view = bim.View(overlay=paper)
     view.show()
     viewport = view._viewport
     assert runs == [1]
     assert viewport in _viewport._open_viewports
     material = viewport._background.material
-    assert material.color_bottom_left == "white"
+    assert material.color_bottom_left == bim.styles.default.background
     paper.background = "blue"
     assert material.color_bottom_left == "blue"
     del paper.background
-    assert material.color_bottom_left == "white"
+    assert material.color_bottom_left == bim.styles.default.background
 
     async def reuse():
         view.show()
@@ -72,8 +72,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     paper = bim.Style(background="blue")
     review = bim.Style(paper)
     overlay = bim.Style(background="red")
-    view = bim.View(style=review)
-    view.overlay = overlay
+    view = bim.View(overlay=bim.Style(review, overlay))
     failed = []
 
     def fail(canvas, draw):
@@ -90,10 +89,10 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert view._viewport is None
     assert not paper._observers and not review._observers
     assert not overlay._observers
-    assert view.style is review and view.overlay is overlay
+    assert view.overlay.sources == (review, overlay)
     view.show()
     assert view._viewport._background.material.color_bottom_left == "red"
-    del view.overlay
+    view.overlay = review
     assert view._viewport._background.material.color_bottom_left == "blue"
     view.close()
 
@@ -113,7 +112,7 @@ def test_notebook_returns_widget_without_running_another_loop():
 
         async def main():
             paper = bim.Style()
-            view = bim.View(style=paper)
+            view = bim.View(overlay=paper)
             canvas = view.show()
             assert isinstance(canvas, AnywidgetRenderCanvas)
             assert view.show() is canvas

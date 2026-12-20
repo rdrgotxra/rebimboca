@@ -30,14 +30,15 @@ def test_mixed_sources_and_updated_membership():
     assert not view.source
 
 
-def test_explain_tracks_inheritance_and_gate():
+def test_membership_is_independent_of_visual_properties():
     paper = bim.Style(color="blue")
-    plan = bim.View(source="w", style=paper, overlay=bim.Style(paper) @ "w")
-    assert plan.explain("w")["origins"]["color"] == ("overlay", 0, paper)
+    plan = bim.View(source="w", overlay=bim.Style(paper) @ "w")
+    assert "w" in plan
+    assert plan.resolve("w") == {"color": "blue"}
     plan.exclude = "w"
-    assert plan.explain("w")["content"] == "excluded"
-    assert plan.explain("w")["origins"] == {}
-    assert plan.explain("d")["content"] == "outside"
+    assert "w" in plan.source and "w" not in plan
+    assert "d" not in plan.source
+    assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
     assert bim.styles.alert is bim.styles.alert
 
 
@@ -85,14 +86,23 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
             for viewport in (a, b):
                 (mesh,) = viewport._layout.group.children
                 assert tuple(mesh.material.color) == (0, 1, 1, 1)
-            right.overlay = bim.Style(color="red") @ bim.selection
+            right.overlay = bim.Style(color="red", opacity=0.4)
+            assert right.resolve(wall) == {"color": "red", "opacity": 0.4}
             (mesh,) = b._layout.group.children
-            assert tuple(mesh.material.color) == (1, 0, 0, 1)
+            assert tuple(mesh.material.color) == (0, 1, 1, 1)
+            assert mesh.material.opacity == 1
+            left.overlay = bim.Style(color="red") @ bim.selection
+            assert left.resolve(wall) == {"color": "red"}
+            (mesh,) = a._layout.group.children
+            assert tuple(mesh.material.color) == (0, 1, 1, 1)
         finally:
             bim.selected.color = original
         click(("Shift",))
         assert not bim.selection()
-        assert right.resolve(wall) == {}
+        (mesh,) = b._layout.group.children
+        assert tuple(mesh.material.color) == (1, 0, 0, 1)
+        assert mesh.material.opacity == pytest.approx(0.4)
+        assert left.resolve(wall) == {}
         right.overlay = bim.styles.ghost
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.3)
@@ -128,7 +138,7 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         return triangulate(elements)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
-    view = bim.View(source=model, style=bim.Style(color="red"))
+    view = bim.View(source=model, overlay=bim.Style(color="red"))
     assert not calls
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
@@ -199,7 +209,7 @@ def test_equal_source_can_change_its_origin():
     assert not view.source
 
 
-def test_explanation_tracks_inherited_owner_in_one_pass():
+def test_resolution_visits_shared_sources_once_and_skips_exclusions():
     calls = []
 
     class Traced(bim.Style):
@@ -210,23 +220,13 @@ def test_explanation_tracks_inherited_owner_in_one_pass():
 
     parent = Traced(visible=False, opacity=0)
     child = bim.Style(parent, opacity=0.7) @ "wall"
-    view = bim.View(source="wall", overlay=bim.Style(bim.ghost, child))
-    assert view.explain("wall")["origins"]["opacity"][2] is child.sources[0]
+    view = bim.View(source="wall", overlay=bim.Style(parent, child))
+    assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.sources[0].opacity
     calls.clear()
-    report = view.explain("wall")
+    assert view.resolve("wall") == {"visible": False, "opacity": 0}
     assert calls == [Traced]
-    assert (
-        report["resolved"]
-        == view.resolve("wall")
-        == {
-            "visible": False,
-            "opacity": 0,
-        }
-    )
-    assert report["origins"]["opacity"] == ("overlay", 1, parent)
     calls.clear()
     view.exclude = ("wall", "door")
-    assert view.explain("door")["content"] == "outside"
-    assert view.explain("wall")["content"] == "excluded"
+    assert view.resolve("door") == view.resolve("wall") == {"visible": False}
     assert not calls

@@ -33,7 +33,7 @@ def test_only_presentation_requests_missing_included_geometry(calls):
     right = bim.View()
     right.source = model
     left.resolve(wall)
-    right.explain(extra)
+    right.resolve(extra)
     assert calls == []
     shapes = left._geometry.shapes(left.exclude)
     assert set(shapes) == {wall}

@@ -11,11 +11,11 @@ reúne declarações visuais reutilizáveis. A viewport apresenta a vista
 em uma janela. A vista também funciona fechada, inclusive para investigar
 as declarações ou renderizar uma imagem. O pygfx fornece os materiais.
 
-Sem `style=`, a vista usa `bim.styles.default`, com fundo cinza-azulado
-claro e as aparências do IFC. Alterar o preset afeta todas as vistas
-que o compartilham. Para personalizar só uma, use por exemplo
-`vista.style = bim.Style(bim.styles.default, background="ivory")`. Um estilo
-explícito substitui o padrão. Use `style=bim.Style()` para omiti-lo.
+A base global é `bim.styles.default`. Cada vista tem uma única camada
+pública, `vista.overlay`, inicialmente um Style vazio independente.
+Um overlay explícito é compartilhado por referência. Para manter o
+estudo existente ao mudar o fundo, use
+`vista.overlay = bim.Style(vista.overlay, background="ivory")`.
 
 ## Gramática
 
@@ -32,17 +32,18 @@ def paredes():
 
 base = bim.Style(background="ivory", opacity=0.4)
 destaque = bim.Style(base, opacity=1, color="tomato")
-vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
+vista = bim.View(source=modelo, overlay=bim.Style(base, destaque @ paredes))
 ```
 
-- Cada camada recebe um Style e preserva a referência. Use
+- Atribua um único Style a `vista.overlay`. Use
   `bim.Style(base)` para editar uma variação vinculada e
   `bim.Style(a, b)` para compor fontes em ordem. As declarações locais
   vencem. `del destaque.opacity` volta a acompanhar a fonte.
 - Só `@` restringe. Em `bim.Style(a @ paredes, opacity=0.5)` a opacidade
   é geral. Em `bim.Style(a, opacity=0.5) @ paredes` tudo fica restrito.
-  Restrições sucessivas se intersectam. A leitura direta ignora fontes
-  restritas. Use `resolve(elemento)` para considerar o alcance.
+  Restrições sucessivas se intersectam e preservam a leitura direta
+  do estilo restrito. Uma composição ignora fontes restritas ao ler
+  propriedades gerais. Use `resolve(elemento)` para aplicar os alcances.
 - Use `vista.overlay = bim.Style(vista.overlay, c)` para acrescentar
   uma contribuição e `del vista.overlay` para esvaziar a camada.
 - `bim.ghost`, `bim.hidden` e `bim.visible` são estilos compartilhados.
@@ -55,7 +56,7 @@ vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
    a vista filtra os produtos com representação gráfica e deixa de fora
    espaços e volumes de abertura. Uma consulta IFC pode, portanto,
    encontrar mais elementos do que a vista contém.
-2. A vista percorre `style` e depois `overlay`. A última declaração
+2. A vista combina `bim.styles.default` e `vista.overlay`. A última declaração
    aplicável vence **por propriedade**. Um overlay que só declara cor
    preserva a opacidade anterior.
 3. `background` vale para a vista inteira e não atravessa `@`.
@@ -64,14 +65,19 @@ vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
 No exemplo, as paredes ficam opacas e destacadas. Os demais elementos
 mantêm opacidade 0.4. O fundo vem de `base`.
 
-Para investigar um resultado, use `vista.resolve()` para a vista,
-`vista.resolve(elemento)` para as propriedades do elemento e
-`vista.explain(elemento)` para a inclusão e a origem de cada valor.
-Na apresentação, o estilo global `bim.selected` intervém entre `style`
-e `overlay` nos elementos selecionados. Suas declarações iniciais são
-laranja e opacidade 1. Para usar a cor e a opacidade de um material
-próprio, remova essas declarações com `del bim.selected.color` e
-`del bim.selected.opacity`.
+Use `elemento in vista` para conferir a inclusão. Consulte `vista.resolve()`
+para o fundo e `vista.resolve(elemento)` para as declarações efetivas
+sem o realce automático. Um overlay explícito vinculado a `bim.selection`
+participa dessa resolução. Para investigar uma cor de seleção, confira
+`elemento in bim.selection()`, `bim.selected` e `vista.overlay.resolve(elemento)`.
+
+O realce da seleção é global. Edite `bim.selected` para ajustar a cor
+ou a opacidade em todas as vistas. O realce tem prioridade sobre o
+overlay e não revela elementos ocultos. Para aplicar uma cor persistente
+aos elementos selecionados, capture `bim.selection()`, componha o estudo e
+limpe a seleção com `bim.select()` para ver a cor. Para usar a cor e a
+opacidade de um material de seleção próprio, remova as declarações
+globais com `del bim.selected.color` e `del bim.selected.opacity`.
 
 ## Consultas e materiais
 

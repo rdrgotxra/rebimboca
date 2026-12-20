@@ -10,7 +10,7 @@ import rebimboca as bim
 
 
 def test_membership_is_independent_of_visibility():
-    view = bim.View(source="wall", style=bim.hidden)
+    view = bim.View(source="wall", overlay=bim.hidden)
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
@@ -76,7 +76,7 @@ def test_python_selections_do_not_import_ifcopenshell():
         assert "ifcopenshell" not in sys.modules
         view.source = ["w1", "w2"]
         view.exclude = {"w2"}
-        view.style = bim.ghost @ (key for key in view.source)
+        view.overlay = bim.ghost @ (key for key in view.source)
         assert view.resolve("w1") == {"opacity": 0.3}
         assert "ifcopenshell" not in sys.modules
     """)
@@ -84,12 +84,12 @@ def test_python_selections_do_not_import_ifcopenshell():
 
 
 def test_empty_source_represents_nothing():
-    view = bim.View(style=bim.visible)
+    view = bim.View(overlay=bim.visible)
     assert view.resolve("w1") == {"visible": False}
 
 
 def test_source_limits_the_universe():
-    view = bim.View(source={"w1"}, style=bim.ghost)
+    view = bim.View(source={"w1"}, overlay=bim.ghost)
     assert view.resolve("w1") == {"opacity": 0.3}
     assert view.resolve("w2") == {"visible": False}
     assert bim.View(source={"w1"}).resolve("w1") == {}
@@ -99,8 +99,7 @@ def test_exclude_is_absolute_over_styles():
     view = bim.View(
         source={"w1", "w2"},
         exclude={"w1"},
-        style=bim.visible,
-        overlay=bim.ghost,
+        overlay=bim.Style(bim.visible, bim.ghost),
     )
     assert view.resolve("w1") == {"visible": False}
     assert view.resolve("w2") == {"visible": True, "opacity": 0.3}
@@ -109,7 +108,7 @@ def test_exclude_is_absolute_over_styles():
 def test_content_does_not_affect_view_wide_resolution():
     view = bim.View(
         source={"w1"},
-        style=bim.Style(background="ivory"),
+        overlay=bim.Style(background="ivory"),
     )
     assert view.resolve() == {"background": "ivory"}
 
@@ -187,6 +186,6 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     assert wall not in view
     assert column in view
     del view.exclude
-    view.style = bim.ghost @ wall
+    view.overlay = bim.ghost @ wall
     assert view.resolve(wall) == {"opacity": 0.3}
     assert view.resolve(column) == {}

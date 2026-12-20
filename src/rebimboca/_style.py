@@ -22,9 +22,9 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        owner = instance._owner(self.name)
-        if owner is not None:
-            return owner._declared[self.name]
+        for style in instance._walk():
+            if self.name in style._declared:
+                return style._declared[self.name]
         return None
 
     def __set__(self, instance, value):
@@ -161,60 +161,48 @@ class Style:
         scoped._scope = Selection(selection, self._scope)
         return scoped
 
-    def _owner(self, name):
-        for style, _ in self._walk():
-            if name in style._declared:
-                return style
-        return None
-
     def _notify(self):
         refresh_views(self._observers)
 
     def _walk(self, element=_MISSING, *, dependencies=False):
-        """Visit sources by priority, keeping their top-level index."""
-        pending = [(self, None)]
+        """Visit each source once, highest priority first."""
+        general = element is _MISSING and not dependencies
+        pending = [self]
         visited = set()
         while pending:
-            style, index = pending.pop()
+            style = pending.pop()
             if style in visited:
                 continue
             visited.add(style)
-            if not dependencies and style._scope is not None:
-                if element is _MISSING and style is not self:
-                    continue
-                if element is not _MISSING and element not in style.scope:
-                    continue
-            yield style, index
-            # The last source is popped first, after local declarations.
-            for i, source in enumerate(style._sources):
-                pending.append((source, i if index is None else index))
-
-    def _iter_sources(self):
-        """Include restricted sources even when their scope is empty."""
-        for style, _ in self._walk(dependencies=True):
+            if (
+                element is not _MISSING
+                and style._scope is not None
+                and element not in style.scope
+            ):
+                continue
             yield style
+            # Each @ narrows its only source. Scalar reads can follow
+            # this chain, but cannot pick a region inside a composition.
+            if general and style._scope is None:
+                pending.extend(s for s in style._sources if s._scope is None)
+            else:
+                pending.extend(style._sources)
 
-    def _apply(self, element, result, origins=None, layer=None):
-        """Keep the first value encountered for each property."""
+    def resolve(self, element=_MISSING):
+        """Resolve view-wide declarations or those for one element."""
+        if not self._sources and not self._declared:
+            return {}
         if element is _MISSING and self._scope is not None:
-            return
+            return {}
         domain = ViewSetting if element is _MISSING else ElementSetting
-        seen = set()
-        for style, index in self._walk(element):
+        result = {}
+        for style in self._walk(element):
             if not style._declared:
                 continue
             names = style._settings()[domain]
             for name, value in style._declared.items():
-                if name in names and name not in seen:
-                    seen.add(name)
-                    result[name] = value
-                    if origins is not None:
-                        origins[name] = (layer, index or 0, style)
-
-    def resolve(self, element=_MISSING):
-        """Resolve view-wide declarations, or those for one element."""
-        result = {}
-        self._apply(element, result)
+                if name in names:
+                    result.setdefault(name, value)
         return result
 
 

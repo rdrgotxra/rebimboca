@@ -62,41 +62,11 @@ def _refresh_affected(views, models, changed, delta=frozenset()):
 _highlight = styles.selected @ selection
 
 
-class Component:
-    """Replace one of the public styles in the view's composition."""
-
-    def __init__(self, position):
-        self.position = position
-
-    def __get__(self, instance, owner=None):
-        if instance is None:
-            return self
-        return instance._composition.sources[self.position]
-
-    def __set__(self, instance, value):
-        if not isinstance(value, Style):
-            raise TypeError("Expected a Style. Compose with Style(a, b).")
-        sources = list(instance._composition.sources)
-        previous = sources[self.position]
-        if previous is value:
-            return
-        sources[self.position] = value
-        instance._composition = Style(*sources)
-        if instance._viewport is not None:
-            instance._observe(instance._dependencies())
-            if any(s.sources or s._declared for s in (previous, value)):
-                instance._refresh()
-
-    def __delete__(self, instance):
-        self.__set__(instance, Style())
-
-
 class View:
-    """Compose content and representation for one presentation.
+    """Present included elements using one editable overlay.
 
-    Content (`source`/`exclude`) decides which elements belong to the
-    view; representation (`style`/`overlay`) decides how they look and
-    is applied in order, last declaration winning per property.
+    The overlay overrides the shared defaults. Selection feedback
+    applies last, only during presentation.
     """
 
     __slots__ = (
@@ -109,12 +79,7 @@ class View:
         "_viewport",
     )
 
-    style = Component(0)
-    overlay = Component(2)
-
-    def __init__(
-        self, *, source=(), exclude=(), style=styles.default, overlay=_MISSING
-    ):
+    def __init__(self, *, source=(), exclude=(), overlay=_MISSING):
         self._viewport = None
         self._observed = set()
         self._source = Selection(source)
@@ -122,8 +87,30 @@ class View:
         self.exclude = exclude
         if overlay is _MISSING:
             overlay = Style()
-        self._composition = Style(style, _highlight, overlay)
+        self._composition = Style(styles.default, overlay)
         _views.add(self)
+
+    @property
+    def overlay(self):
+        """The user's Style, shared by reference when supplied."""
+        return self._composition.sources[1]
+
+    @overlay.setter
+    def overlay(self, value):
+        if not isinstance(value, Style):
+            raise TypeError("Expected a Style. Compose with Style(a, b).")
+        previous = self.overlay
+        if previous is value:
+            return
+        self._composition = Style(styles.default, value)
+        if self._viewport is not None:
+            self._observe(self._dependencies())
+            if any(s.sources or s._declared for s in (previous, value)):
+                self._refresh()
+
+    @overlay.deleter
+    def overlay(self):
+        self.overlay = Style()
 
     @property
     def source(self):
@@ -173,8 +160,7 @@ class View:
             or not models.isdisjoint(self._geometry.files)
             or any(
                 s._scope in changed
-                for layer in (self.style, self.overlay)
-                for s in layer._iter_sources()
+                for s in self.overlay._walk(dependencies=True)
             )
         )
         if not affected:
@@ -191,11 +177,11 @@ class View:
         return True
 
     def __repr__(self):
-        """Summarize content, styles and open state."""
+        """Summarize content, overlay and open state."""
         return (
             f"View(source={len(self.source)}, "
             f"exclude={len(self.exclude)}, "
-            f"style={self.style!r}, overlay={self.overlay!r}, "
+            f"overlay={self.overlay!r}, "
             f"open={self._viewport is not None})"
         )
 
@@ -203,34 +189,22 @@ class View:
         """Return whether the element belongs to the view's content."""
         return element in self.source and element not in self.exclude
 
-    def _resolve(self, element, origins=None, *, highlight=False):
+    def resolve(self, element=_MISSING):
+        """Resolve the default and overlay without cursor feedback."""
         if element is not _MISSING and element not in self:
             return {"visible": False}
-        result = {}
-        for layer, style in zip(
-            ("style", "selection", "overlay"), self._composition.sources
+        return self._composition.resolve(element)
+
+    def _appearance(self, element):
+        """Highlight selected elements without revealing hidden ones."""
+        result = self.resolve(element)
+        if (
+            element in _highlight.scope
+            and result.get("visible", True)
+            and result.get("opacity") != 0
         ):
-            if layer == "selection" and (
-                not highlight or result.get("opacity") == 0
-            ):
-                continue
-            style._apply(element, result, origins, layer)
+            result.update(_highlight.resolve(element))
         return result
-
-    def resolve(self, element=_MISSING):
-        """Resolve each property in sequence order, even when closed."""
-        return self._resolve(element)
-
-    def explain(self, element):
-        """Explain membership and winning declarations."""
-        reason = "included"
-        if element not in self.source:
-            reason = "outside"
-        elif element in self.exclude:
-            reason = "excluded"
-        origins = {}
-        resolved = self._resolve(element, origins)
-        return {"content": reason, "resolved": resolved, "origins": origins}
 
     def render(self, size=(800, 600)):
         """Return a fitted RGBA image as a NumPy array."""
@@ -240,7 +214,11 @@ class View:
 
     def _dependencies(self):
         # Repeated styles affect precedence but need one subscription.
-        return set(self._composition._iter_sources())
+        return {
+            node
+            for layer in (self._composition, _highlight)
+            for node in layer._walk(dependencies=True)
+        }
 
     def _observe(self, dependencies):
         for node in self._observed - dependencies:

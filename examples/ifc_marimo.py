@@ -36,8 +36,10 @@ def _(bim, mo, model, styles):
     paper = bim.Style(background="#f5f2ec", color="#afbaca")
     study = bim.Style(opacity=0.4)
     walls = model.by_type("IfcWall")
-    left = bim.View(source=model, style=paper, overlay=styles.alert @ walls)
-    right = bim.View(source=model, style=paper, overlay=study @ walls)
+    left = bim.View(
+        source=model, overlay=bim.Style(paper, styles.alert @ walls)
+    )
+    right = bim.View(source=model, overlay=bim.Style(paper, study @ walls))
     mo.hstack([left.show(), right.show()])
     return left, right, study
 
@@ -60,7 +62,7 @@ def _(opacity, study):
 @app.cell
 def _(bim, inspect_selection, left):
     _ = inspect_selection.value
-    [(str(_e), left.explain(_e)) for _e in bim.selection()]
+    [(str(_e), _e in left, left.resolve(_e)) for _e in bim.selection()]
 
 
 @app.cell
