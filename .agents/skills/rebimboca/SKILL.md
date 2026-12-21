@@ -1,134 +1,130 @@
 ---
 name: rebimboca
-description: Use a Rebimboca em Python para investigar modelos IFC, compor vistas e estilos, interpretar materiais ou renderizar imagens.
+description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma viewport, selecionar elementos, aplicar estilos e materiais, investigar a aparência ou renderizar imagens. Também se aplica a pedidos curtos durante uma sessão ativa.
 ---
 
-## Modelo conceitual
+# Interagir com a Rebimboca
 
-O IfcOpenShell fornece os modelos e as entidades que identificam os
-elementos. Uma `View` define o conteúdo e sua representação. Um `Style`
-reúne declarações visuais reutilizáveis. A viewport apresenta a vista
-em uma janela. A vista também funciona fechada, inclusive para investigar
-as declarações ou renderizar uma imagem. O pygfx fornece os materiais.
+## Escolha o ambiente pelo pedido
 
-A base global é `bim.styles.default`. Use `vista.style` para a representação
-de trabalho e `vista.overlay` para estudos temporários. Cada camada começa
-com um Style vazio independente. Uma atribuição preserva a referência.
-Para remover só o estudo, use `del vista.overlay`. Para redefinir a base
-local mantendo o estudo, use `del vista.style`.
+- **Continuar uma interação** — Reutilize o mesmo processo Python, arquivo IFC e
+  vista. Um novo processo perde as referências e a seleção. Se houver várias
+  vistas, identifique o alvo pelos nomes e pelo contexto. Pergunte se ainda
+  houver ambiguidade. Ao criar vistas ou estudos, dê nomes reconhecíveis às
+  variáveis e informe quais usou.
+- **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
+  console interativo com `bim` importado. Mantenha o terminal aberto e envie
+  os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
+  Em um script comum, a chamada pode bloquear até a janela fechar.
+  `vista.close()` fecha a janela e conserva a definição da vista.
+- **Gerar uma imagem** — `rgba = vista.render(size=(1200, 800))` devolve um
+  array NumPy RGBA com enquadramento próprio. Não captura o enquadramento da
+  janela nem grava um arquivo. Para um script avulso use `poetry run python`.
 
-Para uma alteração local, substitua a camada por uma variação explícita.
-Por exemplo, use `vista.style = bim.Style(vista.style, background="ivory")`.
-Editar um atributo por meio da vista altera o objeto associado e pode
-afetar outras vistas. Para propagar uma alteração, edite a definição
-compartilhada pelo nome. Ao trocar apenas uma parte de um estudo, componha
-a nova aplicação com as demais e guarde a referência anterior para voltar.
+## Partir de um IFC
 
-## Gramática
+Se já houver uma sessão, aproveite os objetos existentes. Para começar do
+zero, substitua o caminho pelo arquivo solicitado.
 
 ```python
 import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-
-
-def paredes():
-    return modelo.by_type("IfcWall")
-
-
-base = bim.Style(background="ivory", opacity=0.4)
-destaque = bim.Style(opacity=1, color="tomato")
-vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
+vista = bim.View(source=modelo)
+vista.show()
 ```
 
-- Atribua um Style ou uma restrição a cada camada. Use
-  `bim.Style(base)` para editar uma variação vinculada e
-  `bim.Style(a, b)` para compor fontes em ordem. As declarações locais
-  vencem. `del destaque.opacity` deixa prevalecer a opacidade de `base`.
-- Só `@` restringe. Em `bim.Style(a @ paredes, opacity=0.5)` a opacidade
-  é geral. Em `bim.Style(a, opacity=0.5) @ paredes` tudo fica restrito.
-  Em `regra = a @ paredes`, `regra.style` aponta para `a` e `regra.selection()`
-  mostra os elementos atuais. A restrição é imutável. Edite o estilo
-  vinculado apenas para mudar todos os seus usos. Para uma variação
-  local, crie `bim.Style(a, color="red") @ regra.selection`.
-  Restrições sucessivas se intersectam. Use `resolve(elemento)` para
-  consultar o resultado.
-- Use `vista.overlay = bim.Style(vista.overlay, c)` para acrescentar
-  uma contribuição e `del vista.overlay` para esvaziar a camada.
-- `bim.ghost`, `bim.hidden` e `bim.visible` são estilos compartilhados.
-  Especialize-os para fazer uma variação local.
+O IfcOpenShell fornece as entidades. Use essas mesmas entidades nas vistas,
+seleções e restrições. Ao receber um arquivo, a vista filtra produtos com
+representação gráfica e exclui espaços e volumes de abertura. Uma consulta
+ao arquivo pode encontrar mais elementos do que a vista contém.
 
-## Como prever o resultado
+## Distinguir seleção, estudo e representação de trabalho
 
-1. O elemento precisa pertencer a `source` e ficar fora de `exclude`.
-   Nenhum estilo recoloca um elemento excluído. Ao receber um arquivo,
-   a vista filtra os produtos com representação gráfica e deixa de fora
-   espaços e volumes de abertura. Uma consulta IFC pode, portanto,
-   encontrar mais elementos do que a vista contém.
-2. A vista combina `bim.styles.default`, `vista.style` e `vista.overlay`. A última declaração
-   aplicável vence **por propriedade**. Um overlay que só declara cor
-   preserva a opacidade anterior.
-3. `background` vale para a vista inteira e não atravessa `@`.
-   `visible`, `opacity`, `color` e `material` valem por elemento.
+| Intenção | Operação | Efeito |
+|---|---|---|
+| Selecionar | `bim.select(*elementos)` | Substitui a seleção global em todas as vistas |
+| Consultar ou limpar | `bim.selection()` ou `bim.select()` | A primeira lê, a segunda limpa |
+| Mudar a representação de trabalho | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
+| Acrescentar um estudo | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
+| Substituir os estudos | `vista.overlay = regra` | Troca a camada inteira |
+| Limpar os estudos | `del vista.overlay` | Conserva a representação de trabalho |
+| Limpar a base local | `del vista.style` | Conserva os estudos e revela o padrão global |
 
-No exemplo, as paredes ficam opacas e destacadas. Os demais elementos
-mantêm opacidade 0.4. O fundo vem de `base`.
+Clique seleciona. Shift + clique alterna um elemento. O realce global de
+`bim.styles.selected` vence a cor e a opacidade do estudo enquanto o elemento
+estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 
-Use `elemento in vista` para conferir a inclusão. Consulte `vista.resolve()`
-para o fundo e `vista.resolve(elemento)` para as declarações efetivas
-sem o realce automático. Um overlay explícito vinculado a `bim.selection`
-participa dessa resolução. Para investigar uma cor de seleção, confira
-`elemento in bim.selection()`, `bim.styles.selected` e `vista.overlay.resolve(elemento)`.
+Para manter uma intervenção depois que a seleção mudar, capture o conjunto
+atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 
-O realce da seleção é global. Edite `bim.styles.selected` para ajustar a cor
-ou a opacidade em todas as vistas. O realce tem prioridade sobre o
-overlay e não revela elementos ocultos. Para aplicar uma cor persistente
-aos elementos selecionados, capture `bim.selection()`, componha o estudo e
-limpe a seleção com `bim.select()` para ver a cor. Para usar a cor e a
-opacidade de um material de seleção próprio, remova as declarações
-globais com `del bim.styles.selected.color` e `del bim.styles.selected.opacity`.
+```python
+alvos = bim.selection()
+anterior = vista.overlay
+amarelo = bim.Style(color="yellow", opacity=0.5)
+regra = amarelo @ alvos
+vista.overlay = bim.Style(anterior, regra)
+```
 
-## Consultas e materiais
+Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
+`bim.select()`. Se o usuário quiser manter a seleção, explique o realce.
+Para voltar ao estudo anterior, use `vista.overlay = anterior`. Isso recupera
+a referência guardada, inclusive alterações posteriores no objeto compartilhado.
 
-Use Python e IfcOpenShell para definir critérios de investigação a partir
-de propriedades, relações, medidas ou cálculos entre modelos. A mesma
-consulta pode definir o conteúdo, uma exclusão ou o alcance de um estilo.
+## Compor e editar sem efeitos inesperados
 
-Em `source`, `exclude` e `@`, passar `paredes()` fixa os elementos obtidos.
-Passar `paredes` vincula a função sem argumentos. Após mudanças em memória,
-`bim.update()` reavalia as consultas vinculadas e invalida a geometria.
-Em `bim.update(modelo)`, só a invalidação geométrica fica limitada ao
-arquivo. As consultas vivas de todo o interpretador participam do ciclo.
+- A prioridade cresce de `bim.styles.default` para `vista.style` e depois
+  `vista.overlay`. Cada camada aceita um estilo ou uma restrição. Em
+  `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável vence **por
+  propriedade** e a declaração local tem prioridade sobre as fontes.
+  `del estilo.opacity` remove só a declaração local.
+- `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
+  `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os usos,
+  inclusive outras vistas. Isso também vale para `bim.ghost`, `bim.hidden`,
+  `bim.visible` e os padrões globais.
+- Para mudar apenas uma aplicação, substitua essa contribuição por
+  `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
+  com as demais contribuições na ordem desejada. Guarde as partes por nome
+  se precisar removê-las ou editá-las separadamente.
+- Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
+  `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
+  Restrições sucessivas fazem interseção. `background` vale para a vista
+  inteira e não atravessa `@`.
 
-Para compartilhar a consulta inicial entre vistas ou estilos, use
-`grupo = bim.Selection(paredes)` ou reutilize `regra.selection` de uma
-restrição existente. Passe `grupo` para acompanhar as atualizações ou
-`grupo()` para fixar o resultado atual sem executar a função novamente.
-Para um único uso, passe a função diretamente.
+## Escolher quando atualizar
 
-O alcance escolhe **quais elementos** recebem um estilo. Dentro deles,
-`material` aceita um material de malha pygfx ou uma função que recebe
-cada `IfcSurfaceStyle` ou `None` quando falta a referência. Assim, um
-elemento pode ter acabamentos distintos. Se a função retornar `None`,
-vale a aparência IFC original, sem voltar ao estilo anterior. A cor e
-a opacidade declaradas continuam valendo sobre o material escolhido.
+Em `source`, `exclude` e `@`, a forma de passar o alvo determina o vínculo.
 
-## Sessão
+| Alvo | Quando muda |
+|---|---|
+| `modelo.by_type("IfcWall")` ou `bim.selection()` | Conjunto fixado naquele momento |
+| `bim.selection` | A cada alteração da seleção global |
+| Função sem argumentos, como `lambda: modelo.by_type("IfcWall")` | Na criação e em `bim.update()` |
+| `grupo = bim.Selection(consulta)` | Compartilha o resultado entre usos. `grupo()` lê o conjunto atual |
 
-Para interação contínua, reutilize o interpretador, o modelo e a vista.
-Na raiz do projeto, `poetry run rebimboca` inicia um console persistente.
-`vista.show()` abre a janela e `vista.close()` a fecha. Alterar um estilo
-atualiza as vistas abertas que dependem dele.
+Passe a função diretamente para um único uso. Uma função que lê
+`bim.selection()` também espera pelo próximo ciclo de atualização.
+Mantenha consultas sem efeitos colaterais. Chamar `bim.select()` ou
+`bim.update()` durante uma atualização gera erro.
 
-`bim.selection` é uma instância de `bim.Selection`.
-`bim.selection()` consulta a seleção compartilhada. `bim.select(*elementos)`
-a substitui e `bim.select()` a limpa. Clique seleciona e Shift + clique
-alterna um elemento. Em `source`, `exclude` e `@`, a referência direta
-`bim.selection` acompanha cada clique. Usar `bim.selection()` fixa o
-conjunto atual. Uma função que chama `bim.selection()` internamente
-segue o ciclo normal de `bim.update()`.
+Alterações de estilos atualizam as vistas abertas automaticamente. Após
+editar o IFC em memória, use `bim.update(modelo)` para invalidar a geometria
+desse arquivo ou `bim.update()` para todos. Ambos reavaliam as consultas
+vinculadas de todo o interpretador. Nenhum reabre o arquivo em disco.
 
-Para obter uma imagem sem abrir a janela, use
-`rgba = vista.render(size=(1200, 800))`. Ao verificar o resultado,
-distinga a resolução das declarações, a imagem gerada e a janela interativa.
+## Investigar o resultado
+
+1. Confira `elemento in vista`. Um estilo não recoloca elementos excluídos.
+2. Consulte `vista.resolve()` para o fundo e `vista.resolve(elemento)` para
+   declarações por elemento. Compare `vista.style.resolve(elemento)` e
+   `vista.overlay.resolve(elemento)` para localizar a camada. Em um Style,
+   `declared` mostra declarações locais e `sources` mostra as fontes.
+3. Confira `elemento in bim.selection()`. O realce automático fica fora de
+   `resolve`. Uma regra explícita com `@ bim.selection` entra na resolução.
+4. Confira os materiais. `material` aceita uma instância de material de malha
+   pygfx ou uma função que recebe um `IfcSurfaceStyle` ou `None`. Se ela
+   devolver `None`, vale a aparência IFC original, sem retomar o material
+   anterior. `color` e `opacity` declaradas prevalecem sobre o material.
+5. Informe o que verificou. Consultar declarações, inspecionar uma imagem
+   renderizada e observar uma janela são verificações distintas.
