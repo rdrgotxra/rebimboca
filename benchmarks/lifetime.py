@@ -12,7 +12,7 @@ import pygfx as gfx
 from ifcopenshell.api import context, geometry, root, unit
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca as bim
+import rebimboca.console as bim
 from rebimboca import _ifc, _viewport
 from rebimboca._meshes import by_material
 

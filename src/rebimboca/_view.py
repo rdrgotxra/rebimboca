@@ -29,17 +29,20 @@ class View:
         "_selection",
         "_source",
         "_style",
+        "_subscriptions",
     )
 
     def __init__(
         self,
         *,
-        selection=_runtime.default_selection,
+        selection=None,
         source=(),
         exclude=(),
         style=_MISSING,
         overlay=_MISSING,
     ):
+        if selection is None:
+            selection = ActiveSelection()
         if not isinstance(selection, ActiveSelection):
             raise TypeError("Expected an ActiveSelection")
         self._selection = selection
@@ -53,8 +56,8 @@ class View:
         self._overlay = (
             Style() if overlay is _MISSING else _style.check_source(overlay)
         )
+        self._subscriptions = set()
         self._bind_layers()
-        _runtime.views.add(self)
 
     @property
     def selection(self):
@@ -115,6 +118,7 @@ class View:
         previous = self.source
         changed = source() != previous
         self._source = source
+        self._subscribe()
         if changed:
             self._rebind()
             if (
@@ -138,6 +142,7 @@ class View:
     def exclude(self, value):
         previous = self.exclude
         self._exclude = Selection._bind(value)
+        self._subscribe()
         if previous != self.exclude:
             self._refresh()
 
@@ -150,14 +155,11 @@ class View:
         self._geometry = GeometrySource(self.source)
 
     def _apply_update(self, models, changed, delta=frozenset()):
-        """Rebind even closed views. Only open views need a redraw."""
-        source_changed = self._source in changed
-        if source_changed:
-            self._rebind()
+        """Decide whether to redraw and whether to reset framing."""
         if not self._presentations:
             return False
 
-        if source_changed or models is None:
+        if self._source in changed:
             self._reset_framing()
             return True
 
@@ -224,6 +226,24 @@ class View:
         """Dependencies belong to the composition, even when closed."""
         self._dependencies = _style.dependencies(self._layers())
         self._dependencies.styles.add(presets.selected)
+        self._subscribe()
+
+    def _subscribe(self):
+        """Subscribe to direct inputs and the active cursor."""
+        current = {
+            self._source,
+            self._exclude,
+            self.selection,
+            *self._dependencies.selections,
+            *self._dependencies.styles,
+        }
+        for item in self._subscriptions - current:
+            item._users.discard(self)
+        for item in current - self._subscriptions:
+            if item._users is None:
+                item._users = WeakSet()
+            item._users.add(self)
+        self._subscriptions = current
 
     def _refresh(self):
         _runtime.refresh((self,))
@@ -233,12 +253,6 @@ class View:
         from ._presentation import Presentation
 
         return Presentation(self, canvas=canvas)
-
-    def show(self):
-        """Open or reuse the default window or notebook widget."""
-        from ._viewport import show
-
-        return show(self)
 
     def close(self):
         """Close every presentation and retain this definition."""

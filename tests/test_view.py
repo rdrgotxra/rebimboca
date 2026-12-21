@@ -7,14 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
-import rebimboca as bim
-from rebimboca import _runtime, _style
+import rebimboca.console as bim
+from rebimboca import _style
 
 
 def consumers(style):
     return {
         v
-        for v in _runtime.views
+        for v in bim.session.users(style)
         if v._presentations and style in v._dependencies.styles
     }
 

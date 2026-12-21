@@ -1,6 +1,6 @@
 """Check provenance without a graphics backend."""
 
-import rebimboca as bim
+import rebimboca.console as bim
 
 
 def test_explain_reports_nested_scope_and_shadowed_declarations():

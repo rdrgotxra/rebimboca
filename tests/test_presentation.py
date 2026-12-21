@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca as bim
+import rebimboca.console as bim
 
 from .test_ifc import _wall
 

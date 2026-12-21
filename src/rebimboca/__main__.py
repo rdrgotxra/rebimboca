@@ -17,8 +17,8 @@ def main():
 
 if __name__ == "__main__":
     if __spec__ is None:  # Executed as PYTHONSTARTUP inside the console.
-        import rebimboca as bim  # noqa: F401
-        from rebimboca import (  # noqa: F401
+        import rebimboca.console as bim  # noqa: F401
+        from rebimboca.console import (  # noqa: F401
             ActiveSelection,
             Selection,
             Style,

@@ -9,7 +9,7 @@ from unittest.mock import patch
 import ifcopenshell as ifc
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca as bim
+import rebimboca.console as bim
 from rebimboca import _viewport, presets
 from rebimboca._meshes import by_material, by_surface
 

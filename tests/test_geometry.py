@@ -5,7 +5,7 @@ import weakref
 
 import pytest
 
-import rebimboca as bim
+import rebimboca.console as bim
 from rebimboca import _ifc, _store
 
 from .test_ifc import _wall

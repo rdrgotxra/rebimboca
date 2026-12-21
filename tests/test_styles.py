@@ -201,10 +201,10 @@ def test_existing_selections_remain_linked_on_both_sides_of_intersection():
     detail = bim.presets.ghost @ a @ b
     assert detail.selection() == frozenset()
     floor.append("wall")
-    bim.session.update()
+    bim.update(detail)
     assert detail.resolve("wall") == {"opacity": 0.3}
     walls.clear()
-    bim.session.update()
+    bim.update(detail)
     assert detail.resolve("wall") == {}
 
 

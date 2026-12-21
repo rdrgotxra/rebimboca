@@ -77,7 +77,7 @@ class Style:
     to deleting the local declaration and restores inheritance.
     """
 
-    __slots__ = ("_element", "_sources", "_view")
+    __slots__ = ("_element", "_sources", "_users", "_view")
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -94,6 +94,7 @@ class Style:
         background=None,
         material=None,
     ):
+        self._users = None
         self._element = {}
         self._view = {}
         for source in sources:
@@ -113,7 +114,7 @@ class Style:
     def __repr__(self):
         from ._inspect import describe_style
 
-        return describe_style(self, root=True)
+        return describe_style(self)
 
     @property
     def declared(self):
@@ -133,11 +134,10 @@ class Style:
         return not self._sources and not self._element and not self._view
 
     def _notify(self, setting):
-        # A new style has no consumers until construction completes.
-        if hasattr(self, "_sources"):
-            from ._runtime import style_changed
+        if self._users:
+            from ._runtime import refresh
 
-            style_changed(self, view_only=isinstance(setting, ViewSetting))
+            refresh(self._users, view_only=isinstance(setting, ViewSetting))
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""

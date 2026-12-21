@@ -7,7 +7,7 @@ from ifcopenshell.api import style
 from ifcopenshell.util.element import copy_deep
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca as bim
+import rebimboca.console as bim
 from rebimboca import _viewport
 from rebimboca._materials import Palette, _variant
 from rebimboca._meshes import Layout, by_material, by_surface

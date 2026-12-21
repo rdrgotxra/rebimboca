@@ -44,7 +44,7 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
 
     red.color = "orange"
     extra = model.create_entity("IfcWall", Representation=wall.Representation)
-    bim.session.update(model)
+    bim.update(left, right)
     assert left.resolve(extra) == {"color": "orange", "opacity": 0.5}
     assert right.resolve(extra) == {"color": "orange"}
     assert left.resolve(column) == right.resolve(column) == {"color": "orange"}
@@ -68,7 +68,7 @@ def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():
     live = bim.View(source=rule.selection)
     fixed = bim.View(source=rule.selection())
     floor[:] = ["other"]
-    bim.session.update()
+    bim.update(live)
     assert live.source == {"other"}
     assert fixed.source == {"wall"}
     assert rule.resolve("other") == {"opacity": 0.3}

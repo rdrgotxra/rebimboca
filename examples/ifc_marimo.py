@@ -10,12 +10,10 @@ app = marimo.App()
 def _():
     import ifcopenshell as ifc
     import marimo as mo
-    from rendercanvas import anywidget
 
-    import rebimboca as bim
-    from rebimboca import presets
+    import rebimboca.marimo as bim
 
-    return anywidget, bim, ifc, mo, presets
+    return bim, ifc, mo
 
 
 @app.cell
@@ -26,7 +24,7 @@ def _(ifc, mo):
 
 
 @app.cell
-def _(bim, mo, model, presets):
+def _(bim, mo, model):
     picked, set_picked = mo.state(frozenset())
     cursor = bim.ActiveSelection(on_change=set_picked)
     paper = bim.Style(background="#f5f2ec", color="#afbaca")
@@ -35,17 +33,17 @@ def _(bim, mo, model, presets):
         source=model,
         style=paper,
         selection=cursor,
-        overlay=presets.alert @ walls,
+        overlay=bim.presets.alert @ walls,
     )
     right = bim.View(source=model, style=paper, selection=cursor)
     return cursor, left, picked, right, walls
 
 
 @app.cell
-def _(anywidget, left, mo, right):
-    a = left.present(anywidget.AnywidgetRenderCanvas(size=(480, 360)))
-    b = right.present(anywidget.AnywidgetRenderCanvas(size=(480, 360)))
-    mo.hstack([a.canvas, b.canvas])
+def _(left, mo, right):
+    a = left.show(size=(480, 360))
+    b = right.show(size=(480, 360))
+    mo.hstack([a, b])
     return a, b
 
 
@@ -82,9 +80,9 @@ def _(clear, cursor):
 
 
 @app.cell
-def _(bim, model, refresh):
+def _(bim, left, refresh, right):
     if refresh.value:
-        bim.session.update(model)
+        bim.update(left, right)
 
 
 @app.cell

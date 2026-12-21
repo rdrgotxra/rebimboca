@@ -9,13 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
-import rebimboca as bim
+import rebimboca.console as bim
 
 
 def test_view_construction_does_not_choose_a_backend():
     script = dedent("""\
         import sys
-        import rebimboca as bim
+        import rebimboca.console as bim
 
         bim.View().close()
         assert "pygfx" not in sys.modules
@@ -110,7 +110,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
 def test_notebook_returns_widget_without_running_another_loop():
     script = dedent("""\
         import asyncio
-        import rebimboca as bim
+        import rebimboca.console as bim
         from rebimboca import _presentation, _viewport
         from rendercanvas.anywidget import AnywidgetRenderCanvas
 

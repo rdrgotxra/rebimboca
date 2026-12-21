@@ -1,10 +1,11 @@
 """Coordinate the interactive workspace of one Python interpreter."""
 
 from collections.abc import MutableMapping
+from weakref import WeakSet
 
-from . import _runtime
+from . import _runtime, presets
 from ._ifc import is_model
-from ._selection import Selection, inputs
+from ._selection import ActiveSelection, Selection, inputs
 from ._style import Restriction, Style, contributions
 from ._view import View
 
@@ -69,10 +70,15 @@ class _Registry(MutableMapping):
         return f"{self._kind}: " + (", ".join(map(repr, self)) or "—")
 
 
+_MISSING = object()
+
+
 class _Session:
     """Keep named work alive and coordinate all live views."""
 
     def __init__(self):
+        self._live = WeakSet()
+        self._selection = ActiveSelection()
         self._models = _Registry("models", is_model)
         self._views = _Registry("views", lambda v: isinstance(v, View))
         self._styles = _Registry("styles", lambda s: isinstance(s, Style))
@@ -88,11 +94,14 @@ class _Session:
     def views(self):
         return self._views
 
+    def _members(self):
+        return set(self._live).union(self.views.values())
+
     @property
     def anonymous(self):
         """Return a snapshot of live views without registered names."""
         registered = set(self.views.values())
-        return tuple(v for v in _runtime.views if v not in registered)
+        return tuple(v for v in self._members() if v not in registered)
 
     @property
     def styles(self):
@@ -104,25 +113,25 @@ class _Session:
 
     @property
     def selection(self):
-        return _runtime.default_selection
+        return self._selection
 
     def __repr__(self):
-        from ._inspect import summary
-
-        return summary(self)
+        return _summary(self)
 
     def users(self, obj):
         """Find views using this object or exact restriction."""
         if isinstance(obj, Restriction):
             return {
-                v for v in _runtime.views if obj in contributions(v._layers())
+                v for v in self._members() if obj in contributions(v._layers())
             }
         if isinstance(obj, Style):
-            return {v for v in _runtime.views if obj in v._dependencies.styles}
+            return {
+                v for v in self._members() if obj in v._dependencies.styles
+            }
         if isinstance(obj, Selection):
             return {
                 v
-                for v in _runtime.views
+                for v in self._members()
                 if obj is v.selection
                 or obj
                 in inputs(v._source, v._exclude, *v._dependencies.selections)
@@ -130,7 +139,7 @@ class _Session:
         if is_model(obj):
             return {
                 v
-                for v in _runtime.views
+                for v in self._members()
                 if obj in v._geometry.files
                 or any(obj in group._files for group in inputs(v._source))
             }
@@ -140,7 +149,74 @@ class _Session:
         """Replace or clear the default cursor selection."""
         self.selection.select(*elements)
 
-    update = staticmethod(_runtime.update)
+    def update(self, model=_MISSING, *others):
+        """Update console views and registered definitions together."""
+        models = None if model is _MISSING else (model, *others)
+        targets = (
+            *self._members(),
+            *self.styles.values(),
+            *self.selections.values(),
+        )
+        _runtime._update(targets, models)
+
+
+def _summary(session):
+    """Show names, layers and counts without evaluating user queries."""
+    names = {value: repr(key) for key, value in session.styles.items()}
+    preset_names = {getattr(presets, k): k for k in presets.__all__}
+
+    def label(item):
+        if isinstance(item, Restriction):
+            group = item.selection
+            key = session.selections._name(group)
+            target = repr(key) if key else f"{len(group._result)} elements"
+            return f"{label(item.style)} @ {target}"
+        if item in names:
+            return names[item]
+        if item in preset_names:
+            return f"presets.{preset_names[item]}"
+        if item._is_empty():
+            return "-"
+        return "anonymous"
+
+    groups = ", ".join(
+        f"{key!r} ({len(group._result)})"
+        for key, group in session.selections.items()
+    )
+    lines = [
+        "Rebimboca",
+        str(session.models),
+        str(session.styles),
+        f"selections: {groups or '-'}",
+        f"default cursor: {len(session.selection._result)} selected",
+    ]
+    views = list(session.views.items())
+    views.extend((None, v) for v in session.anonymous)
+    anonymous_cursors = {}
+    for key, view in views:
+        title = repr(key) if key else "anonymous"
+        count = len(view._presentations)
+        state = "open" if count else "closed"
+        noun = "presentation" if count == 1 else "presentations"
+        cursor = view.selection
+        name = session.selections._name(cursor)
+        if name:
+            target = repr(name)
+        elif cursor is session.selection:
+            target = "default"
+        else:
+            index = anonymous_cursors.setdefault(
+                cursor, len(anonymous_cursors) + 1
+            )
+            target = f"anonymous #{index}"
+        lines.append(
+            f"view {title} ({state}, {len(view._source._result)} source, "
+            f"{len(view._exclude._result)} excluded, "
+            f"{count} {noun})\n"
+            f"  style={label(view.style)} overlay={label(view.overlay)} "
+            f"cursor={target} ({len(cursor._result)} selected)"
+        )
+    return "\n".join(lines)
 
 
 session = _Session()

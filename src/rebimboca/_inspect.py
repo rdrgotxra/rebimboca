@@ -1,101 +1,39 @@
-"""Summarize the session and trace individual display decisions."""
+"""Describe definitions and trace individual display decisions."""
 
 from . import presets
 from ._style import _MISSING, Restriction, _applicable
 from ._view import _is_visible
 
 
-def describe_style(item, depth=4, *, root=False):
+def describe_style(item, depth=4, *, names=None):
     """Expand anonymous sources and abbreviate named ones."""
-    from ._session import session
-
     if isinstance(item, Restriction):
         count = len(item.selection._result)
         noun = "element" if count == 1 else "elements"
-        return f"{describe_style(item.style, depth)} @ {count} {noun}"
-    key = session.styles._name(item)
-    if key is not None and not root:
+        label = describe_style(item.style, depth, names=names)
+        return f"{label} @ {count} {noun}"
+    key = names._name(item) if names else None
+    if key is not None:
         return f"styles[{key!r}]"
     if not depth:
         return "..."
-    values = [describe_style(source, depth - 1) for source in item.sources]
+    values = [
+        describe_style(source, depth - 1, names=names)
+        for source in item.sources
+    ]
     values.extend(f"{k}={v!r}" for k, v in item.declared.items())
-    prefix = f"styles[{key!r}] = " if key is not None else ""
-    return f"{prefix}{type(item).__name__}({', '.join(values)})"
+    return f"{type(item).__name__}({', '.join(values)})"
 
 
-def describe_view(view):
+def describe_view(view, *, names=None):
     """Summarize the definition without evaluating user queries."""
-    from ._session import session
-
-    key = session.views._name(view)
-    prefix = f"views[{key!r}] = " if key else ""
     return (
-        f"{prefix}View(source={len(view._source._result)}, "
+        f"View(source={len(view._source._result)}, "
         f"exclude={len(view._exclude._result)}, "
-        f"style={describe_style(view.style)}, "
-        f"overlay={describe_style(view.overlay)}, "
+        f"style={describe_style(view.style, names=names)}, "
+        f"overlay={describe_style(view.overlay, names=names)}, "
         f"open={bool(view._presentations)})"
     )
-
-
-def summary(session):
-    """Show names, layers and counts without evaluating user queries."""
-    names = {value: repr(key) for key, value in session.styles.items()}
-    preset_names = {getattr(presets, k): k for k in presets.__all__}
-
-    def label(item):
-        if isinstance(item, Restriction):
-            group = item.selection
-            key = session.selections._name(group)
-            target = repr(key) if key else f"{len(group._result)} elements"
-            return f"{label(item.style)} @ {target}"
-        if item in names:
-            return names[item]
-        if item in preset_names:
-            return f"presets.{preset_names[item]}"
-        if item._is_empty():
-            return "-"
-        return "anonymous"
-
-    groups = ", ".join(
-        f"{key!r} ({len(group._result)})"
-        for key, group in session.selections.items()
-    )
-    lines = [
-        "Rebimboca",
-        str(session.models),
-        str(session.styles),
-        f"selections: {groups or '-'}",
-        f"default cursor: {len(session.selection._result)} selected",
-    ]
-    views = list(session.views.items())
-    views.extend((None, v) for v in session.anonymous)
-    anonymous_cursors = {}
-    for key, view in views:
-        title = repr(key) if key else "anonymous"
-        count = len(view._presentations)
-        state = "open" if count else "closed"
-        noun = "presentation" if count == 1 else "presentations"
-        cursor = view.selection
-        name = session.selections._name(cursor)
-        if name:
-            target = repr(name)
-        elif cursor is session.selection:
-            target = "default"
-        else:
-            index = anonymous_cursors.setdefault(
-                cursor, len(anonymous_cursors) + 1
-            )
-            target = f"anonymous #{index}"
-        lines.append(
-            f"view {title} ({state}, {len(view._source._result)} source, "
-            f"{len(view._exclude._result)} excluded, "
-            f"{count} {noun})\n"
-            f"  style={label(view.style)} overlay={label(view.overlay)} "
-            f"cursor={target} ({len(cursor._result)} selected)"
-        )
-    return "\n".join(lines)
 
 
 def explain(view, element):

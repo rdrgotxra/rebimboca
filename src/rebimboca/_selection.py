@@ -9,7 +9,6 @@ from . import _ifc
 # Updates are synchronous. A task created by a query must never inherit
 # the pending snapshot through its copied asyncio context.
 _current = threading.local()
-_linked = WeakSet()
 
 
 def _elements(selection, active):
@@ -47,8 +46,8 @@ def _elements(selection, active):
 class _Cycle:
     """Share query results across all definitions in one update."""
 
-    def __init__(self, *, interactive=None):
-        self.interactive = interactive
+    def __init__(self):
+        self.recompute = None
         self.products = {}
         self.queries = {}
         self.running = set()
@@ -93,7 +92,7 @@ class _Cycle:
             group, ready = stack.pop()
             if group in self.pending:
                 continue
-            if self.interactive is not None and group not in self.interactive:
+            if self.recompute is not None and group not in self.recompute:
                 self.pending[group] = group._result
             elif group._links and not ready:
                 stack.append((group, True))
@@ -134,6 +133,7 @@ class Selection:
 
     _files = frozenset()
     _dependents = None
+    _users = None
 
     @classmethod
     def _bind(cls, value):
@@ -148,21 +148,16 @@ class Selection:
         self._result = self._combine(
             self._own_result, (s() for s in self._links)
         )
-        if (
-            self._files
-            or self._queries
-            or any(s in _linked for s in self._links)
-        ):
-            _linked.add(self)
-        self._link_cursors()
+        self._connect(bool(self._files or self._queries))
 
-    def _link_cursors(self):
-        """Only cursor-dependent groups need reverse links."""
+    def _connect(self, dynamic=False):
+        """Track derived groups only when membership can change."""
         for group in self._links:
             if group._dependents is not None:
-                if self._dependents is None:
-                    self._dependents = WeakSet()
                 group._dependents.add(self)
+                dynamic = True
+        if dynamic:
+            self._dependents = WeakSet()
 
     def __call__(self) -> frozenset:
         """Read the snapshot for the current update, if any."""
@@ -177,7 +172,7 @@ class Selection:
     def _evaluate(self, cycle):
         """Reevaluate queries only on model updates."""
         local = self._own_result
-        if cycle.interactive is None:
+        if cycle.recompute is None:
             local = cycle.expand(self._fixed, self._files, self._queries)
             cycle.own_results[self] = local
         return self._combine(local, (cycle.pending[s] for s in self._links))
@@ -196,9 +191,7 @@ class _Intersection(Selection):
     def __init__(self, left, right):
         self._links = (left, right)
         self._result = left() & right()
-        if left in _linked or right in _linked:
-            _linked.add(self)
-        self._link_cursors()
+        self._connect()
 
     def _evaluate(self, cycle):
         left, right = self._links
@@ -238,30 +231,37 @@ def inputs(*groups):
             pending.extend(group._links)
 
 
-def renew_models():
+def renew_models(groups):
     """Reevaluate linked selections using one query snapshot."""
     cycle = _Cycle()
     # A query may read another selection before its turn in the loop.
     _current.cycle = cycle
     try:
-        for group in tuple(_linked):
+        for group in groups:
             cycle.resolve(group)
     finally:
         del _current.cycle
-    return _publish(cycle)
+    return _propagate(cycle)
 
 
 def renew_selection(selection, active):
     """Recombine cursor-dependent selections without running queries."""
-    affected = set()
-    pending = [selection]
+    cycle = _Cycle()
+    cycle.pending[selection] = active
+    return _propagate(cycle)
+
+
+def _propagate(cycle):
+    """Recombine dependents without rerunning unrelated queries."""
+    affected = set(cycle.pending)
+    pending = list(affected)
     while pending:
         group = pending.pop()
-        if group not in affected:
-            affected.add(group)
-            pending.extend(group._dependents)
-    cycle = _Cycle(interactive=affected)
-    cycle.pending[selection] = active
+        for dependent in group._dependents or ():
+            if dependent not in affected:
+                affected.add(dependent)
+                pending.append(dependent)
+    cycle.recompute = affected
     for group in affected:
         cycle.resolve(group)
     return _publish(cycle)

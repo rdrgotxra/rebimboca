@@ -10,7 +10,7 @@ import numpy as np
 import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca as bim
+import rebimboca.console as bim
 from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 

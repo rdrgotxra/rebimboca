@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import ifcopenshell
 import pytest
 
-import rebimboca as bim
+import rebimboca.console as bim
 from rebimboca import __main__
 
 
@@ -74,7 +74,7 @@ def test_anonymous_snapshot_and_exact_restriction_users(session):
     assert session.users(rule) == {a}
     assert session.users(b.overlay) == {b}
     assert session.users(ink) == {a, b}
-    assert "styles['Ink']" in repr(ink)
+    assert repr(ink) == "Style(color='red')"
     assert "style=styles['Ink']," in repr(a)
     assert "styles['Ink'] @" in repr(a)
     session.views["West"] = a
@@ -130,13 +130,13 @@ def test_public_names():
         "Selection",
         "ActiveSelection",
         "session",
+        "update",
         "presets",
     }
     for name in (
         "styles",
         "select",
         "selection",
-        "update",
         "ghost",
         "hidden",
         "visible",
