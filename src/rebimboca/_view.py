@@ -125,9 +125,9 @@ class View:
 
     @exclude.setter
     def exclude(self, value):
-        previous = getattr(self, "_exclude", None)
+        previous = self.exclude
         self._exclude = Selection._bind(value)
-        if previous is not None and previous() != self.exclude:
+        if previous != self.exclude:
             self._refresh()
 
     @exclude.deleter

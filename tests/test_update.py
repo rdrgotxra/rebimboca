@@ -106,6 +106,35 @@ def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
         bim.select()
 
 
+def test_deep_restrictions_keep_shared_results_and_live_cursor():
+    query = Mock(return_value=["wall"])
+    shared = bim.Selection(query)
+    allowed = bim.Selection(["wall", "door"])
+    rule = bim.ghost @ shared @ bim.selection
+    middle = rule.selection
+    for _ in range(1500):
+        rule = rule @ allowed
+    # Resolve the deepest node first, regardless of registry order.
+    from rebimboca._selection import _Cycle
+
+    try:
+        bim.select("door")
+        query.assert_called_once_with()
+        assert not rule.selection()
+        query.return_value = ["door"]
+        assert _Cycle().resolve(rule.selection) == {"door"}
+        assert not middle() and not rule.selection()
+        query.reset_mock()
+        bim.update()
+        query.assert_called_once_with()
+        assert shared() == middle() == rule.selection() == {"door"}
+        bim.select()
+        assert not rule.selection()
+        query.assert_called_once_with()
+    finally:
+        bim.select()
+
+
 def test_indirect_query_reads_this_cycle_without_early_publication():
     query = Mock(return_value=["wall"])
     group = bim.Selection(query)

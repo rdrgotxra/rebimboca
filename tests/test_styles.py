@@ -38,6 +38,7 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
     ink.width = 1
     assert ink.resolve("wall") == {"width": 1}
     assert ink.resolve() == {"color": "red"}
+    assert bim.Style(ink).color == "red"
     assert Pen().resolve("wall") == {}
     assert ink.declared == {"color": "red", "width": 1}
     ink.width = 2

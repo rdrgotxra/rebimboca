@@ -86,13 +86,22 @@ class _Cycle:
         return self.queries[key]
 
     def resolve(self, selection):
+        """Evaluate links before consumers, once per cycle."""
         if selection in self.pending:
             return self.pending[selection]
-        if self.interactive and selection not in _interactive:
-            return selection()
-        elements = selection._evaluate(self)
-        self.pending[selection] = elements
-        return elements
+        stack = [(selection, False)]
+        while stack:
+            group, ready = stack.pop()
+            if group in self.pending:
+                continue
+            if self.interactive and group not in _interactive:
+                self.pending[group] = group._result
+            elif group._links and not ready:
+                stack.append((group, True))
+                stack.extend((link, False) for link in group._links)
+            else:
+                self.pending[group] = group._evaluate(self)
+        return self.pending[selection]
 
 
 def _split(value):
@@ -162,7 +171,7 @@ class Selection:
         if not cycle.interactive:
             local = cycle.expand(self._fixed, self._files, self._queries)
             cycle.own_results[self] = local
-        return self._combine(local, (cycle.resolve(s) for s in self._links))
+        return self._combine(local, (cycle.pending[s] for s in self._links))
 
     def _intersect(self, target):
         """Keep both definitions live as their membership changes."""
@@ -176,8 +185,7 @@ class _Intersection(Selection):
     """Select the elements common to two current results."""
 
     def __init__(self, left, right):
-        self._left = left
-        self._right = right
+        self._links = (left, right)
         self._result = left() & right()
         if left in _linked or right in _linked:
             _linked.add(self)
@@ -185,13 +193,15 @@ class _Intersection(Selection):
             _interactive.add(self)
 
     def _evaluate(self, cycle):
-        return cycle.resolve(self._left) & cycle.resolve(self._right)
+        left, right = self._links
+        return cycle.pending[left] & cycle.pending[right]
 
 
 class _ActiveSelection(Selection):
     """Keep the cursor selection independent of model queries."""
 
     def __init__(self):
+        self._links = ()
         self._result = frozenset()
         _interactive.add(self)
 

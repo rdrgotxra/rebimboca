@@ -32,9 +32,10 @@ class Setting:
         if instance is None:
             return self
         for style in _applicable((instance,)):
-            values = getattr(style, self.storage)
-            if self.name in values:
-                return values[self.name]
+            if self.name in style._element:
+                return style._element[self.name]
+            if self.name in style._view:
+                return style._view[self.name]
         return None
 
     def __set__(self, instance, value):
