@@ -5,7 +5,7 @@ from weakref import WeakSet
 from . import styles
 from ._geometry import Geometry, invalidate
 from ._ifc import is_model
-from ._selection import Selection, element_set, renew, selection, set_active
+from ._selection import Selection, element_set, renew, selection
 from ._style import _MISSING, Contribution, Style, _Dependencies, refresh_views
 
 _views = WeakSet()
@@ -18,7 +18,7 @@ def select(*elements):
     delta = selection() ^ current
     if not delta:
         return
-    changed = set_active(current)
+    changed = renew(active=current)
     _refresh_affected(tuple(_views), frozenset(), changed, delta)
 
 

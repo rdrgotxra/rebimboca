@@ -79,15 +79,15 @@ Use `elemento in vista` para conferir a inclusão. Consulte `vista.resolve()`
 para o fundo e `vista.resolve(elemento)` para as declarações efetivas
 sem o realce automático. Um overlay explícito vinculado a `bim.selection`
 participa dessa resolução. Para investigar uma cor de seleção, confira
-`elemento in bim.selection()`, `bim.selected` e `vista.overlay.resolve(elemento)`.
+`elemento in bim.selection()`, `bim.styles.selected` e `vista.overlay.resolve(elemento)`.
 
-O realce da seleção é global. Edite `bim.selected` para ajustar a cor
+O realce da seleção é global. Edite `bim.styles.selected` para ajustar a cor
 ou a opacidade em todas as vistas. O realce tem prioridade sobre o
 overlay e não revela elementos ocultos. Para aplicar uma cor persistente
 aos elementos selecionados, capture `bim.selection()`, componha o estudo e
 limpe a seleção com `bim.select()` para ver a cor. Para usar a cor e a
 opacidade de um material de seleção próprio, remova as declarações
-globais com `del bim.selected.color` e `del bim.selected.opacity`.
+globais com `del bim.styles.selected.color` e `del bim.styles.selected.opacity`.
 
 ## Consultas e materiais
 
@@ -121,6 +121,7 @@ Na raiz do projeto, `poetry run rebimboca` inicia um console persistente.
 `vista.show()` abre a janela e `vista.close()` a fecha. Alterar um estilo
 atualiza as vistas abertas que dependem dele.
 
+`bim.selection` é uma instância de `bim.Selection`.
 `bim.selection()` consulta a seleção compartilhada. `bim.select(*elementos)`
 a substitui e `bim.select()` a limpa. Clique seleciona e Shift + clique
 alterna um elemento. Em `source`, `exclude` e `@`, a referência direta

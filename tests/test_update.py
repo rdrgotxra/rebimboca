@@ -103,6 +103,30 @@ def test_cyclic_selection_query_fails_without_poisoning_future_updates():
     assert group() == {"door"}
 
 
+def test_active_selection_preserves_identity_across_clicks_and_updates():
+    active = bim.selection
+    assert isinstance(active, bim.Selection)
+    assert not hasattr(bim, "selected")
+    rule = bim.ghost @ active
+    assert rule.selection is active
+    view = bim.View(source=active)
+    other = bim.View(source=["wall", "door"], exclude=active)
+    try:
+        bim.select("wall")
+        fixed = active()
+        bim.select("door")
+        bim.update()
+        assert bim.selection is active
+        assert active() is view.source is other.exclude
+        assert fixed == {"wall"}
+        assert "door" in active and "wall" not in active
+        assert rule.resolve("door") == {"opacity": 0.3}
+        bim.select()
+        assert not active() and not view.source and not other.exclude
+    finally:
+        bim.select()
+
+
 def test_live_selection_reuses_other_queries_and_preserves_snapshots():
     query = Mock(return_value=["a", "b"])
     try:

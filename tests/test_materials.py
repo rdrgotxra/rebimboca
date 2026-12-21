@@ -96,12 +96,12 @@ def test_selection_material_and_visibility():
     shapes = view._geometry.shapes()
     material = gfx.MeshPhongMaterial(color="lime", pick_write=True)
     palette = Palette()
-    color, opacity = bim.selected.color, bim.selected.opacity
+    color, opacity = bim.styles.selected.color, bim.styles.selected.opacity
     try:
         bim.select(wall)
-        bim.selected.material = material
-        del bim.selected.color
-        del bim.selected.opacity
+        bim.styles.selected.material = material
+        del bim.styles.selected.color
+        del bim.styles.selected.opacity
         _, finishes = palette.resolve(view, shapes)
         assert set(finishes.values()) == {material}
         for style in (bim.hidden, bim.Style(opacity=0)):
@@ -109,9 +109,9 @@ def test_selection_material_and_visibility():
             assert palette.resolve(view, shapes) == ({}, {})
     finally:
         bim.select()
-        del bim.selected.material
-        bim.selected.color = color
-        bim.selected.opacity = opacity
+        del bim.styles.selected.material
+        bim.styles.selected.color = color
+        bim.styles.selected.opacity = opacity
 
 
 @pytest.mark.parametrize("layout", [by_material, by_surface])

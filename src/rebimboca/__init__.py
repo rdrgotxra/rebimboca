@@ -1,10 +1,10 @@
 """Compose declarative styles for architectural representation."""
 
 from . import styles
-from ._selection import Selection
+from ._selection import Selection, selection
 from ._style import Style
-from ._view import View, select, selection, update
-from .styles import ghost, hidden, selected, visible
+from ._view import View, select, update
+from .styles import ghost, hidden, visible
 
 __all__ = [
     "Selection",
@@ -13,7 +13,6 @@ __all__ = [
     "ghost",
     "hidden",
     "select",
-    "selected",
     "selection",
     "styles",
     "update",

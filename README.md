@@ -96,11 +96,12 @@ elementos e clique no fundo para limpar. A seleção e seu realce são
 globais. A cor de seleção prevalece sobre a do overlay.
 
 ```python
-bim.selected.color = "cyan"
+bim.styles.selected.color = "cyan"
 vista.overlay = bim.Style(color="tomato") @ bim.selection()
 bim.select()  # Limpa a seleção e revela a cor do estudo
 ```
 
+`bim.selection` é a instância de `bim.Selection` compartilhada pelas vistas.
 `@ bim.selection()` fixa o conjunto atual. Use `@ bim.selection` para
 acompanhar os próximos cliques.
 

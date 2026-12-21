@@ -9,12 +9,6 @@ from . import _ifc
 _current_cycle = ContextVar("selection_cycle", default=None)
 _linked = WeakSet()
 _interactive = WeakSet()
-_active = frozenset()
-
-
-def selection():
-    """Return the current application selection."""
-    return _active
 
 
 def _elements(selection, active):
@@ -134,9 +128,7 @@ class Selection:
         return value if isinstance(value, cls) else cls(value)
 
     def __init__(self, value):
-        self._fixed, self._files, queries, self._links = _split(value)
-        self._active = any(fn is selection for fn in queries)
-        self._queries = [fn for fn in queries if fn is not selection]
+        self._fixed, self._files, self._queries, self._links = _split(value)
         self._local = _Cycle().expand(self._fixed, self._files, self._queries)
         self._elements = self._combine(self._local, (s() for s in self._links))
         if (
@@ -145,7 +137,7 @@ class Selection:
             or any(s in _linked for s in self._links)
         ):
             _linked.add(self)
-        if self._active or any(s in _interactive for s in self._links):
+        if any(s in _interactive for s in self._links):
             _interactive.add(self)
 
     def __call__(self) -> frozenset:
@@ -171,8 +163,6 @@ class Selection:
         return _Intersection(self, Selection._bind(target))
 
     def _combine(self, local, linked):
-        if self._active:
-            local = local | _active
         return local.union(*linked) if self._links else local
 
 
@@ -192,25 +182,36 @@ class _Intersection(Selection):
         return cycle.resolve(self._left) & cycle.resolve(self._right)
 
 
-def set_active(elements):
-    """Refresh selection bindings without rerunning IFC queries."""
-    global _active
-    _active = elements
-    return renew(interactive=True)
+class _ActiveSelection(Selection):
+    """Keep the cursor selection independent of model queries."""
+
+    def __init__(self):
+        self._elements = frozenset()
+        _interactive.add(self)
+
+    def _evaluate(self, cycle):
+        return self._elements
 
 
-def renew(*, interactive=False):
+selection = _ActiveSelection()
+
+
+def renew(*, active=None):
     """Publish new snapshots only after every query succeeds."""
+    interactive = active is not None
     cycle = _Cycle(interactive=interactive)
+    if interactive:
+        # Resolve dependent selections against the new cursor snapshot.
+        cycle.pending[selection] = active
     # A query may read another selection before its turn in the loop.
     with _current_cycle.set(cycle if not interactive else None):
-        for selection in tuple(_interactive if interactive else _linked):
-            cycle.resolve(selection)
+        for group in tuple(_interactive if interactive else _linked):
+            cycle.resolve(group)
     changed = set()
-    for selection, local in cycle.locals.items():
-        selection._local = local
-    for selection, elements in cycle.pending.items():
-        if elements != selection():
-            changed.add(selection)
-            selection._elements = elements
+    for group, local in cycle.locals.items():
+        group._local = local
+    for group, elements in cycle.pending.items():
+        if elements != group():
+            changed.add(group)
+            group._elements = elements
     return changed
