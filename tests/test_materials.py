@@ -155,7 +155,7 @@ def test_bad_result_fails_at_presentation_and_can_be_corrected():
     view = bim.View(source=model, overlay=paper)
     with pytest.raises(TypeError, match="interpreter"):
         view.render((80, 60))
-    assert view._viewport is None and not _viewport._open_viewports
+    assert not view._presentations and not _viewport._windows
     assert view.resolve(wall)["material"] is paper.material
     paper.material = gfx.MeshPhongMaterial()
     assert view.render((80, 60)).shape == (60, 80, 4)
@@ -234,7 +234,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
     white = gfx.MeshStandardMaterial(color="white", roughness=0.37)
     try:
         view.show()
-        port = view._viewport
+        port = _viewport._windows[view]
         group = port._layout.group
         original = np.asarray(port._canvas.draw()).copy()
         assert len(group.children) == 2
@@ -294,7 +294,7 @@ def test_reassigning_interpreter_refreshes_material_and_keeps_geometry(
     view = bim.View(source=model, overlay=paper)
     try:
         view.show()
-        group = view._viewport._layout.group
+        group = _viewport._windows[view]._layout.group
         (mesh,) = group.children
         geometry = mesh.geometry
         assert mesh.material.color == gfx.Color("red")

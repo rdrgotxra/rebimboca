@@ -111,21 +111,9 @@ class Style:
         self._sources = sources
 
     def __repr__(self):
-        """Display sources and local declarations."""
-        return self._describe(4, root=True)
+        from ._inspect import describe_style
 
-    def _describe(self, depth, *, root=False):
-        from ._session import session
-
-        key = session.styles._name(self)
-        if key is not None and not root:
-            return f"styles[{key!r}]"
-        if not depth:
-            return "..."
-        values = [source._describe(depth - 1) for source in self._sources]
-        values.extend(f"{k}={v!r}" for k, v in self.declared.items())
-        prefix = f"styles[{key!r}] = " if key is not None else ""
-        return f"{prefix}{type(self).__name__}({', '.join(values)})"
+        return describe_style(self, root=True)
 
     @property
     def declared(self):
@@ -147,11 +135,9 @@ class Style:
     def _notify(self, setting):
         # A new style has no consumers until construction completes.
         if hasattr(self, "_sources"):
-            from ._session import session
+            from ._runtime import style_changed
 
-            session._style_changed(
-                self, view_only=isinstance(setting, ViewSetting)
-            )
+            style_changed(self, view_only=isinstance(setting, ViewSetting))
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""
@@ -178,12 +164,9 @@ class Restriction:
         return resolve((self,), element)
 
     def __repr__(self):
-        return self._describe(4)
+        from ._inspect import describe_style
 
-    def _describe(self, depth):
-        count = len(self.selection())
-        noun = "element" if count == 1 else "elements"
-        return f"{self.style._describe(depth)} @ {count} {noun}"
+        return describe_style(self)
 
 
 Contribution = Style | Restriction

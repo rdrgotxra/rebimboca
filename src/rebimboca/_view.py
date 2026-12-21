@@ -1,9 +1,11 @@
 """Keep an architectural view independent of its presentation."""
 
-from . import _style, presets
-from ._selection import Selection
+from weakref import WeakSet
+
+from . import _runtime, _style, presets
+from ._selection import ActiveSelection, Selection
 from ._store import GeometrySource
-from ._style import _MISSING, Style, _Dependencies
+from ._style import _MISSING, Style
 
 
 def _is_visible(props):
@@ -19,25 +21,29 @@ class View:
 
     __slots__ = (
         "__weakref__",
+        "_dependencies",
         "_exclude",
         "_geometry",
-        "_observed",
         "_overlay",
+        "_presentations",
+        "_selection",
         "_source",
         "_style",
-        "_viewport",
     )
 
     def __init__(
         self,
         *,
+        selection=_runtime.default_selection,
         source=(),
         exclude=(),
         style=_MISSING,
         overlay=_MISSING,
     ):
-        self._viewport = None
-        self._observed = _Dependencies(set(), set())
+        if not isinstance(selection, ActiveSelection):
+            raise TypeError("Expected an ActiveSelection")
+        self._selection = selection
+        self._presentations = WeakSet()
         self._source = Selection._bind(source)
         self._rebind()
         self._exclude = Selection._bind(exclude)
@@ -47,9 +53,17 @@ class View:
         self._overlay = (
             Style() if overlay is _MISSING else _style.check_source(overlay)
         )
-        from ._session import session
+        self._bind_layers()
+        _runtime.views.add(self)
 
-        session._live.add(self)
+    @property
+    def selection(self):
+        """The cursor shared by all presentations of this view."""
+        return self._selection
+
+    def _reset_framing(self):
+        for port in tuple(self._presentations):
+            port.reset_framing()
 
     @property
     def style(self):
@@ -85,8 +99,8 @@ class View:
         return presets.default, self._style, self._overlay
 
     def _layer_changed(self, previous, value):
-        if self._viewport is not None and previous is not value:
-            self._observed = self._dependencies()
+        if previous is not value:
+            self._bind_layers()
             if not (previous._is_empty() and value._is_empty()):
                 self._refresh()
 
@@ -104,11 +118,11 @@ class View:
         if changed:
             self._rebind()
             if (
-                self._viewport is not None
+                self._presentations
                 and self._geometry.files
                 and source().isdisjoint(previous)
             ):
-                self._viewport.reset_framing()
+                self._reset_framing()
             self._refresh()
 
     @source.deleter
@@ -140,38 +154,31 @@ class View:
         source_changed = self._source in changed
         if source_changed:
             self._rebind()
-        if self._viewport is None:
+        if not self._presentations:
             return False
 
         if source_changed or models is None:
-            self._viewport.reset_framing()
+            self._reset_framing()
             return True
 
         if not models.isdisjoint(self._geometry.files):
             if self._geometry.fully_covered_by(models, self.exclude):
-                self._viewport.reset_framing()
+                self._reset_framing()
             return True
 
         # An appearance change alone must preserve the camera.
         return (
             self._exclude in changed
-            or not changed.isdisjoint(self._observed.selections)
-            or not delta.isdisjoint(self.source)
+            or not changed.isdisjoint(self._dependencies.selections)
+            or (
+                self.selection in changed and not delta.isdisjoint(self.source)
+            )
         )
 
     def __repr__(self):
-        """Summarize content, style, overlay and open state."""
-        from ._session import session
+        from ._inspect import describe_view
 
-        key = session.views._name(self)
-        prefix = f"views[{key!r}] = " if key else ""
-        return (
-            f"{prefix}View(source={len(self.source)}, "
-            f"exclude={len(self.exclude)}, "
-            f"style={self.style._describe(4)}, "
-            f"overlay={self.overlay._describe(4)}, "
-            f"open={self._viewport is not None})"
-        )
+        return describe_view(self)
 
     def __contains__(self, element):
         """Return whether the element belongs to the view's content."""
@@ -192,9 +199,7 @@ class View:
     def _visible(self):
         """Resolve visibility before requesting triangles."""
         visible = {}
-        from ._session import session
-
-        selected = session.selection()
+        selected = self.selection()
         layers = self._layers()
         for element in self.source:
             if element in self.exclude:
@@ -211,47 +216,31 @@ class View:
 
     def render(self, size=(800, 600)):
         """Return a fitted RGBA image as a NumPy array."""
-        from ._viewport import render
+        from ._presentation import render
 
         return render(self, size)
 
-    def _dependencies(self):
-        """Collect subscriptions when opening or replacing a layer."""
-        dependencies = _style.dependencies(self._layers())
-        dependencies.styles.add(presets.selected)
-        return dependencies
+    def _bind_layers(self):
+        """Dependencies belong to the composition, even when closed."""
+        self._dependencies = _style.dependencies(self._layers())
+        self._dependencies.styles.add(presets.selected)
 
-    def _set_title(self, name):
-        if self._viewport is not None:
-            self._viewport.set_title(name)
+    def _refresh(self):
+        _runtime.refresh((self,))
 
-    def _refresh(self, *, view_only=False):
-        if self._viewport is not None:
-            self._viewport.update(self, view_only=view_only)
+    def present(self, canvas):
+        """Attach an independent presentation to a supplied canvas."""
+        from ._presentation import Presentation
+
+        return Presentation(self, canvas=canvas)
 
     def show(self):
-        """Open or reuse a viewport. Return its canvas in notebooks."""
-        if self._viewport is not None:
-            return self._viewport.show()
+        """Open or reuse the default window or notebook widget."""
+        from ._viewport import show
 
-        from ._viewport import Viewport
-
-        viewport = Viewport(self, on_close=self._closed)
-        self._viewport = viewport
-        try:
-            # Closed views keep the composition but need no redraws.
-            self._observed = self._dependencies()
-            return viewport.show()
-        except Exception:
-            viewport.close()
-            raise
+        return show(self)
 
     def close(self):
-        """Close the presentation without discarding the view."""
-        if self._viewport is not None:
-            self._viewport.close()
-
-    def _closed(self, viewport):
-        if self._viewport is viewport:
-            self._observed = _Dependencies(set(), set())
-            self._viewport = None
+        """Close every presentation and retain this definition."""
+        for port in tuple(self._presentations):
+            port.close()

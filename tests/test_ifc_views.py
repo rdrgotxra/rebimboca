@@ -27,7 +27,7 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
     view = bim.View(source=(near, far))
     try:
         view.show()
-        port = view._viewport
+        port = _viewport._windows[view]
         layout = port._layout
         assert len(layout.group.children) == 2
         for mesh in layout.group.children:
@@ -94,7 +94,7 @@ def test_rotated_instances_pick_independently_at_large_coordinates(
     view = bim.View(source=model)
     try:
         view.show()
-        port = view._viewport
+        port = _viewport._windows[view]
         port._canvas.draw()
         layout = port._layout
         (mesh,) = layout.group.children
@@ -171,7 +171,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
     try:
         left.show()
         right.show()
-        a, b = left._viewport, right._viewport
+        a, b = _viewport._windows[left], _viewport._windows[right]
         old = left._geometry.shapes()[wall]
         assert old is right._geometry.shapes()[wall]
         a._canvas.draw()
@@ -272,8 +272,8 @@ def test_render_is_independent_of_open_windows(monkeypatch):
     np.testing.assert_array_equal(image, view.render((160, 120)))
     assert image.shape == (120, 160, 4)
     assert image[60, 80, 0] > image[60, 80, 1]
-    assert view._viewport is None
-    assert not _viewport._open_viewports
+    assert not view._presentations
+    assert not _viewport._windows
     assert calls == [{wall}]
 
 
@@ -300,7 +300,7 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
                 bim.session.update(model)
             assert len(error.value.exceptions) == 2
             assert calls == [{wall}, {wall}]
-        assert a._viewport is not None and b._viewport is not None
+        assert a._presentations and b._presentations
         bim.session.update(model)
         assert a._geometry.shapes()[wall] is not old
         assert a._geometry.shapes()[wall] is b._geometry.shapes()[wall]

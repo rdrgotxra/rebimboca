@@ -21,14 +21,20 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   Consulte `session.anonymous` para recuperar vistas sem nome. Guarde a
   tupla apenas enquanto precisar dela. Use `session.users(regra)` para
   localizar uma restrição específica, mesmo dentro de uma composição.
+- **Marimo ou outro host** — Use `painel = vista.present(canvas)` e
+  mantenha a referência à apresentação. No marimo, crie o canvas
+  `rendercanvas.anywidget.AnywidgetRenderCanvas` em uma célula estável.
+  Exiba `painel.canvas`. A célula que lê o slider deve substituir o overlay
+  a partir de uma base fixa, sem acumular `vista.overlay` a cada execução.
+  Use `painel.view = outra` para trocar a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com `bim`, `session`, `View`, `Style`, `Selection` e os atalhos
+  console com `bim`, `session`, `View`, `Style`, `Selection`, `ActiveSelection` e os atalhos
   `models`, `views`, `styles` e `selections`. Nesse console, `styles` é o
   registro do usuário e `presets` contém os estilos da biblioteca.
   Mantenha o terminal aberto e envie
   os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
   Em um script comum, a chamada pode bloquear até a janela fechar.
-  `vista.close()` fecha a janela e conserva a definição da vista.
+  `vista.close()` fecha todas as apresentações e conserva a definição da vista.
 - **Gerar uma imagem** — `rgba = vista.render(size=(1200, 800))` devolve um
   array NumPy RGBA com enquadramento próprio. Não captura o enquadramento da
   janela nem grava um arquivo. Para um script avulso use `poetry run python`.
@@ -54,6 +60,11 @@ representação gráfica e exclui espaços e volumes de abertura. Uma consulta
 ao arquivo pode encontrar mais elementos do que a vista contém.
 
 ## Distinguir seleção, estudo e representação de trabalho
+
+Confira `vista.selection` antes de agir. Por padrão é `bim.session.selection`.
+Para grupos independentes, forneça a mesma `bim.ActiveSelection()` às vistas
+interessadas com `selection=`. Use `vista.selection.select(*elementos)` para
+alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
 
 | Intenção | Operação | Efeito |
 |---|---|---|
@@ -134,7 +145,7 @@ vinculadas de todo o interpretador. Nenhum reabre o arquivo em disco.
    propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
    o estilo, consulte `bim.session.users(estilo)` para identificar
    outras vistas afetadas, inclusive anônimas e fechadas.
-3. Confira `elemento in bim.session.selection()`. O realce automático fica fora de
+3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ bim.session.selection` entra na resolução.
 4. Confira os materiais. `material` aceita uma instância de material de malha
    pygfx ou uma função que recebe um `IfcSurfaceStyle` ou `None`. Se ela

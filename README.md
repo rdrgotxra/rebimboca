@@ -90,15 +90,16 @@ opacidade só nesta vista e manter a seleção vinculada, use
 vista.overlay = bim.Style(azul, opacity=0.3) @ local.selection
 ```
 
-Para acrescentar uma intervenção, use `vista.overlay = bim.Style(vista.overlay, estudo)`.
+No console, acrescente uma intervenção com `vista.overlay = bim.Style(vista.overlay, estudo)`.
+Em células reativas, componha sempre a partir de uma base estável.
 Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
 do estilo de trabalho e do estudo, sem o realce do cursor.
 
 ## Seleção
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
-elementos e clique no fundo para limpar. A seleção e seu realce são
-globais. A cor de seleção prevalece sobre a do overlay.
+elementos e clique no fundo para limpar. Por padrão, as vistas compartilham
+a seleção da sessão. A cor do realce prevalece sobre a do overlay.
 
 ```python
 bim.presets.selected.color = "cyan"
@@ -106,9 +107,45 @@ vista.overlay = bim.Style(color="tomato") @ bim.session.selection()
 bim.session.select()  # Limpa a seleção e revela a cor do estudo
 ```
 
-`bim.session.selection` é a instância de `bim.Selection` compartilhada pelas vistas.
-`@ bim.session.selection()` fixa o conjunto atual. Use `@ bim.session.selection` para
-acompanhar os próximos cliques.
+Crie uma `ActiveSelection` para vincular apenas algumas vistas.
+
+```python
+cursor = bim.ActiveSelection()
+planta = bim.View(source=modelo, selection=cursor)
+detalhe = bim.View(source=cursor, selection=cursor)
+cursor.select(paredes)
+cursor.select()  # Limpa apenas esse grupo
+```
+
+`@ cursor()` fixa o conjunto atual. `@ cursor` acompanha os próximos
+cliques, inclusive em outra vista. `vista.selection` identifica o cursor.
+O parâmetro opcional `on_change` recebe um `frozenset` a cada mudança,
+mesmo se alguma apresentação falhar ao atualizar. Todas as apresentações
+de uma vista compartilham o cursor. Use `print(bim.session)` para conferir
+o cursor, a quantidade de selecionados e o número de apresentações por vista.
+
+## Apresentações e marimo
+
+`vista.show()` abre ou reutiliza a janela padrão. Para integrar outro
+ambiente, forneça um canvas e guarde a apresentação retornada.
+
+```python
+from rendercanvas.anywidget import AnywidgetRenderCanvas
+
+painel = planta.present(AnywidgetRenderCanvas(size=(640, 480)))
+painel.canvas  # Saída de uma célula
+```
+
+Cada apresentação tem câmera e controles próprios. `painel.view = detalhe`
+troca a vista e reenquadra o conteúdo no mesmo canvas. `painel.close()`
+fecha esse canvas. `planta.close()` fecha todas as apresentações ainda
+ligadas à planta. O ambiente controla o loop de eventos.
+
+No [exemplo marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
+e execute `poetry run marimo edit examples/ifc_marimo.py`. As células
+que criam as apresentações independem do slider. A célula de efeito
+substitui o overlay inteiro sem acumular estudos. Feche as apresentações
+antes de substituir a célula que as criou.
 
 ## Compartilhar uma consulta
 

@@ -22,7 +22,7 @@ def measure(model, layout):
     with patch.object(_viewport, "by_surface", layout):
         view.show()
     try:
-        canvas = view._viewport._canvas
+        canvas = _viewport._windows[view]._canvas
         canvas.draw()
         for n in (1, 10):
             base = bim.Style(

@@ -251,9 +251,10 @@ def test_all_geometry_bindings_are_current_before_first_draw(targeted):
             assert set(peer._geometry.files) == {second}
         drawn.append(view)
 
-    for view in views:
-        view._viewport = Mock()
-        view._viewport.update.side_effect = draw
+    ports = [Mock() for view in views]
+    for view, port in zip(views, ports, strict=True):
+        view._presentations.add(port)
+        port.update.side_effect = draw
     try:
         items[:] = [column]
         if targeted:
@@ -261,11 +262,11 @@ def test_all_geometry_bindings_are_current_before_first_draw(targeted):
         else:
             bim.session.update()
         assert len(drawn) == 2 and set(drawn) == set(views)
-        for view in views:
-            view._viewport.reset_framing.assert_called_once_with()
+        for port in ports:
+            port.reset_framing.assert_called_once_with()
     finally:
         for view in views:
-            view._viewport = None
+            view._presentations.clear()
 
 
 def test_targeted_invalidation_still_depends_on_all_live_queries():
@@ -387,32 +388,32 @@ def test_replacing_equal_snapshots_releases_queries():
 
 
 def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
-    def fake_viewport(view, *, on_close):
+    def fake_show(view):
         port = Mock()
-        port.close.side_effect = lambda: on_close(port)
+        view._presentations.add(port)
         return port
 
-    monkeypatch.setattr(_viewport, "Viewport", fake_viewport)
+    monkeypatch.setattr(_viewport, "show", fake_show)
     model, wall = _wall(0)
     other, column = _wall(1)
     keys = []
     view = bim.View(source=other, overlay=bim.presets.hidden @ (lambda: keys))
     both = bim.View(source=(model, other))
     before = both._geometry.shapes()
-    view.show()
-    both.show()
+    first_port = view.show()
+    both_port = both.show()
     try:
         keys.append(column)
         bim.session.update(model=model)
         assert view.resolve(column) == {"visible": False}
-        view._viewport.update.assert_called_once_with(view, view_only=False)
-        both._viewport.reset_framing.assert_not_called()
+        first_port.update.assert_called_once_with(view, view_only=False)
+        both_port.reset_framing.assert_not_called()
         assert both._geometry.shapes()[column] is before[column]
         assert both._geometry.shapes()[wall] is not before[wall]
-        both._viewport.reset_mock()
+        both_port.reset_mock()
         bim.session.update(model, other)
-        both._viewport.update.assert_called_once_with(both, view_only=False)
-        both._viewport.reset_framing.assert_called_once_with()
+        both_port.update.assert_called_once_with(both, view_only=False)
+        both_port.reset_framing.assert_called_once_with()
         assert both._geometry.shapes()[column] is not before[column]
     finally:
         view.close()
@@ -452,8 +453,8 @@ def test_offscreen_update_reuses_shared_shapes_and_defers_closed_files(
         tri.assert_called_once_with(
             a, {wall}, pool=second._geometry.files[a][0].pool
         )
-        assert not first._viewport._layout.group.children
-        assert second._viewport._layout.group.children
+        assert not _viewport._windows[first]._layout.group.children
+        assert _viewport._windows[second]._layout.group.children
         assert closed._geometry.shapes()[other] is not old
         assert tri.call_count == 2
     finally:

@@ -8,20 +8,22 @@ from types import SimpleNamespace
 import pytest
 
 import rebimboca as bim
-from rebimboca import _style
+from rebimboca import _runtime, _style
 
 
 def consumers(style):
-    return {v for v in bim.session._live if style in v._observed.styles}
+    return {
+        v
+        for v in _runtime.views
+        if v._presentations and style in v._dependencies.styles
+    }
 
 
 class FakeViewport:
-    def __init__(self, view, *, on_close):
+    def __init__(self, view):
         self.colors = [view.resolve().get("background")]
-        self.on_close = on_close
-
-    def show(self):
-        return self
+        self.view = view
+        view._presentations.add(self)
 
     def reset_framing(self):
         pytest.fail("No framing change expected for this view")
@@ -30,12 +32,17 @@ class FakeViewport:
         self.colors.append(view.resolve().get("background"))
 
     def close(self):
-        self.on_close(self)
+        self.view._presentations.discard(self)
 
 
 @pytest.fixture(autouse=True)
 def fake_viewport(monkeypatch):
-    module = SimpleNamespace(Viewport=FakeViewport)
+    def show(view):
+        if view._presentations:
+            return next(iter(view._presentations))
+        return FakeViewport(view)
+
+    module = SimpleNamespace(show=show)
     monkeypatch.setitem(sys.modules, "rebimboca._viewport", module)
 
 
@@ -365,7 +372,7 @@ def test_content_changes_refresh_without_rebuilding_dependencies(monkeypatch):
 
     view = bim.View(overlay=bim.Style())
     viewport = view.show()
-    monkeypatch.setattr(bim.View, "_dependencies", unexpected_dependencies)
+    monkeypatch.setattr(bim.View, "_bind_layers", unexpected_dependencies)
     assert viewport.colors == [bim.presets.default.background]
     view.source = {"w1"}
     assert len(viewport.colors) == 2
@@ -383,9 +390,9 @@ def test_view_repr_shows_composition_and_open_state():
         f"View(source=2, exclude=1, style=Style(), overlay={study!r}, open="
     )
     assert repr(view) == prefix + "False)"
-    view.show()
+    port = view.show()
     assert repr(view) == prefix + "True)"
-    view.close()
+    port.close()
     assert repr(view) == prefix + "False)"
 
 
@@ -565,15 +572,15 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
                 assert view.resolve("wall") == {}
             assert len(port.colors) == 6
 
-        assert view._observed.selections == {first, second}
+        assert view._dependencies.selections == {first, second}
         view.overlay = paint @ first
-        assert view._observed.selections == {first}
+        assert view._dependencies.selections == {first}
         assert view in consumers(paint)
         right.append("wall")
         bim.session.update(unrelated)
         assert len(port.colors) == 7
         del view.overlay
-        assert not view._observed.selections
+        assert not view._dependencies.selections
         assert view not in consumers(paint)
     finally:
         view.close()
@@ -585,8 +592,9 @@ def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
     try:
         view.show()
         view.close()
-        assert not view._observed.selections
+        assert view._dependencies.selections == {active.selection}
         view.overlay = bim.Style()
+        assert not view._dependencies.selections
         port = view.show()
         bim.session.select("outside")
         assert len(port.colors) == 1

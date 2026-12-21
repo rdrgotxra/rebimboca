@@ -44,7 +44,7 @@ def measure(model, layout):
         with patch.object(_viewport, "by_surface", layout):
             start = perf_counter()
             view.show()
-            port = view._viewport
+            port = _viewport._windows[view]
             canvas = port._canvas
             group = port._layout.group
             frame = np.asarray(canvas.draw()).copy()
@@ -78,7 +78,7 @@ def measure(model, layout):
             view.close()
             start = perf_counter()
             view.show()
-            view._viewport._canvas.draw()
+            _viewport._windows[view]._canvas.draw()
             stats["reopen_ms"] = elapsed(start)
     finally:
         view.close()

@@ -128,6 +128,7 @@ def test_public_names():
         "View",
         "Style",
         "Selection",
+        "ActiveSelection",
         "session",
         "presets",
     }
@@ -168,7 +169,7 @@ def test_console_shortcuts_use_the_same_session(session):
 def test_view_title_follows_registration_and_removal(session, monkeypatch):
     from rendercanvas.offscreen import RenderCanvas
 
-    from rebimboca import _viewport
+    from rebimboca import _presentation, _viewport
 
     titles = []
 
@@ -181,7 +182,7 @@ def test_view_title_follows_registration_and_removal(session, monkeypatch):
 
     monkeypatch.setattr(_viewport, "RenderCanvas", Canvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
-    monkeypatch.setattr(_viewport.gfx, "WgpuRenderer", lambda canvas: None)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     view = bim.View()
     session.views["East"] = view
     try:
