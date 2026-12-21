@@ -13,7 +13,12 @@ import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
 from rebimboca._ifc import products, triangulate
+from rebimboca._materials import Part
 from rebimboca._meshes import Layout, by_material, by_surface
+
+
+def _parts(shapes, materials):
+    return {k: Part(shapes[k], material) for k, material in materials.items()}
 
 
 def elapsed(start):
@@ -44,7 +49,7 @@ def measure(path, layout, output):
     colors = dict.fromkeys(shapes, base)
     start = perf_counter()
     layout = Layout(layout)
-    layout.update(shapes, colors)
+    layout.update(_parts(shapes, colors))
     data["build_ms"] = elapsed(start)
     data["meshes"] = len(layout.group.children)
     canvas = RenderCanvas(size=(480, 360), pixel_ratio=1)
@@ -86,13 +91,13 @@ def measure(path, layout, output):
         for _ in range(5):
             start = perf_counter()
             if change:
-                layout.update(shapes, colors | change)
+                layout.update(_parts(shapes, colors | change))
             prepare.append(elapsed(start))
             start = perf_counter()
             canvas.draw()
             draw.append(elapsed(start))
             if change:
-                layout.update(shapes, colors)
+                layout.update(_parts(shapes, colors))
                 canvas.draw()
         data[name] = {
             "update_ms": prepare,

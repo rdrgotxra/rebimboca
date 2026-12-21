@@ -6,7 +6,7 @@ import weakref
 import pytest
 
 import rebimboca as bim
-from rebimboca import _geometry, _ifc
+from rebimboca import _ifc, _store
 
 from .test_ifc import _wall
 
@@ -48,7 +48,7 @@ def test_last_interested_view_releases_the_store():
     model, wall = _wall(0)
     a = bim.View(source=model)
     b = bim.View(source=wall)
-    store = weakref.ref(_geometry._stores[model])
+    store = weakref.ref(_store._stores[model])
     positions = weakref.ref(
         a._geometry.shapes()[wall][None].geometry.positions
     )
@@ -59,7 +59,7 @@ def test_last_interested_view_releases_the_store():
     del b.source
     gc.collect()
     assert store() is positions() is None
-    assert model not in _geometry._stores
+    assert model not in _store._stores
 
 
 def test_update_rebuilds_only_interested_sources_once(calls):

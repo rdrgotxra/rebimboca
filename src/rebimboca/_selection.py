@@ -54,7 +54,7 @@ class _Cycle:
         self.queries = {}
         self.running = set()
         self.pending = {}
-        self.locals = {}
+        self.own_results = {}
 
     def expand(self, fixed, files, queries=()):
         """Combine fixed elements with the results of this cycle."""
@@ -131,8 +131,12 @@ class Selection:
 
     def __init__(self, value):
         self._fixed, self._files, self._queries, self._links = _split(value)
-        self._local = _Cycle().expand(self._fixed, self._files, self._queries)
-        self._elements = self._combine(self._local, (s() for s in self._links))
+        self._own_result = _Cycle().expand(
+            self._fixed, self._files, self._queries
+        )
+        self._result = self._combine(
+            self._own_result, (s() for s in self._links)
+        )
         if (
             self._files
             or self._queries
@@ -147,17 +151,17 @@ class Selection:
         cycle = getattr(_current, "cycle", None)
         if cycle is not None:
             return cycle.resolve(self)
-        return self._elements
+        return self._result
 
     def __contains__(self, element):
         return element in self()
 
     def _evaluate(self, cycle):
         """Reevaluate queries only on model updates."""
-        local = self._local
+        local = self._own_result
         if not cycle.interactive:
             local = cycle.expand(self._fixed, self._files, self._queries)
-            cycle.locals[self] = local
+            cycle.own_results[self] = local
         return self._combine(local, (cycle.resolve(s) for s in self._links))
 
     def _intersect(self, target):
@@ -174,7 +178,7 @@ class _Intersection(Selection):
     def __init__(self, left, right):
         self._left = left
         self._right = right
-        self._elements = left() & right()
+        self._result = left() & right()
         if left in _linked or right in _linked:
             _linked.add(self)
         if left in _interactive or right in _interactive:
@@ -188,11 +192,11 @@ class _ActiveSelection(Selection):
     """Keep the cursor selection independent of model queries."""
 
     def __init__(self):
-        self._elements = frozenset()
+        self._result = frozenset()
         _interactive.add(self)
 
     def _evaluate(self, cycle):
-        return self._elements
+        return self._result
 
 
 selection = _ActiveSelection()
@@ -213,10 +217,10 @@ def renew(*, active=None):
     finally:
         del _current.cycle
     changed = set()
-    for group, local in cycle.locals.items():
-        group._local = local
+    for group, local in cycle.own_results.items():
+        group._own_result = local
     for group, elements in cycle.pending.items():
         if elements != group():
             changed.add(group)
-            group._elements = elements
+            group._result = elements
     return changed

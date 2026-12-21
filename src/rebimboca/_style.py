@@ -6,6 +6,7 @@ from typing import NamedTuple
 from weakref import WeakSet
 
 from . import _validate
+from ._context import refresh_views
 from ._selection import Selection
 
 _MISSING = object()
@@ -95,28 +96,27 @@ class Style:
             )
         self._sources = sources
         self._observers = WeakSet()
-        if visible is not None:
-            self.visible = visible
-        if opacity is not None:
-            self.opacity = opacity
-        if color is not None:
-            self.color = color
-        if background is not None:
-            self.background = background
-        if material is not None:
-            self.material = material
+        # A subclass may replace a setting with a read-only property.
+        for name, value in (
+            ("visible", visible),
+            ("opacity", opacity),
+            ("color", color),
+            ("background", background),
+            ("material", material),
+        ):
+            if value is not None:
+                setattr(self, name, value)
 
     @classmethod
     @cache
     def _settings(cls):
         """Group setting names by domain in declaration order."""
-        groups = {Setting: [], ElementSetting: [], ViewSetting: []}
+        groups = {ElementSetting: [], ViewSetting: []}
         for base in cls.__mro__:
             if base is object:
                 break
             for name, value in vars(base).items():
                 if isinstance(value, Setting) and getattr(cls, name) is value:
-                    groups[Setting].append(name)
                     if isinstance(value, ViewSetting):
                         groups[ViewSetting].append(name)
                     else:
@@ -225,17 +225,3 @@ class Restriction:
 
 
 Contribution = Style | Restriction
-
-
-def refresh_views(views):
-    """Try every view before reporting presentation errors."""
-    errors = []
-    for view in tuple(views):
-        try:
-            view._refresh()
-        except Exception as error:  # noqa: BLE001
-            errors.append(error)
-    if len(errors) == 1:
-        raise errors[0]
-    if errors:
-        raise ExceptionGroup("View updates failed", errors)

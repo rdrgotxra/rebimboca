@@ -35,7 +35,7 @@ def _parts(model, geometry, positions, indices):
     return parts
 
 
-def appearance(surface):
+def surface_appearance(surface):
     """Read IFC shading color and convert transparency to opacity."""
     if surface is not None:
         for style in surface.Styles:
@@ -92,7 +92,7 @@ def triangulate(elements, *, pool=None):
     from ifcopenshell import geom
     from ifcopenshell.util.shape import get_shape_matrix
 
-    from ._shape import Occurrence, share
+    from ._geometry import Occurrence, share
 
     if pool is None:
         pool = {}

@@ -13,7 +13,10 @@ from rebimboca._meshes import by_material, by_surface
 from .test_ifc import _wall
 
 
-def test_distant_sites_keep_thickness_when_zoomed_and_isolated(monkeypatch):
+@pytest.mark.parametrize("mode", ["overlay", "exclude", "hide_all"])
+def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
+    monkeypatch, mode
+):
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
     near, wall = _wall(0)
@@ -32,18 +35,40 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(monkeypatch):
             assert np.ptp(points[:, 1]) == pytest.approx(0.2, abs=0.0001)
             if layout.pick(mesh, 0)[0] == other:
                 remote = mesh
-        port._camera.show_object(remote, view_dir=(-1, 1, -0.8), up=(0, 0, 1))
-        position = port._camera.local.position.copy()
+        camera = port._camera
+        camera.show_object(remote, view_dir=(0, 1, 0), up=(0, 0, 1))
+        camera.zoom = 1.25
+        camera.local.position = camera.local.position + [0.15, 0, 0.1]
+        position = camera.local.position.copy()
+        rotation = camera.local.rotation.copy()
+        world = position + layout.origin
         zoom = np.asarray(port._canvas.draw()).copy()
         np.testing.assert_array_equal(position, port._camera.local.position)
         w, h = port._canvas.get_logical_size()
         info = port._renderer.get_pick_info((w / 2, h / 2))
         assert info["world_object"] is remote
-        view.exclude = wall
+        if mode == "exclude":
+            view.exclude = wall
+        else:
+            if mode == "hide_all":
+                view.overlay = bim.hidden
+                port._canvas.draw()
+            view.overlay = bim.hidden @ wall
         isolated = np.asarray(port._canvas.draw())
+        np.testing.assert_allclose(camera.local.rotation, rotation)
+        assert camera.zoom == 1.25
         np.testing.assert_allclose(
-            layout.origin, matrix[:3, 3] + [1, 0.1, 1.5], atol=1e-6, rtol=0
+            camera.local.position + layout.origin, world, atol=1e-7, rtol=0
         )
+        info = port._renderer.get_pick_info((w / 2, h / 2))
+        assert layout.pick(info["world_object"], info["face_index"]) == (
+            other,
+            None,
+        )
+        (remaining,) = layout.group.children
+        assert np.ptp(
+            remaining.geometry.positions.data[:, 1]
+        ) == pytest.approx(0.2, abs=0.0001)
         assert np.mean(np.abs(zoom.astype(float) - isolated)) < 1
     finally:
         view.close()

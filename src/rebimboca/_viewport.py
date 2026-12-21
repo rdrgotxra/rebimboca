@@ -5,9 +5,10 @@ import asyncio
 import pygfx as gfx
 from rendercanvas.auto import RenderCanvas, loop
 
+from ._context import select
 from ._materials import Palette
 from ._meshes import CELL_SIZE, Layout, by_surface
-from ._view import select, selection
+from ._selection import selection
 
 _DEFAULT_BACKGROUND = "white"
 
@@ -40,7 +41,7 @@ class Viewport:
         )
         self._layout = Layout(key=by_surface)
         self._palette = Palette()
-        self._has_content = False
+        self._needs_fit = True
         self._camera = gfx.OrthographicCamera()
         sun = gfx.DirectionalLight(intensity=2)
         sun.local.position = (3, -4, 8)
@@ -93,25 +94,25 @@ class Viewport:
 
     def reset_framing(self):
         """Fit again when the entire scene has been invalidated."""
-        self._has_content = False
+        self._needs_fit = True
 
     def _sync(self, view):
-        previous = self._has_content
         shapes = view._geometry.shapes(view.exclude)
-        parts, appearances = self._palette.resolve(view, shapes)
-        reframe = self._layout.update(parts, appearances, reframe=not previous)
-        self._has_content = bool(appearances)
-        if appearances and (reframe or self._controller is None):
-            self._camera.show_object(
-                self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
+        parts = self._palette.resolve(view, shapes)
+        self._layout.update(parts, reframe=self._needs_fit)
+        if not parts or not self._needs_fit:
+            return
+        self._camera.show_object(
+            self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
+        )
+        self._needs_fit = False
+        if self._controller is None:
+            self._controller = gfx.OrbitController(
+                self._camera, register_events=self._renderer
             )
-            if self._controller is None:
-                self._controller = gfx.OrbitController(
-                    self._camera, register_events=self._renderer
-                )
-                self._renderer.add_event_handler(
-                    self._pointer, "pointer_down", "pointer_up"
-                )
+            self._renderer.add_event_handler(
+                self._pointer, "pointer_down", "pointer_up"
+            )
 
     def show(self):
         """Return a notebook widget or run a standalone desktop loop."""
@@ -149,7 +150,7 @@ class Viewport:
             material.set_colors(color)
         had_shapes = bool(self._layout.group.children)
         self._sync(view)
-        if changed or had_shapes or self._has_content:
+        if changed or had_shapes or self._layout.group.children:
             self._canvas.request_draw()
 
     def close(self):

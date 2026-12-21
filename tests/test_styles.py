@@ -12,6 +12,17 @@ def test_setting_domains_are_independent_of_style_scope():
     assert isinstance(bim.Style.background, ViewSetting)
 
 
+def test_omitted_setting_leaves_subclass_property_untouched():
+    class Ink(bim.Style):
+        @property
+        def color(self):
+            return "black"
+
+    ink = Ink(opacity=0.5)
+    assert ink.color == "black"
+    assert ink.resolve("wall") == {"opacity": 0.5}
+
+
 def test_cached_settings_follow_subclass_overrides_and_live_values():
     class Ink(bim.Style):
         width = ElementSetting(int)
@@ -26,7 +37,7 @@ def test_cached_settings_follow_subclass_overrides_and_live_values():
     assert ink.resolve() == {"color": "red"}
     assert Ink._settings() is Ink._settings()
     assert Pen._settings() is not Ink._settings()
-    assert "width" not in Pen._settings()[Setting]
+    assert "width" not in Pen._settings()[ElementSetting]
     ink.width = 2
     assert ink.resolve("wall") == {"width": 2}
     assert bim.Style(color="red").resolve("wall") == {"color": "red"}

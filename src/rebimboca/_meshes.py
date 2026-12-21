@@ -6,18 +6,21 @@ may follow the assigned material or the original surface and effects.
 
 from bisect import bisect_right
 from collections import Counter
+from typing import NamedTuple
 
 import numpy as np
 import pygfx as gfx
 
+from ._geometry import Triangulation
 
-def _center(shapes, materials):
+
+def _center(parts):
     """Center the visible bounds without merging vertex arrays."""
     low = np.full(3, np.inf)
     high = -low
     bounds = {}
-    for part in materials:
-        item = shapes[part]
+    for part in parts.values():
+        item = part.occurrence
         if item.geometry not in bounds:
             points = item.geometry.positions
             a = points.min(axis=0).astype(float)
@@ -68,23 +71,23 @@ CELL_SIZE = 1024
 _HOME = (0, 0, 0)
 
 
-def _regions(shapes, materials, origin):
+def _regions(parts, origin):
     """Keep far-apart placements out of the same float32 buffer."""
-    if not materials:
+    if not parts:
         return {}
-    centers = np.array([shapes[p].transform[:3, 3] for p in materials])
+    centers = np.array([p.occurrence.transform[:3, 3] for p in parts.values()])
     cells = np.rint((centers - origin) / CELL_SIZE)
     if not cells.any():
-        return {_HOME: materials}
+        return {_HOME: parts}
     regions = {}
-    for part, cell in zip(materials, cells, strict=True):
+    for part, cell in zip(parts, cells, strict=True):
         regions.setdefault(tuple(cell), []).append(part)
     return regions
 
 
-def _batches(shapes, materials, parts, key):
+def _batches(parts, region, key):
     """Balance extra draw calls against repeated vertex storage."""
-    counts = Counter(shapes[p].geometry for p in parts)
+    counts = Counter(parts[p].occurrence.geometry for p in region)
     instances = set()
     for data, count in counts.items():
         saved = (count - 1) * (data.positions.nbytes + data.indices.nbytes)
@@ -93,13 +96,35 @@ def _batches(shapes, materials, parts, key):
         if count > 1 and (len(counts) == 1 or count >= 32 or saved >= 65536):
             instances.add(data)
     batches = {}
-    for part in parts:
-        item = shapes[part]
+    for part in region:
+        item = parts[part].occurrence
         repeated = item.geometry if item.geometry in instances else None
-        group = key(part, materials[part]), repeated
+        group = key(part, parts[part].material), repeated
         batches.setdefault(group, {})[part] = item
     for (_, repeated), members in batches.items():
         yield repeated, members
+
+
+class GroupKey(NamedTuple):
+    """Stable identity across material changes and input reordering."""
+
+    members: frozenset
+    geometry: Triangulation | None
+    cell: tuple
+
+
+def plan(parts, origin, key):
+    """Partition visible parts without allocating graphics resources."""
+    groups = {}
+    for cell, region in _regions(parts, origin).items():
+        for geometry, members in _batches(parts, region, key):
+            groups[GroupKey(frozenset(members), geometry, cell)] = members
+    return groups
+
+
+class _Batch(NamedTuple):
+    mesh: gfx.Mesh
+    members: dict
 
 
 class Layout:
@@ -109,55 +134,35 @@ class Layout:
         self.key = key
         self.origin = None
         self.group = gfx.Group()
-        self._meshes = {}
-        self._members = {}
+        self._batches = {}
         self._ranges = {}
         self._shared = {}
 
-    def update(self, shapes, materials, *, reframe=False):
-        """Repack only when the parts or their triangles change."""
-        # Keep the frame stable across selection and appearance changes.
-        if materials and (self.origin is None or reframe):
-            origin = _center(shapes, materials)
-            if not np.array_equal(origin, self.origin):
-                self.origin = origin
-                self._members.clear()
+    def update(self, parts, *, reframe=False):
+        """Reconcile the plan with the meshes already on screen."""
+        moved = False
+        if parts and (self.origin is None or reframe):
+            origin = _center(parts)
+            moved = not np.array_equal(origin, self.origin)
+            self.origin = origin
 
-        regions = _regions(shapes, materials, self.origin)
-        # When isolating a remote site, move the presentation back near
-        # zero as well. Ordinary style edits keep the existing frame.
-        if len(regions) == 1 and _HOME not in regions:
-            self.origin = _center(shapes, materials)
-            self._members.clear()
-            regions = _regions(shapes, materials, self.origin)
-            reframe = True
-
-        groups = {}
-        for cell, parts in regions.items():
-            for repeated, members in _batches(
-                shapes, materials, parts, self.key
-            ):
-                groups[frozenset(members), repeated, cell] = members
-        for key in self._meshes.keys() - groups.keys():
-            mesh = self._meshes.pop(key)
+        groups = plan(parts, self.origin, self.key)
+        for key in self._batches.keys() - groups.keys():
+            mesh = self._batches.pop(key).mesh
             self.group.remove(mesh)
             del self._ranges[mesh]
 
         for key, members in groups.items():
-            material = materials[next(iter(members))]
-            mesh = self._meshes.get(key)
-            previous = self._members.get(key)
-            if (
-                mesh is not None
-                and previous
-                and all(previous[p] is item for p, item in members.items())
-            ):
+            material = parts[next(iter(members))].material
+            batch = self._batches.get(key)
+            mesh = batch.mesh if batch else None
+            if batch and not moved and batch.members == members:
                 if mesh.material is not material:
                     mesh.material = material
                 continue
 
-            _, repeated, cell = key
-            offset = np.asarray(cell, dtype=float) * CELL_SIZE
+            repeated = key.geometry
+            offset = np.asarray(key.cell, dtype=float) * CELL_SIZE
             anchor = self.origin + offset
             if repeated is None:
                 geometry, ends = _combine(members, anchor)
@@ -172,15 +177,13 @@ class Layout:
                 )
                 ends = None
             mesh.local.position = offset
-            self._meshes[key] = mesh
+            self._batches[key] = _Batch(mesh, members)
             if mesh.parent is None:
                 self.group.add(mesh)
             self._ranges[mesh] = tuple(members), ends
-        self._members = groups
-        used = {data for _, data, _ in groups}
+        used = {key.geometry for key in groups}
         for data in self._shared.keys() - used:
             del self._shared[data]
-        return reframe
 
     def _instances(self, data, material, members, mesh, anchor):
         """Reuse one GPU geometry even across different finishes."""
@@ -222,7 +225,6 @@ class Layout:
         """Detach meshes and release their resources and face ranges."""
         self.origin = None
         self.group.clear()
-        self._meshes.clear()
-        self._members.clear()
+        self._batches.clear()
         self._ranges.clear()
         self._shared.clear()

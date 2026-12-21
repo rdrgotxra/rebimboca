@@ -1,62 +1,9 @@
 """Keep an architectural view independent of its presentation."""
 
-from weakref import WeakSet
-
-from . import styles
-from ._geometry import Geometry, invalidate
-from ._ifc import is_model
-from ._selection import Selection, element_set, renew, selection
-from ._style import _MISSING, Contribution, Style, _Dependencies, refresh_views
-
-_views = WeakSet()
-_updating = False
-
-
-def select(*elements):
-    """Replace the selection, or clear it with no arguments."""
-    if _updating:
-        raise RuntimeError("Cannot call select() during an update")
-    current = element_set(elements)
-    delta = selection() ^ current
-    if not delta:
-        return
-    changed = renew(active=current)
-    _refresh_affected(tuple(_views), frozenset(), changed, delta)
-
-
-def update(model=_MISSING, *others):
-    """Refresh all queries and invalidate all or selected IFC files."""
-    global _updating
-    if _updating:
-        raise RuntimeError("Cannot call update() during an update")
-    models = None
-    if model is not _MISSING:
-        files = (model, *others)
-        if not all(is_model(file) for file in files):
-            raise TypeError("Expected open IFC files")
-        models = set(files)
-
-    _updating = True
-    try:
-        _update(models)
-    finally:
-        _updating = False
-
-
-def _update(models):
-    views = tuple(_views)
-    changed = renew()
-    invalidate(models)
-    _refresh_affected(views, models, changed)
-
-
-def _refresh_affected(views, models, changed, delta=frozenset()):
-    """Rebind all sources before the first viewport redraws."""
-    affected = []
-    for view in views:
-        if view._apply_update(models, changed, delta):
-            affected.append(view)
-    refresh_views(affected)
+from . import _context, styles
+from ._selection import Selection, selection
+from ._store import GeometrySource
+from ._style import _MISSING, Contribution, Style, _Dependencies
 
 
 def _empty(layer: Contribution):
@@ -64,33 +11,6 @@ def _empty(layer: Contribution):
     return (
         isinstance(layer, Style) and not layer.sources and not layer._declared
     )
-
-
-class _Layer:
-    """Expose one replaceable contribution to the composition."""
-
-    def __init__(self, index):
-        self.index = index
-
-    def __get__(self, view, owner=None):
-        if view is None:
-            return self
-        return view._composition.sources[self.index]
-
-    def __set__(self, view, value):
-        sources = list(view._composition.sources)
-        previous = sources[self.index]
-        if previous is value:
-            return
-        sources[self.index] = value
-        view._composition = Style(*sources)
-        if view._viewport is not None:
-            view._observe(view._dependencies())
-            if not (_empty(previous) and _empty(value)):
-                view._refresh()
-
-    def __delete__(self, view):
-        self.__set__(view, Style())
 
 
 class View:
@@ -110,9 +30,6 @@ class View:
         "_viewport",
     )
 
-    style = _Layer(1)
-    overlay = _Layer(2)
-
     def __init__(
         self, *, source=(), exclude=(), style=_MISSING, overlay=_MISSING
     ):
@@ -126,7 +43,50 @@ class View:
         if overlay is _MISSING:
             overlay = Style()
         self._composition = Style(styles.default, style, overlay)
-        _views.add(self)
+        _context.views.add(self)
+
+    @property
+    def style(self):
+        """The working representation, below the temporary overlay."""
+        _, style, _ = self._composition.sources
+        return style
+
+    @style.setter
+    def style(self, value):
+        self._compose(style=value, overlay=self.overlay)
+
+    @style.deleter
+    def style(self):
+        self.style = Style()
+
+    @property
+    def overlay(self):
+        """The temporary intervention above the working style."""
+        _, _, overlay = self._composition.sources
+        return overlay
+
+    @overlay.setter
+    def overlay(self, value):
+        self._compose(style=self.style, overlay=value)
+
+    @overlay.deleter
+    def overlay(self):
+        self.overlay = Style()
+
+    def _compose(self, *, style, overlay):
+        """Replace one layer, preserving the other layer's identity."""
+        if style is self.style and overlay is self.overlay:
+            return
+        previous, value = (
+            (self.overlay, overlay)
+            if style is self.style
+            else (self.style, style)
+        )
+        self._composition = Style(styles.default, style, overlay)
+        if self._viewport is not None:
+            self._observe(self._dependencies())
+            if not (_empty(previous) and _empty(value)):
+                self._refresh()
 
     @property
     def source(self):
@@ -171,7 +131,7 @@ class View:
 
     def _rebind(self):
         """Bind the current source to stores without triangulating."""
-        self._geometry = Geometry(self.source)
+        self._geometry = GeometrySource(self.source)
 
     def _apply_update(self, models, changed, delta=frozenset()):
         """Rebind even closed views. Only open views need a redraw."""
@@ -216,7 +176,7 @@ class View:
             return {"visible": False}
         return self._composition.resolve(element)
 
-    def _appearance(self, element):
+    def _presentation(self, element):
         """Highlight selected elements without revealing hidden ones."""
         result = self.resolve(element)
         if (
