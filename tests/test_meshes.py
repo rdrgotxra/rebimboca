@@ -5,6 +5,7 @@ import pygfx as gfx
 import pytest
 
 from rebimboca._meshes import Layout, by_material, by_surface
+from rebimboca._shape import Occurrence, Triangulation
 
 WHITE = gfx.MeshPhongMaterial()
 FAINT = gfx.MeshPhongMaterial(opacity=0.25)
@@ -13,7 +14,7 @@ BLUE = gfx.MeshPhongMaterial(color="blue")
 
 @pytest.fixture
 def shapes():
-    return {
+    buffers = {
         "wall": (
             np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], "f4"),
             np.array([(0, 1, 2), (0, 2, 3)], "u4"),
@@ -22,6 +23,10 @@ def shapes():
             np.array([(0, 1, 0), (1, 1, 0), (0.5, 2, 0)], "f4"),
             np.array([(0, 1, 2)], "u4"),
         ),
+    }
+    return {
+        key: Occurrence(Triangulation(points, faces), np.eye(4))
+        for key, (points, faces) in buffers.items()
     }
 
 
@@ -77,12 +82,17 @@ def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
     geometry = combined.geometry
     np.testing.assert_array_equal(
         geometry.positions.data + meshes.origin,
-        np.concatenate([shapes["wall"][0], shapes["roof"][0]]),
+        np.concatenate(
+            [
+                shapes["wall"].geometry.positions,
+                shapes["roof"].geometry.positions,
+            ]
+        ),
     )
     np.testing.assert_array_equal(
         geometry.indices.data, [(0, 1, 2), (0, 2, 3), (4, 5, 6)]
     )
-    np.testing.assert_array_equal(shapes["roof"][1], [(0, 1, 2)])
+    np.testing.assert_array_equal(shapes["roof"].geometry.indices, [(0, 1, 2)])
     meshes.update(shapes, {"roof": WHITE, "wall": WHITE})
     assert combined.geometry is geometry
     assert [meshes.pick(combined, i) for i in range(3)] == [
@@ -105,9 +115,16 @@ def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
 
 def test_large_coordinates_share_one_frame_across_batches_and_picking(shapes):
     offset = np.array([282270.275, 9114184.123, 8.62])
+    transform = np.eye(4)
+    transform[:3, 3] = offset
     parts = {
-        key: (offset + points.astype(float) / 1000, faces)
-        for key, (points, faces) in shapes.items()
+        key: Occurrence(
+            Triangulation(
+                item.geometry.positions / 1000, item.geometry.indices
+            ),
+            transform,
+        )
+        for key, item in shapes.items()
     }
     layout = Layout(by_material)
     layout.update(parts, {"wall": WHITE, "roof": BLUE})
@@ -117,7 +134,7 @@ def test_large_coordinates_share_one_frame_across_batches_and_picking(shapes):
         local = mesh.geometry.positions.data
         assert local.dtype == np.float32
         np.testing.assert_allclose(
-            local + origin, parts[key][0], rtol=0, atol=1e-8
+            local + origin, parts[key].positions(), rtol=0, atol=1e-8
         )
         assert layout.pick(mesh, 0) == key
     layout.update(parts, {"wall": WHITE})
@@ -126,7 +143,7 @@ def test_large_coordinates_share_one_frame_across_batches_and_picking(shapes):
     assert not np.array_equal(layout.origin, origin)
     np.testing.assert_allclose(
         wall.geometry.positions.data + layout.origin,
-        parts["wall"][0],
+        parts["wall"].positions(),
         rtol=0,
         atol=1e-8,
     )

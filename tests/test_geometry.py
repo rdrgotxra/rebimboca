@@ -16,9 +16,9 @@ def calls(monkeypatch):
     requests = []
     triangulate = _ifc.triangulate
 
-    def record(elements):
+    def record(elements, **kwargs):
         requests.append(frozenset(elements))
-        return triangulate(elements)
+        return triangulate(elements, **kwargs)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
     return requests
@@ -49,11 +49,13 @@ def test_last_interested_view_releases_the_store():
     a = bim.View(source=model)
     b = bim.View(source=wall)
     store = weakref.ref(_geometry._stores[model])
-    positions = weakref.ref(a._geometry.shapes()[wall][None][0])
+    positions = weakref.ref(
+        a._geometry.shapes()[wall][None].geometry.positions
+    )
     del a
     gc.collect()
     assert store() is not None
-    assert positions() is b._geometry.shapes()[wall][None][0]
+    assert positions() is b._geometry.shapes()[wall][None].geometry.positions
     del b.source
     gc.collect()
     assert store() is positions() is None
@@ -101,7 +103,7 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
     view = bim.View(source=model)
     old = view._geometry.shapes()[wall]
 
-    def fail(elements):
+    def fail(elements, **kwargs):
         raise RuntimeError("tessellation failed")
 
     with monkeypatch.context() as patch:

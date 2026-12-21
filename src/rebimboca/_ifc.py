@@ -1,4 +1,4 @@
-"""Select IFC products and tessellate them in world coordinates."""
+"""Select IFC products and tessellate them in local coordinates."""
 
 import sys
 
@@ -74,7 +74,7 @@ def products(model):
             yield product
 
 
-def triangulate(elements):
+def triangulate(elements, *, pool=None):
     """Map products to surface parts with vertices in metres."""
     # STEP identifiers are unique only within their own file.
     groups = {}
@@ -90,9 +90,14 @@ def triangulate(elements):
 
     import numpy as np
     from ifcopenshell import geom
+    from ifcopenshell.util.shape import get_shape_matrix
 
+    from ._shape import Occurrence, share
+
+    if pool is None:
+        pool = {}
     settings = geom.settings()
-    settings.set("use-world-coords", True)
+    settings.set("use-world-coords", False)
     # Keep sharp edges when the renderer derives normals from vertices.
     settings.set("weld-vertices", False)
     meshes = {}
@@ -106,10 +111,19 @@ def triangulate(elements):
             if not faces.size:
                 continue
             vertices = np.frombuffer(geometry.verts_buffer, np.float64)
-            meshes[selected[shape.id]] = _parts(
+            points = vertices.reshape(-1, 3)
+            matrix = get_shape_matrix(shape).copy()
+            # Some exporters bake large offsets into local vertices.
+            center = (points.min(axis=0) + points.max(axis=0)) / 2
+            matrix[:3, 3] += matrix[:3, :3] @ center
+            parts = _parts(
                 model,
                 geometry,
-                vertices.reshape(-1, 3),
+                (points - center).astype(np.float32),
                 faces.reshape(-1, 3).astype(np.uint32),
             )
+            meshes[selected[shape.id]] = {
+                surface: Occurrence(share(pool, *buffers), matrix)
+                for surface, buffers in parts.items()
+            }
     return meshes

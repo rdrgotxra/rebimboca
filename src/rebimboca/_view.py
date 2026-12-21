@@ -134,10 +134,17 @@ class View:
     @source.setter
     def source(self, value):
         source = Selection._bind(value)
-        changed = source() != self.source
+        previous = self.source
+        changed = source() != previous
         self._source = source
         if changed:
             self._rebind()
+            if (
+                self._viewport is not None
+                and self._geometry.files
+                and source().isdisjoint(previous)
+            ):
+                self._viewport.reset_framing()
             self._refresh()
 
     @source.deleter

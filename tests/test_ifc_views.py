@@ -1,6 +1,7 @@
 """Exercise IFC composition, manual updates and global selection."""
 
 import numpy as np
+import pygfx as gfx
 import pytest
 from ifcopenshell.api import geometry
 from rendercanvas.offscreen import RenderCanvas
@@ -10,6 +11,62 @@ from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
 from .test_ifc import _wall
+
+
+def test_rotated_instances_pick_independently_at_large_coordinates(
+    monkeypatch,
+):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, wall = _wall(0)
+    other = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    matrix = np.eye(4)
+    matrix[:3, 3] = (282270.275, 9114184.123, 8.62)
+    geometry.edit_object_placement(model, product=wall, matrix=matrix)
+    matrix[0, 3] += 6
+    matrix[:2, :2] = [[0, -1], [1, 0]]
+    geometry.edit_object_placement(model, product=other, matrix=matrix)
+    first = bim.View(source=wall)
+    local = first._geometry.shapes()[wall][None].geometry
+    view = bim.View(source=model)
+    try:
+        view.show()
+        port = view._viewport
+        port._canvas.draw()
+        layout = port._layout
+        (mesh,) = layout.group.children
+        assert isinstance(mesh, gfx.InstancedMesh)
+        assert mesh.instance_buffer.nitems == 2
+        shapes = view._geometry.shapes()
+        np.testing.assert_allclose(
+            np.ptp(shapes[other][None].positions(), axis=0), [0.2, 2, 3]
+        )
+        w, h = port._canvas.get_logical_size()
+        for product in (wall, other):
+            item = shapes[product][None]
+            assert item.geometry is local
+            center = item.transform[:3, 3] - layout.origin
+            x, y, _, scale = port._camera.camera_matrix @ np.r_[center, 1]
+            xy = (w * (1 + x / scale) / 2, h * (1 - y / scale) / 2)
+            info = port._renderer.get_pick_info(xy)
+            assert info["world_object"] is mesh
+            assert layout.pick(
+                mesh, info["face_index"], info["instance_index"]
+            ) == (product, None)
+        bim.select(wall)
+        assert len(layout.group.children) == 2
+        assert all(m.geometry is mesh.geometry for m in layout.group.children)
+        bim.select()
+        assert len(layout.group.children) == 1
+        near, _ = _wall(0)
+        view.source = near
+        port._canvas.draw()
+        np.testing.assert_allclose(layout.origin, [1, -1.9, 2.5])
+    finally:
+        view.close()
+        bim.select()
 
 
 def test_mixed_sources_and_updated_membership():
@@ -115,7 +172,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         new = left._geometry.shapes()[wall]
         assert new is right._geometry.shapes()[wall]
         assert new is not old
-        assert new[None][0][:, 0].min() == pytest.approx(100)
+        assert new[None].positions()[:, 0].min() == pytest.approx(100)
         # The second controller has no pending pointer events.
         frame = np.asarray(b._canvas.draw())
         assert np.any(frame != frame[0, 0])
@@ -132,9 +189,9 @@ def test_render_is_independent_of_open_windows(monkeypatch):
     calls = []
     triangulate = _ifc.triangulate
 
-    def record(elements):
+    def record(elements, **kwargs):
         calls.append(set(elements))
-        return triangulate(elements)
+        return triangulate(elements, **kwargs)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
     view = bim.View(source=model, style=bim.Style(color="red"))
@@ -168,7 +225,7 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
     a, b = bim.View(source=model), bim.View(source=wall)
     calls = []
 
-    def fail(elements):
+    def fail(elements, **kwargs):
         calls.append(elements)
         raise RuntimeError("tessellation failed")
 

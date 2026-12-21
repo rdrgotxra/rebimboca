@@ -79,7 +79,9 @@ class Viewport:
             return
         info = event.pick_info
         part = self._layout.pick(
-            info.get("world_object"), info.get("face_index", -1)
+            info.get("world_object"),
+            info.get("face_index", -1),
+            info.get("instance_index"),
         )
         element = part[0] if part is not None else None
         if element is None:
@@ -98,7 +100,7 @@ class Viewport:
         shapes = view._geometry.shapes(view.exclude)
         parts, appearances = self._palette.resolve(view, shapes)
         self._layout.update(parts, appearances, reframe=not previous)
-        self._has_content = bool(shapes)
+        self._has_content = bool(appearances)
         if appearances and (not previous or self._controller is None):
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)

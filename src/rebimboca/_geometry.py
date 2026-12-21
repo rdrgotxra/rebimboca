@@ -12,11 +12,12 @@ class _Store:
 
     def __init__(self):
         self.shapes = {}
+        self.pool = {}
 
     def prepare(self, elements):
         missing = elements - self.shapes.keys()
         if missing:
-            shapes = _ifc.triangulate(missing)
+            shapes = _ifc.triangulate(missing, pool=self.pool)
             self.shapes.update((e, shapes.get(e)) for e in missing)
 
 
@@ -28,6 +29,7 @@ def invalidate(models):
         store = _stores.get(model)
         if store is not None:
             store.shapes.clear()
+            store.pool.clear()
 
 
 class Geometry:

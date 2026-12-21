@@ -1,10 +1,11 @@
-"""Pack world-space triangles relative to a shared viewport origin.
+"""Pack local occurrences relative to a shared viewport origin.
 
-Each part owns a stable pair of position and triangle arrays. A batch
+Repeated parts share local vertex and index buffers. A batch
 may follow the assigned material or the original surface and effects.
 """
 
 from bisect import bisect_right
+from collections import Counter
 
 import numpy as np
 import pygfx as gfx
@@ -14,25 +15,36 @@ def _center(shapes, materials):
     """Center the visible bounds without merging vertex arrays."""
     low = np.full(3, np.inf)
     high = -low
+    bounds = {}
     for part in materials:
-        points, _ = shapes[part]
-        low = np.minimum(low, points.min(axis=0))
-        high = np.maximum(high, points.max(axis=0))
+        item = shapes[part]
+        if item.geometry not in bounds:
+            points = item.geometry.positions
+            a = points.min(axis=0).astype(float)
+            b = points.max(axis=0).astype(float)
+            bounds[item.geometry] = (a + b) / 2, (b - a) / 2
+        # Transform the local box instead of expanding every instance.
+        center, extent = bounds[item.geometry]
+        linear = item.transform[:3, :3]
+        middle = linear @ center + item.transform[:3, 3]
+        radius = np.abs(linear) @ extent
+        low = np.minimum(low, middle - radius)
+        high = np.maximum(high, middle + radius)
     return (low + high) / 2
 
 
 def _combine(members, origin):
     """Pack triangles and record the exclusive face end per element."""
-    size = sum(len(points) for points, _ in members.values())
+    size = sum(len(o.geometry.positions) for o in members.values())
     positions = np.empty((size, 3), dtype=np.float32)
-    count = sum(len(faces) for _, faces in members.values())
+    count = sum(len(o.geometry.indices) for o in members.values())
     indices = np.empty((count, 3), dtype=np.uint32)
     ends = []
     vertex = face = 0
-    for points, faces in members.values():
-        # Subtract in float64 before rounding to the GPU buffer format.
-        local = positions[vertex : vertex + len(points)]
-        np.subtract(points, origin, out=local, dtype=np.float64)
+    for occurrence in members.values():
+        points = occurrence.geometry.positions
+        faces = occurrence.geometry.indices
+        positions[vertex : vertex + len(points)] = occurrence.positions(origin)
         end = face + len(faces)
         np.add(faces, vertex, out=indices[face:end])
         ends.append(end)
@@ -52,7 +64,7 @@ def by_surface(part, material):
 
 
 class Layout:
-    """Pack elements of each visible appearance into one mesh."""
+    """Instance repeated shapes and batch unique parts by appearance."""
 
     def __init__(self, key):
         self.key = key
@@ -61,6 +73,7 @@ class Layout:
         self._meshes = {}
         self._members = {}
         self._ranges = {}
+        self._shared = {}
 
     def update(self, shapes, materials, *, reframe=False):
         """Repack only when the parts or their triangles change."""
@@ -71,14 +84,19 @@ class Layout:
                 self.origin = origin
                 self._members.clear()
 
+        counts = Counter(shapes[p].geometry for p in materials)
         batches = {}
         for part, material in materials.items():
-            key = self.key(part, material)
-            batches.setdefault(key, {})[part] = shapes[part]
+            item = shapes[part]
+            # Unique parts still share a single draw per appearance.
+            repeated = item.geometry if counts[item.geometry] > 1 else None
+            key = self.key(part, material), repeated
+            batches.setdefault(key, {})[part] = item
 
-        # The material determines which parts belong together. The
-        # parts alone identify a batch across changes of material.
-        groups = {frozenset(parts): parts for parts in batches.values()}
+        groups = {
+            (frozenset(parts), repeated): parts
+            for (_, repeated), parts in batches.items()
+        }
         for key in self._meshes.keys() - groups.keys():
             mesh = self._meshes.pop(key)
             self.group.remove(mesh)
@@ -87,29 +105,67 @@ class Layout:
         for key, members in groups.items():
             material = materials[next(iter(members))]
             mesh = self._meshes.get(key)
-            if mesh is None:
-                geometry, ends = _combine(members, self.origin)
-                mesh = gfx.Mesh(geometry, material)
-                self._meshes[key] = mesh
-                self.group.add(mesh)
-            else:
+            previous = self._members.get(key)
+            if (
+                mesh is not None
+                and previous
+                and all(previous[p] is item for p, item in members.items())
+            ):
                 if mesh.material is not material:
                     mesh.material = material
-                previous = self._members.get(key)
-                if previous and all(
-                    previous[p] is shape for p, shape in members.items()
-                ):
-                    continue
-                mesh.geometry, ends = _combine(members, self.origin)
+                continue
+
+            repeated = key[1]
+            if repeated is None:
+                geometry, ends = _combine(members, self.origin)
+                if mesh is None:
+                    mesh = gfx.Mesh(geometry, material)
+                else:
+                    mesh.geometry = geometry
+                    mesh.material = material
+            else:
+                mesh = self._instances(repeated, material, members, mesh)
+                ends = None
+            self._meshes[key] = mesh
+            if mesh.parent is None:
+                self.group.add(mesh)
             self._ranges[mesh] = tuple(members), ends
         self._members = groups
+        for data in tuple(self._shared):
+            if counts[data] < 2:
+                del self._shared[data]
 
-    def pick(self, mesh, face_index):
-        """Locate a triangle in its element's contiguous face range."""
+    def _instances(self, data, material, members, mesh):
+        """Reuse one GPU geometry even across different finishes."""
+        if data not in self._shared:
+            self._shared[data] = gfx.Geometry(
+                positions=data.positions, indices=data.indices
+            )
+        if mesh is None:
+            mesh = gfx.InstancedMesh(
+                self._shared[data], material, len(members)
+            )
+        else:
+            mesh.material = material
+        for index, item in enumerate(members.values()):
+            matrix = item.transform.copy()
+            matrix[:3, 3] -= self.origin
+            mesh.set_matrix_at(index, matrix)
+        return mesh
+
+    def pick(self, mesh, face_index, instance_index=None):
+        """Resolve an instance or a contiguous batch of faces."""
         if mesh not in self._ranges:
             return None
         elements, ends = self._ranges[mesh]
-        if 0 <= face_index < ends[-1]:
+        if ends is None:
+            if instance_index is None and len(elements) == 1:
+                instance_index = 0
+            if instance_index is not None and 0 <= instance_index < len(
+                elements
+            ):
+                return elements[instance_index]
+        elif 0 <= face_index < ends[-1]:
             return elements[bisect_right(ends, face_index)]
         return None
 
@@ -120,3 +176,4 @@ class Layout:
         self._meshes.clear()
         self._members.clear()
         self._ranges.clear()
+        self._shared.clear()
