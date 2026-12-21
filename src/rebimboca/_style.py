@@ -75,12 +75,13 @@ class Style:
     def __init__(
         self,
         *sources,
-        visible=_MISSING,
-        opacity=_MISSING,
-        color=_MISSING,
-        background=_MISSING,
-        material=_MISSING,
+        visible=None,
+        opacity=None,
+        color=None,
+        background=None,
+        material=None,
     ):
+        """Treat None as an omitted declaration at construction."""
         self._declared = {}
         if not all(isinstance(source, Contribution) for source in sources):
             raise TypeError(
@@ -88,15 +89,15 @@ class Style:
             )
         self._sources = sources
         self._observers = WeakSet()
-        if visible is not _MISSING:
+        if visible is not None:
             self.visible = visible
-        if opacity is not _MISSING:
+        if opacity is not None:
             self.opacity = opacity
-        if color is not _MISSING:
+        if color is not None:
             self.color = color
-        if background is not _MISSING:
+        if background is not None:
             self.background = background
-        if material is not _MISSING:
+        if material is not None:
             self.material = material
 
     @classmethod

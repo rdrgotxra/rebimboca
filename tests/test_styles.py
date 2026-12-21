@@ -32,13 +32,32 @@ def test_cached_settings_follow_subclass_overrides_and_live_values():
     assert bim.Style(color="red").resolve("wall") == {"color": "red"}
 
 
+@pytest.mark.parametrize(
+    "name", ["visible", "opacity", "color", "background", "material"]
+)
+def test_none_omits_constructor_declarations_but_assignment_is_invalid(name):
+    base = bim.Style(
+        visible=False,
+        opacity=0,
+        color="red",
+        background="white",
+        material=lambda surface: None,
+    )
+    style = bim.Style(base, **{name: None})
+    assert style.declared == {}
+    assert getattr(style, name) is getattr(base, name)
+    with pytest.raises(TypeError):
+        setattr(style, name, None)
+    assert style.declared == {}
+
+
 def test_effect_stores_only_valid_local_declarations():
     style = bim.Style()
     assert isinstance(bim.Style.visible, Setting)
     assert style.visible is None
     assert style.resolve("wall") == {}
     style.visible = False
-    for invalid in (None, 0, 1, "yes"):
+    for invalid in (0, 1, "yes"):
         with pytest.raises(TypeError, match="visible expects bool"):
             style.visible = invalid
         with pytest.raises(TypeError, match="visible expects bool"):
@@ -324,7 +343,7 @@ def test_opacity_is_a_local_declaration_and_accepts_endpoints():
     assert a.opacity is None
 
 
-@pytest.mark.parametrize("value", [None, True, False, "0.5"])
+@pytest.mark.parametrize("value", [True, False, "0.5"])
 def test_opacity_rejects_invalid_types(value):
     style = bim.Style(opacity=0.3)
     with pytest.raises(TypeError, match="opacity expects"):
