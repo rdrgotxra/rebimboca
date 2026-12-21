@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 import rebimboca as bim
+from rebimboca import _style
 
 
 class FakeViewport:
@@ -542,7 +543,7 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
             def unexpected_scan(self):
                 pytest.fail("Membership and value changes preserve sources")
 
-            patch.setattr(bim.Style, "_collect_dependencies", unexpected_scan)
+            patch.setattr(_style, "dependencies", unexpected_scan)
             paint.color = "red"
             assert view.resolve("wall") == {}
             for group in (left, right):
@@ -619,3 +620,21 @@ def test_none_restores_shared_background_and_only_notifies_on_change():
     finally:
         first.close()
         second.close()
+
+
+def test_view_and_style_resolve_the_same_shared_graph():
+    base = bim.Style(background="white", opacity=0.4)
+    lower = bim.Style(base, color="red")
+    upper = bim.Style(base @ "wall", bim.hidden @ "door")
+    view = bim.View(source=("wall", "door"), style=lower, overlay=upper)
+    combined = bim.Style(bim.styles.default, lower, upper)
+    assert view.resolve() == combined.resolve()
+    for element in view.source:
+        assert view.resolve(element) == combined.resolve(element)
+    view.style = view.overlay
+    screen = view.show()
+    del view.overlay
+    base.opacity = 0.8
+    assert len(screen.colors) == 3
+    assert view.resolve("wall")["opacity"] == 0.8
+    view.close()

@@ -32,7 +32,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        for style in instance._iter_applicable_styles():
+        for style in _applicable((instance,)):
             values = getattr(style, self.storage)
             if self.name in values:
                 return values[self.name]
@@ -97,10 +97,8 @@ class Style:
     ):
         self._element = {}
         self._view = {}
-        if not all(isinstance(source, Contribution) for source in sources):
-            raise TypeError(
-                "Expected a Style or restriction. Compose with Style(a, b)."
-            )
+        for source in sources:
+            check_source(source)
         self._sources = sources
         self._observers = WeakSet()
         # A subclass may replace a setting with a read-only property.
@@ -144,47 +142,9 @@ class Style:
             self._observers, view_only=isinstance(setting, ViewSetting)
         )
 
-    def _collect_dependencies(self):
-        """Collect each dependency once, including empty selections."""
-        styles = set()
-        selections = set()
-        pending = [self]
-        while pending:
-            style = pending.pop()
-            if isinstance(style, Restriction):
-                selections.add(style.selection)
-                style = style.style
-            if style in styles:
-                continue
-            styles.add(style)
-            pending.extend(style._sources)
-        return _Dependencies(styles, selections)
-
-    def _iter_applicable_styles(self, element=_MISSING):
-        """Yield styles with declarations, highest priority first."""
-        pending = [self]
-        visited = set()
-        while pending:
-            style = pending.pop()
-            if isinstance(style, Restriction):
-                if element is _MISSING or element not in style.selection():
-                    continue
-                style = style.style
-            if style in visited:
-                continue
-            visited.add(style)
-            if style._element or style._view:
-                yield style
-            pending.extend(style._sources)
-
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""
-        result = {}
-        for style in self._iter_applicable_styles(element):
-            values = style._view if element is _MISSING else style._element
-            for name, value in values.items():
-                result.setdefault(name, value)
-        return result
+        return resolve((self,), element)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -200,9 +160,7 @@ class Restriction:
 
     def resolve(self, element=_MISSING):
         """Contribute element properties only inside the selection."""
-        if element is _MISSING or element not in self.selection:
-            return {}
-        return self.style.resolve(element)
+        return resolve((self,), element)
 
     def __repr__(self):
         return self._describe(4)
@@ -214,3 +172,56 @@ class Restriction:
 
 
 Contribution = Style | Restriction
+
+
+def check_source(source):
+    if not isinstance(source, Contribution):
+        raise TypeError(
+            "Expected a Style or restriction. Compose with Style(a, b)."
+        )
+    return source
+
+
+def dependencies(sources):
+    """Collect each dependency once, including empty selections."""
+    styles = set()
+    selections = set()
+    pending = list(sources)
+    while pending:
+        style = pending.pop()
+        if isinstance(style, Restriction):
+            selections.add(style.selection)
+            style = style.style
+        if style in styles:
+            continue
+        styles.add(style)
+        pending.extend(style._sources)
+    return _Dependencies(styles, selections)
+
+
+def _applicable(sources, element=_MISSING):
+    """Yield styles with declarations, highest priority first."""
+    pending = list(sources)
+    visited = set()
+    while pending:
+        style = pending.pop()
+        if isinstance(style, Restriction):
+            if element is _MISSING or element not in style.selection():
+                continue
+            style = style.style
+        if style in visited:
+            continue
+        visited.add(style)
+        if style._element or style._view:
+            yield style
+        pending.extend(style._sources)
+
+
+def resolve(sources, element=_MISSING):
+    """Resolve view-wide declarations or those for one element."""
+    result = {}
+    for style in _applicable(sources, element):
+        values = style._view if element is _MISSING else style._element
+        for name, value in values.items():
+            result.setdefault(name, value)
+    return result

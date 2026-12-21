@@ -1,6 +1,6 @@
 """Keep an architectural view independent of its presentation."""
 
-from . import _context, styles
+from . import _context, _style, styles
 from ._selection import Selection, selection
 from ._store import GeometrySource
 from ._style import _MISSING, Contribution, Style, _Dependencies
@@ -29,11 +29,12 @@ class View:
 
     __slots__ = (
         "__weakref__",
-        "_composition",
         "_exclude",
         "_geometry",
         "_observed",
+        "_overlay",
         "_source",
+        "_style",
         "_viewport",
     )
 
@@ -44,23 +45,25 @@ class View:
         self._observed = _Dependencies(set(), set())
         self._source = Selection._bind(source)
         self._rebind()
-        self.exclude = exclude
-        if style is _MISSING:
-            style = Style()
-        if overlay is _MISSING:
-            overlay = Style()
-        self._composition = Style(styles.default, style, overlay)
+        self._exclude = Selection._bind(exclude)
+        self._style = (
+            Style() if style is _MISSING else _style.check_source(style)
+        )
+        self._overlay = (
+            Style() if overlay is _MISSING else _style.check_source(overlay)
+        )
         _context.views.add(self)
 
     @property
     def style(self):
         """The working representation, below the temporary overlay."""
-        _, style, _ = self._composition.sources
-        return style
+        return self._style
 
     @style.setter
     def style(self, value):
-        self._compose(style=value, overlay=self.overlay)
+        previous = self._style
+        self._style = _style.check_source(value)
+        self._layer_changed(previous, value)
 
     @style.deleter
     def style(self):
@@ -69,28 +72,23 @@ class View:
     @property
     def overlay(self):
         """The temporary intervention above the working style."""
-        _, _, overlay = self._composition.sources
-        return overlay
+        return self._overlay
 
     @overlay.setter
     def overlay(self, value):
-        self._compose(style=self.style, overlay=value)
+        previous = self._overlay
+        self._overlay = _style.check_source(value)
+        self._layer_changed(previous, value)
 
     @overlay.deleter
     def overlay(self):
         self.overlay = Style()
 
-    def _compose(self, *, style, overlay):
-        """Replace one layer, preserving the other layer's identity."""
-        if style is self.style and overlay is self.overlay:
-            return
-        previous, value = (
-            (self.overlay, overlay)
-            if style is self.style
-            else (self.style, style)
-        )
-        self._composition = Style(styles.default, style, overlay)
-        if self._viewport is not None:
+    def _layers(self):
+        return styles.default, self._style, self._overlay
+
+    def _layer_changed(self, previous, value):
+        if self._viewport is not None and previous is not value:
             self._observe(self._dependencies())
             if not (_empty(previous) and _empty(value)):
                 self._refresh()
@@ -181,16 +179,17 @@ class View:
         """Resolve the composition without cursor feedback."""
         if element is not _MISSING and element not in self:
             return {"visible": False}
-        return self._composition.resolve(element)
+        return _style.resolve(self._layers(), element)
 
     def _visible(self):
         """Resolve visibility before requesting triangles."""
         visible = {}
         selected = selection()
+        layers = self._layers()
         for element in self.source:
             if element in self.exclude:
                 continue
-            props = self.resolve(element)
+            props = _style.resolve(layers, element)
             if not _is_visible(props):
                 continue
             if element in selected:
@@ -208,7 +207,7 @@ class View:
 
     def _dependencies(self):
         """Collect subscriptions when opening or replacing a layer."""
-        dependencies = self._composition._collect_dependencies()
+        dependencies = _style.dependencies(self._layers())
         dependencies.styles.add(styles.selected)
         return dependencies
 
