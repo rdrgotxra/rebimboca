@@ -63,6 +63,46 @@ def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
         bim.select()
 
 
+def test_indirect_query_reads_this_cycle_without_early_publication():
+    query = Mock(return_value=["wall"])
+    group = bim.Selection(query)
+    direct = bim.View(source=group)
+    indirect = bim.View(source=lambda: group())
+    nested = bim.Selection(lambda: [group])
+    fail = False
+
+    def filtered():
+        if "door" in group and fail:
+            raise ValueError("cancel")
+        return [key for key in group() if key == "door"]
+
+    doors = bim.Selection(filtered)
+    query.assert_called_once_with()
+    fail = True
+    query.return_value = ["door"]
+    with pytest.raises(ValueError, match="cancel"):
+        bim.update()
+    assert group() == direct.source == indirect.source == nested() == {"wall"}
+    assert not doors()
+    fail = False
+    bim.update()
+    assert query.call_count == 3
+    assert group() == direct.source == indirect.source == nested() == doors()
+    assert doors() == {"door"}
+
+
+def test_cyclic_selection_query_fails_without_poisoning_future_updates():
+    dependency = ["wall"]
+    group = bim.Selection(lambda: dependency)
+    dependency = group
+    with pytest.raises(ValueError, match="cyclic selection query"):
+        bim.update()
+    assert group() == {"wall"}
+    dependency = ["door"]
+    bim.update()
+    assert group() == {"door"}
+
+
 def test_live_selection_reuses_other_queries_and_preserves_snapshots():
     query = Mock(return_value=["a", "b"])
     try:

@@ -17,9 +17,12 @@ com um Style vazio independente. Uma atribuição preserva a referência.
 Para remover só o estudo, use `del vista.overlay`. Para redefinir a base
 local mantendo o estudo, use `del vista.style`.
 
-Para mudar o fundo, use `vista.style.background = "ivory"`. Se o estilo
-de trabalho for restrito ou compartilhado e a mudança for local, use
-`vista.style = bim.Style(vista.style, background="ivory")`.
+Para uma alteração local, substitua a camada por uma variação explícita.
+Por exemplo, use `vista.style = bim.Style(vista.style, background="ivory")`.
+Editar um atributo por meio da vista altera o objeto associado e pode
+afetar outras vistas. Para propagar uma alteração, edite a definição
+compartilhada pelo nome. Ao trocar apenas uma parte de um estudo, componha
+a nova aplicação com as demais e guarde a referência anterior para voltar.
 
 ## Gramática
 
@@ -48,7 +51,7 @@ vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
   Em `regra = a @ paredes`, `regra.style` aponta para `a` e `regra.selection()`
   mostra os elementos atuais. A restrição é imutável. Edite o estilo
   vinculado apenas para mudar todos os seus usos. Para uma variação
-  local, crie `bim.Style(a, color="red") @ paredes`.
+  local, crie `bim.Style(a, color="red") @ regra.selection`.
   Restrições sucessivas se intersectam. Use `resolve(elemento)` para
   consultar o resultado.
 - Use `vista.overlay = bim.Style(vista.overlay, c)` para acrescentar

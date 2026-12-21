@@ -1,10 +1,12 @@
 """Capture explicit elements and refresh linked selections together."""
 
+from contextvars import ContextVar
 from types import MethodType
 from weakref import WeakSet
 
 from . import _ifc
 
+_current_cycle = ContextVar("selection_cycle", default=None)
 _linked = WeakSet()
 _interactive = WeakSet()
 _active = frozenset()
@@ -54,6 +56,7 @@ class _Cycle:
         self.interactive = interactive
         self.products = {}
         self.queries = {}
+        self.running = set()
         self.pending = {}
         self.locals = {}
 
@@ -77,7 +80,13 @@ class _Cycle:
         else:
             key = id(function)
         if key not in self.queries:
-            self.queries[key] = element_set(function(), self)
+            if key in self.running:
+                raise ValueError("cyclic selection query")
+            self.running.add(key)
+            try:
+                self.queries[key] = element_set(function(), self)
+            finally:
+                self.running.remove(key)
         return self.queries[key]
 
     def resolve(self, selection):
@@ -140,11 +149,14 @@ class Selection:
             _interactive.add(self)
 
     def __call__(self) -> frozenset:
-        """Read the current snapshot without running the query again."""
+        """Read the snapshot for the current update, if any."""
+        cycle = _current_cycle.get()
+        if cycle is not None:
+            return cycle.resolve(self)
         return self._elements
 
     def __contains__(self, element):
-        return element in self._elements
+        return element in self()
 
     def _evaluate(self, cycle):
         """Reevaluate queries only on model updates."""
@@ -190,8 +202,10 @@ def set_active(elements):
 def renew(*, interactive=False):
     """Publish new snapshots only after every query succeeds."""
     cycle = _Cycle(interactive=interactive)
-    for selection in tuple(_interactive if interactive else _linked):
-        cycle.resolve(selection)
+    # A query may read another selection before its turn in the loop.
+    with _current_cycle.set(cycle if not interactive else None):
+        for selection in tuple(_interactive if interactive else _linked):
+            cycle.resolve(selection)
     changed = set()
     for selection, local in cycle.locals.items():
         selection._local = local
