@@ -3,7 +3,6 @@
 from collections.abc import MutableMapping
 from weakref import WeakSet
 
-from . import styles as presets
 from ._ifc import is_model
 from ._selection import (
     Selection,
@@ -71,22 +70,13 @@ class _Registry(MutableMapping):
         return f"{self._kind}: " + (", ".join(map(repr, self)) or "—")
 
 
-class _Styles(_Registry):
-    """Keep legacy console presets separate from user keys."""
-
-    def __getattr__(self, key):
-        if key in presets.__all__:
-            return getattr(presets, key)
-        raise AttributeError(key)
-
-
 class _Session:
     """Keep named work alive and coordinate all live views."""
 
     def __init__(self):
         self._models = _Registry("models", is_model)
         self._views = _Registry("views", lambda v: isinstance(v, View))
-        self._styles = _Styles("styles", lambda s: isinstance(s, Style))
+        self._styles = _Registry("styles", lambda s: isinstance(s, Style))
         self._selections = _Registry(
             "selections", lambda s: isinstance(s, Selection)
         )

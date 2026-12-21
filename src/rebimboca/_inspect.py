@@ -1,6 +1,6 @@
 """Summarize the session and trace individual display decisions."""
 
-from . import styles
+from . import presets
 from ._style import _MISSING, Restriction, _applicable
 from ._view import _is_visible
 
@@ -8,7 +8,7 @@ from ._view import _is_visible
 def summary(session):
     """Show names, layers and counts without evaluating user queries."""
     names = {value: repr(key) for key, value in session.styles.items()}
-    presets = {getattr(styles, k): k for k in styles.__all__}
+    preset_names = {getattr(presets, k): k for k in presets.__all__}
 
     def label(item):
         if isinstance(item, Restriction):
@@ -18,8 +18,8 @@ def summary(session):
             return f"{label(item.style)} @ {target}"
         if item in names:
             return names[item]
-        if item in presets:
-            return f"presets.{presets[item]}"
+        if item in preset_names:
+            return f"presets.{preset_names[item]}"
         if item._is_empty():
             return "-"
         return "anonymous"
@@ -83,10 +83,10 @@ def explain(view, element):
         and _is_visible(resolved)
         and element in session.selection
     ):
-        collect("selection", styles.selected)
+        collect("selection", presets.selected)
     collect("overlay", view.overlay)
     collect("style", view.style)
-    collect("default", styles.default)
+    collect("default", presets.default)
     presented = {
         key: choices[0]["value"] for key, choices in decisions.items()
     }

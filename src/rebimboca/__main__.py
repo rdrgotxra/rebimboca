@@ -22,11 +22,8 @@ if __name__ == "__main__":
             Selection,
             Style,
             View,
-            ghost,
-            hidden,
             presets,
             session,
-            visible,
         )
 
         models = session.models

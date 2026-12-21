@@ -17,9 +17,9 @@ def _():
     import marimo as mo
 
     import rebimboca as bim
-    from rebimboca import styles
+    from rebimboca import presets
 
-    return pathlib, bim, ifc, mo, styles
+    return pathlib, bim, ifc, mo, presets
 
 
 @app.cell
@@ -32,11 +32,11 @@ def _(pathlib, ifc):
 
 
 @app.cell
-def _(bim, mo, model, styles):
+def _(bim, mo, model, presets):
     paper = bim.Style(background="#f5f2ec", color="#afbaca")
     study = bim.Style(opacity=0.4)
     walls = model.by_type("IfcWall")
-    left = bim.View(source=model, style=paper, overlay=styles.alert @ walls)
+    left = bim.View(source=model, style=paper, overlay=presets.alert @ walls)
     right = bim.View(source=model, style=paper, overlay=study @ walls)
     mo.hstack([left.show(), right.show()])
     return left, right, study
@@ -60,19 +60,19 @@ def _(opacity, study):
 @app.cell
 def _(bim, inspect_selection, left):
     _ = inspect_selection.value
-    [(str(_e), _e in left, left.resolve(_e)) for _e in bim.selection()]
+    [(str(_e), _e in left, left.resolve(_e)) for _e in bim.session.selection()]
 
 
 @app.cell
 def _(bim, model, refresh):
     if refresh.value:
-        bim.update(model)
+        bim.session.update(model)
 
 
 @app.cell
 def _(bim, close, left, right):
     if close.value:
-        bim.select()
+        bim.session.select()
         left.close()
         right.close()
 

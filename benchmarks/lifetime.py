@@ -111,7 +111,7 @@ def measure(model):
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
             def overlay():
-                a.overlay = bim.ghost @ subset
+                a.overlay = bim.presets.ghost @ subset
                 return np.asarray(a._viewport._canvas.draw())
 
             timed("overlay", overlay)
@@ -123,7 +123,7 @@ def measure(model):
             a.close()
             timed("render1", a.render)
             timed("render2", a.render)
-            timed("update_closed", lambda: bim.update(model))
+            timed("update_closed", lambda: bim.session.update(model))
             timed("after_update", lambda: draw(a))
         finally:
             a.close()

@@ -116,19 +116,40 @@ def test_registered_model_and_selection_have_distinct_lifetimes(session):
     model = ifcopenshell.file()
     session.models["Empty"] = model
     view = bim.View(source=bim.Selection(model))
-    other = bim.View(source=(bim.ghost @ "x" @ "y").selection)
+    other = bim.View(source=(bim.presets.ghost @ "x" @ "y").selection)
     assert session.users(model) == {view}
     assert other not in session.users(model)
     del session.models["Empty"]
     assert session.users(model) == {view}
 
 
+def test_public_names():
+    assert set(bim.__all__) == {
+        "View",
+        "Style",
+        "Selection",
+        "session",
+        "presets",
+    }
+    for name in (
+        "styles",
+        "select",
+        "selection",
+        "update",
+        "ghost",
+        "hidden",
+        "visible",
+    ):
+        assert not hasattr(bim, name)
+
+
 def test_console_shortcuts_use_the_same_session(session):
     shell = runpy.run_path(__main__.__file__, run_name="__main__")
     assert shell["session"] is session
-    assert shell["presets"] is bim.styles
+    assert shell["presets"] is bim.presets
+    assert not {"ghost", "hidden", "visible"} & shell.keys()
     shell["styles"]["default"] = bim.Style()
-    assert shell["styles"].default is bim.presets.default
+    assert not hasattr(shell["styles"], "default")
     assert shell["styles"]["default"] is not bim.presets.default
     for key in ("models", "views", "styles", "selections"):
         assert shell[key] is getattr(session, key)
@@ -138,9 +159,9 @@ def test_console_shortcuts_use_the_same_session(session):
     )
     assert session.views["A"].resolve("w") == {"color": "red"}
     session.select("w")
-    assert session.selection is bim.selection
-    assert bim.selection() == {"w"}
-    bim.select()
+    assert shell["session"].selection is session.selection
+    assert bim.session.selection() == {"w"}
+    bim.session.select()
     assert not session.selection()
 
 

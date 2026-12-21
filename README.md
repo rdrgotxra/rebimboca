@@ -28,7 +28,7 @@ vista = bim.View(source=modelo)
 vista.show()
 
 paredes = modelo.by_type("IfcWall")
-vista.overlay = bim.ghost @ paredes
+vista.overlay = bim.presets.ghost @ paredes
 ```
 
 As paredes ficam translúcidas. Experimente trocar o destaque com a
@@ -41,7 +41,7 @@ del vista.overlay
 
 ## Aparência inicial
 
-As vistas usam `bim.styles.default` como base, com fundo cinza-azulado
+As vistas usam `bim.presets.default` como base, com fundo cinza-azulado
 claro e as aparências do IFC. Use `vista.style` para a representação de
 trabalho e `vista.overlay` para estudos temporários.
 
@@ -101,13 +101,13 @@ elementos e clique no fundo para limpar. A seleção e seu realce são
 globais. A cor de seleção prevalece sobre a do overlay.
 
 ```python
-bim.styles.selected.color = "cyan"
-vista.overlay = bim.Style(color="tomato") @ bim.selection()
-bim.select()  # Limpa a seleção e revela a cor do estudo
+bim.presets.selected.color = "cyan"
+vista.overlay = bim.Style(color="tomato") @ bim.session.selection()
+bim.session.select()  # Limpa a seleção e revela a cor do estudo
 ```
 
-`bim.selection` é a instância de `bim.Selection` compartilhada pelas vistas.
-`@ bim.selection()` fixa o conjunto atual. Use `@ bim.selection` para
+`bim.session.selection` é a instância de `bim.Selection` compartilhada pelas vistas.
+`@ bim.session.selection()` fixa o conjunto atual. Use `@ bim.session.selection` para
 acompanhar os próximos cliques.
 
 ## Compartilhar uma consulta
@@ -119,11 +119,11 @@ consulta inicial.
 ```python
 grupo = bim.Selection(lambda: modelo.by_type("IfcWall"))
 detalhe = bim.View(source=grupo)
-geral = bim.View(source=modelo, overlay=bim.ghost @ grupo)
+geral = bim.View(source=modelo, overlay=bim.presets.ghost @ grupo)
 atuais = grupo()  # Lê o resultado sem consultar o IFC novamente
 ```
 
-Após editar o IFC, `bim.update()` atualiza as duas vistas com uma única
+Após editar o IFC, `bim.session.update()` atualiza as duas vistas com uma única
 consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
 como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
 
@@ -151,8 +151,7 @@ del vista.overlay
 
 No console `poetry run rebimboca`, `models`, `views`, `styles` e `selections`
 são atalhos para os registros. `presets` contém os estilos da biblioteca.
-Em scripts, use `bim.presets` ou o nome anterior `bim.styles`.
-No console, `styles.default` continua acessando o preset e
+Em scripts, use `bim.presets`. No console, `presets.default` acessa o preset e
 `styles["default"]` consulta o registro do usuário.
 
 A sessão mantém cada objeto registrado em memória, com um nome único
@@ -169,8 +168,6 @@ fechadas, pelos vínculos explícitos e pelos arquivos de origem. Consultas
 Python podem ter dependências internas que a sessão não conhece.
 Para uma regra criada com `@`, `session.users(regra)` verifica o uso
 daquela restrição específica, inclusive em composições.
-`session.select()`, `session.selection` e `session.update()` compartilham
-o estado dos atalhos `bim.select()`, `bim.selection` e `bim.update()`.
 
 `vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
 as declarações sem realce e `presented` inclui a seleção. Em `decisions`,
@@ -194,7 +191,7 @@ alterações de cor ou opacidade, inclusive as de realce da seleção.
 
 - **Vistas** combinam modelos e elementos. Use `exclude` para retirar partes da vista.
 - **Estilos** controlam cor, opacidade, visibilidade e materiais [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
-- **Consultas vinculadas** permitem passar uma função em vez de uma lista de elementos. `bim.update()` refaz as consultas após mudanças no modelo.
+- **Consultas vinculadas** permitem passar uma função em vez de uma lista de elementos. `bim.session.update()` refaz as consultas após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.
 
 A biblioteca está em desenvolvimento. Veja os [exemplos em marimo](examples/) para explorar a API.

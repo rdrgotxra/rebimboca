@@ -10,7 +10,7 @@ import ifcopenshell as ifc
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
-from rebimboca import _viewport, styles
+from rebimboca import _viewport, presets
 from rebimboca._meshes import by_material, by_surface
 
 
@@ -36,13 +36,13 @@ def measure(model, layout):
             hits, overlays = [], []
             for i in range(5):
                 start = perf_counter()
-                bim.select(members[i])
+                bim.session.select(members[i])
                 canvas.draw()
                 hits.append(round(1000 * (perf_counter() - start), 2))
-                bim.select()
+                bim.session.select()
                 canvas.draw()
                 start = perf_counter()
-                view.overlay = styles.ghost @ members[i::10]
+                view.overlay = presets.ghost @ members[i::10]
                 canvas.draw()
                 overlays.append(round(1000 * (perf_counter() - start), 2))
                 del view.overlay
@@ -50,7 +50,7 @@ def measure(model, layout):
             results[n] = {"selection_ms": hits, "ghost_ms": overlays}
     finally:
         view.close()
-        bim.select()
+        bim.session.select()
     return results
 
 

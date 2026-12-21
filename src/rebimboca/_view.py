@@ -1,6 +1,6 @@
 """Keep an architectural view independent of its presentation."""
 
-from . import _style, styles
+from . import _style, presets
 from ._selection import Selection
 from ._store import GeometrySource
 from ._style import _MISSING, Style, _Dependencies
@@ -82,7 +82,7 @@ class View:
         self.overlay = Style()
 
     def _layers(self):
-        return styles.default, self._style, self._overlay
+        return presets.default, self._style, self._overlay
 
     def _layer_changed(self, previous, value):
         if self._viewport is not None and previous is not value:
@@ -203,7 +203,7 @@ class View:
             if not _is_visible(props):
                 continue
             if element in selected:
-                props.update(styles.selected.resolve(element))
+                props.update(presets.selected.resolve(element))
                 if not _is_visible(props):
                     continue
             visible[element] = props
@@ -218,7 +218,7 @@ class View:
     def _dependencies(self):
         """Collect subscriptions when opening or replacing a layer."""
         dependencies = _style.dependencies(self._layers())
-        dependencies.styles.add(styles.selected)
+        dependencies.styles.add(presets.selected)
         return dependencies
 
     def _set_title(self, name):

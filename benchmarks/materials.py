@@ -70,10 +70,10 @@ def measure(model, layout):
             stats["select_ms"] = []
             for _ in range(5):
                 start = perf_counter()
-                bim.select(hit)
+                bim.session.select(hit)
                 canvas.draw()
                 stats["select_ms"].append(elapsed(start))
-                bim.select()
+                bim.session.select()
                 canvas.draw()
             view.close()
             start = perf_counter()
@@ -82,7 +82,7 @@ def measure(model, layout):
             stats["reopen_ms"] = elapsed(start)
     finally:
         view.close()
-        bim.select()
+        bim.session.select()
     return stats
 
 

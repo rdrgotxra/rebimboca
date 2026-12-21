@@ -57,8 +57,8 @@ ao arquivo pode encontrar mais elementos do que a vista contém.
 
 | Intenção | Operação | Efeito |
 |---|---|---|
-| Selecionar | `bim.select(*elementos)` | Substitui a seleção global em todas as vistas |
-| Consultar ou limpar | `bim.selection()` ou `bim.select()` | A primeira lê, a segunda limpa |
+| Selecionar | `bim.session.select(*elementos)` | Substitui a seleção global em todas as vistas |
+| Consultar ou limpar | `bim.session.selection()` ou `bim.session.select()` | A primeira lê, a segunda limpa |
 | Mudar a representação de trabalho | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
 | Acrescentar um estudo | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
 | Substituir os estudos | `vista.overlay = regra` | Troca a camada inteira |
@@ -66,14 +66,14 @@ ao arquivo pode encontrar mais elementos do que a vista contém.
 | Limpar a base local | `del vista.style` | Conserva os estudos e revela o padrão global |
 
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
-`bim.styles.selected` vence a cor e a opacidade do estudo enquanto o elemento
+`bim.presets.selected` vence a cor e a opacidade do estudo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 
 Para manter uma intervenção depois que a seleção mudar, capture o conjunto
 atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 
 ```python
-alvos = bim.selection()
+alvos = bim.session.selection()
 anterior = vista.overlay
 amarelo = bim.Style(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
@@ -81,21 +81,21 @@ vista.overlay = bim.Style(anterior, regra)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
-`bim.select()`. Se o usuário quiser manter a seleção, explique o realce.
+`bim.session.select()`. Se o usuário quiser manter a seleção, explique o realce.
 Para voltar ao estudo anterior, use `vista.overlay = anterior`. Isso recupera
 a referência guardada, inclusive alterações posteriores no objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- A prioridade cresce de `bim.styles.default` para `vista.style` e depois
+- A prioridade cresce de `bim.presets.default` para `vista.style` e depois
   `vista.overlay`. Cada camada aceita um estilo ou uma restrição. Em
   `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável vence **por
   propriedade** e a declaração local tem prioridade sobre as fontes.
   `del estilo.opacity` remove só a declaração local.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os usos,
-  inclusive outras vistas. Isso também vale para `bim.ghost`, `bim.hidden`,
-  `bim.visible` e os padrões globais.
+  inclusive outras vistas. Isso também vale para `bim.presets.ghost`, `bim.presets.hidden`,
+  `bim.presets.visible` e os padrões globais.
 - Para mudar apenas uma aplicação, substitua essa contribuição por
   `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
@@ -111,19 +111,19 @@ Em `source`, `exclude` e `@`, a forma de passar o alvo determina o vínculo.
 
 | Alvo | Quando muda |
 |---|---|
-| `modelo.by_type("IfcWall")` ou `bim.selection()` | Conjunto fixado naquele momento |
-| `bim.selection` | A cada alteração da seleção global |
-| Função sem argumentos, como `lambda: modelo.by_type("IfcWall")` | Na criação e em `bim.update()` |
+| `modelo.by_type("IfcWall")` ou `bim.session.selection()` | Conjunto fixado naquele momento |
+| `bim.session.selection` | A cada alteração da seleção global |
+| Função sem argumentos, como `lambda: modelo.by_type("IfcWall")` | Na criação e em `bim.session.update()` |
 | `grupo = bim.Selection(consulta)` | Compartilha o resultado entre usos. `grupo()` lê o conjunto atual |
 
 Passe a função diretamente para um único uso. Uma função que lê
-`bim.selection()` também espera pelo próximo ciclo de atualização.
-Mantenha consultas sem efeitos colaterais. Chamar `bim.select()` ou
-`bim.update()` durante uma atualização gera erro.
+`bim.session.selection()` também espera pelo próximo ciclo de atualização.
+Mantenha consultas sem efeitos colaterais. Chamar `bim.session.select()` ou
+`bim.session.update()` durante uma atualização gera erro.
 
 Alterações de estilos atualizam as vistas abertas automaticamente. Após
-editar o IFC em memória, use `bim.update(modelo)` para invalidar a geometria
-desse arquivo ou `bim.update()` para todos. Ambos reavaliam as consultas
+editar o IFC em memória, use `bim.session.update(modelo)` para invalidar a geometria
+desse arquivo ou `bim.session.update()` para todos. Ambos reavaliam as consultas
 vinculadas de todo o interpretador. Nenhum reabre o arquivo em disco.
 
 ## Investigar o resultado
@@ -134,8 +134,8 @@ vinculadas de todo o interpretador. Nenhum reabre o arquivo em disco.
    propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
    o estilo, consulte `bim.session.users(estilo)` para identificar
    outras vistas afetadas, inclusive anônimas e fechadas.
-3. Confira `elemento in bim.selection()`. O realce automático fica fora de
-   `resolve`. Uma regra explícita com `@ bim.selection` entra na resolução.
+3. Confira `elemento in bim.session.selection()`. O realce automático fica fora de
+   `resolve`. Uma regra explícita com `@ bim.session.selection` entra na resolução.
 4. Confira os materiais. `material` aceita uma instância de material de malha
    pygfx ou uma função que recebe um `IfcSurfaceStyle` ou `None`. Se ela
    devolver `None`, vale a aparência IFC original, sem retomar o material
