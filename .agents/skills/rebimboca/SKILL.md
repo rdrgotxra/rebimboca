@@ -10,10 +10,22 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
 - **Continuar uma interação** — Reutilize o mesmo processo Python, arquivo IFC e
   vista. Um novo processo perde as referências e a seleção. Se houver várias
   vistas, identifique o alvo pelos nomes e pelo contexto. Pergunte se ainda
-  houver ambiguidade. Ao criar vistas ou estudos, dê nomes reconhecíveis às
-  variáveis e informe quais usou.
+  houver ambiguidade. Comece com `session = bim.session` e `print(session)`.
+  Consulte `session.views`, `session.models`, `session.styles` e
+  `session.selections` pelo nome. Registre objetos reutilizáveis com
+  `session.styles["Papel"] = bim.Style(...)`, por exemplo. Cada objeto
+  registrado fica em memória até a remoção da entrada ou o fim do processo.
+  Nomes repetidos ou dois nomes para o mesmo objeto geram erro. Reutilize
+  a entrada existente quando apropriado. Remover uma entrada não desfaz
+  vínculos nem fecha janelas.
+  Consulte `session.anonymous` para recuperar vistas sem nome. Guarde a
+  tupla apenas enquanto precisar dela. Use `session.users(regra)` para
+  localizar uma restrição específica, mesmo dentro de uma composição.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console interativo com `bim` importado. Mantenha o terminal aberto e envie
+  console com `bim`, `session`, `View`, `Style`, `Selection` e os atalhos
+  `models`, `views`, `styles` e `selections`. Nesse console, `styles` é o
+  registro do usuário e `presets` contém os estilos da biblioteca.
+  Mantenha o terminal aberto e envie
   os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
   Em um script comum, a chamada pode bloquear até a janela fechar.
   `vista.close()` fecha a janela e conserva a definição da vista.
@@ -31,7 +43,8 @@ import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(source=modelo)
+bim.session.models["Arquitetura"] = modelo
+vista = bim.session.views["Principal"] = bim.View(source=modelo)
 vista.show()
 ```
 
@@ -116,10 +129,11 @@ vinculadas de todo o interpretador. Nenhum reabre o arquivo em disco.
 ## Investigar o resultado
 
 1. Confira `elemento in vista`. Um estilo não recoloca elementos excluídos.
-2. Consulte `vista.resolve()` para o fundo e `vista.resolve(elemento)` para
-   declarações por elemento. Compare `vista.style.resolve(elemento)` e
-   `vista.overlay.resolve(elemento)` para localizar a camada. Em um Style,
-   `declared` mostra declarações locais e `sources` mostra as fontes.
+2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
+   investigar um elemento. Em `decisions`, a primeira contribuição de cada
+   propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
+   o estilo, consulte `bim.session.users(estilo)` para identificar
+   outras vistas afetadas, inclusive anônimas e fechadas.
 3. Confira `elemento in bim.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ bim.selection` entra na resolução.
 4. Confira os materiais. `material` aceita uma instância de material de malha

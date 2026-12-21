@@ -17,6 +17,9 @@ dependencies = [
 [project.scripts]
 rebimboca = "rebimboca.__main__:main"
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.ruff]
 line-length = 79
 

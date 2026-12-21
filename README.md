@@ -127,6 +127,56 @@ Após editar o IFC, `bim.update()` atualiza as duas vistas com uma única
 consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
 como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
 
+## Trabalhar no console
+
+Cada interpretador tem uma sessão. Use os registros quando quiser recuperar
+um objeto por nome entre comandos. Scripts podem continuar usando variáveis
+locais sem registrar nada.
+
+```python
+from rebimboca import Selection, Style, View, session
+
+session.models["Arquitetura"] = modelo
+session.styles["Papel"] = Style(background="ivory")
+session.selections["Paredes"] = Selection(lambda: modelo.by_type("IfcWall"))
+session.views["Principal"] = View(source=modelo, style=session.styles["Papel"])
+
+vista = session.views["Principal"]
+vista.overlay = Style(color="tomato") @ session.selections["Paredes"]
+vista.show()
+print(session)
+session.users(session.styles["Papel"])
+del vista.overlay
+```
+
+No console `poetry run rebimboca`, `models`, `views`, `styles` e `selections`
+são atalhos para os registros. `presets` contém os estilos da biblioteca.
+Em scripts, use `bim.presets` ou o nome anterior `bim.styles`.
+No console, `styles.default` continua acessando o preset e
+`styles["default"]` consulta o registro do usuário.
+
+A sessão mantém cada objeto registrado em memória, com um nome único
+por categoria. Para reutilizar um nome, remova a entrada primeiro.
+`del session.styles["Papel"]` conserva o estilo aplicado à vista.
+Fechar a janela conserva a vista registrada. Nada é salvo em disco.
+Para liberar memória, remova também os registros que não usa mais e
+as referências restantes, incluindo seleções e variáveis Python.
+Use `session.anonymous` para recuperar vistas sem nome. A tupla mantém
+essas vistas vivas enquanto estiver guardada.
+
+`session.users(objeto)` encontra vistas vivas, inclusive anônimas e
+fechadas, pelos vínculos explícitos e pelos arquivos de origem. Consultas
+Python podem ter dependências internas que a sessão não conhece.
+Para uma regra criada com `@`, `session.users(regra)` verifica o uso
+daquela restrição específica, inclusive em composições.
+`session.select()`, `session.selection` e `session.update()` compartilham
+o estado dos atalhos `bim.select()`, `bim.selection` e `bim.update()`.
+
+`vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
+as declarações sem realce e `presented` inclui a seleção. Em `decisions`,
+a primeira declaração de cada propriedade vence. A consulta não executa
+funções de material nem calcula a cor final dos pixels.
+
 ## Geometria e materiais
 
 A vista só solicita a geometria dos elementos visíveis. Um elemento

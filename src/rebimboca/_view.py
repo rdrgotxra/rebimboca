@@ -1,7 +1,7 @@
 """Keep an architectural view independent of its presentation."""
 
-from . import _context, _style, styles
-from ._selection import Selection, selection
+from . import _style, styles
+from ._selection import Selection
 from ._store import GeometrySource
 from ._style import _MISSING, Style, _Dependencies
 
@@ -29,7 +29,12 @@ class View:
     )
 
     def __init__(
-        self, *, source=(), exclude=(), style=_MISSING, overlay=_MISSING
+        self,
+        *,
+        source=(),
+        exclude=(),
+        style=_MISSING,
+        overlay=_MISSING,
     ):
         self._viewport = None
         self._observed = _Dependencies(set(), set())
@@ -42,7 +47,9 @@ class View:
         self._overlay = (
             Style() if overlay is _MISSING else _style.check_source(overlay)
         )
-        _context.views.add(self)
+        from ._session import session
+
+        session._live.add(self)
 
     @property
     def style(self):
@@ -154,10 +161,15 @@ class View:
 
     def __repr__(self):
         """Summarize content, style, overlay and open state."""
+        from ._session import session
+
+        key = session.views._name(self)
+        prefix = f"views[{key!r}] = " if key else ""
         return (
-            f"View(source={len(self.source)}, "
+            f"{prefix}View(source={len(self.source)}, "
             f"exclude={len(self.exclude)}, "
-            f"style={self.style!r}, overlay={self.overlay!r}, "
+            f"style={self.style._describe(4)}, "
+            f"overlay={self.overlay._describe(4)}, "
             f"open={self._viewport is not None})"
         )
 
@@ -171,10 +183,18 @@ class View:
             return {"visible": False}
         return _style.resolve(self._layers(), element)
 
+    def explain(self, element=_MISSING):
+        """Trace applicable declarations, including cursor feedback."""
+        from ._inspect import explain
+
+        return explain(self, element)
+
     def _visible(self):
         """Resolve visibility before requesting triangles."""
         visible = {}
-        selected = selection()
+        from ._session import session
+
+        selected = session.selection()
         layers = self._layers()
         for element in self.source:
             if element in self.exclude:
@@ -200,6 +220,10 @@ class View:
         dependencies = _style.dependencies(self._layers())
         dependencies.styles.add(styles.selected)
         return dependencies
+
+    def _set_title(self, name):
+        if self._viewport is not None:
+            self._viewport.set_title(name)
 
     def _refresh(self, *, view_only=False):
         if self._viewport is not None:

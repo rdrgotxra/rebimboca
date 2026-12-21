@@ -133,6 +133,8 @@ def element_set(selection, cycle=None):
 class Selection:
     """Share a selection across views and styles."""
 
+    _files = frozenset()
+
     @classmethod
     def _bind(cls, value):
         """Reuse an existing selection or capture a new definition."""
@@ -209,7 +211,16 @@ class _ActiveSelection(Selection):
         return self._result
 
 
-selection = _ActiveSelection()
+def inputs(*groups):
+    """Walk explicit selection links without executing queries."""
+    pending = list(groups)
+    seen = set()
+    while pending:
+        group = pending.pop()
+        if group not in seen:
+            yield group
+            seen.add(group)
+            pending.extend(group._links)
 
 
 def renew_models():
@@ -225,7 +236,7 @@ def renew_models():
     return _publish(cycle)
 
 
-def renew_selection(active):
+def renew_selection(selection, active):
     """Recombine cursor-dependent selections without running queries."""
     cycle = _Cycle(interactive=True)
     cycle.pending[selection] = active

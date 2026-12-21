@@ -5,15 +5,18 @@ import asyncio
 import pygfx as gfx
 from rendercanvas.auto import RenderCanvas, loop
 
-from ._context import select
 from ._materials import Palette
 from ._meshes import CELL_SIZE, Layout, by_surface
-from ._selection import selection
+from ._session import session
 
 _DEFAULT_BACKGROUND = "white"
 
 # Keep the presentation alive for View().show().
 _open_viewports = set()
+
+
+def _title(name):
+    return f"Rebimboca - {name}" if name else "Rebimboca"
 
 
 def render(view, size):
@@ -54,7 +57,9 @@ class Viewport:
         self._canvas = (
             canvas
             if canvas is not None
-            else RenderCanvas(size=(720, 540), title="Rebimboca")
+            else RenderCanvas(
+                size=(720, 540), title=_title(session.views._name(view))
+            )
         )
         self._on_close = on_close
         self._down = None
@@ -86,11 +91,14 @@ class Viewport:
         )
         element = part[0] if part is not None else None
         if element is None:
-            select()
+            session.select()
         elif "Shift" in event.modifiers:
-            select(selection() ^ {element})
+            session.select(session.selection() ^ {element})
         else:
-            select(element)
+            session.select(element)
+
+    def set_title(self, name):
+        self._canvas.set_title(_title(name))
 
     def reset_framing(self):
         """Fit again when the entire scene has been invalidated."""

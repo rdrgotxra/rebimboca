@@ -18,6 +18,20 @@ def main():
 if __name__ == "__main__":
     if __spec__ is None:  # Executed as PYTHONSTARTUP inside the console.
         import rebimboca as bim  # noqa: F401
-        from rebimboca import ghost, hidden, styles, visible  # noqa: F401
+        from rebimboca import (  # noqa: F401
+            Selection,
+            Style,
+            View,
+            ghost,
+            hidden,
+            presets,
+            session,
+            visible,
+        )
+
+        models = session.models
+        views = session.views
+        styles = session.styles
+        selections = session.selections
     else:
         main()

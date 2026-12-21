@@ -8,11 +8,11 @@ from types import SimpleNamespace
 import pytest
 
 import rebimboca as bim
-from rebimboca import _context, _style
+from rebimboca import _style
 
 
 def consumers(style):
-    return {v for v in _context.views if style in v._observed.styles}
+    return {v for v in bim.session._live if style in v._observed.styles}
 
 
 class FakeViewport:

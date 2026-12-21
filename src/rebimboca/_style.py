@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from . import _validate
-from ._context import style_changed
 from ._selection import Selection
 
 _MISSING = object()
@@ -100,7 +99,7 @@ class Style:
         for source in sources:
             check_source(source)
         # A subclass may replace a setting with a read-only property.
-        for name, value in (
+        for key, value in (
             ("visible", visible),
             ("opacity", opacity),
             ("color", color),
@@ -108,19 +107,25 @@ class Style:
             ("material", material),
         ):
             if value is not None:
-                setattr(self, name, value)
+                setattr(self, key, value)
         self._sources = sources
 
     def __repr__(self):
         """Display sources and local declarations."""
-        return self._describe(4)
+        return self._describe(4, root=True)
 
-    def _describe(self, depth):
+    def _describe(self, depth, *, root=False):
+        from ._session import session
+
+        key = session.styles._name(self)
+        if key is not None and not root:
+            return f"styles[{key!r}]"
         if not depth:
             return "..."
         values = [source._describe(depth - 1) for source in self._sources]
         values.extend(f"{k}={v!r}" for k, v in self.declared.items())
-        return f"{type(self).__name__}({', '.join(values)})"
+        prefix = f"styles[{key!r}] = " if key is not None else ""
+        return f"{prefix}{type(self).__name__}({', '.join(values)})"
 
     @property
     def declared(self):
@@ -142,7 +147,11 @@ class Style:
     def _notify(self, setting):
         # A new style has no consumers until construction completes.
         if hasattr(self, "_sources"):
-            style_changed(self, view_only=isinstance(setting, ViewSetting))
+            from ._session import session
+
+            session._style_changed(
+                self, view_only=isinstance(setting, ViewSetting)
+            )
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""
@@ -188,29 +197,44 @@ def check_source(source):
     return source
 
 
-def dependencies(sources):
-    """Collect each dependency once, including empty selections."""
-    styles = set()
-    selections = set()
+def contributions(sources):
+    """Walk all bindings, expanding each shared style only once."""
+    seen = set()
     pending = list(sources)
     while pending:
         style = pending.pop()
         if isinstance(style, Restriction):
-            selections.add(style.selection)
+            yield style
             style = style.style
-        if style in styles:
+        if style in seen:
             continue
-        styles.add(style)
+        seen.add(style)
+        yield style
         pending.extend(style._sources)
+
+
+def dependencies(sources):
+    """Collect each dependency once, including empty selections."""
+    styles = set()
+    selections = set()
+    for item in contributions(sources):
+        if isinstance(item, Restriction):
+            selections.add(item.selection)
+        else:
+            styles.add(item)
     return _Dependencies(styles, selections)
 
 
-def _applicable(sources, element=_MISSING):
+def _applicable(sources, element=_MISSING, *, trace=None):
     """Yield styles with declarations, highest priority first."""
     pending = list(sources)
+    if trace is not None:
+        paths = [()] * len(pending)
     visited = set()
     while pending:
         style = pending.pop()
+        if trace is not None:
+            path = paths.pop() + (style,)
         if isinstance(style, Restriction):
             if element is _MISSING or element not in style.selection():
                 continue
@@ -219,8 +243,12 @@ def _applicable(sources, element=_MISSING):
             continue
         visited.add(style)
         if style._element or style._view:
+            if trace is not None:
+                trace["path"] = path
             yield style
         pending.extend(style._sources)
+        if trace is not None:
+            paths.extend([path] * len(style._sources))
 
 
 def resolve(sources, element=_MISSING):
