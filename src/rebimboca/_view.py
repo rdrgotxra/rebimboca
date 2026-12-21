@@ -3,17 +3,7 @@
 from . import _context, _style, styles
 from ._selection import Selection, selection
 from ._store import GeometrySource
-from ._style import _MISSING, Contribution, Style, _Dependencies
-
-
-def _empty(layer: Contribution):
-    """Only a blank style can be replaced without redrawing."""
-    return (
-        isinstance(layer, Style)
-        and not layer.sources
-        and not layer._element
-        and not layer._view
-    )
+from ._style import _MISSING, Style, _Dependencies
 
 
 def _is_visible(props):
@@ -90,7 +80,7 @@ class View:
     def _layer_changed(self, previous, value):
         if self._viewport is not None and previous is not value:
             self._observed = self._dependencies()
-            if not (_empty(previous) and _empty(value)):
+            if not (previous._is_empty() and value._is_empty()):
                 self._refresh()
 
     @property

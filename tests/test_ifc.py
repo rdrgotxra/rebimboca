@@ -1,11 +1,37 @@
 """Check CPU tessellation with small in-memory IFC files."""
 
+from types import SimpleNamespace
+
 import ifcopenshell as ifc
 import numpy as np
 import pytest
 from ifcopenshell.api import context, geometry, root, unit
 
-from rebimboca._ifc import is_entity, is_model, products, triangulate
+from rebimboca._ifc import (
+    is_entity,
+    is_model,
+    products,
+    surface_appearance,
+    triangulate,
+)
+
+
+@pytest.mark.parametrize(("transparency", "alpha"), [(-0.2, 1.0), (1.5, 0.0)])
+def test_surface_appearance_skips_incomplete_shading_and_clamps_opacity(
+    transparency, alpha
+):
+    surface = SimpleNamespace(Styles=None)
+    assert surface_appearance(surface) == ("#c1c9d2", 1.0)
+    missing = SimpleNamespace(is_a=lambda name: True, SurfaceColour=None)
+    surface.Styles = (missing,)
+    assert surface_appearance(surface) == ("#c1c9d2", 1.0)
+    shading = SimpleNamespace(
+        is_a=lambda name: True,
+        SurfaceColour=SimpleNamespace(Red=0.2, Green=0.4, Blue=0.6),
+        Transparency=transparency,
+    )
+    surface.Styles = (missing, shading)
+    assert surface_appearance(surface) == ((0.2, 0.4, 0.6), alpha)
 
 
 def _wall(x):

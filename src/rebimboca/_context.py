@@ -3,7 +3,7 @@
 from weakref import WeakSet
 
 from ._ifc import is_model
-from ._selection import element_set, renew, selection
+from ._selection import element_set, renew_models, renew_selection, selection
 from ._store import invalidate
 
 _MISSING = object()
@@ -19,7 +19,7 @@ def select(*elements):
     delta = selection() ^ current
     if not delta:
         return
-    changed = renew(active=current)
+    changed = renew_selection(current)
     _refresh_affected(tuple(views), frozenset(), changed, delta)
 
 
@@ -38,7 +38,7 @@ def update(model=_MISSING, *others):
     _updating = True
     try:
         current = tuple(views)
-        changed = renew()
+        changed = renew_models()
         invalidate(models)
         _refresh_affected(current, models, changed)
     finally:

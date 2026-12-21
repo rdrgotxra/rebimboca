@@ -211,7 +211,7 @@ class Layout:
 
     def pick(self, mesh, face_index, instance_index=None):
         """Resolve an instance or a contiguous batch of faces."""
-        if mesh not in self._ranges:
+        if mesh not in self._ranges or face_index is None:
             return None
         elements, ends = self._ranges[mesh]
         if ends is None:

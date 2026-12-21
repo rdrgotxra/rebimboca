@@ -38,10 +38,13 @@ def _parts(model, geometry, positions, indices):
 def surface_appearance(surface):
     """Read IFC shading color and convert transparency to opacity."""
     if surface is not None:
-        for style in surface.Styles:
+        for style in surface.Styles or ():
             if style.is_a("IfcSurfaceStyleShading"):
                 c = style.SurfaceColour
-                alpha = 1 - (getattr(style, "Transparency", None) or 0)
+                if c is None:
+                    continue
+                transparency = getattr(style, "Transparency", None) or 0
+                alpha = max(0.0, min(1.0, 1 - transparency))
                 return (c.Red, c.Green, c.Blue), alpha
     return "#c1c9d2", 1.0
 

@@ -62,6 +62,7 @@ def test_updates_preserve_group_and_release_obsolete_meshes(shapes):
     assert isinstance(wall.material, gfx.MeshPhongMaterial)
     assert wall.material is BLUE
     assert meshes.pick(wall, 1) == "wall"
+    assert meshes.pick(wall, None) is None
     assert meshes.pick(wall, -1) is meshes.pick(wall, 2) is None
     assert meshes.pick(gfx.Mesh(), 0) is None
 

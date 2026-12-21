@@ -212,20 +212,30 @@ class _ActiveSelection(Selection):
 selection = _ActiveSelection()
 
 
-def renew(*, active=None):
-    """Publish new snapshots only after every query succeeds."""
-    interactive = active is not None
-    cycle = _Cycle(interactive=interactive)
-    if interactive:
-        # Resolve dependent selections against the new cursor snapshot.
-        cycle.pending[selection] = active
+def renew_models():
+    """Reevaluate linked selections using one query snapshot."""
+    cycle = _Cycle()
     # A query may read another selection before its turn in the loop.
-    _current.cycle = None if interactive else cycle
+    _current.cycle = cycle
     try:
-        for group in tuple(_interactive if interactive else _linked):
+        for group in tuple(_linked):
             cycle.resolve(group)
     finally:
         del _current.cycle
+    return _publish(cycle)
+
+
+def renew_selection(active):
+    """Recombine cursor-dependent selections without running queries."""
+    cycle = _Cycle(interactive=True)
+    cycle.pending[selection] = active
+    for group in tuple(_interactive):
+        cycle.resolve(group)
+    return _publish(cycle)
+
+
+def _publish(cycle):
+    """Publish new snapshots only after every evaluation succeeds."""
     changed = set()
     for group, local in cycle.own_results.items():
         group._own_result = local

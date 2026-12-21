@@ -136,6 +136,9 @@ class Style:
         """Bind this style to a selection without copying it."""
         return Restriction(self, Selection._bind(target))
 
+    def _is_empty(self):
+        return not self._sources and not self._element and not self._view
+
     def _notify(self, setting):
         # A new style has no consumers until construction completes.
         if hasattr(self, "_sources"):
@@ -152,6 +155,10 @@ class Restriction:
 
     style: Style
     selection: Selection
+
+    def _is_empty(self):
+        # A currently empty selection can gain members on update.
+        return False
 
     def __matmul__(self, target) -> Restriction:
         """Narrow the selection while keeping the same style."""
