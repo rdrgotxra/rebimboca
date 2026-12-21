@@ -18,6 +18,9 @@ class FakeViewport:
     def show(self):
         return self
 
+    def reset_framing(self):
+        pytest.fail("No framing change expected for this view")
+
     def update(self, view):
         self.colors.append(view.resolve().get("background"))
 
@@ -517,3 +520,86 @@ def test_empty_layers_are_independent_and_detach_on_deletion():
     assert a.overlay.background is None
     a.overlay.background = "blue"
     assert b.overlay.background is None
+
+
+def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
+    monkeypatch,
+):
+    import ifcopenshell as ifc
+
+    # Only a change to a bound selection can trigger a redraw here.
+    unrelated = ifc.file(schema="IFC4")
+    left, right = [], []
+    first = bim.Selection(lambda: left)
+    second = bim.Selection(lambda: right)
+    paint = bim.Style()
+    study = bim.Style(paint @ first, paint @ second)
+    view = bim.View(source="wall", overlay=study)
+    port = view.show()
+    try:
+        with monkeypatch.context() as patch:
+
+            def unexpected_scan(self):
+                pytest.fail("Membership and value changes preserve sources")
+
+            patch.setattr(bim.Style, "_collect_dependencies", unexpected_scan)
+            paint.color = "red"
+            assert view.resolve("wall") == {}
+            for group in (left, right):
+                group.append("wall")
+                bim.update(unrelated)
+                assert view.resolve("wall") == {"color": "red"}
+                group.clear()
+                bim.update(unrelated)
+                assert view.resolve("wall") == {}
+            assert len(port.colors) == 6
+
+        assert view._observed.selections == {first, second}
+        view.overlay = paint @ first
+        assert view._observed.selections == {first}
+        assert view in paint._observers
+        right.append("wall")
+        bim.update(unrelated)
+        assert len(port.colors) == 7
+        del view.overlay
+        assert not view._observed.selections
+        assert view not in paint._observers
+    finally:
+        view.close()
+
+
+def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
+    active = bim.ghost @ bim.selection
+    view = bim.View(source="wall", overlay=active)
+    try:
+        view.show()
+        view.close()
+        assert not view._observed.selections
+        view.overlay = bim.Style()
+        port = view.show()
+        bim.select("outside")
+        assert len(port.colors) == 1
+        view.overlay = active
+        bim.select("other")
+        assert len(port.colors) == 3
+        del view.overlay
+        bim.select("outside")
+        assert len(port.colors) == 4
+    finally:
+        view.close()
+        bim.select()
+
+
+def test_rejected_high_priority_path_does_not_hide_shared_defaults():
+    red = bim.Style(color="red", opacity=0.5)
+    blue = bim.Style(color="blue")
+    study = bim.Style(red, blue @ "door", red @ "wall")
+    assert study.resolve("door") == {"color": "blue", "opacity": 0.5}
+    assert (
+        study.resolve("wall")
+        == study.resolve("roof")
+        == {
+            "color": "red",
+            "opacity": 0.5,
+        }
+    )

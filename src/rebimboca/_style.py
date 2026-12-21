@@ -2,12 +2,20 @@
 
 from copy import copy
 from functools import cache
+from typing import NamedTuple
 from weakref import WeakSet
 
 from . import _validate
 from ._selection import Selection
 
 _MISSING = object()
+
+
+class _Dependencies(NamedTuple):
+    """Live objects referenced by a composition, regardless of scope."""
+
+    styles: set[Style]
+    selections: set[Selection]
 
 
 class Setting:
@@ -22,7 +30,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        for style in instance._walk():
+        for style in instance._iter_applicable_styles():
             if self.name in style._declared:
                 return style._declared[self.name]
         return None
@@ -53,12 +61,12 @@ class ViewSetting(Setting):
     """Contribute to the whole view from unrestricted styles only."""
 
     def __get__(self, instance, owner=None):
-        if instance is not None and instance.scope is not None:
+        if instance is not None and instance._scope is not None:
             return None
         return super().__get__(instance, owner)
 
     def __set__(self, instance, value):
-        if instance.scope is not None:
+        if instance._scope is not None:
             raise ValueError(
                 f"{self.name} cannot be declared on a restricted Style"
             )
@@ -87,7 +95,7 @@ class Style:
     ):
         self._declared = {}
         if not all(isinstance(source, Style) for source in sources):
-            raise TypeError("Expected Style instances")
+            raise TypeError("Expected a Style. Compose with Style(a, b).")
         self._sources = sources
         self._scope = None
         self._observers = WeakSet()
@@ -173,26 +181,41 @@ class Style:
     def _notify(self):
         refresh_views(self._observers)
 
-    def _walk(self, element=_MISSING, *, dependencies=False):
-        """Visit each source once, highest priority first."""
-        general = element is _MISSING and not dependencies
+    def _collect_dependencies(self):
+        """Collect each dependency once, including empty selections."""
+        styles = set()
+        selections = set()
+        pending = [self]
+        while pending:
+            style = pending.pop()
+            if style in styles:
+                continue
+            if style._scope is not None:
+                selections.add(style._scope)
+            styles.add(style)
+            pending.extend(style._sources)
+        return _Dependencies(styles, selections)
+
+    def _iter_applicable_styles(self, element=_MISSING):
+        """Yield styles with declarations, highest priority first."""
         pending = [self]
         visited = set()
         while pending:
             style = pending.pop()
+            if (
+                style._scope is not None
+                and element is not _MISSING
+                and element not in style._scope()
+            ):
+                continue
             if style in visited:
                 continue
             visited.add(style)
-            if (
-                element is not _MISSING
-                and style._scope is not None
-                and element not in style.scope
-            ):
-                continue
-            yield style
-            # Each @ narrows its only source. Scalar reads can follow
-            # this chain, but cannot pick a region inside a composition.
-            if general and style._scope is None:
+            if style._declared:
+                yield style
+            # Scalar reads follow a restriction chain, but a composition
+            # has no general value for its restricted sources.
+            if element is _MISSING and style._scope is None:
                 pending.extend(s for s in style._sources if s._scope is None)
             else:
                 pending.extend(style._sources)
@@ -205,9 +228,7 @@ class Style:
             return {}
         domain = ViewSetting if element is _MISSING else ElementSetting
         result = {}
-        for style in self._walk(element):
-            if not style._declared:
-                continue
+        for style in self._iter_applicable_styles(element):
             names = style._settings()[domain]
             for name, value in style._declared.items():
                 if name in names:

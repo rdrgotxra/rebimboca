@@ -6,7 +6,7 @@ from . import styles
 from ._geometry import Geometry, invalidate
 from ._ifc import is_model
 from ._selection import Selection, element_set, renew, selection, set_active
-from ._style import _MISSING, Style, refresh_views
+from ._style import _MISSING, Contribution, Style, _Dependencies, refresh_views
 
 _views = WeakSet()
 _updating = False
@@ -52,18 +52,20 @@ def _refresh_affected(views, models, changed, delta=frozenset()):
     """Rebind all sources before the first viewport redraws."""
     affected = []
     for view in views:
-        if view._apply_update(models, changed) or not delta.isdisjoint(
-            view.source
-        ):
+        if view._apply_update(models, changed, delta):
             affected.append(view)
     refresh_views(affected)
 
 
-_highlight = styles.selected @ selection
+def _empty(layer: Contribution):
+    """Only a blank style can be replaced without redrawing."""
+    return (
+        isinstance(layer, Style) and not layer.sources and not layer._declared
+    )
 
 
 class _Layer:
-    """Expose one editable contribution to the composition."""
+    """Expose one replaceable contribution to the composition."""
 
     def __init__(self, index):
         self.index = index
@@ -74,8 +76,6 @@ class _Layer:
         return view._composition.sources[self.index]
 
     def __set__(self, view, value):
-        if not isinstance(value, Style):
-            raise TypeError("Expected a Style. Compose with Style(a, b).")
         sources = list(view._composition.sources)
         previous = sources[self.index]
         if previous is value:
@@ -84,7 +84,7 @@ class _Layer:
         view._composition = Style(*sources)
         if view._viewport is not None:
             view._observe(view._dependencies())
-            if any(s.sources or s._declared for s in (previous, value)):
+            if not (_empty(previous) and _empty(value)):
                 view._refresh()
 
     def __delete__(self, view):
@@ -115,7 +115,7 @@ class View:
         self, *, source=(), exclude=(), style=_MISSING, overlay=_MISSING
     ):
         self._viewport = None
-        self._observed = set()
+        self._observed = _Dependencies(set(), set())
         self._source = Selection._bind(source)
         self._rebind()
         self.exclude = exclude
@@ -164,31 +164,29 @@ class View:
         """Bind the current source to stores without triangulating."""
         self._geometry = Geometry(self.source)
 
-    def _apply_update(self, models, changed):
-        """Apply new selections and report whether to redraw."""
+    def _apply_update(self, models, changed, delta=frozenset()):
+        """Rebind even closed views. Only open views need a redraw."""
         source_changed = self._source in changed
-        affected = (
-            models is None
-            or source_changed
-            or self._exclude in changed
-            or not models.isdisjoint(self._geometry.files)
-            or any(
-                s.selection in changed
-                for s in self._composition._walk(dependencies=True)
-            )
-        )
-        if not affected:
-            return False
-
         if source_changed:
             self._rebind()
-        if self._viewport is not None and (
-            source_changed
-            or models is None
-            or (models and self._geometry.only(models, self.exclude))
-        ):
+        if self._viewport is None:
+            return False
+
+        if source_changed or models is None:
             self._viewport.reset_framing()
-        return True
+            return True
+
+        if not models.isdisjoint(self._geometry.files):
+            if self._geometry.only(models, self.exclude):
+                self._viewport.reset_framing()
+            return True
+
+        # An appearance change alone must preserve the camera.
+        return (
+            self._exclude in changed
+            or not changed.isdisjoint(self._observed.selections)
+            or not delta.isdisjoint(self.source)
+        )
 
     def __repr__(self):
         """Summarize content, style, overlay and open state."""
@@ -213,11 +211,11 @@ class View:
         """Highlight selected elements without revealing hidden ones."""
         result = self.resolve(element)
         if (
-            element in _highlight.selection
+            element in selection()
             and result.get("visible", True)
             and result.get("opacity") != 0
         ):
-            result.update(_highlight.resolve(element))
+            result.update(styles.selected.resolve(element))
         return result
 
     def render(self, size=(800, 600)):
@@ -227,18 +225,19 @@ class View:
         return render(self, size)
 
     def _dependencies(self):
-        # Repeated styles affect precedence but need one subscription.
-        return {
-            node
-            for layer in (self._composition, _highlight)
-            for node in layer._walk(dependencies=True)
-        }
+        """Collect subscriptions when opening or replacing a layer."""
+        dependencies = self._composition._collect_dependencies()
+        dependencies.styles.add(styles.selected)
+        return dependencies
 
     def _observe(self, dependencies):
-        for node in self._observed - dependencies:
-            node._observers.discard(self)
-        for node in dependencies - self._observed:
-            node._observers.add(self)
+        """Keep shared subscriptions and release obsolete ones."""
+        previous = self._observed.styles
+        current = dependencies.styles
+        for style in previous - current:
+            style._observers.discard(self)
+        for style in current - previous:
+            style._observers.add(self)
         self._observed = dependencies
 
     def _refresh(self):
@@ -270,5 +269,5 @@ class View:
 
     def _closed(self, viewport):
         if self._viewport is viewport:
-            self._observe(set())
+            self._observe(_Dependencies(set(), set()))
             self._viewport = None

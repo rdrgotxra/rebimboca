@@ -287,15 +287,21 @@ def test_replacing_equal_snapshots_releases_queries():
     assert view.source == view.exclude == {"a"}
 
 
-def test_targeted_update_refreshes_queries_across_files_once():
+def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
+    def fake_viewport(view, *, on_close):
+        port = Mock()
+        port.close.side_effect = lambda: on_close(port)
+        return port
+
+    monkeypatch.setattr(_viewport, "Viewport", fake_viewport)
     model, wall = _wall(0)
     other, column = _wall(1)
     keys = []
     view = bim.View(source=other, overlay=bim.hidden @ (lambda: keys))
     both = bim.View(source=(model, other))
     before = both._geometry.shapes()
-    view._viewport = Mock()
-    both._viewport = Mock()
+    view.show()
+    both.show()
     try:
         keys.append(column)
         bim.update(model=model)
@@ -310,7 +316,8 @@ def test_targeted_update_refreshes_queries_across_files_once():
         both._viewport.reset_framing.assert_called_once_with()
         assert both._geometry.shapes()[column] is not before[column]
     finally:
-        view._viewport = both._viewport = None
+        view.close()
+        both.close()
 
 
 def test_invalid_argument_rejected_before_queries():
