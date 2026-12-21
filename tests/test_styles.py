@@ -35,7 +35,7 @@ def test_cached_settings_follow_subclass_overrides_and_live_values():
 @pytest.mark.parametrize(
     "name", ["visible", "opacity", "color", "background", "material"]
 )
-def test_none_omits_constructor_declarations_but_assignment_is_invalid(name):
+def test_none_restores_inheritance_on_construction_and_assignment(name):
     base = bim.Style(
         visible=False,
         opacity=0,
@@ -46,9 +46,13 @@ def test_none_omits_constructor_declarations_but_assignment_is_invalid(name):
     style = bim.Style(base, **{name: None})
     assert style.declared == {}
     assert getattr(style, name) is getattr(base, name)
-    with pytest.raises(TypeError):
-        setattr(style, name, None)
+    setattr(style, name, getattr(base, name))
+    assert name in style.declared
+    setattr(style, name, None)
     assert style.declared == {}
+    assert getattr(style, name) is getattr(base, name)
+    delattr(base, name)
+    assert getattr(style, name) is None
 
 
 def test_effect_stores_only_valid_local_declarations():
@@ -371,9 +375,9 @@ def test_background_uses_native_color_validation_before_storage():
     style.background = Color("blue")
     with pytest.raises(ValueError):
         style.background = "not-a-color"
-    with pytest.raises(TypeError):
-        style.background = None
     assert style.background == Color("blue")
+    style.background = None
+    assert style.resolve() == {}
 
 
 def test_only_the_receiving_styles_own_scope_limits_declarations():

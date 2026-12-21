@@ -54,10 +54,12 @@ def test_material_is_a_scoped_live_declaration():
     assert view.resolve(wall)["material"] is white
     del child.style.material
     assert child.style.material is interpret
-    for bad in (None, {red: white}, gfx.LineMaterial()):
+    for bad in ({red: white}, gfx.LineMaterial()):
         with pytest.raises(TypeError):
             paper.material = bad
         assert paper.material is interpret
+    paper.material = None
+    assert "material" not in view.resolve(wall)
 
 
 def test_interpreter_runs_once_per_surface_and_cycle():

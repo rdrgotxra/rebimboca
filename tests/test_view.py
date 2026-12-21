@@ -603,3 +603,19 @@ def test_rejected_high_priority_path_does_not_hide_shared_defaults():
             "opacity": 0.5,
         }
     )
+
+
+def test_none_restores_shared_background_and_only_notifies_on_change():
+    base = bim.Style(background="white")
+    local = bim.Style(base, background="black")
+    first = bim.View(style=local).show()
+    second = bim.View(style=local).show()
+    try:
+        local.background = None
+        local.background = None
+        del local.background
+        base.background = "blue"
+        assert first.colors == second.colors == ["black", "white", "blue"]
+    finally:
+        first.close()
+        second.close()

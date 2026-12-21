@@ -36,6 +36,9 @@ class Setting:
         return None
 
     def __set__(self, instance, value):
+        if value is None:
+            self.__delete__(instance)
+            return
         if isinstance(self.rule, type):
             if not isinstance(value, self.rule):
                 raise TypeError(f"{self.name} expects {self.rule.__name__}")
@@ -62,7 +65,11 @@ class ViewSetting(Setting):
 
 
 class Style:
-    """Compose live styles in order, then apply local declarations."""
+    """Compose live styles in order, then apply local declarations.
+
+    None leaves a setting undeclared. Assigning None is equivalent
+    to deleting the local declaration and restores inheritance.
+    """
 
     __slots__ = ("_declared", "_observers", "_sources")
 
@@ -81,7 +88,6 @@ class Style:
         background=None,
         material=None,
     ):
-        """Treat None as an omitted declaration at construction."""
         self._declared = {}
         if not all(isinstance(source, Contribution) for source in sources):
             raise TypeError(

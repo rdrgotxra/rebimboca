@@ -62,6 +62,11 @@ Atribuir um estilo preserva sua identidade. Editar `vista.style.background`
 altera o objeto associado e pode afetar outras vistas. Para uma mudança
 local, atribua uma variação à camada desejada.
 
+`None` significa ausência de declaração local. `bim.Style(papel, color=None)`
+herda a cor de `papel`. Depois da criação, `estilo.color = None` equivale a
+`del estilo.color`. Se o valor vier de `dict.get()`, uma chave ausente pode
+remover uma declaração existente.
+
 ## Composição
 
 Cada camada aceita um `Style` ou uma restrição criada com `@`. Combine fontes com
