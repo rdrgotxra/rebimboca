@@ -63,7 +63,7 @@ def test_desktop_loop_and_native_close(monkeypatch):
     viewport._canvas.close()
     assert view._viewport is None
     assert viewport not in _viewport._open_viewports
-    assert not paper._observers
+    assert not view._observed.styles
 
 
 def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
@@ -92,8 +92,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert failed[0].get_closed()
     assert not _viewport._open_viewports
     assert view._viewport is None
-    assert not paper._observers and not review._observers
-    assert not overlay._observers
+    assert not view._observed.styles
     assert view.overlay.sources == (review, overlay)
     view.show()
     assert view._viewport._background.material.color_bottom_left == "red"

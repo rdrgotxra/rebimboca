@@ -2,10 +2,9 @@
 
 from dataclasses import dataclass
 from typing import NamedTuple
-from weakref import WeakSet
 
 from . import _validate
-from ._context import refresh_views
+from ._context import style_changed
 from ._selection import Selection
 
 _MISSING = object()
@@ -78,7 +77,7 @@ class Style:
     to deleting the local declaration and restores inheritance.
     """
 
-    __slots__ = ("_element", "_observers", "_sources", "_view")
+    __slots__ = ("_element", "_sources", "_view")
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -99,8 +98,6 @@ class Style:
         self._view = {}
         for source in sources:
             check_source(source)
-        self._sources = sources
-        self._observers = WeakSet()
         # A subclass may replace a setting with a read-only property.
         for name, value in (
             ("visible", visible),
@@ -111,6 +108,7 @@ class Style:
         ):
             if value is not None:
                 setattr(self, name, value)
+        self._sources = sources
 
     def __repr__(self):
         """Display sources and local declarations."""
@@ -138,9 +136,9 @@ class Style:
         return Restriction(self, Selection._bind(target))
 
     def _notify(self, setting):
-        refresh_views(
-            self._observers, view_only=isinstance(setting, ViewSetting)
-        )
+        # A new style has no consumers until construction completes.
+        if hasattr(self, "_sources"):
+            style_changed(self, view_only=isinstance(setting, ViewSetting))
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""

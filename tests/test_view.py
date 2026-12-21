@@ -8,7 +8,11 @@ from types import SimpleNamespace
 import pytest
 
 import rebimboca as bim
-from rebimboca import _style
+from rebimboca import _context, _style
+
+
+def consumers(style):
+    return {v for v in _context.views if style in v._observed.styles}
 
 
 class FakeViewport:
@@ -102,13 +106,13 @@ def test_resetting_a_layer_preserves_the_other_and_its_subscriptions():
     del view.overlay
     assert view.resolve("wall") == paper.resolve("wall")
     assert view.resolve() == {"background": "white"}
-    assert view not in study.style._observers
+    assert view not in consumers(study.style)
     view.overlay = study
     del view.style
     assert view.resolve() == bim.styles.default.resolve()
     assert view.resolve("wall") == {"color": "red"}
-    assert view not in paper._observers
-    assert view in study.style._observers
+    assert view not in consumers(paper)
+    assert view in consumers(study.style)
     view.close()
 
 
@@ -119,14 +123,14 @@ def test_view_keeps_its_definition_without_a_viewport():
     empty = bim.View()
     assert empty.overlay.sources == ()
     assert empty.source == frozenset() and empty.exclude == frozenset()
-    assert not paper._observers
+    assert not consumers(paper)
     with pytest.raises(AttributeError):
         view.background = "red"
     first = view.show()
     assert first.colors == [bim.styles.default.background]
     assert view.show() is first
     first.close()
-    assert not paper._observers
+    assert not consumers(paper)
     view.close()
     paper.background = "blue"
     assert first.colors == [bim.styles.default.background]
@@ -134,7 +138,7 @@ def test_view_keeps_its_definition_without_a_viewport():
     assert second is not first
     assert second.colors == ["blue"]
     view.close()
-    assert not paper._observers
+    assert not consumers(paper)
 
 
 def test_views_share_a_base_and_keep_independent_overlays():
@@ -153,8 +157,8 @@ def test_views_share_a_base_and_keep_independent_overlays():
     assert plan.resolve("w2") == {"opacity": 0.3, "visible": False}
     assert plan.resolve("door") == {"opacity": 0.8}
     assert section.resolve("w1") == {"opacity": 0.8}
-    assert not paper._observers and not faint._observers
-    assert not review.sources[0].style._observers
+    assert not consumers(paper) and not consumers(faint)
+    assert not consumers(review.sources[0].style)
 
     review.sources[0].style.opacity = 0.1
     faint.opacity = 0.4
@@ -240,7 +244,7 @@ def test_overlays_are_temporary_and_do_not_change_other_views():
     assert left.colors == ["black", "black"]
     assert right.colors == ["white", "orange"]
     plan.close()
-    assert not night._observers
+    assert not consumers(night)
     night.background = "blue"
     assert plan.resolve() == {"background": "blue"}
     reopened = plan.show()
@@ -272,7 +276,7 @@ def test_shared_occurrences_resolve_in_order_and_notify_once():
     ]
     paper.background = "blue"
     assert len(viewport.colors) == 5
-    assert not paper._observers
+    assert not consumers(paper)
 
 
 def test_replacing_overlay_tracks_only_current_sources():
@@ -308,8 +312,8 @@ def test_dropping_an_occurrence_unsubscribes_only_that_view():
     paper.background = "blue"
     assert left.colors == ["white", bim.styles.default.background]
     assert right.colors == ["white", "blue"]
-    assert set(review._observers) == {section}
-    assert set(paper._observers) == {section}
+    assert consumers(review) == {section}
+    assert consumers(paper) == {section}
 
 
 def test_style_assignment_and_deletion_update_live_sources():
@@ -391,7 +395,7 @@ def test_style_does_not_keep_observers_alive():
     del view
     gc.collect()
     assert ref() is None
-    assert not style._observers
+    assert not consumers(style)
 
 
 def test_failure_does_not_undo_a_declaration_or_skip_other_views():
@@ -492,7 +496,7 @@ def test_nested_sources_refresh_once_and_keep_precedence():
     assert len(port.colors) == 3
     assert view.resolve("w")["visible"] is False
     view.close()
-    assert not middle._observers and not base._observers
+    assert not consumers(middle) and not consumers(base)
 
 
 @pytest.mark.parametrize("layer", ["style", "overlay"])
@@ -558,13 +562,13 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
         assert view._observed.selections == {first, second}
         view.overlay = paint @ first
         assert view._observed.selections == {first}
-        assert view in paint._observers
+        assert view in consumers(paint)
         right.append("wall")
         bim.update(unrelated)
         assert len(port.colors) == 7
         del view.overlay
         assert not view._observed.selections
-        assert view not in paint._observers
+        assert view not in consumers(paint)
     finally:
         view.close()
 

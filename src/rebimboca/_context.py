@@ -54,6 +54,12 @@ def _refresh_affected(current, models, changed, delta=frozenset()):
     refresh_views(affected)
 
 
+def style_changed(style, *, view_only):
+    """Find consumers in the dependencies cached by each open view."""
+    affected = (v for v in views if style in v._observed.styles)
+    refresh_views(affected, view_only=view_only)
+
+
 def refresh_views(observers, *, view_only=False):
     """Try every view before reporting presentation errors."""
     errors = []

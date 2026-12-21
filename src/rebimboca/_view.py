@@ -89,7 +89,7 @@ class View:
 
     def _layer_changed(self, previous, value):
         if self._viewport is not None and previous is not value:
-            self._observe(self._dependencies())
+            self._observed = self._dependencies()
             if not (_empty(previous) and _empty(value)):
                 self._refresh()
 
@@ -211,16 +211,6 @@ class View:
         dependencies.styles.add(styles.selected)
         return dependencies
 
-    def _observe(self, dependencies):
-        """Keep shared subscriptions and release obsolete ones."""
-        previous = self._observed.styles
-        current = dependencies.styles
-        for style in previous - current:
-            style._observers.discard(self)
-        for style in current - previous:
-            style._observers.add(self)
-        self._observed = dependencies
-
     def _refresh(self, *, view_only=False):
         if self._viewport is not None:
             self._viewport.update(self, view_only=view_only)
@@ -235,9 +225,8 @@ class View:
         viewport = Viewport(self, on_close=self._closed)
         self._viewport = viewport
         try:
-            # Subscribe only while a viewport exists; a closed view
-            # keeps its definition but not its observers.
-            self._observe(self._dependencies())
+            # Closed views keep the composition but need no redraws.
+            self._observed = self._dependencies()
             return viewport.show()
         except Exception:
             viewport.close()
@@ -250,5 +239,5 @@ class View:
 
     def _closed(self, viewport):
         if self._viewport is viewport:
-            self._observe(_Dependencies(set(), set()))
+            self._observed = _Dependencies(set(), set())
             self._viewport = None
