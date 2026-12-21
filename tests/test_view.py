@@ -98,13 +98,13 @@ def test_resetting_a_layer_preserves_the_other_and_its_subscriptions():
     del view.overlay
     assert view.resolve("wall") == paper.resolve("wall")
     assert view.resolve() == {"background": "white"}
-    assert view not in study._observers
+    assert view not in study.style._observers
     view.overlay = study
     del view.style
     assert view.resolve() == bim.styles.default.resolve()
     assert view.resolve("wall") == {"color": "red"}
     assert view not in paper._observers
-    assert view in study._observers
+    assert view in study.style._observers
     view.close()
 
 
@@ -138,7 +138,7 @@ def test_views_share_a_base_and_keep_independent_overlays():
     paper = bim.Style(background="ivory", opacity=0.8)
     faint = bim.Style(opacity=0.3)
     review = bim.Style(
-        faint @ walls,
+        bim.Style(faint) @ walls,
         bim.Style(opacity=0.5) @ {"w1"},
         bim.hidden @ walls,
     )
@@ -150,13 +150,13 @@ def test_views_share_a_base_and_keep_independent_overlays():
     assert plan.resolve("door") == {"opacity": 0.8}
     assert section.resolve("w1") == {"opacity": 0.8}
     assert not paper._observers and not faint._observers
-    assert not review.sources[0]._observers
+    assert not review.sources[0].style._observers
 
-    review.sources[0].opacity = 0.1
+    review.sources[0].style.opacity = 0.1
     faint.opacity = 0.4
     assert plan.resolve("w1")["opacity"] == 0.5
     assert plan.resolve("w2")["opacity"] == 0.1
-    del review.sources[0].opacity
+    del review.sources[0].style.opacity
     assert plan.resolve("w2")["opacity"] == 0.4
 
     saved = plan.overlay
@@ -444,17 +444,17 @@ def test_composition_keeps_scopes_and_local_precedence():
     glass = bim.Style(opacity=0.4)
     floor = {"window", "door"}
     study = bim.Style(glass @ "window", bim.hidden @ "roof", background="blue")
-    plan = study @ floor
+    plan = bim.Style(study) @ floor
     assert study.resolve() == {"background": "blue"}
     assert plan.resolve() == {}
-    assert plan.opacity is None
+    assert plan.style.opacity is None
     assert plan.resolve("window") == {"opacity": 0.4}
     assert plan.resolve("roof") == {}
-    plan.opacity = 1
+    plan.style.opacity = 1
     assert plan.resolve("door") == {"opacity": 1}
     assert plan.resolve("roof") == {}
     glass.opacity = 0.2
-    del plan.opacity
+    del plan.style.opacity
     assert plan.resolve("window") == {"opacity": 0.2}
     assert plan.resolve("door") == {}
 

@@ -226,7 +226,7 @@ def test_resolution_visits_shared_sources_once_and_skips_exclusions():
     child = bim.Style(parent, opacity=0.7) @ "wall"
     view = bim.View(source="wall", overlay=bim.Style(parent, child))
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
-    del child.sources[0].opacity
+    del child.style.opacity
     calls.clear()
     assert view.resolve("wall") == {"visible": False, "opacity": 0}
     assert calls == [Traced]

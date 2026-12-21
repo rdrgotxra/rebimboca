@@ -45,15 +45,15 @@ def test_material_is_a_scoped_live_declaration():
     white = gfx.MeshPhongMaterial()
     interpret = {red: white}.get
     paper = bim.Style(material=interpret)
-    child = paper @ wall
+    child = bim.Style(paper) @ wall
     view = bim.View(source=model, overlay=child)
     assert view.resolve() == bim.styles.default.resolve()
     assert view.resolve(wall) == {"material": interpret}
     assert child.resolve("outside") == {}
-    child.material = white
+    child.style.material = white
     assert view.resolve(wall)["material"] is white
-    del child.material
-    assert child.material is interpret
+    del child.style.material
+    assert child.style.material is interpret
     for bad in (None, {red: white}, gfx.LineMaterial()):
         with pytest.raises(TypeError):
             paper.material = bad

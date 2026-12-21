@@ -39,15 +39,18 @@ destaque = bim.Style(opacity=1, color="tomato")
 vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
 ```
 
-- Atribua um único Style a cada camada. Use
+- Atribua um Style ou uma restrição a cada camada. Use
   `bim.Style(base)` para editar uma variação vinculada e
   `bim.Style(a, b)` para compor fontes em ordem. As declarações locais
   vencem. `del destaque.opacity` deixa prevalecer a opacidade de `base`.
 - Só `@` restringe. Em `bim.Style(a @ paredes, opacity=0.5)` a opacidade
   é geral. Em `bim.Style(a, opacity=0.5) @ paredes` tudo fica restrito.
-  Restrições sucessivas se intersectam e preservam a leitura direta
-  do estilo restrito. Uma composição ignora fontes restritas ao ler
-  propriedades gerais. Use `resolve(elemento)` para aplicar os alcances.
+  Em `regra = a @ paredes`, `regra.style` aponta para `a` e `regra.scope`
+  mostra os elementos atuais. A restrição é imutável. Edite o estilo
+  vinculado apenas para mudar todos os seus usos. Para uma variação
+  local, crie `bim.Style(a, color="red") @ paredes`.
+  Restrições sucessivas se intersectam. Use `resolve(elemento)` para
+  consultar o resultado.
 - Use `vista.overlay = bim.Style(vista.overlay, c)` para acrescentar
   uma contribuição e `del vista.overlay` para esvaziar a camada.
 - `bim.ghost`, `bim.hidden` e `bim.visible` são estilos compartilhados.

@@ -1,6 +1,6 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
-from copy import copy
+from dataclasses import dataclass
 from functools import cache
 from weakref import WeakSet
 
@@ -46,29 +46,17 @@ class Setting:
 
 
 class ElementSetting(Setting):
-    """Contribute to each element within the style's scope."""
+    """Contribute to individual elements."""
 
 
 class ViewSetting(Setting):
     """Contribute to the whole view from unrestricted styles only."""
 
-    def __get__(self, instance, owner=None):
-        if instance is not None and instance.scope is not None:
-            return None
-        return super().__get__(instance, owner)
-
-    def __set__(self, instance, value):
-        if instance.scope is not None:
-            raise ValueError(
-                f"{self.name} cannot be declared on a restricted Style"
-            )
-        super().__set__(instance, value)
-
 
 class Style:
     """Compose live styles in order, then apply local declarations."""
 
-    __slots__ = ("_declared", "_observers", "_scope", "_sources")
+    __slots__ = ("_declared", "_observers", "_sources")
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -86,10 +74,9 @@ class Style:
         material=_MISSING,
     ):
         self._declared = {}
-        if not all(isinstance(source, Style) for source in sources):
-            raise TypeError("Expected Style instances")
+        if not all(isinstance(source, Contribution) for source in sources):
+            raise TypeError("Expected styles or restrictions")
         self._sources = sources
-        self._scope = None
         self._observers = WeakSet()
         if visible is not _MISSING:
             self.visible = visible
@@ -120,7 +107,7 @@ class Style:
         return {domain: tuple(names) for domain, names in groups.items()}
 
     def __repr__(self):
-        """Display sources, local declarations and scope."""
+        """Display sources and local declarations."""
         return self._describe(4)
 
     def _describe(self, depth):
@@ -128,12 +115,7 @@ class Style:
             return "..."
         values = [source._describe(depth - 1) for source in self._sources]
         values.extend(f"{k}={v!r}" for k, v in self._declared.items())
-        text = f"{type(self).__name__}({', '.join(values)})"
-        if self._scope is not None:
-            count = len(self.scope)
-            noun = "element" if count == 1 else "elements"
-            text += f" @ {count} {noun}"
-        return text
+        return f"{type(self).__name__}({', '.join(values)})"
 
     @property
     def declared(self):
@@ -145,54 +127,35 @@ class Style:
         """Live contributions in application order."""
         return self._sources
 
-    @property
-    def scope(self):
-        """The current frozen selection, or None when unrestricted."""
-        return None if self._scope is None else self._scope.elements
-
-    def __matmul__(self, selection):
-        """Restrict the whole composition, retaining subclass state."""
-        scoped = copy(self)
-        if scoped is self or type(scoped) is not type(self):
-            raise TypeError("Expected a new instance of the same Style type")
-        scoped._declared = {}
-        scoped._observers = WeakSet()
-        scoped._sources = (self,)
-        scoped._scope = Selection(selection, self._scope)
-        return scoped
+    def __matmul__(self, target) -> Restriction:
+        """Bind this style to a selection without copying it."""
+        return Restriction(self, Selection.bind(target))
 
     def _notify(self):
         refresh_views(self._observers)
 
     def _walk(self, element=_MISSING, *, dependencies=False):
-        """Visit each source once, highest priority first."""
-        general = element is _MISSING and not dependencies
+        """Visit applicable sources in priority order."""
         pending = [self]
         visited = set()
         while pending:
-            style = pending.pop()
-            if style in visited:
+            node = pending.pop()
+            if node in visited:
                 continue
-            visited.add(style)
-            if (
-                element is not _MISSING
-                and style._scope is not None
-                and element not in style.scope
-            ):
-                continue
-            yield style
-            # Each @ narrows its only source. Scalar reads can follow
-            # this chain, but cannot pick a region inside a composition.
-            if general and style._scope is None:
-                pending.extend(s for s in style._sources if s._scope is None)
+            visited.add(node)
+            if isinstance(node, Restriction):
+                if dependencies:
+                    yield node
+                elif element is _MISSING or element not in node.scope:
+                    continue
+                pending.append(node.style)
             else:
-                pending.extend(style._sources)
+                yield node
+                pending.extend(node.sources)
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""
         if not self._sources and not self._declared:
-            return {}
-        if element is _MISSING and self._scope is not None:
             return {}
         domain = ViewSetting if element is _MISSING else ElementSetting
         result = {}
@@ -204,6 +167,40 @@ class Style:
                 if name in names:
                     result.setdefault(name, value)
         return result
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class Restriction:
+    """Bind a live style to a selection without owning declarations."""
+
+    style: Style
+    _selection: Selection
+
+    @property
+    def scope(self):
+        """Return the current immutable set of matching elements."""
+        return self._selection.elements
+
+    def __matmul__(self, target) -> Restriction:
+        """Narrow the selection while keeping the same style."""
+        return Restriction(self.style, self._selection.intersect(target))
+
+    def resolve(self, element=_MISSING):
+        """Contribute element properties only inside the selection."""
+        if element is _MISSING or element not in self.scope:
+            return {}
+        return self.style.resolve(element)
+
+    def __repr__(self):
+        return self._describe(4)
+
+    def _describe(self, depth):
+        count = len(self.scope)
+        noun = "element" if count == 1 else "elements"
+        return f"{self.style._describe(depth)} @ {count} {noun}"
+
+
+Contribution = Style | Restriction
 
 
 def refresh_views(views):

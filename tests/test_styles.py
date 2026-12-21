@@ -85,50 +85,31 @@ def test_empty_specializations_are_independent_but_follow_the_source():
     assert b.resolve("wall") == {"opacity": 0.6, "visible": False}
 
 
-def test_subclass_inherits_settings_and_specializes_as_a_live_style():
-    class Faint(bim.Style):
-        def __init__(self, opacity):
-            super().__init__(opacity=opacity)
+def test_restriction_keeps_the_original_style_without_copying_it():
+    from rebimboca._style import Restriction
 
-    source = Faint(0.4)
-    assert source.opacity == 0.4
-    assert source.resolve("wall") == {"opacity": 0.4}
-    assert "opacity=0.4" in repr(source)
-
-    derived = bim.Style(source)
-    scoped = source @ "wall"
-    source.opacity = 0.2
-    for style in (derived, scoped):
-        assert isinstance(style, bim.Style)
-        assert style.declared == {}
-        assert style.sources == (source,)
-        assert style.resolve("wall") == {"opacity": 0.2}
-    assert scoped.resolve("door") == {}
-
-
-def test_custom_settings_survive_restriction_and_specialization():
     class Ink(bim.Style):
         width = ElementSetting(int)
 
-        def __init__(self, name):
-            super().__init__(opacity=0.5)
-            self.name = name
-            self.width = 3
+        def __copy__(self):
+            raise AssertionError("Styles must not be copied")
 
-    ink = Ink("outline")
-    ink.opacity = 0.8
-    scoped = ink @ "wall"
-    assert scoped.name == "outline"
-    assert scoped.resolve("wall") == {"opacity": 0.8, "width": 3}
-    detail = scoped @ "wall"
-    detail.width = 1
-    assert detail.declared == {"width": 1}
-    assert detail.resolve("door") == {}
+    ink = Ink(opacity=0.4)
+    ink.width = 1
+    rule = ink @ "wall"
+    assert isinstance(rule, Restriction)
+    assert not isinstance(rule, bim.Style)
+    assert rule.style is ink
+    assert not hasattr(rule, "declared")
+    assert not hasattr(rule, "opacity")
+    with pytest.raises(AttributeError):
+        rule.style = bim.Style()
+    with pytest.raises(AttributeError):
+        rule.opacity = 0.3
+    ink.opacity = 0.2
     ink.width = 4
-    assert detail.width == 1
-    del detail.width
-    assert detail.width == 4
-    assert detail.resolve("wall")["width"] == 4
+    assert rule.resolve("wall") == {"opacity": 0.2, "width": 4}
+    assert rule.resolve("door") == {}
     with pytest.raises(TypeError, match="width"):
         ink.width = "thin"
 
@@ -138,7 +119,7 @@ def test_only_explicit_restrictions_limit_local_declarations():
     walls = red @ "wall"
     general = bim.Style(walls, opacity=0.5, background="blue")
     local = bim.Style(red, opacity=0.5) @ "wall"
-    assert general.scope is None
+    assert not hasattr(general, "scope")
     assert general.color is None
     assert general.resolve() == {"background": "blue"}
     assert general.resolve("door") == {"opacity": 0.5}
@@ -161,31 +142,42 @@ def test_composed_reads_skip_restricted_sources():
     assert study.opacity == 0.7
 
 
-def test_direct_reads_follow_restrictions_but_stop_at_compositions():
-    walls = bim.ghost @ {"wall", "door"}
-    floor = walls @ "wall"
-    repeated = floor @ "wall"
-    assert repeated.opacity == floor.opacity == walls.opacity == 0.3
-    walls.opacity = 0.7
-    assert repeated.opacity == repeated.resolve("wall")["opacity"] == 0.7
+def test_repeated_restrictions_share_one_style():
+    base = bim.Style(bim.ghost)
+    walls = base @ {"wall", "door"}
+    repeated = walls @ "wall" @ "wall"
+    assert repeated.style is walls.style is base
+    base.opacity = 0.7
     assert repeated.resolve("door") == {}
     study = bim.Style(repeated)
     assert study.opacity is None
-    assert (study @ "wall").opacity is None
     assert study.resolve("wall") == {"opacity": 0.7}
-    del walls.opacity
-    assert repeated.opacity == 0.3
+    del base.opacity
+    assert repeated.resolve("wall") == {"opacity": 0.3}
 
 
-def test_direct_reads_do_not_depend_on_current_query_membership():
+def test_existing_selections_remain_linked_on_both_sides_of_intersection():
+    from rebimboca._selection import Selection
+
+    walls = ["wall"]
     floor = []
-    detail = bim.ghost @ "wall" @ (lambda: floor)
-    assert detail.opacity == 0.3
-    assert detail.resolve("wall") == {}
+    a = Selection(lambda: walls)
+    b = Selection(lambda: floor)
+    detail = bim.ghost @ a @ b
+    assert detail.scope == frozenset()
     floor.append("wall")
     bim.update()
-    assert detail.opacity == 0.3
     assert detail.resolve("wall") == {"opacity": 0.3}
+    walls.clear()
+    bim.update()
+    assert detail.resolve("wall") == {}
+
+
+def test_skipping_a_restriction_does_not_hide_a_shared_source():
+    red = bim.Style(color="red")
+    study = bim.Style(red, bim.Style(color="blue") @ "door", red @ "wall")
+    assert study.resolve("door") == {"color": "blue"}
+    assert study.resolve("roof") == study.resolve("wall") == {"color": "red"}
 
 
 def test_specialization_accepts_only_named_declarations():
@@ -203,6 +195,7 @@ def test_specialization_accepts_only_named_declarations():
 def test_successive_restrictions_include_later_local_declarations():
     walls = {"wall_1", "wall_2"}
     floor = {"wall_1", "door_1"}
+    visible = bim.Style(visible=True)
     variants = (
         visible @ walls @ floor,
         visible @ floor @ walls,
@@ -210,16 +203,17 @@ def test_successive_restrictions_include_later_local_declarations():
     )
     for study in variants:
         assert study.resolve("wall_1") == {"visible": True}
-        study.visible = False
+        visible.visible = False
         assert study.resolve("wall_1") == {"visible": False}
         assert study.resolve("wall_2") == {}
         assert study.resolve("door_1") == {}
+        visible.visible = True
 
 
 def test_rescoping_keeps_intermediate_scoped_style_live():
-    a = hidden @ {"wall", "door"}
+    a = bim.Style(hidden) @ {"wall", "door"}
     study = a @ {"wall", "slab"}
-    a.visible = True
+    a.style.visible = True
     assert study.resolve("wall") == {"visible": True}
     assert study.resolve("door") == {}
     assert study.resolve("slab") == {}
@@ -228,16 +222,16 @@ def test_rescoping_keeps_intermediate_scoped_style_live():
 def test_disjoint_scopes_stay_empty_after_specialization():
     empty = bim.Style(visible, opacity=0) @ "wall" @ "door"
     assert empty.resolve("wall") == empty.resolve("door") == {}
-    with pytest.raises(ValueError, match="background"):
+    with pytest.raises(AttributeError):
         empty.background = "white"
 
 
 def test_selection_is_captured_and_empty_selection_matches_nothing():
     source = ["wall"]
     selection = (key for key in source)
-    a = hidden @ selection
+    a = bim.Style(hidden) @ selection
     source.append("door")
-    a.visible = True
+    a.style.visible = True
     assert list(selection) == []
     assert a.resolve("wall") == {"visible": True}
     assert a.resolve("door") == {}
@@ -264,7 +258,14 @@ def test_nested_selections_unite_before_scopes_intersect():
 def test_styles_are_not_selection_targets():
     mixed = ["wall", bim.hidden]
     generated = (item for item in mixed)
-    for target in (bim.Style(), bim.ghost, bim.hidden, mixed, generated):
+    for target in (
+        bim.Style(),
+        bim.ghost,
+        bim.hidden,
+        mixed,
+        generated,
+        [hidden @ "wall"],
+    ):
         with pytest.raises(TypeError, match="not Styles"):
             bim.ghost @ target
 
@@ -369,9 +370,9 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
     assert scoped.resolve("wall") == {"visible": True, "opacity": 0.3}
     assert scoped.resolve("door") == {}
     for style in (scoped, scoped @ []):
-        with pytest.raises(ValueError, match="background"):
+        with pytest.raises(AttributeError):
             style.background = "black"
-        assert style.background is None
+        assert style.resolve() == {}
 
 
 def test_style_repr_shows_effective_values_and_scope():
@@ -380,10 +381,9 @@ def test_style_repr_shows_effective_values_and_scope():
     assert repr(bim.Style(opacity=0.3)) == "Style(opacity=0.3)"
     assert repr(bim.Style(bim.ghost)) == "Style(Style(opacity=0.3))"
     assert (
-        repr(bim.ghost @ {"wall", "door"})
-        == "Style(Style(opacity=0.3)) @ 2 elements"
+        repr(bim.ghost @ {"wall", "door"}) == "Style(opacity=0.3) @ 2 elements"
     )
-    assert repr(bim.ghost @ "wall") == "Style(Style(opacity=0.3)) @ 1 element"
+    assert repr(bim.ghost @ "wall") == "Style(opacity=0.3) @ 1 element"
 
 
 def test_source_and_scope_are_read_only_links():
@@ -391,11 +391,11 @@ def test_source_and_scope_are_read_only_links():
     faint = bim.Style(paper, opacity=0.1)
     walls = faint @ {"w1", "w2"}
     assert faint.sources == (paper,) and paper.sources == ()
-    assert walls.scope == frozenset({"w1", "w2"}) and faint.scope is None
+    assert walls.scope == frozenset({"w1", "w2"})
     with pytest.raises(AttributeError):
         faint.sources = (paper,)
     with pytest.raises(AttributeError):
-        faint.scope = frozenset()
+        walls.scope = frozenset()
 
 
 def test_reading_a_setting_returns_the_effective_value():
@@ -412,8 +412,8 @@ def test_view_wide_settings_do_not_cross_a_restriction():
     paper = bim.Style(background="ivory")
     restricted = paper @ {"wall"}
     assert paper.background == "ivory"
-    assert restricted.background is None
-    assert restricted.declared == {}
+    assert restricted.style is paper
+    assert restricted.resolve() == {}
 
 
 def test_inherited_custom_settings_follow_view_and_element_scope():
@@ -432,31 +432,17 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     ink = base
     ink.width = 2
     ink.paper_size = "A3"
-    detail = ink @ {"wall", "door"} @ "wall"
-    assert type(detail) is Pen
-    assert detail.label == "cut"
+    detail = Ink(ink) @ {"wall", "door"} @ "wall"
+    assert detail.style.sources == (ink,)
+    assert ink.label == "cut"
     assert ink.resolve() == {"paper_size": "A3"}
     assert detail.resolve() == {}
-    assert detail.paper_size is None
-    with pytest.raises(ValueError, match="paper_size"):
+    with pytest.raises(AttributeError):
         detail.paper_size = "A4"
     plan = bim.View(source=("wall", "door"), overlay=bim.Style(ink, detail))
-    detail.width = 0
+    detail.style.width = 0
     assert plan.resolve("wall") == {"width": 0}
     assert plan.resolve("door") == {"width": 2}
-    del detail.width
+    del detail.style.width
     ink.width = 4
     assert plan.resolve("wall") == {"width": 4}
-
-
-@pytest.mark.parametrize("reuse_source", [True, False])
-def test_invalid_copy_cannot_corrupt_specialization(reuse_source):
-    class Broken(bim.Style):
-        def __copy__(self):
-            return self if reuse_source else bim.Style()
-
-    source = Broken(opacity=0.4)
-    with pytest.raises(TypeError, match="same Style type"):
-        source @ "wall"
-    assert source.sources == ()
-    assert source.declared == {"opacity": 0.4}

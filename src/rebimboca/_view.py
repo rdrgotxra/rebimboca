@@ -6,7 +6,7 @@ from . import styles
 from ._geometry import Geometry, invalidate
 from ._ifc import is_model
 from ._selection import Selection, element_set, renew, selection, set_active
-from ._style import _MISSING, Style, refresh_views
+from ._style import _MISSING, Contribution, Restriction, Style, refresh_views
 
 _views = WeakSet()
 _updating = False
@@ -63,7 +63,7 @@ _highlight = styles.selected @ selection
 
 
 class _Layer:
-    """Expose one editable contribution to the composition."""
+    """Expose one replaceable contribution to the composition."""
 
     def __init__(self, index):
         self.index = index
@@ -74,8 +74,10 @@ class _Layer:
         return view._composition.sources[self.index]
 
     def __set__(self, view, value):
-        if not isinstance(value, Style):
-            raise TypeError("Expected a Style. Compose with Style(a, b).")
+        if not isinstance(value, Contribution):
+            raise TypeError(
+                "Expected a Style or restriction. Compose with Style(a, b)."
+            )
         sources = list(view._composition.sources)
         previous = sources[self.index]
         if previous is value:
@@ -84,7 +86,10 @@ class _Layer:
         view._composition = Style(*sources)
         if view._viewport is not None:
             view._observe(view._dependencies())
-            if any(s.sources or s._declared for s in (previous, value)):
+            if any(
+                isinstance(s, Restriction) or s.sources or s._declared
+                for s in (previous, value)
+            ):
                 view._refresh()
 
     def __delete__(self, view):
@@ -116,7 +121,7 @@ class View:
     ):
         self._viewport = None
         self._observed = set()
-        self._source = Selection(source)
+        self._source = Selection.bind(source)
         self._rebind()
         self.exclude = exclude
         if style is _MISSING:
@@ -133,7 +138,7 @@ class View:
 
     @source.setter
     def source(self, value):
-        source = Selection(value)
+        source = Selection.bind(value)
         changed = source.elements != self.source
         self._source = source
         if changed:
@@ -152,7 +157,7 @@ class View:
     @exclude.setter
     def exclude(self, value):
         previous = getattr(self, "_exclude", None)
-        self._exclude = Selection(value)
+        self._exclude = Selection.bind(value)
         if previous is not None and previous.elements != self.exclude:
             self._refresh()
 
@@ -173,7 +178,7 @@ class View:
             or self._exclude in changed
             or not models.isdisjoint(self._geometry.files)
             or any(
-                s._scope in changed
+                isinstance(s, Restriction) and s._selection in changed
                 for s in self._composition._walk(dependencies=True)
             )
         )
@@ -230,9 +235,9 @@ class View:
         # Repeated styles affect precedence but need one subscription.
         return {
             node
-            for layer in (self._composition, _highlight)
-            for node in layer._walk(dependencies=True)
-        }
+            for node in self._composition._walk(dependencies=True)
+            if isinstance(node, Style)
+        } | {_highlight.style}
 
     def _observe(self, dependencies):
         for node in self._observed - dependencies:

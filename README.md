@@ -59,7 +59,7 @@ vistas, use `style=bim.Style(papel)`.
 
 ## Composição
 
-`vista.style` e `vista.overlay` recebem um `Style` cada. Combine fontes com
+Cada camada aceita um `Style` ou uma restrição criada com `@`. Combine fontes com
 `bim.Style(a, b)`. A última fonte vence por propriedade e declarações
 locais têm prioridade. A posição de `@` determina o alcance.
 
@@ -69,6 +69,10 @@ geral = bim.Style(azul @ paredes, opacity=0.5)  # Opacidade geral
 local = bim.Style(azul, opacity=0.5) @ paredes  # Só nas paredes
 vista.overlay = local
 ```
+
+`local` é uma restrição. Consulte `local.scope` para ver os elementos atuais.
+Edite `local.style.opacity` para mudar a variação. Em `regra = azul @ paredes`,
+`regra.style` aponta para o próprio `azul`. Editá-lo afeta todos os seus usos.
 
 Para acrescentar uma intervenção, use `vista.overlay = bim.Style(vista.overlay, estudo)`.
 Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
