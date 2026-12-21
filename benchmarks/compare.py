@@ -34,7 +34,7 @@ def measure(path, layout, output):
     data["open_ms"] = elapsed(start)
     data["products"] = len(source)
     start = perf_counter()
-    raw = triangulate(source)
+    raw = triangulate(model, source)
     data["geometry_ms"] = elapsed(start)
     shapes = {
         (e, surface): triangles

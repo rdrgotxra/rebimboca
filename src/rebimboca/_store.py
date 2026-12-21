@@ -14,10 +14,10 @@ class GeometryStore:
         self.shapes = {}
         self.pool = {}
 
-    def prepare(self, elements):
+    def prepare(self, model, elements):
         missing = elements - self.shapes.keys()
         if missing:
-            shapes = _ifc.triangulate(missing, pool=self.pool)
+            shapes = _ifc.triangulate(model, missing, pool=self.pool)
             self.shapes.update((e, shapes.get(e)) for e in missing)
 
 
@@ -49,18 +49,18 @@ class GeometrySource:
                 _stores[model] = store
             self.files[model] = store, elements
 
-    def only(self, models, exclude):
+    def fully_covered_by(self, models, exclude):
         """Check if the invalidation covers all included products."""
         return all(
             file in models or elements <= exclude
             for file, (_, elements) in self.files.items()
         )
 
-    def shapes(self, exclude=frozenset()):
+    def shapes(self, requested=None):
         """Request only missing elements in the current content."""
         result = {}
-        for store, elements in self.files.values():
-            included = elements - exclude
-            store.prepare(included)
+        for model, (store, elements) in self.files.items():
+            included = elements if requested is None else elements & requested
+            store.prepare(model, included)
             result.update((e, store.shapes[e]) for e in included)
         return result

@@ -47,7 +47,10 @@ def test_plan_separates_regions_and_reuses_identity_across_finishes(shapes):
     assert len({key.cell for key in groups}) == 2
     assert all(key.geometry is None for key in groups)
     parts["b"] = Part(remote, BLUE)
-    assert plan(parts, np.zeros(3), by_material) == groups
+    updated = plan(parts, np.zeros(3), by_material)
+    assert updated.keys() == groups.keys()
+    assert {g.material for g in updated.values()} == {WHITE, BLUE}
+    assert all(g.members == groups[k].members for k, g in updated.items())
 
 
 def test_updates_preserve_group_and_release_obsolete_meshes(shapes):

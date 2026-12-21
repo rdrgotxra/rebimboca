@@ -127,6 +127,19 @@ Após editar o IFC, `bim.update()` atualiza as duas vistas com uma única
 consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
 como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
 
+## Geometria e materiais
+
+A vista só solicita a geometria dos elementos visíveis. Um elemento
+oculto ou com opacidade zero continua na vista e pode ser selecionado.
+Ao revelá-lo pela primeira vez, a Rebimboca pode precisar triangulá-lo.
+As vistas de um mesmo arquivo compartilham as geometrias já preparadas.
+
+Para aplicar cor, opacidade ou seleção sem alterar o material original,
+a Rebimboca pode precisar reconstruí-lo. Materiais personalizados devem
+expor as opções do construtor como atributos compatíveis. Um material
+com `pick_write=True` pode ser usado diretamente enquanto não houver
+alterações de cor ou opacidade, inclusive as de realce da seleção.
+
 ## Recursos
 
 - **Vistas** combinam modelos e elementos. Use `exclude` para retirar partes da vista.

@@ -62,9 +62,9 @@ def measure(model):
             frames[name] = hashlib.sha256(value.tobytes()).hexdigest()[:16]
         return value
 
-    def triangulate(elements, **kwargs):
+    def triangulate(model, elements, **kwargs):
         start = perf_counter()
-        shapes = original(elements, **kwargs)
+        shapes = original(model, elements, **kwargs)
         items = [o for parts in shapes.values() for o in parts.values()]
         calls.append(
             {

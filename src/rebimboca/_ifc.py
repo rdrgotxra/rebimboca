@@ -74,18 +74,20 @@ def products(model):
             yield product
 
 
-def triangulate(elements, *, pool=None):
-    """Map products to surface parts with vertices in metres."""
+def triangulate(model, elements, *, pool=None):
+    """Map products of one model to surface parts in metres."""
     # STEP identifiers are unique only within their own file.
-    groups = {}
+    selected = {}
     for element in elements:
         if not is_entity(element) or not element.is_a("IfcProduct"):
             continue
+        if element.file != model:
+            raise ValueError("Expected products from one IFC model")
         # IfcOpenShell 0.9 workers may stall reading a null GlobalId.
         shape = element.Representation
         if element.GlobalId and shape is not None and shape.Representations:
-            groups.setdefault(element.file, {})[element.id()] = element
-    if not groups:
+            selected[element.id()] = element
+    if not selected:
         return {}
 
     import numpy as np
@@ -101,29 +103,28 @@ def triangulate(elements, *, pool=None):
     # Keep sharp edges when the renderer derives normals from vertices.
     settings.set("weld-vertices", False)
     meshes = {}
-    for model, selected in groups.items():
-        shapes = geom.iterator(
-            settings, model, num_threads=2, include=list(selected.values())
+    shapes = geom.iterator(
+        settings, model, num_threads=2, include=list(selected.values())
+    )
+    for shape in shapes:
+        geometry = shape.geometry
+        faces = np.frombuffer(geometry.faces_buffer, np.int32)
+        if not faces.size:
+            continue
+        vertices = np.frombuffer(geometry.verts_buffer, np.float64)
+        points = vertices.reshape(-1, 3)
+        matrix = get_shape_matrix(shape).copy()
+        # Some exporters bake large offsets into local vertices.
+        center = (points.min(axis=0) + points.max(axis=0)) / 2
+        matrix[:3, 3] += matrix[:3, :3] @ center
+        parts = _parts(
+            model,
+            geometry,
+            (points - center).astype(np.float32),
+            faces.reshape(-1, 3).astype(np.uint32),
         )
-        for shape in shapes:
-            geometry = shape.geometry
-            faces = np.frombuffer(geometry.faces_buffer, np.int32)
-            if not faces.size:
-                continue
-            vertices = np.frombuffer(geometry.verts_buffer, np.float64)
-            points = vertices.reshape(-1, 3)
-            matrix = get_shape_matrix(shape).copy()
-            # Some exporters bake large offsets into local vertices.
-            center = (points.min(axis=0) + points.max(axis=0)) / 2
-            matrix[:3, 3] += matrix[:3, :3] @ center
-            parts = _parts(
-                model,
-                geometry,
-                (points - center).astype(np.float32),
-                faces.reshape(-1, 3).astype(np.uint32),
-            )
-            meshes[selected[shape.id]] = {
-                surface: Occurrence(share(pool, *buffers), matrix)
-                for surface, buffers in parts.items()
-            }
+        meshes[selected[shape.id]] = {
+            surface: Occurrence(share(pool, *buffers), matrix)
+            for surface, buffers in parts.items()
+        }
     return meshes

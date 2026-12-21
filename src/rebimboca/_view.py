@@ -16,6 +16,10 @@ def _empty(layer: Contribution):
     )
 
 
+def _is_visible(props):
+    return props.get("visible", True) and props.get("opacity") != 0
+
+
 class View:
     """Compose a working style and a temporary overlay.
 
@@ -149,7 +153,7 @@ class View:
             return True
 
         if not models.isdisjoint(self._geometry.files):
-            if self._geometry.only(models, self.exclude):
+            if self._geometry.fully_covered_by(models, self.exclude):
                 self._viewport.reset_framing()
             return True
 
@@ -179,16 +183,22 @@ class View:
             return {"visible": False}
         return self._composition.resolve(element)
 
-    def _presentation(self, element):
-        """Highlight selected elements without revealing hidden ones."""
-        result = self.resolve(element)
-        if (
-            element in selection()
-            and result.get("visible", True)
-            and result.get("opacity") != 0
-        ):
-            result.update(styles.selected.resolve(element))
-        return result
+    def _visible(self):
+        """Resolve visibility before requesting triangles."""
+        visible = {}
+        selected = selection()
+        for element in self.source:
+            if element in self.exclude:
+                continue
+            props = self.resolve(element)
+            if not _is_visible(props):
+                continue
+            if element in selected:
+                props.update(styles.selected.resolve(element))
+                if not _is_visible(props):
+                    continue
+            visible[element] = props
+        return visible
 
     def render(self, size=(800, 600)):
         """Return a fitted RGBA image as a NumPy array."""

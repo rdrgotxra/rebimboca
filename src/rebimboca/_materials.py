@@ -48,7 +48,14 @@ def _variant(base, color, opacity):
         options.update(color=color, color_mode="uniform")
     if opacity is not None:
         options["opacity"] = opacity
-    return type(base)(**options)
+    try:
+        return type(base)(**options)
+    except TypeError as error:
+        raise TypeError(
+            f"Cannot reconstruct {type(base).__name__} for picking or "
+            "local effects. Expose constructor options as attributes, "
+            "or use pick_write=True without color or opacity overrides."
+        ) from error
 
 
 class Palette:
@@ -57,7 +64,7 @@ class Palette:
     def __init__(self):
         self._originals = {}
 
-    def resolve(self, view, shapes):
+    def resolve(self, visible, shapes):
         """Return triangle parts and finishes for one presentation."""
         interpreted = {}
         cache = {}
@@ -67,11 +74,9 @@ class Palette:
         for element, shape in shapes.items():
             if shape is None:
                 continue
-            props = view._presentation(element)
+            props = visible[element]
             color = props.get("color")
             opacity = props.get("opacity")
-            if not props.get("visible", True) or opacity == 0:
-                continue
             if color is not None:
                 color = tuple(gfx.Color(color))
 

@@ -97,8 +97,9 @@ class Viewport:
         self._needs_fit = True
 
     def _sync(self, view):
-        shapes = view._geometry.shapes(view.exclude)
-        parts = self._palette.resolve(view, shapes)
+        visible = view._visible()
+        shapes = view._geometry.shapes(visible.keys())
+        parts = self._palette.resolve(visible, shapes)
         self._layout.update(parts, reframe=self._needs_fit)
         if not parts or not self._needs_fit:
             return

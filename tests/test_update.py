@@ -419,7 +419,7 @@ def test_offscreen_update_reuses_shared_shapes_and_defers_closed_files(
         excluded.append(wall)
         bim.update()
         tri.assert_called_once_with(
-            {wall}, pool=second._geometry.files[a][0].pool
+            a, {wall}, pool=second._geometry.files[a][0].pool
         )
         assert not first._viewport._layout.group.children
         assert second._viewport._layout.group.children

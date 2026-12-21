@@ -16,9 +16,9 @@ def calls(monkeypatch):
     requests = []
     triangulate = _ifc.triangulate
 
-    def record(elements, **kwargs):
+    def record(model, elements, **kwargs):
         requests.append(frozenset(elements))
-        return triangulate(elements, **kwargs)
+        return triangulate(model, elements, **kwargs)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
     return requests
@@ -35,13 +35,39 @@ def test_only_presentation_requests_missing_included_geometry(calls):
     left.resolve(wall)
     right.resolve(extra)
     assert calls == []
-    shapes = left._geometry.shapes(left.exclude)
+    shapes = left._geometry.shapes(left._visible().keys())
     assert set(shapes) == {wall}
     assert calls == [{wall}]
-    assert right._geometry.shapes(right.exclude)[wall] is shapes[wall]
+    assert (
+        right._geometry.shapes(right._visible().keys())[wall] is shapes[wall]
+    )
     del left.exclude
-    assert left._geometry.shapes(left.exclude)[extra] is not None
+    assert left._geometry.shapes(left._visible().keys())[extra] is not None
     assert calls == [{wall}, {extra}]
+
+
+@pytest.mark.parametrize("mask", [bim.hidden, bim.Style(opacity=0)])
+def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
+    model, wall = _wall(0)
+    other = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    view = bim.View(source=model, overlay=mask)
+    try:
+        bim.select(wall)
+        view.render((64, 64))
+        assert wall in view and wall in bim.selection()
+        assert calls == []
+        view.overlay = mask @ wall
+        view.render((64, 64))
+        assert calls == [{other}]
+        del view.overlay
+        view.render((64, 64))
+        assert calls == [{other}, {wall}]
+        view.render((64, 64))
+        assert len(calls) == 2
+    finally:
+        bim.select()
 
 
 def test_last_interested_view_releases_the_store():
@@ -103,7 +129,7 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
     view = bim.View(source=model)
     old = view._geometry.shapes()[wall]
 
-    def fail(elements, **kwargs):
+    def fail(model, elements, **kwargs):
         raise RuntimeError("tessellation failed")
 
     with monkeypatch.context() as patch:

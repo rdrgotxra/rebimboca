@@ -250,9 +250,9 @@ def test_render_is_independent_of_open_windows(monkeypatch):
     calls = []
     triangulate = _ifc.triangulate
 
-    def record(elements, **kwargs):
+    def record(model, elements, **kwargs):
         calls.append(set(elements))
-        return triangulate(elements, **kwargs)
+        return triangulate(model, elements, **kwargs)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
     view = bim.View(source=model, style=bim.Style(color="red"))
@@ -286,7 +286,7 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
     a, b = bim.View(source=model), bim.View(source=wall)
     calls = []
 
-    def fail(elements, **kwargs):
+    def fail(model, elements, **kwargs):
         calls.append(elements)
         raise RuntimeError("tessellation failed")
 

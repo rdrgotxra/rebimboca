@@ -100,9 +100,16 @@ def _batches(parts, region, key):
         item = parts[part].occurrence
         repeated = item.geometry if item.geometry in instances else None
         group = key(part, parts[part].material), repeated
-        batches.setdefault(group, {})[part] = item
-    for (_, repeated), members in batches.items():
-        yield repeated, members
+        if group not in batches:
+            batches[group] = _Group(parts[part].material, {})
+        batches[group].members[part] = item
+    for (_, repeated), batch in batches.items():
+        yield repeated, batch
+
+
+class _Group(NamedTuple):
+    material: gfx.MeshAbstractMaterial
+    members: dict
 
 
 class GroupKey(NamedTuple):
@@ -117,8 +124,8 @@ def plan(parts, origin, key):
     """Partition visible parts without allocating graphics resources."""
     groups = {}
     for cell, region in _regions(parts, origin).items():
-        for geometry, members in _batches(parts, region, key):
-            groups[GroupKey(frozenset(members), geometry, cell)] = members
+        for geometry, batch in _batches(parts, region, key):
+            groups[GroupKey(frozenset(batch.members), geometry, cell)] = batch
     return groups
 
 
@@ -152,8 +159,7 @@ class Layout:
             self.group.remove(mesh)
             del self._ranges[mesh]
 
-        for key, members in groups.items():
-            material = parts[next(iter(members))].material
+        for key, (material, members) in groups.items():
             batch = self._batches.get(key)
             mesh = batch.mesh if batch else None
             if batch and not moved and batch.members == members:
