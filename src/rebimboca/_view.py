@@ -121,7 +121,7 @@ class View:
     ):
         self._viewport = None
         self._observed = set()
-        self._source = Selection.bind(source)
+        self._source = Selection._bind(source)
         self._rebind()
         self.exclude = exclude
         if style is _MISSING:
@@ -134,12 +134,12 @@ class View:
     @property
     def source(self):
         """The frozen union of explicit elements and file products."""
-        return self._source.elements
+        return self._source()
 
     @source.setter
     def source(self, value):
-        source = Selection.bind(value)
-        changed = source.elements != self.source
+        source = Selection._bind(value)
+        changed = source() != self.source
         self._source = source
         if changed:
             self._rebind()
@@ -152,13 +152,13 @@ class View:
     @property
     def exclude(self):
         """Current elements excluded before applying styles."""
-        return self._exclude.elements
+        return self._exclude()
 
     @exclude.setter
     def exclude(self, value):
         previous = getattr(self, "_exclude", None)
-        self._exclude = Selection.bind(value)
-        if previous is not None and previous.elements != self.exclude:
+        self._exclude = Selection._bind(value)
+        if previous is not None and previous() != self.exclude:
             self._refresh()
 
     @exclude.deleter
@@ -178,7 +178,7 @@ class View:
             or self._exclude in changed
             or not models.isdisjoint(self._geometry.files)
             or any(
-                isinstance(s, Restriction) and s._selection in changed
+                isinstance(s, Restriction) and s.selection in changed
                 for s in self._composition._walk(dependencies=True)
             )
         )
@@ -218,7 +218,7 @@ class View:
         """Highlight selected elements without revealing hidden ones."""
         result = self.resolve(element)
         if (
-            element in _highlight.scope
+            element in _highlight.selection
             and result.get("visible", True)
             and result.get("opacity") != 0
         ):

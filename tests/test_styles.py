@@ -157,14 +157,12 @@ def test_repeated_restrictions_share_one_style():
 
 
 def test_existing_selections_remain_linked_on_both_sides_of_intersection():
-    from rebimboca._selection import Selection
-
     walls = ["wall"]
     floor = []
-    a = Selection(lambda: walls)
-    b = Selection(lambda: floor)
+    a = bim.Selection(lambda: walls)
+    b = bim.Selection(lambda: floor)
     detail = bim.ghost @ a @ b
-    assert detail.scope == frozenset()
+    assert detail.selection() == frozenset()
     floor.append("wall")
     bim.update()
     assert detail.resolve("wall") == {"opacity": 0.3}
@@ -239,7 +237,7 @@ def test_selection_is_captured_and_empty_selection_matches_nothing():
     assert (hidden @ []).resolve("wall") == {}
     assert hidden.resolve("wall") == {"visible": False}
     empty = hidden @ None
-    assert empty.scope == frozenset()
+    assert empty.selection() == frozenset()
     assert empty.resolve("wall") == empty.resolve(None) == {}
 
 
@@ -248,9 +246,9 @@ def test_nested_selections_unite_before_scopes_intersect():
     doors = ("d1", "d2")
     scoped = hidden @ (walls, doors)
     walls.clear()
-    assert scoped.scope == frozenset({"w1", "w2", "d1", "d2"})
+    assert scoped.selection() == frozenset({"w1", "w2", "d1", "d2"})
     detail = scoped @ ("w1", [["d2", "slab"]])
-    assert detail.scope == frozenset({"w1", "d2"})
+    assert detail.selection() == frozenset({"w1", "d2"})
     with pytest.raises(TypeError, match="not Styles"):
         hidden @ (doors, [bim.ghost])
 
@@ -279,7 +277,7 @@ def test_ifc_entity_is_a_single_selection_element():
 
     assert (ghost @ wall).resolve(wall) == {"opacity": 0.3}
     assert (ghost @ wall).resolve(wall) == (ghost @ [wall]).resolve(wall)
-    assert (ghost @ wall).scope == frozenset({wall})
+    assert (ghost @ wall).selection() == frozenset({wall})
 
 
 @pytest.mark.parametrize(
@@ -391,11 +389,11 @@ def test_source_and_scope_are_read_only_links():
     faint = bim.Style(paper, opacity=0.1)
     walls = faint @ {"w1", "w2"}
     assert faint.sources == (paper,) and paper.sources == ()
-    assert walls.scope == frozenset({"w1", "w2"})
+    assert walls.selection() == frozenset({"w1", "w2"})
     with pytest.raises(AttributeError):
         faint.sources = (paper,)
     with pytest.raises(AttributeError):
-        walls.scope = frozenset()
+        walls.selection = bim.Selection([])
 
 
 def test_reading_a_setting_returns_the_effective_value():

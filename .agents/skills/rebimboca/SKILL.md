@@ -45,7 +45,7 @@ vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
   vencem. `del destaque.opacity` deixa prevalecer a opacidade de `base`.
 - Só `@` restringe. Em `bim.Style(a @ paredes, opacity=0.5)` a opacidade
   é geral. Em `bim.Style(a, opacity=0.5) @ paredes` tudo fica restrito.
-  Em `regra = a @ paredes`, `regra.style` aponta para `a` e `regra.scope`
+  Em `regra = a @ paredes`, `regra.style` aponta para `a` e `regra.selection()`
   mostra os elementos atuais. A restrição é imutável. Edite o estilo
   vinculado apenas para mudar todos os seus usos. Para uma variação
   local, crie `bim.Style(a, color="red") @ paredes`.
@@ -97,6 +97,12 @@ Passar `paredes` vincula a função sem argumentos. Após mudanças em memória,
 `bim.update()` reavalia as consultas vinculadas e invalida a geometria.
 Em `bim.update(modelo)`, só a invalidação geométrica fica limitada ao
 arquivo. As consultas vivas de todo o interpretador participam do ciclo.
+
+Para compartilhar a consulta inicial entre vistas ou estilos, use
+`grupo = bim.Selection(paredes)` ou reutilize `regra.selection` de uma
+restrição existente. Passe `grupo` para acompanhar as atualizações ou
+`grupo()` para fixar o resultado atual sem executar a função novamente.
+Para um único uso, passe a função diretamente.
 
 O alcance escolhe **quais elementos** recebem um estilo. Dentro deles,
 `material` aceita um material de malha pygfx ou uma função que recebe

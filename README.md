@@ -70,7 +70,7 @@ local = bim.Style(azul, opacity=0.5) @ paredes  # Só nas paredes
 vista.overlay = local
 ```
 
-`local` é uma restrição. Consulte `local.scope` para ver os elementos atuais.
+`local` é uma restrição. Consulte `local.selection()` para ver os elementos atuais.
 Edite `local.style.opacity` para mudar a variação. Em `regra = azul @ paredes`,
 `regra.style` aponta para o próprio `azul`. Editá-lo afeta todos os seus usos.
 
@@ -92,6 +92,23 @@ bim.select()  # Limpa a seleção e revela a cor do estudo
 
 `@ bim.selection()` fixa o conjunto atual. Use `@ bim.selection` para
 acompanhar os próximos cliques.
+
+## Compartilhar uma consulta
+
+Passe uma função diretamente a `@`, `source` ou `exclude`. Se várias vistas
+e estudos usarem o mesmo resultado, `bim.Selection` evita repetir a
+consulta inicial.
+
+```python
+alvenaria = bim.Selection(lambda: modelo.by_type("IfcWall"))
+detalhe = bim.View(source=alvenaria)
+geral = bim.View(source=modelo, overlay=bim.ghost @ alvenaria)
+atuais = alvenaria()  # Lê o resultado sem consultar o IFC novamente
+```
+
+Após editar o IFC, `bim.update()` atualiza as duas vistas com uma única
+consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
+como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
 
 ## Recursos
 

@@ -129,7 +129,7 @@ class Style:
 
     def __matmul__(self, target) -> Restriction:
         """Bind this style to a selection without copying it."""
-        return Restriction(self, Selection.bind(target))
+        return Restriction(self, Selection._bind(target))
 
     def _notify(self):
         refresh_views(self._observers)
@@ -146,7 +146,7 @@ class Style:
             if isinstance(node, Restriction):
                 if dependencies:
                     yield node
-                elif element is _MISSING or element not in node.scope:
+                elif element is _MISSING or element not in node.selection:
                     continue
                 pending.append(node.style)
             else:
@@ -174,20 +174,15 @@ class Restriction:
     """Bind a live style to a selection without owning declarations."""
 
     style: Style
-    _selection: Selection
-
-    @property
-    def scope(self):
-        """Return the current immutable set of matching elements."""
-        return self._selection.elements
+    selection: Selection
 
     def __matmul__(self, target) -> Restriction:
         """Narrow the selection while keeping the same style."""
-        return Restriction(self.style, self._selection.intersect(target))
+        return Restriction(self.style, self.selection._intersect(target))
 
     def resolve(self, element=_MISSING):
         """Contribute element properties only inside the selection."""
-        if element is _MISSING or element not in self.scope:
+        if element is _MISSING or element not in self.selection:
             return {}
         return self.style.resolve(element)
 
@@ -195,7 +190,7 @@ class Restriction:
         return self._describe(4)
 
     def _describe(self, depth):
-        count = len(self.scope)
+        count = len(self.selection())
         noun = "element" if count == 1 else "elements"
         return f"{self.style._describe(depth)} @ {count} {noun}"
 
