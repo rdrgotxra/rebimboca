@@ -1,37 +1,61 @@
 """Translate IFC surface styles into view-local mesh materials."""
 
-from inspect import signature
+from functools import lru_cache
+from inspect import Parameter, signature
+from typing import NamedTuple
 
 import pygfx as gfx
 
-from ._ifc import appearance
+from ._geometry import Occurrence
+from ._ifc import surface_appearance
+
+
+class Part(NamedTuple):
+    """One visible occurrence with its resolved graphical material."""
+
+    occurrence: Occurrence
+    material: gfx.MeshAbstractMaterial
+
+
+@lru_cache(maxsize=64)
+def _material_options(material_type):
+    """Find constructor keywords once per pygfx material class."""
+    names = set()
+    for cls in material_type.__mro__:
+        for name, parameter in signature(cls).parameters.items():
+            if parameter.kind in (
+                Parameter.KEYWORD_ONLY,
+                Parameter.POSITIONAL_OR_KEYWORD,
+            ):
+                names.add(name)
+        if cls is gfx.Material:
+            break
+    return tuple(sorted(names))
 
 
 def _variant(base, color, opacity):
+    """Rebuild from current properties to avoid sharing uniforms."""
     if base.pick_write and color is None and opacity is None:
         return base
-    # Shallow copies share uniforms. Reconstruct through public options
-    # so picking or a local overlay cannot mutate another view.
     options = {}
-    for cls in type(base).__mro__:
-        for name, parameter in signature(cls).parameters.items():
-            if parameter.kind not in (
-                parameter.KEYWORD_ONLY,
-                parameter.POSITIONAL_OR_KEYWORD,
-            ):
-                continue
-            if name == "alpha_config" and base.alpha_mode != "custom":
-                continue
-            if hasattr(base, name):
-                options[name] = getattr(base, name)
-        if cls is gfx.Material:
-            break
+    for name in _material_options(type(base)):
+        if name == "alpha_config" and base.alpha_mode != "custom":
+            continue
+        if hasattr(base, name):
+            options[name] = getattr(base, name)
     options["pick_write"] = True
     if color is not None:
         options.update(color=color, color_mode="uniform")
     if opacity is not None:
         options["opacity"] = opacity
-    return type(base)(**options)
+    try:
+        return type(base)(**options)
+    except TypeError as error:
+        raise TypeError(
+            f"Cannot reconstruct {type(base).__name__} for picking or "
+            "local effects. Expose constructor options as attributes, "
+            "or use pick_write=True without color or opacity overrides."
+        ) from error
 
 
 class Palette:
@@ -40,30 +64,27 @@ class Palette:
     def __init__(self):
         self._originals = {}
 
-    def resolve(self, view, shapes, active):
+    def resolve(self, visible, shapes):
         """Return triangle parts and finishes for one presentation."""
         interpreted = {}
         cache = {}
         originals = {}
         variants = {}
         parts = {}
-        finishes = {}
         for element, shape in shapes.items():
             if shape is None:
                 continue
-            props = view._resolve(element, highlight=element in active)
+            props = visible[element]
             color = props.get("color")
             opacity = props.get("opacity")
-            if not props.get("visible", True) or opacity == 0:
-                continue
             if color is not None:
                 color = tuple(gfx.Color(color))
 
             declaration = props.get("material")
-            for surface, triangles in shape.items():
+            for surface, occurrence in shape.items():
                 base = _interpret(declaration, surface, interpreted)
                 if base is None:
-                    key = _appearance(surface, color, opacity, originals)
+                    key = _resolve_rgba(surface, color, opacity, originals)
                     if key not in cache:
                         material = self._originals.get(key)
                         if material is None:
@@ -75,16 +96,14 @@ class Palette:
                     if key not in variants:
                         variants[key] = _variant(*key)
                     material = variants[key]
-                part = element, surface
-                parts[part] = triangles
-                finishes[part] = material
+                parts[element, surface] = Part(occurrence, material)
         self._originals = cache
-        return parts, finishes
+        return parts
 
 
-def _appearance(surface, color, opacity, originals):
+def _resolve_rgba(surface, color, opacity, originals):
     if surface not in originals:
-        originals[surface] = appearance(surface)
+        originals[surface] = surface_appearance(surface)
     original, alpha = originals[surface]
     return (
         original if color is None else color,

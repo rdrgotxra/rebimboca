@@ -12,3 +12,12 @@ Use Python 3.15 and Poetry. Write identifiers and docstrings in English.
 Add focused tests for behavior changes. Run `poetry run pytest`,
 `poetry run ruff check .` and `poetry run ruff format --check .`.
 Report desktop and offscreen verification separately.
+
+## Review roles
+
+When the user requests a named reviewer, read the corresponding guide.
+If separate agents are unavailable, apply the guide directly and say
+which perspective you used.
+
+- [Euclides](.agents/roles/euclides.md) reviews architecture and API design.
+- [Faraday](.agents/roles/faraday.md) investigates correctness and performance.

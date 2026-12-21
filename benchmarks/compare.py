@@ -13,7 +13,12 @@ import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
 from rebimboca._ifc import products, triangulate
+from rebimboca._materials import Part
 from rebimboca._meshes import Layout, by_material, by_surface
+
+
+def _parts(shapes, materials):
+    return {k: Part(shapes[k], material) for k, material in materials.items()}
 
 
 def elapsed(start):
@@ -29,7 +34,7 @@ def measure(path, layout, output):
     data["open_ms"] = elapsed(start)
     data["products"] = len(source)
     start = perf_counter()
-    raw = triangulate(source)
+    raw = triangulate(model, source)
     data["geometry_ms"] = elapsed(start)
     shapes = {
         (e, surface): triangles
@@ -37,14 +42,14 @@ def measure(path, layout, output):
         for surface, triangles in raw[e].items()
     }
     data["elements"] = len(raw)
-    data["triangles"] = sum(len(f) for _, f in shapes.values())
+    data["triangles"] = sum(len(o.geometry.indices) for o in shapes.values())
     data["missing"] = sorted({e.is_a() for e in source if e not in raw})
     base = gfx.MeshPhongMaterial(color="#c1c9d2", pick_write=True)
     accent = gfx.MeshPhongMaterial(color="tomato", pick_write=True)
     colors = dict.fromkeys(shapes, base)
     start = perf_counter()
     layout = Layout(layout)
-    layout.update(shapes, colors)
+    layout.update(_parts(shapes, colors))
     data["build_ms"] = elapsed(start)
     data["meshes"] = len(layout.group.children)
     canvas = RenderCanvas(size=(480, 360), pixel_ratio=1)
@@ -65,7 +70,11 @@ def measure(path, layout, output):
         :: max(1, int((frame[..., 3] > 200).sum() / 20))
     ]:
         info = renderer.get_pick_info((int(x), int(y)))
-        e = layout.pick(info["world_object"], info.get("face_index", -1))
+        e = layout.pick(
+            info["world_object"],
+            info.get("face_index", -1),
+            info.get("instance_index"),
+        )
         if e is not None:
             hits[f"{x},{y}"] = e[0].id()
     assert hits
@@ -82,13 +91,13 @@ def measure(path, layout, output):
         for _ in range(5):
             start = perf_counter()
             if change:
-                layout.update(shapes, colors | change)
+                layout.update(_parts(shapes, colors | change))
             prepare.append(elapsed(start))
             start = perf_counter()
             canvas.draw()
             draw.append(elapsed(start))
             if change:
-                layout.update(shapes, colors)
+                layout.update(_parts(shapes, colors))
                 canvas.draw()
         data[name] = {
             "update_ms": prepare,

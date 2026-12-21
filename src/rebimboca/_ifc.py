@@ -1,4 +1,4 @@
-"""Select IFC products and tessellate them in world coordinates."""
+"""Select IFC products and tessellate them in local coordinates."""
 
 import sys
 
@@ -35,13 +35,16 @@ def _parts(model, geometry, positions, indices):
     return parts
 
 
-def appearance(surface):
+def surface_appearance(surface):
     """Read IFC shading color and convert transparency to opacity."""
     if surface is not None:
-        for style in surface.Styles:
+        for style in surface.Styles or ():
             if style.is_a("IfcSurfaceStyleShading"):
                 c = style.SurfaceColour
-                alpha = 1 - (getattr(style, "Transparency", None) or 0)
+                if c is None:
+                    continue
+                transparency = getattr(style, "Transparency", None) or 0
+                alpha = max(0.0, min(1.0, 1 - transparency))
                 return (c.Red, c.Green, c.Blue), alpha
     return "#c1c9d2", 1.0
 
@@ -74,42 +77,57 @@ def products(model):
             yield product
 
 
-def triangulate(elements):
-    """Map products to surface parts with vertices in metres."""
+def triangulate(model, elements, *, pool=None):
+    """Map products of one model to surface parts in metres."""
     # STEP identifiers are unique only within their own file.
-    groups = {}
+    selected = {}
     for element in elements:
         if not is_entity(element) or not element.is_a("IfcProduct"):
             continue
+        if element.file != model:
+            raise ValueError("Expected products from one IFC model")
         # IfcOpenShell 0.9 workers may stall reading a null GlobalId.
         shape = element.Representation
         if element.GlobalId and shape is not None and shape.Representations:
-            groups.setdefault(element.file, {})[element.id()] = element
-    if not groups:
+            selected[element.id()] = element
+    if not selected:
         return {}
 
     import numpy as np
     from ifcopenshell import geom
+    from ifcopenshell.util.shape import get_shape_matrix
 
+    from ._geometry import Occurrence, share
+
+    if pool is None:
+        pool = {}
     settings = geom.settings()
-    settings.set("use-world-coords", True)
+    settings.set("use-world-coords", False)
     # Keep sharp edges when the renderer derives normals from vertices.
     settings.set("weld-vertices", False)
     meshes = {}
-    for model, selected in groups.items():
-        shapes = geom.iterator(
-            settings, model, num_threads=2, include=list(selected.values())
+    shapes = geom.iterator(
+        settings, model, num_threads=2, include=list(selected.values())
+    )
+    for shape in shapes:
+        geometry = shape.geometry
+        faces = np.frombuffer(geometry.faces_buffer, np.int32)
+        if not faces.size:
+            continue
+        vertices = np.frombuffer(geometry.verts_buffer, np.float64)
+        points = vertices.reshape(-1, 3)
+        matrix = get_shape_matrix(shape).copy()
+        # Some exporters bake large offsets into local vertices.
+        center = (points.min(axis=0) + points.max(axis=0)) / 2
+        matrix[:3, 3] += matrix[:3, :3] @ center
+        parts = _parts(
+            model,
+            geometry,
+            (points - center).astype(np.float32),
+            faces.reshape(-1, 3).astype(np.uint32),
         )
-        for shape in shapes:
-            geometry = shape.geometry
-            faces = np.frombuffer(geometry.faces_buffer, np.int32)
-            if not faces.size:
-                continue
-            vertices = np.frombuffer(geometry.verts_buffer, np.float64)
-            meshes[selected[shape.id]] = _parts(
-                model,
-                geometry,
-                vertices.reshape(-1, 3).astype(np.float32),
-                faces.reshape(-1, 3).astype(np.uint32),
-            )
+        meshes[selected[shape.id]] = {
+            surface: Occurrence(share(pool, *buffers), matrix)
+            for surface, buffers in parts.items()
+        }
     return meshes

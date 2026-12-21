@@ -1,6 +1,7 @@
 """Exercise IFC composition, manual updates and global selection."""
 
 import numpy as np
+import pygfx as gfx
 import pytest
 from ifcopenshell.api import geometry
 from rendercanvas.offscreen import RenderCanvas
@@ -10,6 +11,123 @@ from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
 from .test_ifc import _wall
+
+
+@pytest.mark.parametrize("mode", ["overlay", "exclude", "hide_all"])
+def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
+    monkeypatch, mode
+):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    near, wall = _wall(0)
+    far, other = _wall(0)
+    matrix = np.eye(4)
+    matrix[:3, 3] = (282270.275, 9114184.123, 8.62)
+    geometry.edit_object_placement(far, product=other, matrix=matrix)
+    view = bim.View(source=(near, far))
+    try:
+        view.show()
+        port = view._viewport
+        layout = port._layout
+        assert len(layout.group.children) == 2
+        for mesh in layout.group.children:
+            points = mesh.geometry.positions.data
+            assert np.ptp(points[:, 1]) == pytest.approx(0.2, abs=0.0001)
+            if layout.pick(mesh, 0)[0] == other:
+                remote = mesh
+        camera = port._camera
+        camera.show_object(remote, view_dir=(0, 1, 0), up=(0, 0, 1))
+        camera.zoom = 1.25
+        camera.local.position = camera.local.position + [0.15, 0, 0.1]
+        position = camera.local.position.copy()
+        rotation = camera.local.rotation.copy()
+        world = position + layout.origin
+        zoom = np.asarray(port._canvas.draw()).copy()
+        np.testing.assert_array_equal(position, port._camera.local.position)
+        w, h = port._canvas.get_logical_size()
+        info = port._renderer.get_pick_info((w / 2, h / 2))
+        assert info["world_object"] is remote
+        if mode == "exclude":
+            view.exclude = wall
+        else:
+            if mode == "hide_all":
+                view.overlay = bim.hidden
+                port._canvas.draw()
+            view.overlay = bim.hidden @ wall
+        isolated = np.asarray(port._canvas.draw())
+        np.testing.assert_allclose(camera.local.rotation, rotation)
+        assert camera.zoom == 1.25
+        np.testing.assert_allclose(
+            camera.local.position + layout.origin, world, atol=1e-7, rtol=0
+        )
+        info = port._renderer.get_pick_info((w / 2, h / 2))
+        assert layout.pick(info["world_object"], info["face_index"]) == (
+            other,
+            None,
+        )
+        (remaining,) = layout.group.children
+        assert np.ptp(
+            remaining.geometry.positions.data[:, 1]
+        ) == pytest.approx(0.2, abs=0.0001)
+        assert np.mean(np.abs(zoom.astype(float) - isolated)) < 1
+    finally:
+        view.close()
+
+
+def test_rotated_instances_pick_independently_at_large_coordinates(
+    monkeypatch,
+):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, wall = _wall(0)
+    other = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    matrix = np.eye(4)
+    matrix[:3, 3] = (282270.275, 9114184.123, 8.62)
+    geometry.edit_object_placement(model, product=wall, matrix=matrix)
+    matrix[0, 3] += 6
+    matrix[:2, :2] = [[0, -1], [1, 0]]
+    geometry.edit_object_placement(model, product=other, matrix=matrix)
+    first = bim.View(source=wall)
+    local = first._geometry.shapes()[wall][None].geometry
+    view = bim.View(source=model)
+    try:
+        view.show()
+        port = view._viewport
+        port._canvas.draw()
+        layout = port._layout
+        (mesh,) = layout.group.children
+        assert isinstance(mesh, gfx.InstancedMesh)
+        assert mesh.instance_buffer.nitems == 2
+        shapes = view._geometry.shapes()
+        np.testing.assert_allclose(
+            np.ptp(shapes[other][None].positions(), axis=0), [0.2, 2, 3]
+        )
+        w, h = port._canvas.get_logical_size()
+        for product in (wall, other):
+            item = shapes[product][None]
+            assert item.geometry is local
+            center = item.transform[:3, 3] - layout.origin
+            x, y, _, scale = port._camera.camera_matrix @ np.r_[center, 1]
+            xy = (w * (1 + x / scale) / 2, h * (1 - y / scale) / 2)
+            info = port._renderer.get_pick_info(xy)
+            assert info["world_object"] is mesh
+            assert layout.pick(
+                mesh, info["face_index"], info["instance_index"]
+            ) == (product, None)
+        bim.select(wall)
+        assert len(layout.group.children) == 2
+        assert all(m.geometry is mesh.geometry for m in layout.group.children)
+        bim.select()
+        assert len(layout.group.children) == 1
+        near, _ = _wall(0)
+        view.source = near
+        port._canvas.draw()
+        np.testing.assert_allclose(layout.origin, [1, -1.9, 2.5])
+    finally:
+        view.close()
+        bim.select()
 
 
 def test_mixed_sources_and_updated_membership():
@@ -30,14 +148,15 @@ def test_mixed_sources_and_updated_membership():
     assert not view.source
 
 
-def test_explain_tracks_inheritance_and_gate():
+def test_membership_is_independent_of_visual_properties():
     paper = bim.Style(color="blue")
-    plan = bim.View(source="w", style=paper, overlay=paper() @ "w")
-    assert plan.explain("w")["origins"]["color"] == ("overlay", 0, paper)
+    plan = bim.View(source="w", overlay=bim.Style(paper) @ "w")
+    assert "w" in plan
+    assert plan.resolve("w") == {"color": "blue"}
     plan.exclude = "w"
-    assert plan.explain("w")["content"] == "excluded"
-    assert plan.explain("w")["origins"] == {}
-    assert plan.explain("d")["content"] == "outside"
+    assert "w" in plan.source and "w" not in plan
+    assert "d" not in plan.source
+    assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
     assert bim.styles.alert is bim.styles.alert
 
 
@@ -78,21 +197,29 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         after = np.asarray(b._canvas.draw()).copy()
         assert not np.array_equal(before, after)
         assert right.resolve(wall) == {}
-        assert bim.selected is bim.styles.selected
-        original = bim.selected.color
+        original = bim.styles.selected.color
         try:
-            bim.selected.color = "cyan"
+            bim.styles.selected.color = "cyan"
             for viewport in (a, b):
                 (mesh,) = viewport._layout.group.children
                 assert tuple(mesh.material.color) == (0, 1, 1, 1)
-            right.overlay = bim.Style(color="red") @ bim.selection
+            right.overlay = bim.Style(color="red", opacity=0.4)
+            assert right.resolve(wall) == {"color": "red", "opacity": 0.4}
             (mesh,) = b._layout.group.children
-            assert tuple(mesh.material.color) == (1, 0, 0, 1)
+            assert tuple(mesh.material.color) == (0, 1, 1, 1)
+            assert mesh.material.opacity == 1
+            left.overlay = bim.Style(color="red") @ bim.selection
+            assert left.resolve(wall) == {"color": "red"}
+            (mesh,) = a._layout.group.children
+            assert tuple(mesh.material.color) == (0, 1, 1, 1)
         finally:
-            bim.selected.color = original
+            bim.styles.selected.color = original
         click(("Shift",))
         assert not bim.selection()
-        assert right.resolve(wall) == {}
+        (mesh,) = b._layout.group.children
+        assert tuple(mesh.material.color) == (1, 0, 0, 1)
+        assert mesh.material.opacity == pytest.approx(0.4)
+        assert left.resolve(wall) == {}
         right.overlay = bim.styles.ghost
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.3)
@@ -106,7 +233,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         new = left._geometry.shapes()[wall]
         assert new is right._geometry.shapes()[wall]
         assert new is not old
-        assert new[None][0][:, 0].min() == pytest.approx(100)
+        assert new[None].positions()[:, 0].min() == pytest.approx(100)
         # The second controller has no pending pointer events.
         frame = np.asarray(b._canvas.draw())
         assert np.any(frame != frame[0, 0])
@@ -123,9 +250,9 @@ def test_render_is_independent_of_open_windows(monkeypatch):
     calls = []
     triangulate = _ifc.triangulate
 
-    def record(elements):
+    def record(model, elements, **kwargs):
         calls.append(set(elements))
-        return triangulate(elements)
+        return triangulate(model, elements, **kwargs)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
     view = bim.View(source=model, style=bim.Style(color="red"))
@@ -138,6 +265,10 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         finally:
             view.close()
     image = view.render((160, 120))
+    view.overlay = bim.Style(color="blue") @ wall
+    study = view.render((160, 120))
+    assert study[60, 80, 2] > study[60, 80, 0]
+    del view.overlay
     np.testing.assert_array_equal(image, view.render((160, 120)))
     assert image.shape == (120, 160, 4)
     assert image[60, 80, 0] > image[60, 80, 1]
@@ -155,7 +286,7 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
     a, b = bim.View(source=model), bim.View(source=wall)
     calls = []
 
-    def fail(elements):
+    def fail(model, elements, **kwargs):
         calls.append(elements)
         raise RuntimeError("tessellation failed")
 
@@ -199,33 +330,24 @@ def test_equal_source_can_change_its_origin():
     assert not view.source
 
 
-def test_explanation_tracks_inherited_owner_in_one_pass():
+def test_resolution_visits_shared_sources_once_and_skips_exclusions():
     calls = []
 
-    class Traced(bim.Style):
-        def resolve(self, element):
-            calls.append(element)
-            return super().resolve(element)
+    class Traced(dict):
+        def items(self):
+            calls.append(Traced)
+            return super().items()
 
-    parent = Traced(visible=False, opacity=0)
-    child = parent(opacity=0.7) @ "wall"
-    view = bim.View(source="wall", overlay=(bim.ghost, child))
-    assert view.explain("wall")["origins"]["opacity"][2] is child.source
-    del child.source.opacity
+    parent = bim.Style(visible=False, opacity=0)
+    parent._element = Traced(parent._element)
+    child = bim.Style(parent, opacity=0.7) @ "wall"
+    view = bim.View(source="wall", overlay=bim.Style(parent, child))
+    assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
+    del child.style.opacity
     calls.clear()
-    report = view.explain("wall")
-    assert calls == ["wall"]
-    assert (
-        report["resolved"]
-        == view.resolve("wall")
-        == {
-            "visible": False,
-            "opacity": 0,
-        }
-    )
-    assert report["origins"]["opacity"] == ("overlay", 1, parent)
+    assert view.resolve("wall") == {"visible": False, "opacity": 0}
+    assert calls == [Traced]
     calls.clear()
     view.exclude = ("wall", "door")
-    assert view.explain("door")["content"] == "outside"
-    assert view.explain("wall")["content"] == "excluded"
+    assert view.resolve("door") == view.resolve("wall") == {"visible": False}
     assert not calls

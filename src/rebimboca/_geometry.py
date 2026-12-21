@@ -1,64 +1,41 @@
-"""Share CPU triangles across views of the same open IFC file."""
+"""Local triangle buffers and their placements in world metres."""
 
-from weakref import WeakValueDictionary
+from dataclasses import dataclass
 
-from . import _ifc
-
-_stores = WeakValueDictionary()
+import numpy as np
 
 
-class _Store:
-    """Keep one file's requested shapes, including negative results."""
+@dataclass(frozen=True, slots=True, eq=False)
+class Triangulation:
+    """Local triangles independent of placement and material."""
 
-    def __init__(self):
-        self.shapes = {}
-
-    def prepare(self, elements):
-        missing = elements - self.shapes.keys()
-        if missing:
-            shapes = _ifc.triangulate(missing)
-            self.shapes.update((e, shapes.get(e)) for e in missing)
+    positions: np.ndarray
+    indices: np.ndarray
 
 
-def invalidate(models):
-    """Clear selected stores or all live stores."""
-    if models is None:
-        models = tuple(_stores)
-    for model in models:
-        store = _stores.get(model)
-        if store is not None:
-            store.shapes.clear()
+@dataclass(frozen=True, slots=True, eq=False)
+class Occurrence:
+    """Place a local surface using a double-precision affine matrix."""
+
+    geometry: Triangulation
+    transform: np.ndarray
+
+    def positions(self, origin=0):
+        """Transform in double precision relative to a common origin."""
+        rotation = self.transform[:3, :3]
+        translation = self.transform[:3, 3] - origin
+        return self.geometry.positions @ rotation.T + translation
 
 
-class Geometry:
-    """Bind a source to shared stores without requesting triangles."""
-
-    def __init__(self, source):
-        groups = {}
-        for element in source:
-            if _ifc.is_entity(element):
-                groups.setdefault(element.file, set()).add(element)
-
-        self.files = {}
-        for model, elements in groups.items():
-            store = _stores.get(model)
-            if store is None:
-                store = _Store()
-                _stores[model] = store
-            self.files[model] = store, elements
-
-    def only(self, models, exclude):
-        """Check if the invalidation covers all included products."""
-        return all(
-            file in models or elements <= exclude
-            for file, (_, elements) in self.files.items()
-        )
-
-    def shapes(self, exclude=frozenset()):
-        """Request only missing elements in the current content."""
-        result = {}
-        for store, elements in self.files.values():
-            included = elements - exclude
-            store.prepare(included)
-            result.update((e, store.shapes[e]) for e in included)
-        return result
+def share(pool, positions, indices):
+    """Compare buffers within a hash bucket to rule out collisions."""
+    key = hash(positions.tobytes()), hash(indices.tobytes())
+    candidates = pool.setdefault(key, [])
+    for geometry in candidates:
+        if np.array_equal(positions, geometry.positions) and np.array_equal(
+            indices, geometry.indices
+        ):
+            return geometry
+    geometry = Triangulation(positions, indices)
+    candidates.append(geometry)
+    return geometry

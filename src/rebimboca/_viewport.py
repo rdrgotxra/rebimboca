@@ -5,9 +5,10 @@ import asyncio
 import pygfx as gfx
 from rendercanvas.auto import RenderCanvas, loop
 
+from ._context import select
 from ._materials import Palette
-from ._meshes import Layout, by_surface
-from ._view import select, selection
+from ._meshes import CELL_SIZE, Layout, by_surface
+from ._selection import selection
 
 _DEFAULT_BACKGROUND = "white"
 
@@ -40,7 +41,7 @@ class Viewport:
         )
         self._layout = Layout(key=by_surface)
         self._palette = Palette()
-        self._has_content = False
+        self._needs_fit = True
         self._camera = gfx.OrthographicCamera()
         sun = gfx.DirectionalLight(intensity=2)
         sun.local.position = (3, -4, 8)
@@ -79,7 +80,9 @@ class Viewport:
             return
         info = event.pick_info
         part = self._layout.pick(
-            info.get("world_object"), info.get("face_index", -1)
+            info.get("world_object"),
+            info.get("face_index", -1),
+            info.get("instance_index"),
         )
         element = part[0] if part is not None else None
         if element is None:
@@ -91,25 +94,26 @@ class Viewport:
 
     def reset_framing(self):
         """Fit again when the entire scene has been invalidated."""
-        self._has_content = False
+        self._needs_fit = True
 
     def _sync(self, view):
-        previous = self._has_content
-        shapes = view._geometry.shapes(view.exclude)
-        parts, appearances = self._palette.resolve(view, shapes, selection())
-        self._layout.update(parts, appearances)
-        self._has_content = bool(shapes)
-        if appearances and (not previous or self._controller is None):
-            self._camera.show_object(
-                self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
+        visible = view._visible()
+        shapes = view._geometry.shapes(visible.keys())
+        parts = self._palette.resolve(visible, shapes)
+        self._layout.update(parts, reframe=self._needs_fit)
+        if not parts or not self._needs_fit:
+            return
+        self._camera.show_object(
+            self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
+        )
+        self._needs_fit = False
+        if self._controller is None:
+            self._controller = gfx.OrbitController(
+                self._camera, register_events=self._renderer
             )
-            if self._controller is None:
-                self._controller = gfx.OrbitController(
-                    self._camera, register_events=self._renderer
-                )
-                self._renderer.add_event_handler(
-                    self._pointer, "pointer_down", "pointer_up"
-                )
+            self._renderer.add_event_handler(
+                self._pointer, "pointer_down", "pointer_up"
+            )
 
     def show(self):
         """Return a notebook widget or run a standalone desktop loop."""
@@ -122,18 +126,36 @@ class Viewport:
             loop.run()
 
     def _draw(self):
-        self._renderer.render(self._scene, self._camera)
+        # Shift site and camera together before GPU conversion.
+        # Keep the controller and picking in the original scene frame.
+        camera = self._camera
+        offset = camera.local.position.copy()
+        if max(abs(offset)) < CELL_SIZE / 2:
+            self._renderer.render(self._scene, camera)
+            return
+        group = self._layout.group
+        try:
+            group.local.position = -offset
+            camera.local.position = (0, 0, 0)
+            self._renderer.render(self._scene, camera)
+        finally:
+            camera.local.position = offset
+            group.local.position = (0, 0, 0)
 
-    def update(self, view):
+    def update(self, view, *, view_only=False):
         """Reconcile meshes and schedule a redraw."""
         color = view.resolve().get("background", _DEFAULT_BACKGROUND)
         material = self._background.material
         changed = gfx.Color(color) != material.color_bottom_left
         if changed:
             material.set_colors(color)
+        if view_only:
+            if changed:
+                self._canvas.request_draw()
+            return
         had_shapes = bool(self._layout.group.children)
         self._sync(view)
-        if changed or had_shapes or self._has_content:
+        if changed or had_shapes or self._layout.group.children:
             self._canvas.request_draw()
 
     def close(self):

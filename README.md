@@ -10,7 +10,7 @@ destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
 
 ## Primeira vista
 
-Com Python 3.15 e Poetry, na raiz do repositório da branch `dev`, execute
+Com Python 3.15 e Poetry, na raiz do repositório, execute
 
 ```sh
 poetry install
@@ -41,30 +41,104 @@ del vista.overlay
 
 ## Aparência inicial
 
-Por padrão, as vistas compartilham `bim.styles.default`, com fundo
-cinza-azulado claro e as aparências originais do IFC. O destaque da
-seleção é laranja. Para mudar o fundo em apenas uma vista, especialize
-o estilo.
+As vistas usam `bim.styles.default` como base, com fundo cinza-azulado
+claro e as aparências do IFC. Use `vista.style` para a representação de
+trabalho e `vista.overlay` para estudos temporários.
 
 ```python
-vista.style = bim.styles.default(background="ivory")
+papel = bim.Style(background="ivory")
+vista.style = papel
+outra = bim.View(source=modelo, style=papel)
+
+vista.style = bim.Style(papel, background="white")  # Variação local
+papel.background = "gray"  # Muda o fundo de quem ainda o herda
+vista.overlay = bim.Style(color="tomato") @ paredes
+del vista.overlay  # Preserva o fundo branco
+vista.style = papel  # Volta a acompanhar o fundo compartilhado
+del vista.style  # Volta ao padrão da Rebimboca
 ```
 
-Passar `style=` substitui o padrão. Use `style=()` para começar sem
-estilos ou `vista.style = bim.styles.default` para restaurar o padrão.
+Atribuir um estilo preserva sua identidade. Editar `vista.style.background`
+altera o objeto associado e pode afetar outras vistas. Para uma mudança
+local, atribua uma variação à camada desejada.
+
+`None` significa ausência de declaração local. `bim.Style(papel, color=None)`
+herda a cor de `papel`. Depois da criação, `estilo.color = None` equivale a
+`del estilo.color`. Se o valor vier de `dict.get()`, uma chave ausente pode
+remover uma declaração existente.
+
+## Composição
+
+Cada camada aceita um `Style` ou uma restrição criada com `@`. Combine fontes com
+`bim.Style(a, b)`. A última fonte vence por propriedade e declarações
+locais têm prioridade. A posição de `@` determina o alcance.
+
+```python
+azul = bim.Style(color="blue")
+geral = bim.Style(azul @ paredes, opacity=0.5)  # Opacidade geral
+local = bim.Style(azul, opacity=0.5) @ paredes  # Só nas paredes
+vista.overlay = local
+```
+
+`@` cria uma restrição imutável. Em `regra = azul @ paredes`, `regra.style`
+aponta para o próprio `azul`.
+
+Consulte `local.selection()` para ver os elementos atuais. Para mudar a
+opacidade só nesta vista e manter a seleção vinculada, use
+
+```python
+vista.overlay = bim.Style(azul, opacity=0.3) @ local.selection
+```
+
+Para acrescentar uma intervenção, use `vista.overlay = bim.Style(vista.overlay, estudo)`.
+Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
+do estilo de trabalho e do estudo, sem o realce do cursor.
 
 ## Seleção
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
-elementos e clique no fundo para limpar. A seleção é comum às vistas.
+elementos e clique no fundo para limpar. A seleção e seu realce são
+globais. A cor de seleção prevalece sobre a do overlay.
 
 ```python
-bim.selected.color = "cyan"
-vista.overlay = bim.Style(color="tomato") @ bim.selection
+bim.styles.selected.color = "cyan"
+vista.overlay = bim.Style(color="tomato") @ bim.selection()
+bim.select()  # Limpa a seleção e revela a cor do estudo
 ```
 
-O destaque fica ciano nas demais vistas e vermelho nesta. Use
-`@ bim.selection()` para fixar os elementos selecionados naquele instante.
+`bim.selection` é a instância de `bim.Selection` compartilhada pelas vistas.
+`@ bim.selection()` fixa o conjunto atual. Use `@ bim.selection` para
+acompanhar os próximos cliques.
+
+## Compartilhar uma consulta
+
+Passe uma função diretamente a `@`, `source` ou `exclude`. Se várias vistas
+e estudos usarem o mesmo resultado, `bim.Selection` evita repetir a
+consulta inicial.
+
+```python
+grupo = bim.Selection(lambda: modelo.by_type("IfcWall"))
+detalhe = bim.View(source=grupo)
+geral = bim.View(source=modelo, overlay=bim.ghost @ grupo)
+atuais = grupo()  # Lê o resultado sem consultar o IFC novamente
+```
+
+Após editar o IFC, `bim.update()` atualiza as duas vistas com uma única
+consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
+como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
+
+## Geometria e materiais
+
+A vista só solicita a geometria dos elementos visíveis. Um elemento
+oculto ou com opacidade zero continua na vista e pode ser selecionado.
+Ao revelá-lo pela primeira vez, a Rebimboca pode precisar triangulá-lo.
+As vistas de um mesmo arquivo compartilham as geometrias já preparadas.
+
+Para aplicar cor, opacidade ou seleção sem alterar o material original,
+a Rebimboca pode precisar reconstruí-lo. Materiais personalizados devem
+expor as opções do construtor como atributos compatíveis. Um material
+com `pick_write=True` pode ser usado diretamente enquanto não houver
+alterações de cor ou opacidade, inclusive as de realce da seleção.
 
 ## Recursos
 

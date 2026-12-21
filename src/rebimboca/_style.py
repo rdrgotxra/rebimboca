@@ -1,17 +1,26 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
-from copy import copy
-from functools import cache
-from weakref import WeakSet
+from dataclasses import dataclass
+from typing import NamedTuple
 
 from . import _validate
+from ._context import style_changed
 from ._selection import Selection
 
 _MISSING = object()
 
 
+class _Dependencies(NamedTuple):
+    """Live objects referenced by a composition, regardless of scope."""
+
+    styles: set[Style]
+    selections: set[Selection]
+
+
 class Setting:
     """Read effective values and manage local declarations."""
+
+    storage = "_element"
 
     def __init__(self, rule):
         self.rule = rule
@@ -22,53 +31,54 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        owner = instance._owner(self.name)
-        if owner is not None:
-            return owner._declared[self.name]
+        for style in _applicable((instance,)):
+            if self.name in style._element:
+                return style._element[self.name]
+            if self.name in style._view:
+                return style._view[self.name]
         return None
 
     def __set__(self, instance, value):
+        if value is None:
+            self.__delete__(instance)
+            return
         if isinstance(self.rule, type):
             if not isinstance(value, self.rule):
                 raise TypeError(f"{self.name} expects {self.rule.__name__}")
         else:
             self.rule(value)
-        previous = instance._declared.get(self.name, _MISSING)
-        instance._declared[self.name] = value
+        values = getattr(instance, self.storage)
+        previous = values.get(self.name, _MISSING)
+        values[self.name] = value
         # A reassigned interpreter may read an edited external palette.
         if callable(value) or previous is _MISSING or previous != value:
-            instance._notify()
+            instance._notify(self)
 
     def __delete__(self, instance):
-        if self.name in instance._declared:
-            del instance._declared[self.name]
-            instance._notify()
+        values = getattr(instance, self.storage)
+        if self.name in values:
+            del values[self.name]
+            instance._notify(self)
 
 
 class ElementSetting(Setting):
-    """Contribute to each element within the style's scope."""
+    """Contribute to individual elements."""
 
 
 class ViewSetting(Setting):
     """Contribute to the whole view from unrestricted styles only."""
 
-    def __get__(self, instance, owner=None):
-        if instance is not None and instance.scope is not None:
-            return None
-        return super().__get__(instance, owner)
-
-    def __set__(self, instance, value):
-        if instance.scope is not None:
-            raise ValueError(
-                f"{self.name} cannot be declared on a restricted Style"
-            )
-        super().__set__(instance, value)
+    storage = "_view"
 
 
 class Style:
-    """Declare visual settings or specialize one live style."""
+    """Compose live styles in order, then apply local declarations.
 
-    __slots__ = ("_declared", "_observers", "_scope", "_source")
+    None leaves a setting undeclared. Assigning None is equivalent
+    to deleting the local declaration and restores inheritance.
+    """
+
+    __slots__ = ("_element", "_sources", "_view")
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -78,137 +88,146 @@ class Style:
 
     def __init__(
         self,
-        *,
-        visible=_MISSING,
-        opacity=_MISSING,
-        color=_MISSING,
-        background=_MISSING,
-        material=_MISSING,
+        *sources,
+        visible=None,
+        opacity=None,
+        color=None,
+        background=None,
+        material=None,
     ):
-        self._declared = {}
-        self._source = None
-        self._scope = None
-        self._observers = WeakSet()
-        if visible is not _MISSING:
-            self.visible = visible
-        if opacity is not _MISSING:
-            self.opacity = opacity
-        if color is not _MISSING:
-            self.color = color
-        if background is not _MISSING:
-            self.background = background
-        if material is not _MISSING:
-            self.material = material
-
-    @classmethod
-    @cache
-    def _settings(cls):
-        """Group setting names by domain in declaration order."""
-        groups = {Setting: [], ElementSetting: [], ViewSetting: []}
-        for base in cls.__mro__:
-            if base is object:
-                break
-            for name, value in vars(base).items():
-                if isinstance(value, Setting) and getattr(cls, name) is value:
-                    groups[Setting].append(name)
-                    if isinstance(value, ViewSetting):
-                        groups[ViewSetting].append(name)
-                    else:
-                        groups[ElementSetting].append(name)
-        return {domain: tuple(names) for domain, names in groups.items()}
+        self._element = {}
+        self._view = {}
+        for source in sources:
+            check_source(source)
+        # A subclass may replace a setting with a read-only property.
+        for name, value in (
+            ("visible", visible),
+            ("opacity", opacity),
+            ("color", color),
+            ("background", background),
+            ("material", material),
+        ):
+            if value is not None:
+                setattr(self, name, value)
+        self._sources = sources
 
     def __repr__(self):
-        """Summarize the effective values and the element scope."""
-        values = []
-        for name in self._settings()[Setting]:
-            value = getattr(self, name)
-            if value is not None:
-                values.append(f"{name}={value!r}")
-        text = f"{type(self).__name__}({', '.join(values)})"
-        if self._scope is not None:
-            count = len(self.scope)
-            noun = "element" if count == 1 else "elements"
-            text += f" @ {count} {noun}"
-        return text
+        """Display sources and local declarations."""
+        return self._describe(4)
+
+    def _describe(self, depth):
+        if not depth:
+            return "..."
+        values = [source._describe(depth - 1) for source in self._sources]
+        values.extend(f"{k}={v!r}" for k, v in self.declared.items())
+        return f"{type(self).__name__}({', '.join(values)})"
 
     @property
     def declared(self):
         """A copy of the local declarations on this style."""
-        return dict(self._declared)
+        return self._element | self._view
 
     @property
-    def source(self):
-        """The live style this one specializes, or None."""
-        return self._source
+    def sources(self):
+        """Live contributions in application order."""
+        return self._sources
 
-    @property
-    def scope(self):
-        """The current frozen selection, or None when unrestricted."""
-        return None if self._scope is None else self._scope.elements
+    def __matmul__(self, target) -> Restriction:
+        """Bind this style to a selection without copying it."""
+        return Restriction(self, Selection._bind(target))
 
-    def __call__(self, **settings):
-        """Specialize this live style without widening its scope."""
-        # Preserve subclass state and scope without replaying defaults.
-        specialized = copy(self)
-        if specialized is self or type(specialized) is not type(self):
-            raise TypeError("Expected a new instance of the same Style type")
-        specialized._declared = {}
-        specialized._observers = WeakSet()
-        specialized._source = self
-        for name, value in settings.items():
-            if not isinstance(getattr(type(self), name, None), Setting):
-                raise TypeError(f"Unknown setting: {name!r}")
-            setattr(specialized, name, value)
-        return specialized
+    def _is_empty(self):
+        return not self._sources and not self._element and not self._view
 
-    def __matmul__(self, selection):
-        """Restrict this style to elements, files or a query."""
-        scoped = self()
-        scoped._scope = Selection(selection, self._scope)
-        return scoped
-
-    def _iter_sources(self):
-        """Yield this style followed by its successive sources."""
-        style = self
-        while style is not None:
-            yield style
-            style = style._source
-
-    def _owner(self, name):
-        for style in self._iter_sources():
-            if name in style._declared:
-                return style
-        return None
-
-    def _notify(self):
-        refresh_views(self._observers)
+    def _notify(self, setting):
+        # A new style has no consumers until construction completes.
+        if hasattr(self, "_sources"):
+            style_changed(self, view_only=isinstance(setting, ViewSetting))
 
     def resolve(self, element=_MISSING):
-        """Resolve view-wide declarations, or those for one element."""
-        domain = ViewSetting if element is _MISSING else ElementSetting
-        if (
-            domain is ElementSetting
-            and self._scope is not None
-            and element not in self._scope.elements
-        ):
-            return {}
-        result = {}
-        for name in self._settings()[domain]:
-            value = getattr(self, name)
-            if value is not None:
-                result[name] = value
-        return result
+        """Resolve view-wide declarations or those for one element."""
+        return resolve((self,), element)
 
 
-def refresh_views(views):
-    """Try every view before reporting presentation errors."""
-    errors = []
-    for view in tuple(views):
-        try:
-            view._refresh()
-        except Exception as error:  # noqa: BLE001
-            errors.append(error)
-    if len(errors) == 1:
-        raise errors[0]
-    if errors:
-        raise ExceptionGroup("View updates failed", errors)
+@dataclass(frozen=True, slots=True, eq=False)
+class Restriction:
+    """Bind a live style to a selection without owning declarations."""
+
+    style: Style
+    selection: Selection
+
+    def _is_empty(self):
+        # A currently empty selection can gain members on update.
+        return False
+
+    def __matmul__(self, target) -> Restriction:
+        """Narrow the selection while keeping the same style."""
+        return Restriction(self.style, self.selection._intersect(target))
+
+    def resolve(self, element=_MISSING):
+        """Contribute element properties only inside the selection."""
+        return resolve((self,), element)
+
+    def __repr__(self):
+        return self._describe(4)
+
+    def _describe(self, depth):
+        count = len(self.selection())
+        noun = "element" if count == 1 else "elements"
+        return f"{self.style._describe(depth)} @ {count} {noun}"
+
+
+Contribution = Style | Restriction
+
+
+def check_source(source):
+    if not isinstance(source, Contribution):
+        raise TypeError(
+            "Expected a Style or restriction. Compose with Style(a, b)."
+        )
+    return source
+
+
+def dependencies(sources):
+    """Collect each dependency once, including empty selections."""
+    styles = set()
+    selections = set()
+    pending = list(sources)
+    while pending:
+        style = pending.pop()
+        if isinstance(style, Restriction):
+            selections.add(style.selection)
+            style = style.style
+        if style in styles:
+            continue
+        styles.add(style)
+        pending.extend(style._sources)
+    return _Dependencies(styles, selections)
+
+
+def _applicable(sources, element=_MISSING):
+    """Yield styles with declarations, highest priority first."""
+    pending = list(sources)
+    visited = set()
+    while pending:
+        style = pending.pop()
+        if isinstance(style, Restriction):
+            if element is _MISSING or element not in style.selection():
+                continue
+            style = style.style
+        if style in visited:
+            continue
+        visited.add(style)
+        if style._element or style._view:
+            yield style
+        pending.extend(style._sources)
+
+
+def resolve(sources, element=_MISSING):
+    """Resolve view-wide declarations or those for one element."""
+    result = {}
+    for style in _applicable(sources, element):
+        values = style._view if element is _MISSING else style._element
+        for name, value in values.items():
+            result.setdefault(name, value)
+    return result

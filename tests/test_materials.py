@@ -45,20 +45,21 @@ def test_material_is_a_scoped_live_declaration():
     white = gfx.MeshPhongMaterial()
     interpret = {red: white}.get
     paper = bim.Style(material=interpret)
-    child = paper @ wall
-    view = bim.View(source=model, style=child)
-    assert view.resolve() == {}
+    child = bim.Style(paper) @ wall
+    view = bim.View(source=model, overlay=child)
+    assert view.resolve() == bim.styles.default.resolve()
     assert view.resolve(wall) == {"material": interpret}
-    assert view.explain(wall)["origins"]["material"] == ("style", 0, paper)
     assert child.resolve("outside") == {}
-    child.material = white
+    child.style.material = white
     assert view.resolve(wall)["material"] is white
-    del child.material
-    assert child.material is interpret
-    for bad in (None, {red: white}, gfx.LineMaterial()):
+    del child.style.material
+    assert child.style.material is interpret
+    for bad in ({red: white}, gfx.LineMaterial()):
         with pytest.raises(TypeError):
             paper.material = bad
         assert paper.material is interpret
+    paper.material = None
+    assert "material" not in view.resolve(wall)
 
 
 def test_interpreter_runs_once_per_surface_and_cycle():
@@ -75,18 +76,19 @@ def test_interpreter_runs_once_per_surface_and_cycle():
 
     view = bim.View(
         source=model,
-        style=bim.Style(material=gfx.MeshPhongMaterial()),
-        overlay=bim.Style(material=interpret),
+        overlay=bim.Style(
+            bim.Style(material=gfx.MeshPhongMaterial()), material=interpret
+        ),
     )
-    assert view.explain(a)["resolved"]["material"] is interpret
+    assert view.resolve(a)["material"] is interpret
     assert not calls
     palette = Palette()
     shapes = view._geometry.shapes()
     for _ in range(2):
-        _, finishes = palette.resolve(view, shapes, set())
+        parts = palette.resolve(view._visible(), shapes)
         assert set(calls) == {red, blue} and len(calls) == 2
-        assert finishes[a, red] is finishes[b, red] is green
-        assert finishes[a, blue].color == gfx.Color("blue")
+        assert parts[a, red].material is parts[b, red].material is green
+        assert parts[a, blue].material.color == gfx.Color("blue")
         calls.clear()
 
 
@@ -96,20 +98,22 @@ def test_selection_material_and_visibility():
     shapes = view._geometry.shapes()
     material = gfx.MeshPhongMaterial(color="lime", pick_write=True)
     palette = Palette()
-    color, opacity = bim.selected.color, bim.selected.opacity
+    color, opacity = bim.styles.selected.color, bim.styles.selected.opacity
     try:
-        bim.selected.material = material
-        del bim.selected.color
-        del bim.selected.opacity
-        _, finishes = palette.resolve(view, shapes, {wall})
-        assert set(finishes.values()) == {material}
+        bim.select(wall)
+        bim.styles.selected.material = material
+        del bim.styles.selected.color
+        del bim.styles.selected.opacity
+        parts = palette.resolve(view._visible(), shapes)
+        assert {part.material for part in parts.values()} == {material}
         for style in (bim.hidden, bim.Style(opacity=0)):
-            view.style = style
-            assert palette.resolve(view, shapes, {wall}) == ({}, {})
+            view.overlay = style
+            assert view._visible() == {}
     finally:
-        del bim.selected.material
-        bim.selected.color = color
-        bim.selected.opacity = opacity
+        bim.select()
+        del bim.styles.selected.material
+        bim.styles.selected.color = color
+        bim.styles.selected.opacity = opacity
 
 
 @pytest.mark.parametrize("layout", [by_material, by_surface])
@@ -126,28 +130,29 @@ def test_local_material_splits_one_surface_and_preserves_picking(layout):
         calls.append(surface)
         return metal
 
-    view = bim.View(source=model, style=bim.Style(material=white))
+    view = bim.View(source=model, overlay=bim.Style(material=white))
     palette = Palette()
     meshes = Layout(layout)
     shapes = view._geometry.shapes()
-    meshes.update(*palette.resolve(view, shapes, set()))
+    meshes.update(palette.resolve(view._visible(), shapes))
     assert len(meshes.group.children) == 1
-    view.overlay = bim.Style(material=interpret) @ a
-    meshes.update(*palette.resolve(view, shapes, set()))
+    base = view.overlay
+    view.overlay = bim.Style(base, bim.Style(material=interpret) @ a)
+    meshes.update(palette.resolve(view._visible(), shapes))
     assert calls == [None]
     assert {meshes.pick(m, 0): m.material for m in meshes.group.children} == {
         (a, None): metal,
         (b, None): white,
     }
-    del view.overlay
-    meshes.update(*palette.resolve(view, shapes, set()))
+    view.overlay = base
+    meshes.update(palette.resolve(view._visible(), shapes))
     assert len(meshes.group.children) == 1
 
 
 def test_bad_result_fails_at_presentation_and_can_be_corrected():
     model, wall = _wall(0)
     paper = bim.Style(material=lambda surface: 42)
-    view = bim.View(source=model, style=paper)
+    view = bim.View(source=model, overlay=paper)
     with pytest.raises(TypeError, match="interpreter"):
         view.render((80, 60))
     assert view._viewport is None and not _viewport._open_viewports
@@ -156,18 +161,47 @@ def test_bad_result_fails_at_presentation_and_can_be_corrected():
     assert view.render((80, 60)).shape == (60, 80, 4)
 
 
+def test_incompatible_material_explains_variant_failure():
+    class Paint(gfx.MeshPhongMaterial):
+        def __init__(self, pigment, **options):
+            super().__init__(color=pigment, **options)
+
+    base = Paint("green", pick_write=True)
+    assert _variant(base, None, None) is base
+    with pytest.raises(TypeError, match="Paint.*pick_write") as error:
+        _variant(base, None, 0.5)
+    assert "pigment" in str(error.value.__cause__)
+
+
+def test_variant_reads_live_options_from_custom_material():
+    class Finish(gfx.MeshPhongMaterial):
+        def __init__(self, *, label, **options):
+            super().__init__(**options)
+            self.label = label
+
+    base = Finish(label="steel", shininess=8)
+    first = _variant(base, "red", None)
+    base.shininess = 32
+    second = _variant(base, "blue", None)
+    assert first.label == second.label == "steel"
+    assert first.shininess == 8
+    assert second.shininess == 32
+    assert second.uniform_buffer is not base.uniform_buffer
+
+
 def test_surface_ids_are_local_to_the_file():
-    from rebimboca._ifc import triangulate
 
     first, a, red, _blue = _two_parts()
     second, b, other_red, _other_blue = _two_parts()
     assert first != second
     assert red.id() == other_red.id()
     green = gfx.MeshPhongMaterial(color="lime")
-    view = bim.View(source=(a, b), style=bim.Style(material={red: green}.get))
-    _, finishes = Palette().resolve(view, triangulate(view.source), set())
-    assert finishes[a, red].color == green.color
-    assert finishes[b, other_red].color == gfx.Color("red")
+    view = bim.View(
+        source=(a, b), overlay=bim.Style(material={red: green}.get)
+    )
+    parts = Palette().resolve(view._visible(), view._geometry.shapes())
+    assert parts[a, red].material.color == green.color
+    assert parts[b, other_red].material.color == gfx.Color("red")
 
 
 @pytest.mark.parametrize(
@@ -196,7 +230,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
     model, wall, red, blue = _two_parts()
     paper = bim.Style()
-    view = bim.View(source=model, style=paper)
+    view = bim.View(source=model, overlay=paper)
     white = gfx.MeshStandardMaterial(color="white", roughness=0.37)
     try:
         view.show()
@@ -229,7 +263,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         }
         if layout is not by_material:
             assert {m.geometry for m in group.children} == geometries
-        view.overlay = bim.ghost @ wall
+        view.overlay = bim.Style(paper, bim.ghost @ wall)
         assert all(
             m.material.opacity == pytest.approx(0.3) for m in group.children
         )
@@ -237,7 +271,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         bim.select(wall)
         assert sum(m.geometry.indices.nitems for m in group.children) == 24
         bim.select()
-        del view.overlay
+        view.overlay = paper
         del paper.material
         np.testing.assert_array_equal(port._canvas.draw(), original)
         red.Styles[0].Transparency = 0.5
@@ -257,7 +291,7 @@ def test_reassigning_interpreter_refreshes_material_and_keeps_geometry(
     base = gfx.MeshPhongMaterial(color="red")
     mapping = {None: base}
     paper = bim.Style(material=mapping.get)
-    view = bim.View(source=model, style=paper)
+    view = bim.View(source=model, overlay=paper)
     try:
         view.show()
         group = view._viewport._layout.group

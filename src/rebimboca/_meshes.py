@@ -1,23 +1,53 @@
-"""Reconcile visible world-space triangles with native pygfx meshes.
+"""Pack local occurrences relative to a shared viewport origin.
 
-Each part owns a stable pair of position and triangle arrays. A batch
+Repeated parts share local vertex and index buffers. A batch
 may follow the assigned material or the original surface and effects.
 """
 
 from bisect import bisect_right
+from collections import Counter
+from typing import NamedTuple
 
 import numpy as np
 import pygfx as gfx
 
+from ._geometry import Triangulation
 
-def _combine(members):
+
+def _center(parts):
+    """Center the visible bounds without merging vertex arrays."""
+    low = np.full(3, np.inf)
+    high = -low
+    bounds = {}
+    for part in parts.values():
+        item = part.occurrence
+        if item.geometry not in bounds:
+            points = item.geometry.positions
+            a = points.min(axis=0).astype(float)
+            b = points.max(axis=0).astype(float)
+            bounds[item.geometry] = (a + b) / 2, (b - a) / 2
+        # Transform the local box instead of expanding every instance.
+        center, extent = bounds[item.geometry]
+        linear = item.transform[:3, :3]
+        middle = linear @ center + item.transform[:3, 3]
+        radius = np.abs(linear) @ extent
+        low = np.minimum(low, middle - radius)
+        high = np.maximum(high, middle + radius)
+    return (low + high) / 2
+
+
+def _combine(members, origin):
     """Pack triangles and record the exclusive face end per element."""
-    positions = np.concatenate([points for points, _ in members.values()])
-    count = sum(len(faces) for _, faces in members.values())
+    size = sum(len(o.geometry.positions) for o in members.values())
+    positions = np.empty((size, 3), dtype=np.float32)
+    count = sum(len(o.geometry.indices) for o in members.values())
     indices = np.empty((count, 3), dtype=np.uint32)
     ends = []
     vertex = face = 0
-    for points, faces in members.values():
+    for occurrence in members.values():
+        points = occurrence.geometry.positions
+        faces = occurrence.geometry.indices
+        positions[vertex : vertex + len(points)] = occurrence.positions(origin)
         end = face + len(faces)
         np.add(faces, vertex, out=indices[face:end])
         ends.append(end)
@@ -36,61 +66,171 @@ def by_surface(part, material):
     return part[1], material
 
 
+# A 1024 m cell keeps translation rounding below 0.1 mm in float32.
+CELL_SIZE = 1024
+_HOME = (0, 0, 0)
+
+
+def _regions(parts, origin):
+    """Keep far-apart placements out of the same float32 buffer."""
+    if not parts:
+        return {}
+    centers = np.array([p.occurrence.transform[:3, 3] for p in parts.values()])
+    cells = np.rint((centers - origin) / CELL_SIZE)
+    if not cells.any():
+        return {_HOME: parts}
+    regions = {}
+    for part, cell in zip(parts, cells, strict=True):
+        regions.setdefault(tuple(cell), []).append(part)
+    return regions
+
+
+def _batches(parts, region, key):
+    """Balance extra draw calls against repeated vertex storage."""
+    counts = Counter(parts[p].occurrence.geometry for p in region)
+    instances = set()
+    for data, count in counts.items():
+        saved = (count - 1) * (data.positions.nbytes + data.indices.nbytes)
+        # A homogeneous region needs no extra draws. For mixed regions
+        # keep small runs together unless they save substantial storage.
+        if count > 1 and (len(counts) == 1 or count >= 32 or saved >= 65536):
+            instances.add(data)
+    batches = {}
+    for part in region:
+        item = parts[part].occurrence
+        repeated = item.geometry if item.geometry in instances else None
+        group = key(part, parts[part].material), repeated
+        if group not in batches:
+            batches[group] = _Group(parts[part].material, {})
+        batches[group].members[part] = item
+    for (_, repeated), batch in batches.items():
+        yield repeated, batch
+
+
+class _Group(NamedTuple):
+    material: gfx.MeshAbstractMaterial
+    members: dict
+
+
+class GroupKey(NamedTuple):
+    """Stable identity across material changes and input reordering."""
+
+    members: frozenset
+    geometry: Triangulation | None
+    cell: tuple
+
+
+def plan(parts, origin, key):
+    """Partition visible parts without allocating graphics resources."""
+    groups = {}
+    for cell, region in _regions(parts, origin).items():
+        for geometry, batch in _batches(parts, region, key):
+            groups[GroupKey(frozenset(batch.members), geometry, cell)] = batch
+    return groups
+
+
+class _Batch(NamedTuple):
+    mesh: gfx.Mesh
+    members: dict
+
+
 class Layout:
-    """Pack elements of each visible appearance into one mesh."""
+    """Instance repeated shapes and batch unique parts by appearance."""
 
     def __init__(self, key):
         self.key = key
+        self.origin = None
         self.group = gfx.Group()
-        self._meshes = {}
-        self._members = {}
+        self._batches = {}
         self._ranges = {}
+        self._shared = {}
 
-    def update(self, shapes, materials):
-        """Repack only when the parts or their triangles change."""
-        batches = {}
-        for part, material in materials.items():
-            key = self.key(part, material)
-            batches.setdefault(key, {})[part] = shapes[part]
+    def update(self, parts, *, reframe=False):
+        """Reconcile the plan with the meshes already on screen."""
+        moved = False
+        if parts and (self.origin is None or reframe):
+            origin = _center(parts)
+            moved = not np.array_equal(origin, self.origin)
+            self.origin = origin
 
-        # The material determines which parts belong together. The
-        # parts alone identify a batch across changes of material.
-        groups = {frozenset(parts): parts for parts in batches.values()}
-        for key in self._meshes.keys() - groups.keys():
-            mesh = self._meshes.pop(key)
+        groups = plan(parts, self.origin, self.key)
+        for key in self._batches.keys() - groups.keys():
+            mesh = self._batches.pop(key).mesh
             self.group.remove(mesh)
             del self._ranges[mesh]
 
-        for key, members in groups.items():
-            material = materials[next(iter(members))]
-            mesh = self._meshes.get(key)
-            if mesh is None:
-                geometry, ends = _combine(members)
-                mesh = gfx.Mesh(geometry, material)
-                self._meshes[key] = mesh
-                self.group.add(mesh)
-            else:
+        for key, (material, members) in groups.items():
+            batch = self._batches.get(key)
+            mesh = batch.mesh if batch else None
+            if batch and not moved and batch.members == members:
                 if mesh.material is not material:
                     mesh.material = material
-                previous = self._members[key]
-                if all(previous[p] is shape for p, shape in members.items()):
-                    continue
-                mesh.geometry, ends = _combine(members)
-            self._ranges[mesh] = tuple(members), ends
-        self._members = groups
+                continue
 
-    def pick(self, mesh, face_index):
-        """Locate a triangle in its element's contiguous face range."""
-        if mesh not in self._ranges:
+            repeated = key.geometry
+            offset = np.asarray(key.cell, dtype=float) * CELL_SIZE
+            anchor = self.origin + offset
+            if repeated is None:
+                geometry, ends = _combine(members, anchor)
+                if mesh is None:
+                    mesh = gfx.Mesh(geometry, material)
+                else:
+                    mesh.geometry = geometry
+                    mesh.material = material
+            else:
+                mesh = self._instances(
+                    repeated, material, members, mesh, anchor
+                )
+                ends = None
+            mesh.local.position = offset
+            self._batches[key] = _Batch(mesh, members)
+            if mesh.parent is None:
+                self.group.add(mesh)
+            self._ranges[mesh] = tuple(members), ends
+        used = {key.geometry for key in groups}
+        for data in self._shared.keys() - used:
+            del self._shared[data]
+
+    def _instances(self, data, material, members, mesh, anchor):
+        """Reuse one GPU geometry even across different finishes."""
+        if data not in self._shared:
+            self._shared[data] = gfx.Geometry(
+                positions=data.positions, indices=data.indices
+            )
+        if mesh is None:
+            mesh = gfx.InstancedMesh(
+                self._shared[data], material, len(members)
+            )
+        else:
+            mesh.material = material
+        for index, item in enumerate(members.values()):
+            matrix = item.transform.copy()
+            matrix[:3, 3] -= anchor
+            mesh.set_matrix_at(index, matrix)
+        return mesh
+
+    def pick(self, mesh, face_index, instance_index=None):
+        """Resolve an instance or a contiguous batch of faces."""
+        if mesh not in self._ranges or face_index is None:
             return None
         elements, ends = self._ranges[mesh]
-        if 0 <= face_index < ends[-1]:
+        if ends is None:
+            if not 0 <= face_index < mesh.geometry.indices.nitems:
+                return None
+            if instance_index is None and len(elements) == 1:
+                instance_index = 0
+            if instance_index is not None and 0 <= instance_index < len(
+                elements
+            ):
+                return elements[instance_index]
+        elif 0 <= face_index < ends[-1]:
             return elements[bisect_right(ends, face_index)]
         return None
 
     def clear(self):
         """Detach meshes and release their resources and face ranges."""
+        self.origin = None
         self.group.clear()
-        self._meshes.clear()
-        self._members.clear()
+        self._batches.clear()
         self._ranges.clear()
+        self._shared.clear()
