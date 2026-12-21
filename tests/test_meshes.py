@@ -61,6 +61,37 @@ def test_updates_preserve_group_and_release_obsolete_meshes(shapes):
     assert meshes.pick(roof, 0) is None
 
 
+def test_instance_pick_rejects_invalid_face_or_occurrence(shapes):
+    layout = Layout(by_material)
+    layout.update(
+        dict.fromkeys("ab", shapes["roof"]), dict.fromkeys("ab", WHITE)
+    )
+    (mesh,) = layout.group.children
+    assert isinstance(mesh, gfx.InstancedMesh)
+    assert layout.pick(mesh, 0, 1) == "b"
+    assert layout.pick(mesh, -1, 1) is None
+    assert layout.pick(mesh, 1, 1) is None
+    assert layout.pick(mesh, 0, 2) is None
+
+
+def test_mixed_small_pairs_batch_but_frequent_shape_is_instanced(shapes):
+    layout = Layout(by_material)
+    parts = dict.fromkeys("ab", shapes["roof"]) | dict.fromkeys(
+        "cd", shapes["wall"]
+    )
+    layout.update(parts, dict.fromkeys(parts, WHITE))
+    (mesh,) = layout.group.children
+    assert not isinstance(mesh, gfx.InstancedMesh)
+    assert layout.pick(mesh, 1) == "b"
+    parts.update(dict.fromkeys(range(60), shapes["wall"]))
+    layout.update(parts, dict.fromkeys(parts, WHITE))
+    assert len(layout.group.children) == 2
+    assert (
+        sum(isinstance(m, gfx.InstancedMesh) for m in layout.group.children)
+        == 1
+    )
+
+
 def test_surface_swap_preserves_geometry_and_other_material(shapes):
     meshes = Layout(by_surface)
     wall, roof = ("wall", "a"), ("roof", "b")

@@ -1,12 +1,14 @@
 """Capture explicit elements and refresh linked selections together."""
 
-from contextvars import ContextVar
+import threading
 from types import MethodType
 from weakref import WeakSet
 
 from . import _ifc
 
-_current_cycle = ContextVar("selection_cycle", default=None)
+# Updates are synchronous. A task created by a query must never inherit
+# the pending snapshot through its copied asyncio context.
+_current = threading.local()
 _linked = WeakSet()
 _interactive = WeakSet()
 
@@ -142,7 +144,7 @@ class Selection:
 
     def __call__(self) -> frozenset:
         """Read the snapshot for the current update, if any."""
-        cycle = _current_cycle.get()
+        cycle = getattr(_current, "cycle", None)
         if cycle is not None:
             return cycle.resolve(self)
         return self._elements
@@ -204,9 +206,12 @@ def renew(*, active=None):
         # Resolve dependent selections against the new cursor snapshot.
         cycle.pending[selection] = active
     # A query may read another selection before its turn in the loop.
-    with _current_cycle.set(cycle if not interactive else None):
+    _current.cycle = None if interactive else cycle
+    try:
         for group in tuple(_interactive if interactive else _linked):
             cycle.resolve(group)
+    finally:
+        del _current.cycle
     changed = set()
     for group, local in cycle.locals.items():
         group._local = local

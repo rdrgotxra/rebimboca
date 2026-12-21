@@ -6,7 +6,7 @@ import pygfx as gfx
 from rendercanvas.auto import RenderCanvas, loop
 
 from ._materials import Palette
-from ._meshes import Layout, by_surface
+from ._meshes import CELL_SIZE, Layout, by_surface
 from ._view import select, selection
 
 _DEFAULT_BACKGROUND = "white"
@@ -99,9 +99,9 @@ class Viewport:
         previous = self._has_content
         shapes = view._geometry.shapes(view.exclude)
         parts, appearances = self._palette.resolve(view, shapes)
-        self._layout.update(parts, appearances, reframe=not previous)
+        reframe = self._layout.update(parts, appearances, reframe=not previous)
         self._has_content = bool(appearances)
-        if appearances and (not previous or self._controller is None):
+        if appearances and (reframe or self._controller is None):
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
             )
@@ -124,7 +124,21 @@ class Viewport:
             loop.run()
 
     def _draw(self):
-        self._renderer.render(self._scene, self._camera)
+        # Shift site and camera together before GPU conversion.
+        # Keep the controller and picking in the original scene frame.
+        camera = self._camera
+        offset = camera.local.position.copy()
+        if max(abs(offset)) < CELL_SIZE / 2:
+            self._renderer.render(self._scene, camera)
+            return
+        group = self._layout.group
+        try:
+            group.local.position = -offset
+            camera.local.position = (0, 0, 0)
+            self._renderer.render(self._scene, camera)
+        finally:
+            camera.local.position = offset
+            group.local.position = (0, 0, 0)
 
     def update(self, view):
         """Reconcile meshes and schedule a redraw."""

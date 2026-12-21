@@ -14,6 +14,8 @@ _updating = False
 
 def select(*elements):
     """Replace the selection, or clear it with no arguments."""
+    if _updating:
+        raise RuntimeError("Cannot call select() during an update")
     current = element_set(elements)
     delta = selection() ^ current
     if not delta:

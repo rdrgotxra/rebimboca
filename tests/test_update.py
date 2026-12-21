@@ -1,5 +1,6 @@
 """Exercise general and targeted updates with linked selections."""
 
+import asyncio
 import gc
 import weakref
 from collections import Counter
@@ -12,6 +13,48 @@ import rebimboca as bim
 from rebimboca import _ifc, _viewport
 
 from .test_ifc import _wall
+
+
+def test_query_cannot_publish_cursor_selection_during_update():
+    original = bim.selection()
+    armed = False
+
+    def query():
+        if armed:
+            bim.select("unexpected")
+        return ["wall"]
+
+    walls = bim.Selection(query)
+    armed = True
+    with pytest.raises(RuntimeError, match="select"):
+        bim.update()
+    assert bim.selection() == original
+    assert walls() == {"wall"}
+    armed = False
+    bim.update()
+
+
+def test_task_spawned_by_query_reads_latest_published_selection():
+    async def run():
+        tasks = []
+
+        async def later():
+            return group()
+
+        def query():
+            if value == 1:
+                tasks.append(asyncio.create_task(later()))
+            return [value]
+
+        value = 0
+        group = bim.Selection(query)
+        value = 1
+        bim.update()
+        value = 2
+        bim.update()
+        assert await tasks[0] == group() == {2}
+
+    asyncio.run(run())
 
 
 def test_optional_selection_shares_one_initial_query_and_each_update():

@@ -13,6 +13,42 @@ from rebimboca._meshes import by_material, by_surface
 from .test_ifc import _wall
 
 
+def test_distant_sites_keep_thickness_when_zoomed_and_isolated(monkeypatch):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    near, wall = _wall(0)
+    far, other = _wall(0)
+    matrix = np.eye(4)
+    matrix[:3, 3] = (282270.275, 9114184.123, 8.62)
+    geometry.edit_object_placement(far, product=other, matrix=matrix)
+    view = bim.View(source=(near, far))
+    try:
+        view.show()
+        port = view._viewport
+        layout = port._layout
+        assert len(layout.group.children) == 2
+        for mesh in layout.group.children:
+            points = mesh.geometry.positions.data
+            assert np.ptp(points[:, 1]) == pytest.approx(0.2, abs=0.0001)
+            if layout.pick(mesh, 0)[0] == other:
+                remote = mesh
+        port._camera.show_object(remote, view_dir=(-1, 1, -0.8), up=(0, 0, 1))
+        position = port._camera.local.position.copy()
+        zoom = np.asarray(port._canvas.draw()).copy()
+        np.testing.assert_array_equal(position, port._camera.local.position)
+        w, h = port._canvas.get_logical_size()
+        info = port._renderer.get_pick_info((w / 2, h / 2))
+        assert info["world_object"] is remote
+        view.exclude = wall
+        isolated = np.asarray(port._canvas.draw())
+        np.testing.assert_allclose(
+            layout.origin, matrix[:3, 3] + [1, 0.1, 1.5], atol=1e-6, rtol=0
+        )
+        assert np.mean(np.abs(zoom.astype(float) - isolated)) < 1
+    finally:
+        view.close()
+
+
 def test_rotated_instances_pick_independently_at_large_coordinates(
     monkeypatch,
 ):
