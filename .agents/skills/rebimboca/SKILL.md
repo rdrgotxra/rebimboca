@@ -17,9 +17,12 @@ com um Style vazio independente. Uma atribuição preserva a referência.
 Para remover só o estudo, use `del vista.overlay`. Para redefinir a base
 local mantendo o estudo, use `del vista.style`.
 
-Para mudar o fundo, use `vista.style.background = "ivory"`. Se o estilo
-de trabalho for restrito ou compartilhado e a mudança for local, use
-`vista.style = bim.Style(vista.style, background="ivory")`.
+Para uma alteração local, substitua a camada por uma variação explícita.
+Por exemplo, use `vista.style = bim.Style(vista.style, background="ivory")`.
+Editar um atributo por meio da vista altera o objeto associado e pode
+afetar outras vistas. Para propagar uma alteração, edite a definição
+compartilhada pelo nome. Ao trocar apenas uma parte de um estudo, componha
+a nova aplicação com as demais e guarde a referência anterior para voltar.
 
 ## Gramática
 
@@ -39,15 +42,18 @@ destaque = bim.Style(opacity=1, color="tomato")
 vista = bim.View(source=modelo, style=base, overlay=destaque @ paredes)
 ```
 
-- Atribua um único Style a cada camada. Use
+- Atribua um Style a cada camada. Use
   `bim.Style(base)` para editar uma variação vinculada e
   `bim.Style(a, b)` para compor fontes em ordem. As declarações locais
   vencem. `del destaque.opacity` deixa prevalecer a opacidade de `base`.
 - Só `@` restringe. Em `bim.Style(a @ paredes, opacity=0.5)` a opacidade
   é geral. Em `bim.Style(a, opacity=0.5) @ paredes` tudo fica restrito.
-  Restrições sucessivas se intersectam e preservam a leitura direta
-  do estilo restrito. Uma composição ignora fontes restritas ao ler
-  propriedades gerais. Use `resolve(elemento)` para aplicar os alcances.
+  Em `regra = a @ paredes`, `regra` é um estilo que herda de `a` e pode
+  ter declarações próprias. `regra.selection()` mostra os elementos atuais.
+  Para uma variação local de `a` com o mesmo alcance, crie
+  `bim.Style(a, color="red") @ regra.selection`.
+  Restrições sucessivas se intersectam. Use `resolve(elemento)` para
+  consultar o resultado.
 - Use `vista.overlay = bim.Style(vista.overlay, c)` para acrescentar
   uma contribuição e `del vista.overlay` para esvaziar a camada.
 - `bim.ghost`, `bim.hidden` e `bim.visible` são estilos compartilhados.
@@ -94,6 +100,12 @@ Passar `paredes` vincula a função sem argumentos. Após mudanças em memória,
 `bim.update()` reavalia as consultas vinculadas e invalida a geometria.
 Em `bim.update(modelo)`, só a invalidação geométrica fica limitada ao
 arquivo. As consultas vivas de todo o interpretador participam do ciclo.
+
+Para compartilhar a consulta inicial entre vistas ou estilos, use
+`grupo = bim.Selection(paredes)` ou reutilize `regra.selection` de uma
+restrição existente. Passe `grupo` para acompanhar as atualizações ou
+`grupo()` para fixar o resultado atual sem executar a função novamente.
+Para um único uso, passe a função diretamente.
 
 O alcance escolhe **quais elementos** recebem um estilo. Dentro deles,
 `material` aceita um material de malha pygfx ou uma função que recebe

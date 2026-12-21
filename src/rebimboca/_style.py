@@ -148,9 +148,14 @@ class Style:
     @property
     def scope(self):
         """The current frozen selection, or None when unrestricted."""
-        return None if self._scope is None else self._scope.elements
+        return None if self._scope is None else self._scope()
 
-    def __matmul__(self, selection):
+    @property
+    def selection(self) -> Selection | None:
+        """Return the live selection, or None for a general style."""
+        return self._scope
+
+    def __matmul__(self, selection) -> Style:
         """Restrict the whole composition, retaining subclass state."""
         scoped = copy(self)
         if scoped is self or type(scoped) is not type(self):
@@ -158,7 +163,11 @@ class Style:
         scoped._declared = {}
         scoped._observers = WeakSet()
         scoped._sources = (self,)
-        scoped._scope = Selection(selection, self._scope)
+        scoped._scope = (
+            Selection._bind(selection)
+            if self._scope is None
+            else self._scope._intersect(selection)
+        )
         return scoped
 
     def _notify(self):
@@ -204,6 +213,9 @@ class Style:
                 if name in names:
                     result.setdefault(name, value)
         return result
+
+
+Contribution = Style
 
 
 def refresh_views(views):

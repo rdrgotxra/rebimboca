@@ -1,10 +1,12 @@
 """Capture explicit elements and refresh linked selections together."""
 
+from contextvars import ContextVar
 from types import MethodType
 from weakref import WeakSet
 
 from . import _ifc
 
+_current_cycle = ContextVar("selection_cycle", default=None)
 _linked = WeakSet()
 _interactive = WeakSet()
 _active = frozenset()
@@ -17,12 +19,14 @@ def selection():
 
 def _elements(selection, active):
     """Flatten nested inputs while keeping IFC entities intact."""
-    from ._style import Style
+    from ._style import Contribution
 
     if selection is None:
         return
-    if isinstance(selection, Style):
-        raise TypeError("selection expects elements, not Styles")
+    if isinstance(selection, Contribution):
+        raise TypeError(
+            "selection expects elements, not Styles or restrictions"
+        )
     if (
         _ifc.is_model(selection)
         or _ifc.is_entity(selection)
@@ -52,7 +56,9 @@ class _Cycle:
         self.interactive = interactive
         self.products = {}
         self.queries = {}
+        self.running = set()
         self.pending = {}
+        self.locals = {}
 
     def expand(self, fixed, files, queries=()):
         """Combine fixed elements with the results of this cycle."""
@@ -74,70 +80,116 @@ class _Cycle:
         else:
             key = id(function)
         if key not in self.queries:
-            self.queries[key] = element_set(function(), self)
+            if key in self.running:
+                raise ValueError("cyclic selection query")
+            self.running.add(key)
+            try:
+                self.queries[key] = element_set(function(), self)
+            finally:
+                self.running.remove(key)
         return self.queries[key]
 
     def resolve(self, selection):
         if selection in self.pending:
-            return self.pending[selection][1]
-        if self.interactive:
-            if selection not in _interactive:
-                return selection.elements
-            local = selection.local
-        else:
-            local = self.expand(
-                selection.fixed, selection.files, selection.queries
-            )
-        elements = selection.combine(local)
-        if selection.parent is not None:
-            elements &= self.resolve(selection.parent)
-        self.pending[selection] = local, elements
+            return self.pending[selection]
+        if self.interactive and selection not in _interactive:
+            return selection()
+        elements = selection._evaluate(self)
+        self.pending[selection] = elements
         return elements
 
 
 def _split(value):
     """Separate fixed elements from files and queries in one pass."""
-    fixed, files, queries = set(), set(), []
+    fixed, files, queries, links = set(), set(), [], set()
     for item in _elements(value, set()):
         if _ifc.is_model(item):
             files.add(item)
+        elif isinstance(item, Selection):
+            links.add(item)
         elif callable(item):
             queries.append(item)
         else:
             fixed.add(item)
-    return frozenset(fixed), files, queries
+    return frozenset(fixed), files, queries, links
 
 
 def element_set(selection, cycle=None):
     """Take a snapshot of elements without retaining a definition."""
-    fixed, files, queries = _split(selection)
+    fixed, files, queries, links = _split(selection)
     if queries:
         raise TypeError("Expected elements as a selection result")
     cycle = cycle or _Cycle()
+    if links:
+        fixed = fixed.union(*(link() for link in links))
     return cycle.expand(fixed, files)
 
 
 class Selection:
-    """Keep an immutable result and the inputs needed to renew it."""
+    """Share a selection across views and styles."""
 
-    def __init__(self, value, parent=None):
-        self.parent = parent
-        self.fixed, self.files, self.queries = _split(value)
-        self.active = any(fn is selection for fn in self.queries)
-        if self.active:
-            self.queries = [fn for fn in self.queries if fn is not selection]
-        self.local = _Cycle().expand(self.fixed, self.files, self.queries)
-        self.elements = self.combine(self.local)
-        if parent is not None:
-            self.elements &= parent.elements
-        if self.files or self.queries or parent in _linked:
+    @classmethod
+    def _bind(cls, value):
+        """Reuse an existing selection or capture a new definition."""
+        return value if isinstance(value, cls) else cls(value)
+
+    def __init__(self, value):
+        self._fixed, self._files, queries, self._links = _split(value)
+        self._active = any(fn is selection for fn in queries)
+        self._queries = [fn for fn in queries if fn is not selection]
+        self._local = _Cycle().expand(self._fixed, self._files, self._queries)
+        self._elements = self._combine(self._local, (s() for s in self._links))
+        if (
+            self._files
+            or self._queries
+            or any(s in _linked for s in self._links)
+        ):
             _linked.add(self)
-        if self.active or parent in _interactive:
+        if self._active or any(s in _interactive for s in self._links):
             _interactive.add(self)
 
-    def combine(self, local):
-        """Keep cached query results separate from cursor changes."""
-        return local | _active if self.active else local
+    def __call__(self) -> frozenset:
+        """Read the snapshot for the current update, if any."""
+        cycle = _current_cycle.get()
+        if cycle is not None:
+            return cycle.resolve(self)
+        return self._elements
+
+    def __contains__(self, element):
+        return element in self()
+
+    def _evaluate(self, cycle):
+        """Reevaluate queries only on model updates."""
+        local = self._local
+        if not cycle.interactive:
+            local = cycle.expand(self._fixed, self._files, self._queries)
+            cycle.locals[self] = local
+        return self._combine(local, (cycle.resolve(s) for s in self._links))
+
+    def _intersect(self, target):
+        """Keep both definitions live as their membership changes."""
+        return _Intersection(self, Selection._bind(target))
+
+    def _combine(self, local, linked):
+        if self._active:
+            local = local | _active
+        return local.union(*linked) if self._links else local
+
+
+class _Intersection(Selection):
+    """Select the elements common to two current results."""
+
+    def __init__(self, left, right):
+        self._left = left
+        self._right = right
+        self._elements = left() & right()
+        if left in _linked or right in _linked:
+            _linked.add(self)
+        if left in _interactive or right in _interactive:
+            _interactive.add(self)
+
+    def _evaluate(self, cycle):
+        return cycle.resolve(self._left) & cycle.resolve(self._right)
 
 
 def set_active(elements):
@@ -150,12 +202,15 @@ def set_active(elements):
 def renew(*, interactive=False):
     """Publish new snapshots only after every query succeeds."""
     cycle = _Cycle(interactive=interactive)
-    for selection in tuple(_interactive if interactive else _linked):
-        cycle.resolve(selection)
+    # A query may read another selection before its turn in the loop.
+    with _current_cycle.set(cycle if not interactive else None):
+        for selection in tuple(_interactive if interactive else _linked):
+            cycle.resolve(selection)
     changed = set()
-    for selection, (local, elements) in cycle.pending.items():
-        selection.local = local
-        if elements != selection.elements:
+    for selection, local in cycle.locals.items():
+        selection._local = local
+    for selection, elements in cycle.pending.items():
+        if elements != selection():
             changed.add(selection)
-            selection.elements = elements
+            selection._elements = elements
     return changed

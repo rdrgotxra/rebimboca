@@ -46,20 +46,25 @@ claro e as aparências do IFC. Use `vista.style` para a representação de
 trabalho e `vista.overlay` para estudos temporários.
 
 ```python
-vista.style.background = "ivory"  # Altera apenas esta vista
-bim.styles.default.background = "gray"  # Altera o padrão
+papel = bim.Style(background="ivory")
+vista.style = papel
+outra = bim.View(source=modelo, style=papel)
+
+vista.style = bim.Style(papel, background="white")  # Variação local
+papel.background = "gray"  # Muda o fundo de quem ainda o herda
 vista.overlay = bim.Style(color="tomato") @ paredes
-del vista.overlay  # Remove o estudo e preserva o fundo marfim
-del vista.style  # Volta ao padrão cinza
+del vista.overlay  # Preserva o fundo branco
+vista.style = papel  # Volta a acompanhar o fundo compartilhado
+del vista.style  # Volta ao padrão da Rebimboca
 ```
 
-Cada camada começa vazia e independente. Ao passar `style=papel`, a vista
-usa o próprio objeto `papel`. Para personalizá-lo sem alterar outras
-vistas, use `style=bim.Style(papel)`.
+Atribuir um estilo preserva sua identidade. Editar `vista.style.background`
+altera o objeto associado e pode afetar outras vistas. Para uma mudança
+local, atribua uma variação à camada desejada.
 
 ## Composição
 
-`vista.style` e `vista.overlay` recebem um `Style` cada. Combine fontes com
+Cada camada recebe um `Style`. Combine fontes com
 `bim.Style(a, b)`. A última fonte vence por propriedade e declarações
 locais têm prioridade. A posição de `@` determina o alcance.
 
@@ -68,6 +73,15 @@ azul = bim.Style(color="blue")
 geral = bim.Style(azul @ paredes, opacity=0.5)  # Opacidade geral
 local = bim.Style(azul, opacity=0.5) @ paredes  # Só nas paredes
 vista.overlay = local
+```
+
+`@` cria um estilo restrito que herda da fonte e aceita declarações próprias.
+
+Consulte `local.selection()` para ver os elementos atuais. Para mudar a
+opacidade só nesta vista e manter a seleção vinculada, use
+
+```python
+vista.overlay = bim.Style(azul, opacity=0.3) @ local.selection
 ```
 
 Para acrescentar uma intervenção, use `vista.overlay = bim.Style(vista.overlay, estudo)`.
@@ -88,6 +102,23 @@ bim.select()  # Limpa a seleção e revela a cor do estudo
 
 `@ bim.selection()` fixa o conjunto atual. Use `@ bim.selection` para
 acompanhar os próximos cliques.
+
+## Compartilhar uma consulta
+
+Passe uma função diretamente a `@`, `source` ou `exclude`. Se várias vistas
+e estudos usarem o mesmo resultado, `bim.Selection` evita repetir a
+consulta inicial.
+
+```python
+grupo = bim.Selection(lambda: modelo.by_type("IfcWall"))
+detalhe = bim.View(source=grupo)
+geral = bim.View(source=modelo, overlay=bim.ghost @ grupo)
+atuais = grupo()  # Lê o resultado sem consultar o IFC novamente
+```
+
+Após editar o IFC, `bim.update()` atualiza as duas vistas com uma única
+consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
+como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
 
 ## Recursos
 

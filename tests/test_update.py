@@ -14,6 +14,95 @@ from rebimboca import _ifc, _viewport
 from .test_ifc import _wall
 
 
+def test_optional_selection_shares_one_initial_query_and_each_update():
+    query = Mock(return_value=["wall"])
+    walls = bim.Selection(query)
+    rule = bim.ghost @ walls
+    a = bim.View(source=walls)
+    b = bim.View(source=["wall", "door"], exclude=rule.selection)
+    frozen = bim.hidden @ walls()
+    assert rule.selection is walls
+    assert walls() is a.source is b.exclude
+    assert "wall" in walls
+    query.assert_called_once_with()
+
+    query.return_value = ["door"]
+    bim.update()
+    assert query.call_count == 2
+    assert walls() is a.source is b.exclude
+    assert walls() == {"door"}
+    assert rule.resolve("door") == {"opacity": 0.3}
+    assert frozen.selection() == {"wall"}
+
+
+def test_implicit_selection_can_be_reused_without_another_query():
+    query = Mock(return_value=["wall"])
+    rule = bim.ghost @ query
+    assert isinstance(rule.selection, bim.Selection)
+    other = bim.hidden @ rule.selection
+    assert other.selection is rule.selection
+    assert bim.View(source=rule.selection).source == {"wall"}
+    query.assert_called_once_with()
+
+
+def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
+    query = Mock(return_value=["wall"])
+    try:
+        bim.select("wall")
+        rule = bim.ghost @ query @ bim.selection
+        view = bim.View(source=("door", rule.selection))
+        assert view.source == {"wall", "door"}
+        bim.select("column")
+        assert view.source == {"door"}
+        query.assert_called_once_with()
+        query.return_value = ["column"]
+        bim.update()
+        assert view.source == {"column", "door"}
+        assert query.call_count == 2
+    finally:
+        bim.select()
+
+
+def test_indirect_query_reads_this_cycle_without_early_publication():
+    query = Mock(return_value=["wall"])
+    group = bim.Selection(query)
+    direct = bim.View(source=group)
+    indirect = bim.View(source=lambda: group())
+    nested = bim.Selection(lambda: [group])
+    fail = False
+
+    def filtered():
+        if "door" in group and fail:
+            raise ValueError("cancel")
+        return [key for key in group() if key == "door"]
+
+    doors = bim.Selection(filtered)
+    query.assert_called_once_with()
+    fail = True
+    query.return_value = ["door"]
+    with pytest.raises(ValueError, match="cancel"):
+        bim.update()
+    assert group() == direct.source == indirect.source == nested() == {"wall"}
+    assert not doors()
+    fail = False
+    bim.update()
+    assert query.call_count == 3
+    assert group() == direct.source == indirect.source == nested() == doors()
+    assert doors() == {"door"}
+
+
+def test_cyclic_selection_query_fails_without_poisoning_future_updates():
+    dependency = ["wall"]
+    group = bim.Selection(lambda: dependency)
+    dependency = group
+    with pytest.raises(ValueError, match="cyclic selection query"):
+        bim.update()
+    assert group() == {"wall"}
+    dependency = ["door"]
+    bim.update()
+    assert group() == {"door"}
+
+
 def test_live_selection_reuses_other_queries_and_preserves_snapshots():
     query = Mock(return_value=["a", "b"])
     try:
@@ -27,17 +116,17 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         bim.select("b", "c")
         assert view.source == {"b", "c"}
         assert "a" in other and "b" not in other
-        assert fixed.scope == {"a"}
-        assert linked.scope == {"b"}
-        assert mixed.scope == {"a", "c"}
+        assert fixed.selection() == {"a"}
+        assert linked.selection() == {"b"}
+        assert mixed.selection() == {"a", "c"}
         query.assert_not_called()
         query.return_value = ["c"]
         bim.update()
         query.assert_called_once_with()
-        assert linked.scope == mixed.scope == {"c"}
+        assert linked.selection() == mixed.selection() == {"c"}
         bim.select()
-        assert not linked.scope and not view.source
-        assert mixed.scope == {"c"}
+        assert not linked.selection() and not view.source
+        assert mixed.selection() == {"c"}
     finally:
         bim.select()
 
@@ -90,7 +179,7 @@ def test_targeted_invalidation_still_depends_on_all_live_queries():
     with pytest.raises(ValueError, match="unrelated query"):
         bim.update(model)
     assert view._geometry.shapes()[wall] is original
-    assert independent.scope == {"other"}
+    assert independent.selection() == {"other"}
     query.side_effect = None
     bim.update(model)
     assert view._geometry.shapes()[wall] is not original
@@ -115,9 +204,11 @@ def test_general_update_shares_calls_and_keeps_explicit_choices():
     calls.clear()
     bim.update()
     assert calls == [1]
-    assert fixed.scope == {first}
+    assert fixed.selection() == {first}
     assert view.source == {first, second, "key"}
-    assert view.exclude == alone.scope == study.scope == other.source
+    assert (
+        view.exclude == alone.selection() == study.selection() == other.source
+    )
     assert other.source == {first, second}
     assert view.resolve(first) == {"visible": False}
     assert calls == [1]
@@ -138,9 +229,9 @@ def test_each_file_expands_once_even_for_exclusion_and_standalone_styles(
     counts = Counter(call.args[0] for call in products.call_args_list)
     assert counts[model] == counts[second_file] == 1
     assert set(counts.values()) == {1}
-    assert view.source == view.exclude == study.scope
-    assert other.source == study.scope | {column}
-    assert study.scope == {first, second}
+    assert view.source == view.exclude == study.selection()
+    assert other.source == study.selection() | {column}
+    assert study.selection() == {first, second}
 
 
 def test_intersection_can_grow_again_and_survives_specialization():
@@ -148,15 +239,15 @@ def test_intersection_can_grow_again_and_survives_specialization():
     parent = bim.ghost @ (lambda: left)
     child = parent @ (lambda: right)
     specialized = bim.Style(child, opacity=0.5) @ (lambda: right)
-    assert not child.scope
+    assert not child.selection()
     left.append("b")
     bim.update()
-    assert parent.scope == {"a", "b"}
+    assert parent.selection() == {"a", "b"}
     assert specialized.resolve("b") == {"opacity": 0.5}
-    assert child.scope == {"b"}
+    assert child.selection() == {"b"}
     right.clear()
     bim.update()
-    assert not specialized.scope
+    assert not specialized.selection()
 
 
 def test_failure_does_not_publish_partial_results_or_invalidate_geometry():
@@ -276,7 +367,7 @@ def test_bound_method_runs_once_and_its_generator_is_shared():
     query.calls = 0
     bim.update()
     assert query.calls == 1
-    assert view.source == view.exclude == style.scope == {1}
+    assert view.source == view.exclude == style.selection() == {1}
 
 
 def test_nested_update_fails_without_publishing_or_blocking_retry():
