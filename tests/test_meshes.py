@@ -76,7 +76,7 @@ def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
     (combined,) = meshes.group.children
     geometry = combined.geometry
     np.testing.assert_array_equal(
-        geometry.positions.data,
+        geometry.positions.data + meshes.origin,
         np.concatenate([shapes["wall"][0], shapes["roof"][0]]),
     )
     np.testing.assert_array_equal(
@@ -101,3 +101,32 @@ def test_batched_rebases_indices_and_picks_across_face_boundaries(shapes):
     meshes.update(shapes, {"roof": WHITE})
     assert roof.geometry is unchanged
     assert meshes.pick(wall, 1) is None
+
+
+def test_large_coordinates_share_one_frame_across_batches_and_picking(shapes):
+    offset = np.array([282270.275, 9114184.123, 8.62])
+    parts = {
+        key: (offset + points.astype(float) / 1000, faces)
+        for key, (points, faces) in shapes.items()
+    }
+    layout = Layout(by_material)
+    layout.update(parts, {"wall": WHITE, "roof": BLUE})
+    wall, roof = layout.group.children
+    origin = layout.origin.copy()
+    for mesh, key in [(wall, "wall"), (roof, "roof")]:
+        local = mesh.geometry.positions.data
+        assert local.dtype == np.float32
+        np.testing.assert_allclose(
+            local + origin, parts[key][0], rtol=0, atol=1e-8
+        )
+        assert layout.pick(mesh, 0) == key
+    layout.update(parts, {"wall": WHITE})
+    np.testing.assert_array_equal(layout.origin, origin)
+    layout.update(parts, {"wall": WHITE}, reframe=True)
+    assert not np.array_equal(layout.origin, origin)
+    np.testing.assert_allclose(
+        wall.geometry.positions.data + layout.origin,
+        parts["wall"][0],
+        rtol=0,
+        atol=1e-8,
+    )

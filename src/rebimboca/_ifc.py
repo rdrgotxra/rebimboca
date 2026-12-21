@@ -109,7 +109,7 @@ def triangulate(elements):
             meshes[selected[shape.id]] = _parts(
                 model,
                 geometry,
-                vertices.reshape(-1, 3).astype(np.float32),
+                vertices.reshape(-1, 3),
                 faces.reshape(-1, 3).astype(np.uint32),
             )
     return meshes

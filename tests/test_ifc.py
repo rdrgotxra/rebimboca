@@ -91,10 +91,24 @@ def test_triangle_buffers_are_world_metres_and_step_ids_are_file_local():
     assert set(meshes) == {a, b}
     for wall, x in ((a, 4), (b, 9)):
         positions, indices = meshes[wall][None]
-        assert positions.dtype == np.float32
+        assert positions.dtype == np.float64
         assert indices.dtype == np.uint32
         assert positions.shape[1] == 3
         assert indices.shape == (12, 3)
         assert indices.max() < len(positions)
         np.testing.assert_allclose(positions.min(axis=0), [x, -2, 1])
         np.testing.assert_allclose(positions.max(axis=0), [x + 2, -1.8, 4])
+
+
+def test_world_positions_keep_wall_thickness_at_large_coordinates():
+    model, wall = _wall(0)
+    matrix = np.eye(4)
+    matrix[:3, 3] = (282270.275, 9114184.123, 8.62)
+    geometry.edit_object_placement(model, product=wall, matrix=matrix)
+    points, _ = triangulate([wall])[wall][None]
+    np.testing.assert_allclose(
+        points.min(axis=0), matrix[:3, 3], rtol=0, atol=1e-7
+    )
+    np.testing.assert_allclose(
+        np.ptp(points, axis=0), [2, 0.2, 3], rtol=0, atol=1e-7
+    )

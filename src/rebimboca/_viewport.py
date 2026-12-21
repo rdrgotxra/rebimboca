@@ -97,7 +97,7 @@ class Viewport:
         previous = self._has_content
         shapes = view._geometry.shapes(view.exclude)
         parts, appearances = self._palette.resolve(view, shapes)
-        self._layout.update(parts, appearances)
+        self._layout.update(parts, appearances, reframe=not previous)
         self._has_content = bool(shapes)
         if appearances and (not previous or self._controller is None):
             self._camera.show_object(
