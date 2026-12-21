@@ -213,7 +213,8 @@ def test_all_geometry_bindings_are_current_before_first_draw(targeted):
     closed = bim.View(source=lambda: items)
     drawn = []
 
-    def draw(view):
+    def draw(view, *, view_only):
+        assert not view_only
         for peer in (*views, closed):
             assert peer.source == {column}
             assert set(peer._geometry.files) == {second}
@@ -373,13 +374,13 @@ def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
         keys.append(column)
         bim.update(model=model)
         assert view.resolve(column) == {"visible": False}
-        view._viewport.update.assert_called_once_with(view)
+        view._viewport.update.assert_called_once_with(view, view_only=False)
         both._viewport.reset_framing.assert_not_called()
         assert both._geometry.shapes()[column] is before[column]
         assert both._geometry.shapes()[wall] is not before[wall]
         both._viewport.reset_mock()
         bim.update(model, other)
-        both._viewport.update.assert_called_once_with(both)
+        both._viewport.update.assert_called_once_with(both, view_only=False)
         both._viewport.reset_framing.assert_called_once_with()
         assert both._geometry.shapes()[column] is not before[column]
     finally:

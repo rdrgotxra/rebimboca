@@ -141,13 +141,17 @@ class Viewport:
             camera.local.position = offset
             group.local.position = (0, 0, 0)
 
-    def update(self, view):
+    def update(self, view, *, view_only=False):
         """Reconcile meshes and schedule a redraw."""
         color = view.resolve().get("background", _DEFAULT_BACKGROUND)
         material = self._background.material
         changed = gfx.Color(color) != material.color_bottom_left
         if changed:
             material.set_colors(color)
+        if view_only:
+            if changed:
+                self._canvas.request_draw()
+            return
         had_shapes = bool(self._layout.group.children)
         self._sync(view)
         if changed or had_shapes or self._layout.group.children:

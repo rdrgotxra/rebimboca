@@ -21,7 +21,7 @@ class FakeViewport:
     def reset_framing(self):
         pytest.fail("No framing change expected for this view")
 
-    def update(self, view):
+    def update(self, view, *, view_only=False):
         self.colors.append(view.resolve().get("background"))
 
     def close(self):
@@ -40,7 +40,7 @@ def test_selection_propagates_a_single_failure_after_refreshing_peers():
     bad = first.show()
     good = second.show()
 
-    def fail(view):
+    def fail(view, **kwargs):
         raise RuntimeError("cannot select")
 
     bad.update = fail
@@ -397,7 +397,7 @@ def test_failure_does_not_undo_a_declaration_or_skip_other_views():
     style = bim.Style()
     bad, good = bim.View(overlay=style).show(), bim.View(overlay=style).show()
 
-    def fail(color):
+    def fail(color, **kwargs):
         raise RuntimeError("cannot draw")
 
     bad.update = fail

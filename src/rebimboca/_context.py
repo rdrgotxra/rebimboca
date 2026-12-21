@@ -54,12 +54,12 @@ def _refresh_affected(current, models, changed, delta=frozenset()):
     refresh_views(affected)
 
 
-def refresh_views(observers):
+def refresh_views(observers, *, view_only=False):
     """Try every view before reporting presentation errors."""
     errors = []
     for view in tuple(observers):
         try:
-            view._refresh()
+            view._refresh(view_only=view_only)
         except Exception as error:  # noqa: BLE001
             errors.append(error)
     if len(errors) == 1:

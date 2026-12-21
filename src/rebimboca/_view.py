@@ -9,7 +9,10 @@ from ._style import _MISSING, Contribution, Style, _Dependencies
 def _empty(layer: Contribution):
     """Only a blank style can be replaced without redrawing."""
     return (
-        isinstance(layer, Style) and not layer.sources and not layer._declared
+        isinstance(layer, Style)
+        and not layer.sources
+        and not layer._element
+        and not layer._view
     )
 
 
@@ -209,9 +212,9 @@ class View:
             style._observers.add(self)
         self._observed = dependencies
 
-    def _refresh(self):
+    def _refresh(self, *, view_only=False):
         if self._viewport is not None:
-            self._viewport.update(self)
+            self._viewport.update(self, view_only=view_only)
 
     def show(self):
         """Open or reuse a viewport. Return its canvas in notebooks."""

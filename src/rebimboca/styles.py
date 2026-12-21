@@ -3,7 +3,7 @@
 from ._style import Style
 
 __all__ = [
-    "alert",  # noqa: F822
+    "alert",
     "default",
     "ghost",
     "hidden",
@@ -18,12 +18,4 @@ highlight = Style(color="#ffb000")
 hidden = Style(visible=False)
 visible = Style(visible=True)
 ghost = Style(opacity=0.3)
-
-
-def __getattr__(name):
-    # Named colors require pygfx's parser.
-    if name != "alert":
-        raise AttributeError(name)
-    preset = Style(color="tomato")
-    globals()[name] = preset
-    return preset
+alert = Style(color="#ff6347")

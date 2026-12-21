@@ -1,5 +1,8 @@
 """Verify the style experiment with plain Python element keys."""
 
+import gc
+import weakref
+
 import pytest
 
 import rebimboca as bim
@@ -23,7 +26,7 @@ def test_omitted_setting_leaves_subclass_property_untouched():
     assert ink.resolve("wall") == {"opacity": 0.5}
 
 
-def test_cached_settings_follow_subclass_overrides_and_live_values():
+def test_setting_domains_follow_subclass_overrides_and_live_values():
     class Ink(bim.Style):
         width = ElementSetting(int)
         color = ViewSetting(str)
@@ -35,9 +38,8 @@ def test_cached_settings_follow_subclass_overrides_and_live_values():
     ink.width = 1
     assert ink.resolve("wall") == {"width": 1}
     assert ink.resolve() == {"color": "red"}
-    assert Ink._settings() is Ink._settings()
-    assert Pen._settings() is not Ink._settings()
-    assert "width" not in Pen._settings()[ElementSetting]
+    assert Pen().resolve("wall") == {}
+    assert ink.declared == {"color": "red", "width": 1}
     ink.width = 2
     assert ink.resolve("wall") == {"width": 2}
     assert bim.Style(color="red").resolve("wall") == {"color": "red"}
@@ -478,3 +480,14 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     del detail.style.width
     ink.width = 4
     assert plan.resolve("wall") == {"width": 4}
+
+
+def test_resolution_releases_dynamic_subclasses():
+    class Temporary(bim.Style):
+        width = ElementSetting(int)
+
+    ref = weakref.ref(Temporary)
+    Temporary(opacity=0.5).resolve("wall")
+    del Temporary
+    gc.collect()
+    assert ref() is None

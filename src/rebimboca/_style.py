@@ -1,7 +1,6 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
 from dataclasses import dataclass
-from functools import cache
 from typing import NamedTuple
 from weakref import WeakSet
 
@@ -22,6 +21,8 @@ class _Dependencies(NamedTuple):
 class Setting:
     """Read effective values and manage local declarations."""
 
+    storage = "_element"
+
     def __init__(self, rule):
         self.rule = rule
 
@@ -32,8 +33,9 @@ class Setting:
         if instance is None:
             return self
         for style in instance._iter_applicable_styles():
-            if self.name in style._declared:
-                return style._declared[self.name]
+            values = getattr(style, self.storage)
+            if self.name in values:
+                return values[self.name]
         return None
 
     def __set__(self, instance, value):
@@ -45,16 +47,18 @@ class Setting:
                 raise TypeError(f"{self.name} expects {self.rule.__name__}")
         else:
             self.rule(value)
-        previous = instance._declared.get(self.name, _MISSING)
-        instance._declared[self.name] = value
+        values = getattr(instance, self.storage)
+        previous = values.get(self.name, _MISSING)
+        values[self.name] = value
         # A reassigned interpreter may read an edited external palette.
         if callable(value) or previous is _MISSING or previous != value:
-            instance._notify()
+            instance._notify(self)
 
     def __delete__(self, instance):
-        if self.name in instance._declared:
-            del instance._declared[self.name]
-            instance._notify()
+        values = getattr(instance, self.storage)
+        if self.name in values:
+            del values[self.name]
+            instance._notify(self)
 
 
 class ElementSetting(Setting):
@@ -64,6 +68,8 @@ class ElementSetting(Setting):
 class ViewSetting(Setting):
     """Contribute to the whole view from unrestricted styles only."""
 
+    storage = "_view"
+
 
 class Style:
     """Compose live styles in order, then apply local declarations.
@@ -72,7 +78,7 @@ class Style:
     to deleting the local declaration and restores inheritance.
     """
 
-    __slots__ = ("_declared", "_observers", "_sources")
+    __slots__ = ("_element", "_observers", "_sources", "_view")
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -89,7 +95,8 @@ class Style:
         background=None,
         material=None,
     ):
-        self._declared = {}
+        self._element = {}
+        self._view = {}
         if not all(isinstance(source, Contribution) for source in sources):
             raise TypeError(
                 "Expected a Style or restriction. Compose with Style(a, b)."
@@ -107,22 +114,6 @@ class Style:
             if value is not None:
                 setattr(self, name, value)
 
-    @classmethod
-    @cache
-    def _settings(cls):
-        """Group setting names by domain in declaration order."""
-        groups = {ElementSetting: [], ViewSetting: []}
-        for base in cls.__mro__:
-            if base is object:
-                break
-            for name, value in vars(base).items():
-                if isinstance(value, Setting) and getattr(cls, name) is value:
-                    if isinstance(value, ViewSetting):
-                        groups[ViewSetting].append(name)
-                    else:
-                        groups[ElementSetting].append(name)
-        return {domain: tuple(names) for domain, names in groups.items()}
-
     def __repr__(self):
         """Display sources and local declarations."""
         return self._describe(4)
@@ -131,13 +122,13 @@ class Style:
         if not depth:
             return "..."
         values = [source._describe(depth - 1) for source in self._sources]
-        values.extend(f"{k}={v!r}" for k, v in self._declared.items())
+        values.extend(f"{k}={v!r}" for k, v in self.declared.items())
         return f"{type(self).__name__}({', '.join(values)})"
 
     @property
     def declared(self):
         """A copy of the local declarations on this style."""
-        return dict(self._declared)
+        return self._element | self._view
 
     @property
     def sources(self):
@@ -148,8 +139,10 @@ class Style:
         """Bind this style to a selection without copying it."""
         return Restriction(self, Selection._bind(target))
 
-    def _notify(self):
-        refresh_views(self._observers)
+    def _notify(self, setting):
+        refresh_views(
+            self._observers, view_only=isinstance(setting, ViewSetting)
+        )
 
     def _collect_dependencies(self):
         """Collect each dependency once, including empty selections."""
@@ -180,21 +173,17 @@ class Style:
             if style in visited:
                 continue
             visited.add(style)
-            if style._declared:
+            if style._element or style._view:
                 yield style
             pending.extend(style._sources)
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""
-        if not self._sources and not self._declared:
-            return {}
-        domain = ViewSetting if element is _MISSING else ElementSetting
         result = {}
         for style in self._iter_applicable_styles(element):
-            names = style._settings()[domain]
-            for name, value in style._declared.items():
-                if name in names:
-                    result.setdefault(name, value)
+            values = style._view if element is _MISSING else style._element
+            for name, value in values.items():
+                result.setdefault(name, value)
         return result
 
 

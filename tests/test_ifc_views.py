@@ -333,13 +333,13 @@ def test_equal_source_can_change_its_origin():
 def test_resolution_visits_shared_sources_once_and_skips_exclusions():
     calls = []
 
-    class Traced(bim.Style):
-        @classmethod
-        def _settings(cls):
-            calls.append(cls)
-            return super()._settings()
+    class Traced(dict):
+        def items(self):
+            calls.append(Traced)
+            return super().items()
 
-    parent = Traced(visible=False, opacity=0)
+    parent = bim.Style(visible=False, opacity=0)
+    parent._element = Traced(parent._element)
     child = bim.Style(parent, opacity=0.7) @ "wall"
     view = bim.View(source="wall", overlay=bim.Style(parent, child))
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}

@@ -43,6 +43,11 @@ def test_desktop_loop_and_native_close(monkeypatch):
     assert runs == [1]
     assert viewport in _viewport._open_viewports
     material = viewport._background.material
+
+    def unexpected_sync(view):
+        pytest.fail("Background changes must not reconcile geometry")
+
+    monkeypatch.setattr(viewport, "_sync", unexpected_sync)
     assert material.color_bottom_left == bim.styles.default.background
     paper.background = "blue"
     assert material.color_bottom_left == "blue"
