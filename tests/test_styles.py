@@ -272,7 +272,9 @@ def test_rescoping_keeps_intermediate_scoped_style_live():
 def test_disjoint_scopes_stay_empty_after_specialization():
     empty = bim.Style(visible, opacity=0) @ "wall" @ "door"
     assert empty.resolve("wall") == empty.resolve("door") == {}
-    empty.background = "white"
+    with pytest.raises(ValueError, match="whole view"):
+        empty.background = "white"
+    assert empty.background is None
     assert empty.resolve() == {}
 
 
@@ -420,7 +422,9 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
     assert scoped.resolve("wall") == {"visible": True, "opacity": 0.3}
     assert scoped.resolve("door") == {}
     for style in (scoped, scoped @ []):
-        style.background = "black"
+        with pytest.raises(ValueError, match="whole view"):
+            style.background = "black"
+        assert style.background is None
         assert style.resolve() == {}
 
 
@@ -467,6 +471,22 @@ def test_view_wide_settings_do_not_cross_a_restriction():
     restricted = paper @ {"wall"}
     assert paper.background == "ivory"
     assert restricted.sources == (paper,)
+    assert restricted.background is None
+    assert restricted.resolve() == {}
+    with pytest.raises(ValueError, match="whole view"):
+        restricted.background = "black"
+    assert restricted.background is None
+    assert restricted.declared == {}
+    restricted.background = None
+    del restricted.background
+
+
+def test_restricting_a_style_with_a_background_remains_allowed():
+    paper = bim.Style(background="ivory")
+    variation = bim.Style(paper, background="black")
+    restricted = variation @ {"wall"}
+    assert variation.background == "black"
+    assert restricted.sources == (variation,)
     assert restricted.resolve() == {}
 
 
@@ -492,8 +512,9 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     assert ink.label == "cut"
     assert ink.resolve() == {"paper_size": "A3"}
     assert detail.resolve() == {}
-    with pytest.raises(AttributeError):
-        detail.paper_size = "A4"
+    assert type(detail) is bim.Style
+    assert not hasattr(detail, "paper_size")
+    assert detail.resolve("wall") == {"width": 2}
     plan = bim.View(source=("wall", "door"), overlay=bim.Style(ink, detail))
     local.width = 0
     assert plan.resolve("wall") == {"width": 0}
@@ -514,11 +535,14 @@ def test_resolution_releases_dynamic_subclasses():
     assert ref() is None
 
 
-def test_scoped_constructor_and_cumulative_local_edits():
+def test_matmul_binds_scope_and_accumulates_local_edits():
     base = bim.Style(color="red")
-    walls = bim.Style(base, selection=["w1", "w2"], opacity=0.3)
+    with pytest.raises(TypeError):
+        bim.Style(base, selection=["w1", "w2"])
+    walls = bim.Style(base, opacity=0.3) @ ["w1", "w2"]
     floor = walls @ ["w1", "door"]
     view = bim.View(source=["w1", "w2", "door"], overlay=floor)
+    assert view.resolve("w1") == {"color": "red", "opacity": 0.3}
     floor.color = "blue"
     walls.opacity = 0.6
     assert view.resolve("w1") == {"color": "blue", "opacity": 0.6}

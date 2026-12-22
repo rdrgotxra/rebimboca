@@ -340,7 +340,8 @@ def test_resolution_visits_shared_sources_once_and_skips_exclusions():
 
     parent = bim.Style(visible=False, opacity=0)
     parent._element = Traced(parent._element)
-    child = bim.Style(parent, opacity=0.7, selection="wall")
+    child = bim.Style(parent) @ "wall"
+    child.opacity = 0.7
     view = bim.View(source="wall", overlay=bim.Style(parent, child))
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.opacity

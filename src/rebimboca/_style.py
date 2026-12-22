@@ -33,6 +33,11 @@ class Setting:
         if value is None:
             self.__delete__(instance)
             return
+        if self.storage == "_view" and instance.selection is not None:
+            raise ValueError(
+                f"{self.name} applies to the whole view and cannot be "
+                "declared on a restricted Style"
+            )
         if isinstance(self.rule, type):
             if not isinstance(value, self.rule):
                 raise TypeError(f"{self.name} expects {self.rule.__name__}")
@@ -57,7 +62,8 @@ class Style:
 
     None leaves a setting undeclared. Assigning None is equivalent
     to deleting it. Use resolve() to include inherited values.
-    Binding with @ returns a mutable style with a narrower scope.
+    Binding with @ returns a conventional mutable Style with a narrower
+    scope; subclass settings still resolve through composed sources.
     """
 
     __slots__ = (
@@ -80,7 +86,6 @@ class Style:
         self,
         *sources,
         name=None,
-        selection=None,
         visible=None,
         opacity=None,
         color=None,
@@ -88,9 +93,7 @@ class Style:
         material=None,
     ):
         self._name = _validate.name(name)
-        self._selection = (
-            None if selection is None else _ElementSet._bind(selection)
-        )
+        self._selection = None
         self._sources = tuple(
             _validate.contribution(source) for source in sources
         )
@@ -139,7 +142,9 @@ class Style:
         scope = _ElementSet._bind(target)
         if self.selection is not None:
             scope = self.selection._intersect(scope)
-        return Style(self, selection=scope)
+        style = Style(self)
+        style._selection = scope
+        return style
 
     def _is_empty(self):
         return (

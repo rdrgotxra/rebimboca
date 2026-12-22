@@ -220,14 +220,16 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   guarda o vínculo. Editar `estilo` afeta todos os usos, inclusive outras
   vistas. Isso também vale para `bim.presets.ghost`, `bim.presets.hidden`,
   `bim.presets.visible` e os padrões globais.
-- Para mudar apenas uma aplicação, substitua essa contribuição por
-  `bim.Style(regra, selection=regra.selection, color="red")`. Recomponha o estudo
-  com as demais contribuições na ordem desejada. Guarde as partes por nome
-  se precisar removê-las ou editá-las separadamente.
+- Para mudar apenas uma aplicação sem alterar `regra`, crie uma variação
+  restrita à mesma seleção com `ajuste = bim.Style(regra) @ regra.selection`
+  e declare, por exemplo, `ajuste.color = "red"`. Recomponha o estudo com as
+  demais contribuições na ordem desejada. Guarde as partes por nome se
+  precisar removê-las ou editá-las separadamente.
 - Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Aplicações sucessivas de `@` fazem interseção. `background` vale para a vista
-  inteira e não atravessa `@`.
+  inteira, não atravessa `@` e não pode ser declarado localmente num estilo
+  restrito.
 - Em Python, regras posicionais vêm antes das palavras-chave:
   `bim.Style(regra1, regra2, background="#070c18")`. Escrever
   `bim.Style(background="#070c18", regra)` é erro de sintaxe; monte
