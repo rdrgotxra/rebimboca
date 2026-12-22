@@ -1,6 +1,5 @@
 """Declare and resolve view-wide and per-element visual effects."""
 
-from dataclasses import dataclass
 from typing import NamedTuple
 
 from . import _validate
@@ -13,6 +12,11 @@ class _Dependencies(NamedTuple):
 
     styles: set[Style]
     selections: set[_ElementSet]
+
+
+def _require_unscoped(instance):
+    if instance._selection is not None:
+        raise AttributeError("Scoped styles are read-only")
 
 
 class Setting:
@@ -36,6 +40,7 @@ class Setting:
         return None
 
     def __set__(self, instance, value):
+        _require_unscoped(instance)
         if value is None:
             self.__delete__(instance)
             return
@@ -52,6 +57,7 @@ class Setting:
             instance._notify(self)
 
     def __delete__(self, instance):
+        _require_unscoped(instance)
         values = getattr(instance, self.storage)
         if self.name in values:
             del values[self.name]
@@ -63,12 +69,14 @@ class Style:
 
     None leaves a setting undeclared. Assigning None is equivalent
     to deleting the local declaration and restores inheritance.
+    Binding with @ returns a read-only scoped Style.
     """
 
     __slots__ = (
         "__weakref__",
         "_element",
         "_name",
+        "_selection",
         "_sources",
         "_users",
         "_view",
@@ -91,6 +99,7 @@ class Style:
         material=None,
     ):
         self._name = _validate.name(name)
+        self._selection = None
         self._sources = tuple(
             _validate.contribution(source) for source in sources
         )
@@ -129,12 +138,43 @@ class Style:
         """Live contributions in application order."""
         return self._sources
 
-    def __matmul__(self, target) -> Restriction:
-        """Bind this style to a selection without copying it."""
-        return Restriction(self, _ElementSet._bind(target))
+    @property
+    def style(self):
+        """The underlying style when scoped, or this style itself."""
+        return self._sources[0] if self._selection is not None else self
+
+    @property
+    def selection(self):
+        """The live selection bound to this style, or None."""
+        return self._selection
+
+    def __matmul__(self, target):
+        """Bind this style to a selection, returning another Style."""
+        if self._selection is not None:
+            return Style._scoped(
+                self.style, self._selection._intersect(target)
+            )
+        return Style._scoped(self, _ElementSet._bind(target))
+
+    @classmethod
+    def _scoped(cls, style, selection):
+        scoped = object.__new__(cls)
+        scoped._name = None
+        scoped._selection = selection
+        scoped._sources = (style,)
+        scoped._users = None
+        scoped._element = {}
+        scoped._view = {}
+        styles._add(scoped)
+        return scoped
 
     def _is_empty(self):
-        return not self._sources and not self._element and not self._view
+        return (
+            self._selection is None
+            and not self._sources
+            and not self._element
+            and not self._view
+        )
 
     def _notify(self, setting):
         if self._users:
@@ -147,43 +187,12 @@ class Style:
         return resolve((self,), element)
 
 
-@dataclass(frozen=True, slots=True, eq=False)
-class Restriction:
-    """Bind a live style to a selection without owning declarations."""
-
-    style: Style
-    selection: _ElementSet
-
-    def _is_empty(self):
-        # A currently empty selection can gain members on update.
-        return False
-
-    def __matmul__(self, target) -> Restriction:
-        """Narrow the selection while keeping the same style."""
-        return Restriction(self.style, self.selection._intersect(target))
-
-    def resolve(self, element=None):
-        """Contribute element properties only inside the selection."""
-        return resolve((self,), element)
-
-    def __repr__(self):
-        from ._inspect import describe_style
-
-        return describe_style(self)
-
-
-Contribution = Style | Restriction
-
-
 def contributions(sources):
     """Walk all bindings, expanding each shared style only once."""
     seen = set()
     pending = list(sources)
     while pending:
         style = pending.pop()
-        if isinstance(style, Restriction):
-            yield style
-            style = style.style
         if style in seen:
             continue
         seen.add(style)
@@ -195,11 +204,10 @@ def dependencies(sources):
     """Collect each dependency once, including empty selections."""
     styles = set()
     selections = set()
-    for item in contributions(sources):
-        if isinstance(item, Restriction):
-            selections.add(item.selection)
-        else:
-            styles.add(item)
+    for style in contributions(sources):
+        styles.add(style)
+        if style._selection is not None:
+            selections.add(style._selection)
     return _Dependencies(styles, selections)
 
 
@@ -208,14 +216,12 @@ def _applicable(sources, element=None):
     pending = [(source, ()) for source in sources]
     visited = set()
     while pending:
-        item, parent = pending.pop()
-        path = parent + (item,)
-        if isinstance(item, Restriction):
-            if element is None or element not in item.selection():
-                continue
-            style = item.style
-        else:
-            style = item
+        style, parent = pending.pop()
+        path = parent + (style,)
+        if style._selection is not None and (
+            element is None or element not in style._selection()
+        ):
+            continue
         if style in visited:
             continue
         visited.add(style)

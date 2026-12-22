@@ -13,7 +13,7 @@ from ._selection import (
     renew_selection,
 )
 from ._store import invalidate
-from ._style import Contribution, dependencies
+from ._style import Style, dependencies
 
 _current = local()
 
@@ -54,14 +54,12 @@ def update(*targets):
             groups.update(target._dependencies.selections)
         elif isinstance(target, _ElementSet):
             groups.add(target)
-        elif isinstance(target, Contribution):
+        elif isinstance(target, Style):
             groups.update(dependencies((target,)).selections)
         elif callable(target):
             groups.update(query_groups(target))
         else:
-            raise TypeError(
-                "Expected a View, Selection, query, Style or restriction"
-            )
+            raise TypeError("Expected a View, Selection, query or Style")
 
     _current.updating = True
     try:

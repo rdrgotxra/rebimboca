@@ -83,6 +83,17 @@ def test_views_keep_styles_alive_and_users_observe_exact_bindings():
     assert ref() is None
 
 
+def test_scoped_styles_are_discoverable_and_weak():
+    ink = bim.Style(name="Ink")
+    rule = ink @ "wall"
+    assert any(item is rule for item in bim.styles)
+    ref = weakref.ref(rule)
+    del rule
+    gc.collect()
+    assert ref() is None
+    assert any(item is ink for item in bim.styles)
+
+
 def test_discovery_does_not_rerun_queries():
     query = Mock(return_value=["w"])
     walls = query

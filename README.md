@@ -98,9 +98,9 @@ explicitamente.
 
 ## Composição
 
-Cada camada aceita um `Style` ou uma restrição criada com `@`. Combine fontes com
-`bim.Style(a, b)`. A última fonte vence por propriedade e declarações
-locais têm prioridade. A posição de `@` determina o alcance.
+Cada camada aceita um `Style`. Combine fontes com `bim.Style(a, b)`. A
+última fonte vence por propriedade e declarações locais têm prioridade.
+A posição de `@` determina o alcance.
 
 ```python
 azul = bim.Style(color="blue")
@@ -109,8 +109,10 @@ local = bim.Style(azul, opacity=0.5) @ paredes  # Só nas paredes
 vista.overlay = local
 ```
 
-`@` cria uma restrição imutável. Em `regra = azul @ paredes`, `regra.style`
-aponta para o próprio `azul`.
+`@` cria um `Style` com escopo, somente leitura. Em
+`regra = azul @ paredes`, `regra` continua sendo um `Style`,
+`regra.style` aponta para o próprio `azul` e `regra.selection` para o
+vínculo.
 
 Consulte `local.selection()` para ver os elementos atuais. Para mudar a
 opacidade só nesta vista e manter a seleção vinculada, use
@@ -266,8 +268,8 @@ são pistas de leitura. A busca entre colchetes usa somente `name`.
 As listas mostram as definições atuais, sem reconstruir expressões
 Python anteriores. `bim.presets` contém os estilos compartilhados.
 
-`bim.users(objeto)` encontra vistas vivas por estilo, seleção, consulta, restrição
-exata ou arquivo de origem. Uma função pode ocultar outros vínculos.
+`bim.users(objeto)` encontra vistas vivas por estilo, seleção, consulta, estilo
+com escopo exato ou arquivo de origem. Uma função pode ocultar outros vínculos.
 
 `vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
 as declarações sem realce e `presented` inclui a seleção. Em `decisions`,

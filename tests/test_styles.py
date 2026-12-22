@@ -125,9 +125,7 @@ def test_empty_specializations_are_independent_but_follow_the_source():
     assert b.resolve("wall") == {"opacity": 0.6, "visible": False}
 
 
-def test_restriction_keeps_the_original_style_without_copying_it():
-    from rebimboca._style import Restriction
-
+def test_scoped_style_is_a_style_without_owning_declarations():
     class Ink(bim.Style):
         width = Setting(int, "_element")
 
@@ -137,15 +135,24 @@ def test_restriction_keeps_the_original_style_without_copying_it():
     ink = Ink(opacity=0.4)
     ink.width = 1
     rule = ink @ "wall"
-    assert isinstance(rule, Restriction)
-    assert not isinstance(rule, bim.Style)
+    assert isinstance(rule, bim.Style)
+    assert type(rule) is bim.Style
     assert rule.style is ink
-    assert not hasattr(rule, "declared")
-    assert not hasattr(rule, "opacity")
+    assert rule.selection() == frozenset({"wall"})
+    assert rule.declared == {}
+    assert rule.sources == (ink,)
+    assert rule.name is None
+    assert rule.opacity is None
+    assert rule.resolve() == {}
+    assert rule.resolve("wall") == {"opacity": 0.4, "width": 1}
     with pytest.raises(AttributeError):
         rule.style = bim.Style()
     with pytest.raises(AttributeError):
+        rule.selection = bim.Selection()
+    with pytest.raises(AttributeError):
         rule.opacity = 0.3
+    with pytest.raises(AttributeError):
+        del rule.opacity
     ink.opacity = 0.2
     ink.width = 4
     assert rule.resolve("wall") == {"opacity": 0.2, "width": 4}
@@ -428,6 +435,9 @@ def test_source_and_scope_are_read_only_links():
     faint = bim.Style(paper, opacity=0.1)
     walls = faint @ {"w1", "w2"}
     assert faint.sources == (paper,) and paper.sources == ()
+    assert paper.style is paper and paper.selection is None
+    assert walls.style is faint and walls.declared == {}
+    assert walls.sources == (faint,)
     assert walls.selection() == frozenset({"w1", "w2"})
     with pytest.raises(AttributeError):
         faint.sources = (paper,)

@@ -14,14 +14,12 @@ _linked = WeakSet()
 
 def _elements(selection, active):
     """Flatten nested inputs while keeping IFC entities intact."""
-    from ._style import Contribution
+    from ._style import Style
 
     if selection is None:
         return
-    if isinstance(selection, Contribution):
-        raise TypeError(
-            "selection expects elements, not Styles or restrictions"
-        )
+    if isinstance(selection, Style):
+        raise TypeError("selection expects elements, not Styles")
     if (
         _ifc.is_model(selection)
         or _ifc.is_entity(selection)

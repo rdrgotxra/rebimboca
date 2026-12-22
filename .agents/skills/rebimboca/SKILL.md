@@ -15,7 +15,7 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   `bim.views` e `bim.styles`. Conserve variáveis para objetos reutilizáveis.
   `name=` é uma descrição opcional. Só use `bim.views["Planta"]` se esse
   nome for único. O inventário usa referências fracas. `bim.users(regra)`
-  localiza uma restrição específica, mesmo dentro de uma composição. Cada
+  localiza um estilo restrito específico, mesmo dentro de uma composição. Cada
   processo Python tem seu próprio inventário: outro processo não enxerga as
   vistas, estilos ou aliases do console. Para inspecionar uma vista aberta
   noutro processo, reconstrua-a no processo de auditoria.
@@ -151,9 +151,9 @@ vista.show()
 ```
 
 O IfcOpenShell fornece as entidades. Use essas mesmas entidades nas vistas,
-seleções e restrições. Ao receber um arquivo, a vista filtra produtos com
-representação gráfica e exclui espaços e volumes de abertura. Uma consulta
-ao arquivo pode encontrar mais elementos do que a vista contém.
+seleções e estilos restritos. Ao receber um arquivo, a vista filtra
+produtos com representação gráfica e exclui espaços e volumes de abertura.
+Uma consulta ao arquivo pode encontrar mais elementos do que a vista contém.
 
 Não há método público de câmera. `render()` e `show()` enquadram todo o
 conteúdo visível; para um close-up, restrinja `source` ou use `exclude=`
@@ -202,8 +202,8 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
 ## Compor e editar sem efeitos inesperados
 
 - A prioridade cresce de `bim.presets.default` para `vista.style` e depois
-  `vista.overlay`. Cada camada começa em `None`. Atribua um estilo ou uma
-  restrição antes de compor com ela. A View aceita estilos; os settings
+  `vista.overlay`. Cada camada começa em `None`. Atribua um `Style` ao menos
+  antes de compor com ele. A View aceita estilos; os settings
   pertencem ao `Style`. Atribuir preserva identidade: editar
   `vista.style.background` edita o `Style` atribuído e pode afetar outras
   vistas. Para uma mudança local, crie um `Style` local ou atribua uma
@@ -211,9 +211,10 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   modificado. Em `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável
   vence **por propriedade** e a declaração local tem prioridade sobre as
   fontes. `del estilo.opacity` remove só a declaração local.
-- `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
-  `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os usos,
-  inclusive outras vistas. Isso também vale para `bim.presets.ghost`, `bim.presets.hidden`,
+- `regra = estilo @ grupo` vincula o estilo à seleção e devolve outro `Style`,
+  somente leitura. `regra.style is estilo` é verdadeiro e `regra.selection`
+  guarda o vínculo. Editar `estilo` afeta todos os usos, inclusive outras
+  vistas. Isso também vale para `bim.presets.ghost`, `bim.presets.hidden`,
   `bim.presets.visible` e os padrões globais.
 - Para mudar apenas uma aplicação, substitua essa contribuição por
   `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
@@ -221,7 +222,7 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   se precisar removê-las ou editá-las separadamente.
 - Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
-  Restrições sucessivas fazem interseção. `background` vale para a vista
+  Aplicações sucessivas de `@` fazem interseção. `background` vale para a vista
   inteira e não atravessa `@`.
 - Em Python, regras posicionais vêm antes das palavras-chave:
   `bim.Style(regra1, regra2, background="#070c18")`. Escrever
@@ -242,7 +243,7 @@ Em `source`, `exclude` e `@`, a forma de passar o alvo determina o vínculo.
 | `modelo.by_type("IfcWall")` ou `vista.selection()` | Conjunto fixado naquele momento |
 | `vista.selection` | A cada alteração desse cursor |
 | Função sem argumentos, como `lambda: modelo.by_type("IfcWall")` | Na criação e em `bim.update(vista)` |
-| `regra.selection` | Reutiliza o vínculo da restrição. `regra.selection()` lê o resultado atual |
+| `regra.selection` | Reutiliza o vínculo do estilo restrito. `regra.selection()` lê o resultado atual |
 
 Passe a função diretamente. Use `bim.users(consulta)` para descobrir
 as vistas vinculadas e `bim.update(consulta)` para reavaliar as entradas

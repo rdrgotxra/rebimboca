@@ -48,13 +48,11 @@ def name(value):
 
 
 def contribution(value):
-    """Accept a Style or restriction without copying it."""
-    from ._style import Contribution
+    """Accept a Style without copying it."""
+    from ._style import Style
 
-    if not isinstance(value, Contribution):
-        raise TypeError(
-            "Expected a Style or restriction. Compose with Style(a, b)."
-        )
+    if not isinstance(value, Style):
+        raise TypeError("Expected a Style. Compose with Style(a, b).")
     return value
 
 

@@ -1,7 +1,7 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import presets
-from ._style import Restriction, _applicable
+from ._style import _applicable
 from ._view import View, _is_visible
 
 
@@ -11,8 +11,8 @@ def describe_style(item, depth=4, *, names=None, expand=False):
         return "None"
     if names and not expand and id(item) in names:
         return names[id(item)][0]
-    if isinstance(item, Restriction):
-        count = len(item.selection._result)
+    if item._selection is not None:
+        count = len(item._selection._result)
         noun = "element" if count == 1 else "elements"
         label = describe_style(item.style, depth - 1, names=names)
         return f"{label} @ {count} {noun}"
