@@ -6,13 +6,16 @@ import weakref
 import pytest
 
 import rebimboca as bim
-from rebimboca._style import ElementSetting, Setting, ViewSetting
+from rebimboca._style import Setting
 from rebimboca.presets import hidden, visible
 
 
-def test_setting_domains_are_independent_of_style_scope():
-    assert isinstance(bim.Style.material, ElementSetting)
-    assert isinstance(bim.Style.background, ViewSetting)
+def test_setting_storage_selects_element_or_view_scope():
+    assert isinstance(bim.Style.material, Setting)
+    assert bim.Style.material.storage == "_element"
+    assert bim.Style.background.storage == "_view"
+    with pytest.raises(TypeError):
+        Setting(int)
 
 
 def test_omitted_setting_leaves_subclass_property_untouched():
@@ -28,8 +31,8 @@ def test_omitted_setting_leaves_subclass_property_untouched():
 
 def test_setting_domains_follow_subclass_overrides_and_live_values():
     class Ink(bim.Style):
-        width = ElementSetting(int)
-        color = ViewSetting(str)
+        width = Setting(int, "_element")
+        color = Setting(str, "_view")
 
     class Pen(Ink):
         width = None
@@ -126,7 +129,7 @@ def test_restriction_keeps_the_original_style_without_copying_it():
     from rebimboca._style import Restriction
 
     class Ink(bim.Style):
-        width = ElementSetting(int)
+        width = Setting(int, "_element")
 
         def __copy__(self):
             raise AssertionError("Styles must not be copied")
@@ -452,8 +455,8 @@ def test_view_wide_settings_do_not_cross_a_restriction():
 
 def test_inherited_custom_settings_follow_view_and_element_scope():
     class Ink(bim.Style):
-        width = ElementSetting(int)
-        paper_size = ViewSetting(str)
+        width = Setting(int, "_element")
+        paper_size = Setting(str, "_view")
 
     class Pen(Ink):
         __slots__ = ("label",)
@@ -484,7 +487,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
 
 def test_resolution_releases_dynamic_subclasses():
     class Temporary(bim.Style):
-        width = ElementSetting(int)
+        width = Setting(int, "_element")
 
     ref = weakref.ref(Temporary)
     Temporary(opacity=0.5).resolve("wall")

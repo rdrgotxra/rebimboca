@@ -18,10 +18,9 @@ class _Dependencies(NamedTuple):
 class Setting:
     """Read effective values and manage local declarations."""
 
-    storage = "_element"
-
-    def __init__(self, rule):
+    def __init__(self, rule, storage):
         self.rule = rule
+        self.storage = storage
 
     def __set_name__(self, owner, name):
         self.name = name
@@ -59,16 +58,6 @@ class Setting:
             instance._notify(self)
 
 
-class ElementSetting(Setting):
-    """Contribute to individual elements."""
-
-
-class ViewSetting(Setting):
-    """Contribute to the whole view from unrestricted styles only."""
-
-    storage = "_view"
-
-
 class Style:
     """Compose live styles in order, then apply local declarations.
 
@@ -85,11 +74,11 @@ class Style:
         "_view",
     )
 
-    visible = ElementSetting(bool)
-    opacity = ElementSetting(_validate.opacity)
-    color = ElementSetting(_validate.color)
-    background = ViewSetting(_validate.color)
-    material = ElementSetting(_validate.material)
+    visible = Setting(bool, "_element")
+    opacity = Setting(_validate.opacity, "_element")
+    color = Setting(_validate.color, "_element")
+    background = Setting(_validate.color, "_view")
+    material = Setting(_validate.material, "_element")
 
     def __init__(
         self,
@@ -151,7 +140,7 @@ class Style:
         if self._users:
             from ._runtime import refresh
 
-            refresh(self._users, view_only=isinstance(setting, ViewSetting))
+            refresh(self._users, view_only=setting.storage == "_view")
 
     def resolve(self, element=None):
         """Resolve view-wide declarations or those for one element."""
