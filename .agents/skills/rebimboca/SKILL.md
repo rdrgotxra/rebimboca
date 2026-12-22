@@ -223,8 +223,9 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   `rules = [...]` e use `bim.Style(*rules, background=...)` se precisar.
 - `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
-  passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`.
-  Reserve `bim.Selection()` para seleções interativas.
+  passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
+  (veja a tabela abaixo). Reserve `bim.Selection()` para seleções
+  interativas.
 
 ## Escolher quando atualizar
 
