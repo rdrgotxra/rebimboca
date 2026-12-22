@@ -11,11 +11,6 @@ def describe_style(item, depth=4, *, names=None, expand=False):
         return "None"
     if names and not expand and id(item) in names:
         return names[id(item)][0]
-    if item._selection is not None:
-        count = len(item._selection._result)
-        noun = "element" if count == 1 else "elements"
-        label = describe_style(item.style, depth - 1, names=names)
-        return f"{label} @ {count} {noun}"
     if depth <= 0:
         return "..."
     values = [
@@ -25,7 +20,14 @@ def describe_style(item, depth=4, *, names=None, expand=False):
     if item.name is not None:
         values.append(f"name={item.name!r}")
     values.extend(f"{k}={v!r}" for k, v in item.declared.items())
-    return f"{type(item).__name__}({', '.join(values)})"
+    label = f"{type(item).__name__}({', '.join(values)})"
+    if item.selection is None:
+        return label
+    if len(item.sources) == 1 and len(values) == 1:
+        label = values[0]
+    count = len(item.selection._result)
+    noun = "element" if count == 1 else "elements"
+    return f"{label} @ {count} {noun}"
 
 
 def describe_view(view, *, names=None):

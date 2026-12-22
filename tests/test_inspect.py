@@ -26,7 +26,7 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
             "overlay",
             "style",
         ]
-        assert choices[1]["path"] == (top, top.style, rule, red)
+        assert choices[1]["path"] == (top, top.sources[0], rule, red)
         assert choices[1]["style"] is red
         red.opacity = 0
         assert view.explain("w")["presented"]["color"] == "red"

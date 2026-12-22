@@ -50,10 +50,10 @@ def test_material_is_a_scoped_live_declaration():
     assert view.resolve() == bim.presets.default.resolve()
     assert view.resolve(wall) == {"material": interpret}
     assert child.resolve("outside") == {}
-    child.style.material = white
+    child.material = white
     assert view.resolve(wall)["material"] is white
-    del child.style.material
-    assert child.style.material is interpret
+    del child.material
+    assert child.resolve(wall)["material"] is interpret
     for bad in ({red: white}, gfx.LineMaterial()):
         with pytest.raises(TypeError):
             paper.material = bad

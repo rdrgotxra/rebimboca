@@ -109,10 +109,11 @@ local = bim.Style(azul, opacity=0.5) @ paredes  # Só nas paredes
 vista.overlay = local
 ```
 
-`@` cria um `Style` com escopo, somente leitura. Em
-`regra = azul @ paredes`, `regra` continua sendo um `Style`,
-`regra.style` aponta para o próprio `azul` e `regra.selection` para o
-vínculo.
+`regra = azul @ paredes` equivale a `bim.Style(azul, selection=paredes)`
+para uma coleção. A regra é editável. `regra.opacity = 0.3` afeta apenas
+as paredes e preserva `azul`. Consulte `regra.sources` para ver as fontes.
+Aplicações sucessivas de `@` acumulam restrições inclusive para declarações
+locais posteriores. O fundo de um estilo restrito não afeta a vista.
 
 Consulte `local.selection()` para ver os elementos atuais. Para mudar a
 opacidade só nesta vista e manter a seleção vinculada, use

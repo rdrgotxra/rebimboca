@@ -212,12 +212,12 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   vence **por propriedade** e a declaração local tem prioridade sobre as
   fontes. `del estilo.opacity` remove só a declaração local.
 - `regra = estilo @ grupo` vincula o estilo à seleção e devolve outro `Style`,
-  somente leitura. `regra.style is estilo` é verdadeiro e `regra.selection`
+  editável. `regra.sources == (estilo,)` e `regra.selection`
   guarda o vínculo. Editar `estilo` afeta todos os usos, inclusive outras
   vistas. Isso também vale para `bim.presets.ghost`, `bim.presets.hidden`,
   `bim.presets.visible` e os padrões globais.
 - Para mudar apenas uma aplicação, substitua essa contribuição por
-  `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
+  `bim.Style(regra, selection=regra.selection, color="red")`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
 - Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em

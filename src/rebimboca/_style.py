@@ -14,11 +14,6 @@ class _Dependencies(NamedTuple):
     selections: set[_ElementSet]
 
 
-def _require_unscoped(instance):
-    if instance._selection is not None:
-        raise AttributeError("Scoped styles are read-only")
-
-
 class Setting:
     """Read effective values and manage local declarations."""
 
@@ -32,6 +27,8 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
+        if instance._selection is not None:
+            return getattr(instance, self.storage).get(self.name)
         for style, _ in _applicable((instance,)):
             if self.name in style._element:
                 return style._element[self.name]
@@ -40,7 +37,6 @@ class Setting:
         return None
 
     def __set__(self, instance, value):
-        _require_unscoped(instance)
         if value is None:
             self.__delete__(instance)
             return
@@ -57,7 +53,6 @@ class Setting:
             instance._notify(self)
 
     def __delete__(self, instance):
-        _require_unscoped(instance)
         values = getattr(instance, self.storage)
         if self.name in values:
             del values[self.name]
@@ -69,7 +64,7 @@ class Style:
 
     None leaves a setting undeclared. Assigning None is equivalent
     to deleting the local declaration and restores inheritance.
-    Binding with @ returns a read-only scoped Style.
+    Binding with @ returns a mutable style with a narrower scope.
     """
 
     __slots__ = (
@@ -92,6 +87,7 @@ class Style:
         self,
         *sources,
         name=None,
+        selection=None,
         visible=None,
         opacity=None,
         color=None,
@@ -99,7 +95,9 @@ class Style:
         material=None,
     ):
         self._name = _validate.name(name)
-        self._selection = None
+        self._selection = (
+            None if selection is None else _ElementSet._bind(selection)
+        )
         self._sources = tuple(
             _validate.contribution(source) for source in sources
         )
@@ -139,34 +137,16 @@ class Style:
         return self._sources
 
     @property
-    def style(self):
-        """The underlying style when scoped, or this style itself."""
-        return self._sources[0] if self._selection is not None else self
-
-    @property
     def selection(self):
         """The live selection bound to this style, or None."""
         return self._selection
 
     def __matmul__(self, target):
-        """Bind this style to a selection, returning another Style."""
-        if self._selection is not None:
-            return Style._scoped(
-                self.style, self._selection._intersect(target)
-            )
-        return Style._scoped(self, _ElementSet._bind(target))
-
-    @classmethod
-    def _scoped(cls, style, selection):
-        scoped = object.__new__(cls)
-        scoped._name = None
-        scoped._selection = selection
-        scoped._sources = (style,)
-        scoped._users = None
-        scoped._element = {}
-        scoped._view = {}
-        styles._add(scoped)
-        return scoped
+        """Narrow the scope of both inherited and local declarations."""
+        scope = _ElementSet._bind(target)
+        if self.selection is not None:
+            scope = self.selection._intersect(scope)
+        return Style(self, selection=scope)
 
     def _is_empty(self):
         return (
