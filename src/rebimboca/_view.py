@@ -17,6 +17,55 @@ def _layer(value):
     return _style.Style() if value is None else _style.check_source(value)
 
 
+class _Layer:
+    """Manage a style layer slot and its replacement."""
+
+    def __init__(self, doc):
+        self.__doc__ = doc
+
+    def __set_name__(self, owner, name):
+        self.storage = f"_{name}"
+
+    def __get__(self, view, owner=None):
+        if view is None:
+            return self
+        return getattr(view, self.storage)
+
+    def __set__(self, view, value):
+        previous = getattr(view, self.storage)
+        layer = _layer(value)
+        setattr(view, self.storage, layer)
+        view._layer_changed(previous, layer)
+
+    def __delete__(self, view):
+        self.__set__(view, None)
+
+
+class _Elements:
+    """Bind an element set slot and report changes to the view."""
+
+    def __init__(self, changed, doc):
+        self.changed = changed
+        self.__doc__ = doc
+
+    def __set_name__(self, owner, name):
+        self.storage = f"_{name}"
+
+    def __get__(self, view, owner=None):
+        if view is None:
+            return self
+        return getattr(view, self.storage)()
+
+    def __set__(self, view, value):
+        previous = getattr(view, self.storage)()
+        group = _ElementSet._bind(value)
+        setattr(view, self.storage, group)
+        getattr(view, self.changed)(previous, group)
+
+    def __delete__(self, view):
+        self.__set__(view, None)
+
+
 class View:
     """Compose a working style and a temporary overlay.
 
@@ -39,6 +88,17 @@ class View:
         "_source",
         "_style",
         "_subscriptions",
+    )
+
+    style = _Layer("The working layer, an empty local Style until assigned.")
+    overlay = _Layer("The temporary layer above the working style.")
+    source = _Elements(
+        "_source_changed",
+        "The frozen union of explicit elements and file products.",
+    )
+    exclude = _Elements(
+        "_exclude_changed",
+        "Current elements excluded before applying styles.",
     )
 
     def __init__(
@@ -80,36 +140,6 @@ class View:
         for port in tuple(self._presentations):
             port.reset_framing()
 
-    @property
-    def style(self):
-        """The working layer, an empty local Style until assigned."""
-        return self._style
-
-    @style.setter
-    def style(self, value):
-        previous = self._style
-        self._style = _layer(value)
-        self._layer_changed(previous, self._style)
-
-    @style.deleter
-    def style(self):
-        self.style = None
-
-    @property
-    def overlay(self):
-        """The temporary layer above the working style."""
-        return self._overlay
-
-    @overlay.setter
-    def overlay(self, value):
-        previous = self._overlay
-        self._overlay = _layer(value)
-        self._layer_changed(previous, self._overlay)
-
-    @overlay.deleter
-    def overlay(self):
-        self.overlay = None
-
     def _layers(self):
         return presets.default, self._style, self._overlay
 
@@ -121,48 +151,24 @@ class View:
         if any(not layer._is_empty() for layer in layers):
             self._refresh()
 
-    @property
-    def source(self):
-        """The frozen union of explicit elements and file products."""
-        return self._source()
-
-    @source.setter
-    def source(self, value):
-        source = _ElementSet._bind(value)
-        previous = self.source
-        changed = source() != previous
-        self._source = source
+    def _source_changed(self, previous, source):
         self._subscribe()
-        if changed:
-            self._rebind()
-            if (
-                self._presentations
-                and self._geometry.files
-                and source().isdisjoint(previous)
-            ):
-                self._reset_framing()
-            self._refresh()
+        current = source()
+        if current == previous:
+            return
+        self._rebind()
+        if (
+            self._presentations
+            and self._geometry.files
+            and current.isdisjoint(previous)
+        ):
+            self._reset_framing()
+        self._refresh()
 
-    @source.deleter
-    def source(self):
-        self.source = ()
-
-    @property
-    def exclude(self):
-        """Current elements excluded before applying styles."""
-        return self._exclude()
-
-    @exclude.setter
-    def exclude(self, value):
-        previous = self.exclude
-        self._exclude = _ElementSet._bind(value)
+    def _exclude_changed(self, previous, exclude):
         self._subscribe()
-        if previous != self.exclude:
+        if previous != exclude():
             self._refresh()
-
-    @exclude.deleter
-    def exclude(self):
-        self.exclude = ()
 
     def _rebind(self):
         """Bind the current source to stores without triangulating."""
