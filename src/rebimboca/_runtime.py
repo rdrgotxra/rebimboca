@@ -5,9 +5,10 @@ from threading import local
 from ._ifc import is_model
 from ._inventory import views as live_views
 from ._selection import (
-    Selection,
+    _ElementSet,
     _linked,
     element_set,
+    query_groups,
     renew_models,
     renew_selection,
 )
@@ -20,7 +21,7 @@ _current = local()
 def select(selection, elements):
     """Replace or clear one cursor and notify its consumers."""
     if getattr(_current, "updating", False):
-        raise RuntimeError("Cannot call select() during an update")
+        raise RuntimeError("Cannot change selection during an update")
     current = element_set(elements)
     delta = selection() ^ current
     if delta:
@@ -51,12 +52,16 @@ def update(*targets):
             views.add(target)
             groups.update((target._source, target._exclude))
             groups.update(target._dependencies.selections)
-        elif isinstance(target, Selection):
+        elif isinstance(target, _ElementSet):
             groups.add(target)
         elif isinstance(target, Contribution):
             groups.update(dependencies((target,)).selections)
+        elif callable(target):
+            groups.update(query_groups(target))
         else:
-            raise TypeError("Expected a View, Selection, Style or restriction")
+            raise TypeError(
+                "Expected a View, Selection, query, Style or restriction"
+            )
 
     _current.updating = True
     try:

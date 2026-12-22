@@ -5,14 +5,14 @@ from typing import NamedTuple
 
 from . import _validate
 from ._inventory import styles
-from ._selection import Selection
+from ._selection import _ElementSet
 
 
 class _Dependencies(NamedTuple):
     """Live objects referenced by a composition, regardless of scope."""
 
     styles: set[Style]
-    selections: set[Selection]
+    selections: set[_ElementSet]
 
 
 class Setting:
@@ -142,7 +142,7 @@ class Style:
 
     def __matmul__(self, target) -> Restriction:
         """Bind this style to a selection without copying it."""
-        return Restriction(self, Selection._bind(target))
+        return Restriction(self, _ElementSet._bind(target))
 
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
@@ -163,7 +163,7 @@ class Restriction:
     """Bind a live style to a selection without owning declarations."""
 
     style: Style
-    selection: Selection
+    selection: _ElementSet
 
     def _is_empty(self):
         # A currently empty selection can gain members on update.

@@ -4,7 +4,7 @@ from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
 from ._inventory import views
-from ._selection import ActiveSelection, Selection
+from ._selection import Selection, _ElementSet
 from ._selection import selection as default_selection
 from ._store import GeometrySource
 
@@ -52,13 +52,13 @@ class View:
     ):
         self._name = _validate.name(name)
         self._panel = None
-        if not isinstance(selection, ActiveSelection):
-            raise TypeError("Expected an ActiveSelection")
+        if not isinstance(selection, Selection):
+            raise TypeError("Expected a Selection")
         self._selection = selection
         self._presentations = WeakSet()
-        self._source = Selection._bind(source)
+        self._source = _ElementSet._bind(source)
         self._rebind()
-        self._exclude = Selection._bind(exclude)
+        self._exclude = _ElementSet._bind(exclude)
         self._style = _layer(style)
         self._overlay = _layer(overlay)
         self._subscriptions = set()
@@ -128,7 +128,7 @@ class View:
 
     @source.setter
     def source(self, value):
-        source = Selection._bind(value)
+        source = _ElementSet._bind(value)
         previous = self.source
         changed = source() != previous
         self._source = source
@@ -155,7 +155,7 @@ class View:
     @exclude.setter
     def exclude(self, value):
         previous = self.exclude
-        self._exclude = Selection._bind(value)
+        self._exclude = _ElementSet._bind(value)
         self._subscribe()
         if previous != self.exclude:
             self._refresh()

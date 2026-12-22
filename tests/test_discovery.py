@@ -65,7 +65,8 @@ def test_names_are_descriptive_and_weak(items, create):
 
 def test_views_keep_styles_alive_and_users_observe_exact_bindings():
     ink = bim.Style(name="Ink", color="red")
-    walls = bim.Selection(["w"])
+    walls = bim.Selection()
+    walls.set("w")
     rule = ink @ walls
     a = bim.View(style=ink, overlay=bim.Style(rule))
     b = bim.View(overlay=ink @ walls)
@@ -84,8 +85,9 @@ def test_views_keep_styles_alive_and_users_observe_exact_bindings():
 
 def test_discovery_does_not_rerun_queries():
     query = Mock(return_value=["w"])
-    walls = bim.Selection(query)
-    floor = bim.Selection(["w"])
+    walls = query
+    floor = bim.Selection()
+    floor.set("w")
     paper = bim.Style(name="Paper", color="gray")
     a = bim.View(name="Plan", overlay=paper @ walls @ floor)
     assert "Plan" in repr(bim.views)
@@ -98,7 +100,7 @@ def test_discovery_does_not_rerun_queries():
 
 def test_empty_model_is_discoverable_via_its_source():
     model = ifcopenshell.file()
-    view = bim.View(source=bim.Selection(model))
+    view = bim.View(source=model)
     assert bim.users(model) == {view}
 
 

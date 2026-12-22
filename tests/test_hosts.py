@@ -43,14 +43,14 @@ view.close()
 
 def test_default_cursor_is_shared_and_can_be_replaced():
     a, b = core.View(), core.View()
-    isolated = core.View(selection=core.ActiveSelection())
+    isolated = core.View(selection=core.Selection())
     try:
-        a.selection.select("w")
+        a.selection.set("w")
         assert b.selection is core.selection
         assert b.selection() == {"w"}
         assert not isolated.selection()
     finally:
-        core.select()
+        core.selection.clear()
 
 
 def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
@@ -103,9 +103,9 @@ def test_update_uses_the_file_returned_by_the_new_query():
 
 def test_shared_inputs_propagate_without_running_unrelated_queries():
     query = Mock(return_value=["wall"])
-    shared = core.Selection(query)
+    shared = (core.presets.ghost @ query).selection
     independent = Mock(return_value=["floor"])
-    combined = core.Selection((shared, independent))
+    combined = (shared, independent)
     paper = core.Style()
     a = core.View(source=shared, style=paper)
     b = core.View(source=combined, style=paper)

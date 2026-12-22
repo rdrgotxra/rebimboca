@@ -27,7 +27,10 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     column = other.create_entity(
         "IfcColumn", Representation=support.Representation
     )
-    walls = bim.Selection(lambda: model.by_type("IfcWall"))
+
+    def walls():
+        return model.by_type("IfcWall")
+
     red = bim.Style(color="red")
     existing = red @ walls
     supports = red @ column
@@ -62,8 +65,11 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
 
 def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():
     floor = ["wall"]
-    walls = bim.Selection(["wall", "other"])
-    level = bim.Selection(lambda: floor)
+    walls = ["wall", "other"]
+
+    def level():
+        return floor
+
     rule = bim.presets.ghost @ walls @ level
     live = bim.View(source=rule.selection)
     fixed = bim.View(source=rule.selection())

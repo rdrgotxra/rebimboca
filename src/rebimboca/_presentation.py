@@ -109,11 +109,11 @@ class Presentation:
         )
         element = part[0] if part is not None else None
         if element is None:
-            self.view.selection.select()
+            self.view.selection.clear()
         elif "Shift" in event.modifiers:
-            self.view.selection.select(self.view.selection() ^ {element})
+            self.view.selection.set(self.view.selection() ^ {element})
         else:
-            self.view.selection.select(element)
+            self.view.selection.set(element)
 
     def reset_framing(self):
         """Fit again when the entire scene has been invalidated."""

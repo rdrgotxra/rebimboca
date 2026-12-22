@@ -54,7 +54,7 @@ def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
     )
     view = bim.View(source=model, overlay=mask)
     try:
-        bim.select(wall)
+        bim.selection.set(wall)
         view.render((64, 64))
         assert wall in view and wall in bim.selection()
         assert calls == []
@@ -67,7 +67,7 @@ def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
         view.render((64, 64))
         assert len(calls) == 2
     finally:
-        bim.select()
+        bim.selection.clear()
 
 
 def test_last_interested_view_releases_the_store():

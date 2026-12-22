@@ -47,20 +47,22 @@ views = _Inventory()
 def users(obj):
     """Find views using an input without running queries."""
     from ._ifc import is_model
-    from ._selection import Selection, inputs
+    from ._selection import _ElementSet, inputs, query_groups
     from ._style import Restriction, Style, contributions
 
     if isinstance(obj, Restriction):
         return {v for v in views if obj in contributions(v._layers())}
     if isinstance(obj, Style):
         return {v for v in views if obj in v._dependencies.styles}
-    if isinstance(obj, Selection):
+    if isinstance(obj, _ElementSet) or callable(obj):
+        groups = {obj} if isinstance(obj, _ElementSet) else query_groups(obj)
         return {
             v
             for v in views
             if obj is v.selection
-            or obj
-            in inputs(v._source, v._exclude, *v._dependencies.selections)
+            or not groups.isdisjoint(
+                inputs(v._source, v._exclude, *v._dependencies.selections)
+            )
         }
     if is_model(obj):
         return {
@@ -69,4 +71,6 @@ def users(obj):
             if obj in v._geometry.files
             or any(obj in group._files for group in inputs(v._source))
         }
-    raise TypeError("Expected a Style, restriction, Selection or IFC file")
+    raise TypeError(
+        "Expected a Style, restriction, Selection, query or IFC file"
+    )

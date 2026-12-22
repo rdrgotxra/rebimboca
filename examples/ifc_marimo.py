@@ -26,7 +26,7 @@ def _(ifc, mo):
 @app.cell
 def _(bim, mo, model):
     picked, set_picked = mo.state(frozenset())
-    cursor = bim.ActiveSelection(on_change=set_picked)
+    cursor = bim.Selection(on_change=set_picked)
     paper = bim.Style(background="#f5f2ec", color="#afbaca")
     walls = model.by_type("IfcWall")
     left = bim.View(
@@ -76,7 +76,7 @@ def _(mo, picked):
 @app.cell
 def _(clear, cursor):
     if clear.value:
-        cursor.select()
+        cursor.clear()
 
 
 @app.cell

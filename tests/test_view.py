@@ -58,12 +58,12 @@ def test_selection_propagates_a_single_failure_after_refreshing_peers():
     bad.update = fail
     try:
         with pytest.raises(RuntimeError, match="cannot select"):
-            bim.select("wall")
+            bim.selection.set("wall")
         assert len(good.colors) == 2
     finally:
         first.close()
         second.close()
-        bim.select()
+        bim.selection.clear()
 
 
 def test_local_overlay_follows_the_shared_default():
@@ -515,14 +515,14 @@ def test_nested_linked_scope_refreshes_the_open_view(layer):
     try:
         assert view.resolve("wall") == {"opacity": 0.3}
         # Only the nested scope changes, not the view's content.
-        bim.select("outside")
+        bim.selection.set("outside")
         assert len(port.colors) == 2
-        bim.select("wall")
+        bim.selection.set("wall")
         assert view.resolve("wall")["visible"] is False
         assert len(port.colors) == 3
     finally:
         view.close()
-        bim.select()
+        bim.selection.clear()
 
 
 def test_absent_layers_create_no_styles_and_none_detaches():
@@ -551,8 +551,13 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
     # Only a change to a bound selection can trigger a redraw here.
     unrelated = ifc.file(schema="IFC4")
     left, right = [], []
-    first = bim.Selection(lambda: left)
-    second = bim.Selection(lambda: right)
+
+    def first():
+        return left
+
+    def second():
+        return right
+
     paint = bim.Style()
     study = bim.Style(paint @ first, paint @ second)
     view = bim.View(source="wall", overlay=study)
@@ -575,9 +580,11 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
                 assert view.resolve("wall") == {}
             assert len(port.colors) == 6
 
-        assert view._dependencies.selections == {first, second}
+        assert view._dependencies.selections == {
+            s.selection for s in study.sources
+        }
         view.overlay = paint @ first
-        assert view._dependencies.selections == {first}
+        assert view._dependencies.selections == {view.overlay.selection}
         assert view in consumers(paint)
         right.append("wall")
         bim.update(unrelated)
@@ -599,17 +606,17 @@ def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
         view.overlay = bim.Style()
         assert not view._dependencies.selections
         port = view.show()
-        bim.select("outside")
+        bim.selection.set("outside")
         assert len(port.colors) == 1
         view.overlay = active
-        bim.select("other")
+        bim.selection.set("other")
         assert len(port.colors) == 3
         del view.overlay
-        bim.select("outside")
+        bim.selection.set("outside")
         assert len(port.colors) == 4
     finally:
         view.close()
-        bim.select()
+        bim.selection.clear()
 
 
 def test_rejected_high_priority_path_does_not_hide_shared_defaults():

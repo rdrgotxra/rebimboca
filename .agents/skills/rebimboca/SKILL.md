@@ -20,14 +20,14 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   célula estável e exiba `vista.show()`. A célula que lê o slider deve
   substituir o overlay a partir de uma base fixa, sem acumular `vista.overlay`.
   Para compartilhar cliques entre vistas e alimentar células, passe o mesmo
-  `bim.ActiveSelection(on_change=set_picked)` usando um setter de `mo.state`.
+  `bim.Selection(on_change=set_picked)` usando um setter de `mo.state`.
   Feche as vistas ao descartar os widgets.
 - **Aplicação com canvas próprio** — Use `import rebimboca as bim` e guarde
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com `bim`, `View`, `Style`, `Selection`, `ActiveSelection`,
-  `views`, `styles`, `presets`, `select`, `selection`, `update` e `users`.
+  console com `bim`, `View`, `Style`, `Selection`,
+  `views`, `styles`, `presets`, `selection`, `update` e `users`.
   Mantenha o terminal aberto e envie
   os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
   Em um script comum, a chamada pode bloquear até a janela fechar.
@@ -59,14 +59,14 @@ ao arquivo pode encontrar mais elementos do que a vista contém.
 
 Confira `vista.selection` antes de agir. Por padrão, as vistas compartilham
 `bim.selection` em todos os ambientes.
-Para grupos independentes, forneça a mesma `bim.ActiveSelection()` às vistas
-interessadas com `selection=`. Use `vista.selection.select(*elementos)` para
+Para grupos independentes, forneça a mesma `bim.Selection()` às vistas
+interessadas com `selection=`. Use `vista.selection.set(*elementos)` para
 alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
 
 | Intenção | Operação | Efeito |
 |---|---|---|
-| Selecionar | `vista.selection.select(*elementos)` | Substitui a seleção desse cursor |
-| Consultar ou limpar | `vista.selection()` ou `vista.selection.select()` | A primeira lê, a segunda limpa |
+| Selecionar | `vista.selection.set(*elementos)` | Substitui a seleção desse cursor |
+| Consultar ou limpar | `vista.selection()` ou `vista.selection.clear()` | A primeira lê, a segunda limpa |
 | Variar um estilo de trabalho existente | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
 | Acrescentar a um overlay existente | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
 | Substituir os estudos | `vista.overlay = regra` | Troca a camada inteira |
@@ -89,7 +89,7 @@ vista.overlay = regra if anterior is None else bim.Style(anterior, regra)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
-`vista.selection.select()`. Se o usuário quiser manter a seleção, explique o realce.
+`vista.selection.clear()`. Se o usuário quiser manter a seleção, explique o realce.
 Para voltar ao estudo anterior, use `vista.overlay = anterior`. Isso recupera
 a referência guardada, inclusive alterações posteriores no objeto compartilhado.
 
@@ -122,9 +122,12 @@ Em `source`, `exclude` e `@`, a forma de passar o alvo determina o vínculo.
 | `modelo.by_type("IfcWall")` ou `vista.selection()` | Conjunto fixado naquele momento |
 | `vista.selection` | A cada alteração desse cursor |
 | Função sem argumentos, como `lambda: modelo.by_type("IfcWall")` | Na criação e em `bim.update(vista)` |
-| `grupo = bim.Selection(consulta)` | Compartilha o resultado entre usos. `grupo()` lê o conjunto atual |
+| `regra.selection` | Reutiliza o vínculo da restrição. `regra.selection()` lê o resultado atual |
 
-Passe a função diretamente para um único uso. Uma função que lê
+Passe a função diretamente. Use `bim.users(consulta)` para descobrir
+as vistas vinculadas e `bim.update(consulta)` para reavaliar as entradas
+que a incluem. Cada uso direto avalia a função na criação. Durante uma
+atualização, a função é executada uma única vez. Uma função que lê
 `vista.selection()` também espera pelo próximo ciclo de atualização.
 Mantenha consultas sem efeitos colaterais. Selecionar ou iniciar outra
 atualização durante uma atualização gera erro.

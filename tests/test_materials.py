@@ -100,7 +100,7 @@ def test_selection_material_and_visibility():
     palette = Palette()
     color, opacity = bim.presets.selected.color, bim.presets.selected.opacity
     try:
-        bim.select(wall)
+        bim.selection.set(wall)
         bim.presets.selected.material = material
         del bim.presets.selected.color
         del bim.presets.selected.opacity
@@ -110,7 +110,7 @@ def test_selection_material_and_visibility():
             view.overlay = style
             assert view._visible() == {}
     finally:
-        bim.select()
+        bim.selection.clear()
         del bim.presets.selected.material
         bim.presets.selected.color = color
         bim.presets.selected.opacity = opacity
@@ -268,9 +268,9 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
             m.material.opacity == pytest.approx(0.3) for m in group.children
         )
         assert white.opacity == 1
-        bim.select(wall)
+        bim.selection.set(wall)
         assert sum(m.geometry.indices.nitems for m in group.children) == 24
-        bim.select()
+        bim.selection.clear()
         view.overlay = paper
         del paper.material
         np.testing.assert_array_equal(port._canvas.draw(), original)
@@ -279,7 +279,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         assert any(m.material.opacity == 0.5 for m in group.children)
     finally:
         view.close()
-        bim.select()
+        bim.selection.clear()
 
 
 def test_reassigning_interpreter_refreshes_material_and_keeps_geometry(

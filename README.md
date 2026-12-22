@@ -128,17 +128,17 @@ elementos e clique no fundo para limpar. Por padrão, todas as vistas do interpr
 ```python
 bim.presets.selected.color = "cyan"
 vista.overlay = bim.Style(color="tomato") @ bim.selection()
-bim.select()  # Limpa a seleção e revela a cor do estudo
+bim.selection.clear()  # Limpa a seleção e revela a cor do estudo
 ```
 
-Crie uma `ActiveSelection` para vincular apenas algumas vistas.
+Crie uma `Selection` para vincular apenas algumas vistas.
 
 ```python
-cursor = bim.ActiveSelection()
+cursor = bim.Selection()
 planta = bim.View(source=modelo, selection=cursor)
 detalhe = bim.View(source=cursor, selection=cursor)
-cursor.select(paredes)
-cursor.select()  # Limpa apenas esse grupo
+cursor.set(paredes)
+cursor.clear()  # Limpa apenas esse grupo
 ```
 
 `@ cursor()` fixa o conjunto atual. `@ cursor` acompanha os próximos
@@ -147,7 +147,7 @@ O parâmetro opcional `on_change` recebe um `frozenset` a cada mudança,
 mesmo se alguma apresentação falhar ao atualizar. Todas as apresentações
 de uma vista compartilham o cursor. Use `print(bim.views)` para conferir as
 apresentações e o número de selecionados de cada cursor. Para isolar um
-painel passe `selection=bim.ActiveSelection()`. Limpe o cursor ao abandonar
+painel passe `selection=bim.Selection()`. Limpe o cursor ao abandonar
 um modelo se ele ainda contiver entidades daquele arquivo.
 
 ## Apresentações e marimo
@@ -189,25 +189,35 @@ antes de substituir a célula que as criou.
 
 ## Compartilhar uma consulta
 
-Passe uma função diretamente a `@`, `source` ou `exclude`. Se várias vistas
-e estudos usarem o mesmo resultado, `bim.Selection` evita repetir a
-consulta inicial.
+Passe uma função sem argumentos a `source`, `exclude` ou `@` para manter
+a consulta vinculada. Passe o resultado da chamada para fixar os elementos.
 
 ```python
-grupo = bim.Selection(lambda: modelo.by_type("IfcWall"))
-detalhe = bim.View(source=grupo)
-geral = bim.View(source=modelo, overlay=bim.presets.ghost @ grupo)
-atuais = grupo()  # Lê o resultado sem consultar o IFC novamente
+def paredes_atuais():
+    return modelo.by_type("IfcWall")
+
+
+detalhe = bim.View(source=paredes_atuais)
+regra = bim.presets.ghost @ paredes_atuais
+geral = bim.View(source=modelo, overlay=regra)
+fixa = bim.View(source=paredes_atuais())
+
+bim.users(paredes_atuais)  # Encontra detalhe e geral sem executar a função
+bim.update(paredes_atuais)  # Reavalia os vínculos e preserva fixa
 ```
 
-Após editar o IFC, `bim.update(detalhe, geral)` atualiza as duas vistas com
-uma única consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
-como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
+Cada uso direto avalia a função na criação. Em uma mesma atualização,
+a Rebimboca executa a função uma única vez. Para compartilhar também a
+avaliação inicial, use `bim.View(source=regra.selection)`. Leia o resultado
+armazenado com `regra.selection()` ou `detalhe.source`.
 
-Para atualizar um estudo ou uma seleção sem vista, use `bim.update(regra)`
-ou `bim.update(grupo)`. Mudanças em uma seleção compartilhada chegam aos
-seus consumidores, inclusive de outros ambientes. Uma consulta independente
-fica fora desse ciclo. Para atualizar geometria, passe as vistas interessadas.
+Use a mesma função ao consultar ou atualizar seus vínculos. Redefinir uma
+função cria outro objeto. A Rebimboca reconhece os vínculos explícitos,
+sem inspecionar o código de outras funções. Se uma entrada reúne várias
+consultas, atualizar uma delas reavalia a entrada inteira.
+
+Use `bim.update(regra)` para atualizar um estudo sem vista. Para atualizar
+também a geometria após editar o IFC, use `bim.update(detalhe, geral)`.
 
 Para renovar todas as consultas vivas, inclusive estudos temporariamente
 fora das vistas, use `bim.update()`. Com arquivos IFC como argumentos,
@@ -250,7 +260,7 @@ são pistas de leitura. A busca entre colchetes usa somente `name`.
 As listas mostram as definições atuais, sem reconstruir expressões
 Python anteriores. `bim.presets` contém os estilos compartilhados.
 
-`bim.users(objeto)` encontra vistas vivas por estilo, seleção, restrição
+`bim.users(objeto)` encontra vistas vivas por estilo, seleção, consulta, restrição
 exata ou arquivo de origem. Uma função pode ocultar outros vínculos.
 
 `vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra

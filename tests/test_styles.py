@@ -196,9 +196,7 @@ def test_repeated_restrictions_share_one_style():
 def test_existing_selections_remain_linked_on_both_sides_of_intersection():
     walls = ["wall"]
     floor = []
-    a = bim.Selection(lambda: walls)
-    b = bim.Selection(lambda: floor)
-    detail = bim.presets.ghost @ a @ b
+    detail = bim.presets.ghost @ (lambda: walls) @ (lambda: floor)
     assert detail.selection() == frozenset()
     floor.append("wall")
     bim.update(detail)
@@ -431,7 +429,7 @@ def test_source_and_scope_are_read_only_links():
     with pytest.raises(AttributeError):
         faint.sources = (paper,)
     with pytest.raises(AttributeError):
-        walls.selection = bim.Selection([])
+        walls.selection = bim.Selection()
 
 
 def test_reading_a_setting_returns_the_effective_value():

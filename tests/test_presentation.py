@@ -20,37 +20,36 @@ def test_cursor_publishes_once_even_when_a_presentation_fails():
 
     def reflect(elements):
         changes.append(elements)
-        cursor.select(elements)
+        cursor.set(elements)
 
-    cursor = bim.ActiveSelection(on_change=reflect)
+    cursor = bim.Selection(on_change=reflect)
     view = bim.View(source="w", selection=cursor)
     bad, good = Mock(), Mock()
     view._presentations.update((bad, good))
     bad.update.side_effect = RuntimeError("draw failed")
     with pytest.raises(RuntimeError, match="draw failed"):
-        cursor.select("w")
+        cursor.set("w")
     assert changes == [frozenset({"w"})] and cursor() == changes[0]
     good.update.assert_called_once()
-    cursor.select("w")
+    cursor.set("w")
     assert len(changes) == 1
 
 
 def test_cursor_reports_renderer_and_callback_errors_together():
-    cursor = bim.ActiveSelection(
-        on_change=Mock(side_effect=ValueError("host"))
-    )
+    cursor = bim.Selection(on_change=Mock(side_effect=ValueError("host")))
     view = bim.View(source="w", selection=cursor)
     port = Mock()
     view._presentations.add(port)
     port.update.side_effect = RuntimeError("renderer")
     with pytest.raises(ExceptionGroup) as caught:
-        cursor.select("w")
+        cursor.set("w")
     assert {str(e) for e in caught.value.exceptions} == {"renderer", "host"}
     assert cursor() == {"w"}
 
 
 def test_replacing_a_layer_after_host_collection_releases_old_selection():
-    group = bim.Selection("w")
+    group = bim.Selection()
+    group.set("w")
     ref = weakref.ref(group)
     view = bim.View(overlay=bim.presets.ghost @ group)
     port = Mock()
@@ -84,8 +83,8 @@ def test_failed_canvas_attachment_closes_only_that_canvas(monkeypatch):
 
 
 def test_two_panels_follow_style_and_summary_until_individually_closed():
-    cursor = bim.ActiveSelection()
-    cursor.select("w")
+    cursor = bim.Selection()
+    cursor.set("w")
     paper = bim.Style()
     view = bim.View(style=paper, selection=cursor)
     first, second = (view.present(RenderCanvas()) for _ in range(2))
@@ -107,37 +106,35 @@ def test_two_panels_follow_style_and_summary_until_individually_closed():
 
 def test_independent_cursors_and_cross_cursor_intersection():
     changed = Mock()
-    first = bim.ActiveSelection(on_change=changed)
-    second = bim.ActiveSelection()
+    first = bim.Selection(on_change=changed)
+    second = bim.Selection()
     query = Mock(return_value=["w"])
     rule = bim.presets.ghost @ first @ second @ query
     a = bim.View(source="w", selection=first)
     b = bim.View(source="w", selection=second)
     c = bim.View(source="w", overlay=rule)
-    first.select("w")
-    first.select("w")
+    first.set("w")
+    first.set("w")
     changed.assert_called_once_with(frozenset({"w"}))
     assert a.explain("w")["presented"] == bim.presets.selected.resolve("w")
     assert b.explain("w")["presented"] == {}
     assert not c.resolve("w")
-    second.select("w")
+    second.set("w")
     assert c.resolve("w") == {"opacity": 0.3}
-    first.select()
+    first.clear()
     assert not c.resolve("w") and second() == {"w"}
     assert bim.users(first) == {a, c}
     assert bim.users(second) == {b, c}
     query.assert_called_once_with()
     with pytest.raises(TypeError):
-        bim.View(selection=bim.Selection(()))
+        bim.View(selection=(bim.presets.ghost @ "w").selection)
 
 
 def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
     model, wall = _wall(0)
-    cursor = bim.ActiveSelection()
+    cursor = bim.Selection()
     view = bim.View(source=model, selection=cursor)
-    peer = bim.View(
-        source=model, style=bim.Style(), selection=bim.ActiveSelection()
-    )
+    peer = bim.View(source=model, style=bim.Style(), selection=bim.Selection())
     a, b = [view.present(RenderCanvas(size=(96, 96))) for _ in range(2)]
     try:
         a.canvas.draw()

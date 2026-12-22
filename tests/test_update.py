@@ -11,6 +11,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _ifc, _viewport
+from rebimboca._selection import _ElementSet
 
 from .test_ifc import _wall
 
@@ -21,10 +22,10 @@ def test_query_cannot_publish_cursor_selection_during_update():
 
     def query():
         if armed:
-            bim.select("unexpected")
+            bim.selection.set("unexpected")
         return ["wall"]
 
-    walls = bim.Selection(query)
+    walls = _ElementSet(query)
     armed = True
     with pytest.raises(RuntimeError, match="select"):
         bim.update(walls)
@@ -47,7 +48,7 @@ def test_task_spawned_by_query_reads_latest_published_selection():
             return [value]
 
         value = 0
-        group = bim.Selection(query)
+        group = _ElementSet(query)
         value = 1
         bim.update(group)
         value = 2
@@ -59,7 +60,7 @@ def test_task_spawned_by_query_reads_latest_published_selection():
 
 def test_optional_selection_shares_one_initial_query_and_each_update():
     query = Mock(return_value=["wall"])
-    walls = bim.Selection(query)
+    walls = _ElementSet(query)
     rule = bim.presets.ghost @ walls
     a = bim.View(source=walls)
     b = bim.View(source=["wall", "door"], exclude=rule.selection)
@@ -81,7 +82,7 @@ def test_optional_selection_shares_one_initial_query_and_each_update():
 def test_implicit_selection_can_be_reused_without_another_query():
     query = Mock(return_value=["wall"])
     rule = bim.presets.ghost @ query
-    assert isinstance(rule.selection, bim.Selection)
+    assert isinstance(rule.selection, _ElementSet)
     other = bim.presets.hidden @ rule.selection
     assert other.selection is rule.selection
     assert bim.View(source=rule.selection).source == {"wall"}
@@ -91,11 +92,11 @@ def test_implicit_selection_can_be_reused_without_another_query():
 def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
     query = Mock(return_value=["wall"])
     try:
-        bim.select("wall")
+        bim.selection.set("wall")
         rule = bim.presets.ghost @ query @ bim.selection
         view = bim.View(source=("door", rule.selection))
         assert view.source == {"wall", "door"}
-        bim.select("column")
+        bim.selection.set("column")
         assert view.source == {"door"}
         query.assert_called_once_with()
         query.return_value = ["column"]
@@ -103,13 +104,13 @@ def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
         assert view.source == {"column", "door"}
         assert query.call_count == 2
     finally:
-        bim.select()
+        bim.selection.clear()
 
 
 def test_deep_restrictions_keep_shared_results_and_live_cursor():
     query = Mock(return_value=["wall"])
-    shared = bim.Selection(query)
-    allowed = bim.Selection(["wall", "door"])
+    shared = _ElementSet(query)
+    allowed = _ElementSet(["wall", "door"])
     rule = bim.presets.ghost @ shared @ bim.selection
     middle = rule.selection
     for _ in range(1500):
@@ -118,7 +119,7 @@ def test_deep_restrictions_keep_shared_results_and_live_cursor():
     from rebimboca._selection import _Cycle
 
     try:
-        bim.select("door")
+        bim.selection.set("door")
         query.assert_called_once_with()
         assert not rule.selection()
         query.return_value = ["door"]
@@ -128,19 +129,19 @@ def test_deep_restrictions_keep_shared_results_and_live_cursor():
         bim.update(rule)
         query.assert_called_once_with()
         assert shared() == middle() == rule.selection() == {"door"}
-        bim.select()
+        bim.selection.clear()
         assert not rule.selection()
         query.assert_called_once_with()
     finally:
-        bim.select()
+        bim.selection.clear()
 
 
 def test_indirect_query_reads_this_cycle_without_early_publication():
     query = Mock(return_value=["wall"])
-    group = bim.Selection(query)
+    group = _ElementSet(query)
     direct = bim.View(source=group)
     indirect = bim.View(source=lambda: group())
-    nested = bim.Selection(lambda: [group])
+    nested = _ElementSet(lambda: [group])
     fail = False
 
     def filtered():
@@ -148,7 +149,7 @@ def test_indirect_query_reads_this_cycle_without_early_publication():
             raise ValueError("cancel")
         return [key for key in group() if key == "door"]
 
-    doors = bim.Selection(filtered)
+    doors = _ElementSet(filtered)
     query.assert_called_once_with()
     fail = True
     query.return_value = ["door"]
@@ -165,7 +166,7 @@ def test_indirect_query_reads_this_cycle_without_early_publication():
 
 def test_cyclic_selection_query_fails_without_poisoning_future_updates():
     dependency = ["wall"]
-    group = bim.Selection(lambda: dependency)
+    group = _ElementSet(lambda: dependency)
     dependency = group
     with pytest.raises(ValueError, match="cyclic selection query"):
         bim.update(group)
@@ -184,32 +185,32 @@ def test_active_selection_preserves_identity_across_clicks_and_updates():
     view = bim.View(source=active)
     other = bim.View(source=["wall", "door"], exclude=active)
     try:
-        bim.select("wall")
+        bim.selection.set("wall")
         fixed = active()
-        bim.select("door")
+        bim.selection.set("door")
         bim.update()
         assert bim.selection is active
         assert active() is view.source is other.exclude
         assert fixed == {"wall"}
         assert "door" in active and "wall" not in active
         assert rule.resolve("door") == {"opacity": 0.3}
-        bim.select()
+        bim.selection.clear()
         assert not active() and not view.source and not other.exclude
     finally:
-        bim.select()
+        bim.selection.clear()
 
 
 def test_live_selection_reuses_other_queries_and_preserves_snapshots():
     query = Mock(return_value=["a", "b"])
     try:
-        bim.select("a")
+        bim.selection.set("a")
         fixed = bim.presets.hidden @ bim.selection()
         linked = bim.presets.ghost @ query @ bim.selection
         mixed = bim.presets.hidden @ (query, bim.selection) @ ("a", "c")
         view = bim.View(source=bim.selection)
         other = bim.View(source=query, exclude=bim.selection)
         query.reset_mock()
-        bim.select("b", "c")
+        bim.selection.set("b", "c")
         assert view.source == {"b", "c"}
         assert "a" in other and "b" not in other
         assert fixed.selection() == {"a"}
@@ -220,11 +221,11 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         bim.update(view, other, linked, mixed)
         query.assert_called_once_with()
         assert linked.selection() == mixed.selection() == {"c"}
-        bim.select()
+        bim.selection.clear()
         assert not linked.selection() and not view.source
         assert mixed.selection() == {"c"}
     finally:
-        bim.select()
+        bim.selection.clear()
 
 
 def extra_wall(model, wall):
@@ -502,3 +503,56 @@ def test_direct_and_queried_files_use_same_products_on_targeted_update():
     extra = extra_wall(b, wall)
     bim.update(a)
     assert direct.source == linked.source == {wall, extra}
+
+
+def test_function_targets_follow_live_bindings_and_skip_snapshots():
+    query = Mock(return_value=["wall"])
+    other = Mock(return_value=["floor"])
+    a = bim.View(source=query)
+    b = bim.View(exclude=query)
+    rule = bim.presets.hidden @ query @ ["door"]
+    c = bim.View(source=["door"], overlay=rule)
+    fixed = bim.View(source=query())
+    independent = bim.View(source=other)
+    detached = bim.presets.ghost @ query
+    query.reset_mock()
+    query.return_value = ["door"]
+    assert bim.users(query) == {a, b, c}
+    query.assert_not_called()
+    bim.update(query)
+    query.assert_called_once_with()
+    other.assert_called_once_with()
+    assert a.source == b.exclude == detached.selection() == {"door"}
+    assert c.resolve("door") == {"visible": False}
+    assert fixed.source == {"wall"} and independent.source == {"floor"}
+    del c.overlay
+    assert bim.users(query) == {a, b}
+
+
+def test_bound_method_targets_distinguish_instances():
+    class Model:
+        elements = ("wall",)
+
+        def walls(self):
+            return self.elements
+
+    first, second = Model(), Model()
+    a = bim.View(source=first.walls)
+    b = bim.View(source=second.walls)
+    first.elements = second.elements = ("new",)
+    assert bim.users(first.walls) == {a}
+    bim.update(first.walls)
+    assert a.source == {"new"} and b.source == {"wall"}
+
+
+def test_interactive_selection_is_the_only_public_selection_class():
+    assert not hasattr(bim, "ActiveSelection")
+    assert not hasattr(bim, "select")
+    changes = []
+    focus = bim.Selection(on_change=changes.append)
+    detail = bim.View(source=focus)
+    focus.set("door", "wall")
+    assert detail.source == {"door", "wall"}
+    focus.clear()
+    assert not detail.source
+    assert changes == [{"door", "wall"}, set()]

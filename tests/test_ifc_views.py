@@ -116,10 +116,10 @@ def test_rotated_instances_pick_independently_at_large_coordinates(
             assert layout.pick(
                 mesh, info["face_index"], info["instance_index"]
             ) == (product, None)
-        bim.select(wall)
+        bim.selection.set(wall)
         assert len(layout.group.children) == 2
         assert all(m.geometry is mesh.geometry for m in layout.group.children)
-        bim.select()
+        bim.selection.clear()
         assert len(layout.group.children) == 1
         near, _ = _wall(0)
         view.source = near
@@ -127,7 +127,7 @@ def test_rotated_instances_pick_independently_at_large_coordinates(
         np.testing.assert_allclose(layout.origin, [1, -1.9, 2.5])
     finally:
         view.close()
-        bim.select()
+        bim.selection.clear()
 
 
 def test_mixed_sources_and_updated_membership():
@@ -240,7 +240,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
     finally:
         left.close()
         right.close()
-        bim.select()
+        bim.selection.clear()
 
 
 def test_render_is_independent_of_open_windows(monkeypatch):

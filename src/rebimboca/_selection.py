@@ -44,6 +44,23 @@ def _elements(selection, active):
     active.remove(key)
 
 
+def _query_key(function):
+    # Reading the same bound method twice produces distinct objects.
+    if isinstance(function, MethodType):
+        return id(function.__self__), function.__func__
+    return id(function)
+
+
+def query_groups(function):
+    """Find live inputs that directly include this query."""
+    key = _query_key(function)
+    return {
+        group
+        for group in _linked
+        if any(_query_key(fn) == key for fn in group._queries)
+    }
+
+
 class _Cycle:
     """Share query results across all definitions in one update."""
 
@@ -70,10 +87,7 @@ class _Cycle:
         return self.products[model]
 
     def query(self, function):
-        if isinstance(function, MethodType):
-            key = id(function.__self__), function.__func__
-        else:
-            key = id(function)
+        key = _query_key(function)
         if key not in self.queries:
             if key in self.running:
                 raise ValueError("cyclic selection query")
@@ -109,7 +123,7 @@ def _split(value):
     for item in _elements(value, set()):
         if _ifc.is_model(item):
             files.add(item)
-        elif isinstance(item, Selection):
+        elif isinstance(item, _ElementSet):
             links.add(item)
         elif callable(item):
             queries.append(item)
@@ -129,9 +143,10 @@ def element_set(selection, cycle=None):
     return cycle.expand(fixed, files)
 
 
-class Selection:
+class _ElementSet:
     """Share a selection across views and styles."""
 
+    _queries = ()
     _files = frozenset()
     _dependents = None
     _users = None
@@ -181,13 +196,13 @@ class Selection:
 
     def _intersect(self, target):
         """Keep both definitions live as their membership changes."""
-        return _Intersection(self, Selection._bind(target))
+        return _Intersection(self, _ElementSet._bind(target))
 
     def _combine(self, local, linked):
         return local.union(*linked) if self._links else local
 
 
-class _Intersection(Selection):
+class _Intersection(_ElementSet):
     """Select the elements common to two current results."""
 
     def __init__(self, left, right):
@@ -200,8 +215,8 @@ class _Intersection(Selection):
         return cycle.pending[left] & cycle.pending[right]
 
 
-class ActiveSelection(Selection):
-    """Keep the cursor selection independent of model queries."""
+class Selection(_ElementSet):
+    """Share an interactive selection. Call it to read its elements."""
 
     def __init__(self, *, on_change=None):
         if on_change is not None and not callable(on_change):
@@ -211,11 +226,15 @@ class ActiveSelection(Selection):
         self._result = frozenset()
         self._dependents = WeakSet()
 
-    def select(self, *elements):
-        """Replace or clear this cursor's selection."""
+    def set(self, *elements):
+        """Replace the selection with the supplied elements."""
         from ._runtime import select
 
         select(self, elements)
+
+    def clear(self):
+        """Remove all selected elements."""
+        self.set()
 
     def _evaluate(self, cycle):
         return self._result
@@ -281,4 +300,4 @@ def _publish(cycle):
     return changed
 
 
-selection = ActiveSelection()
+selection = Selection()
