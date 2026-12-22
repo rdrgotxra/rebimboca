@@ -94,8 +94,7 @@ def explain(view, element):
         if root is None:
             return
         for style, path in _applicable((root,), element):
-            values = style._view if element is None else style._element
-            for key, value in values.items():
+            for key, value in style._declarations(element).items():
                 decisions.setdefault(key, []).append(
                     {
                         "layer": layer,

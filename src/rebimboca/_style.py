@@ -15,11 +15,18 @@ class _Dependencies(NamedTuple):
 
 
 class Setting:
-    """Read and edit one local declaration."""
+    """Read and edit one local declaration.
 
-    def __init__(self, rule, storage):
+    ``scope`` selects where the declaration applies: ``"element"`` for
+    per-element settings or ``"view"`` for view-wide ones.
+    """
+
+    def __init__(self, rule, scope):
+        if scope not in ("element", "view"):
+            raise ValueError(f"Expected 'element' or 'view', got {scope!r}")
         self.rule = rule
-        self.storage = storage
+        self.scope = scope
+        self.storage = f"_{scope}"
 
     def __set_name__(self, owner, name):
         self.name = name
@@ -33,7 +40,7 @@ class Setting:
         if value is None:
             self.__delete__(instance)
             return
-        if self.storage == "_view" and instance.selection is not None:
+        if self.scope == "view" and instance.selection is not None:
             raise ValueError(
                 f"{self.name} applies to the whole view and cannot be "
                 "declared on a restricted Style"
@@ -76,11 +83,11 @@ class Style:
         "_view",
     )
 
-    visible = Setting(bool, "_element")
-    opacity = Setting(_validate.opacity, "_element")
-    color = Setting(_validate.color, "_element")
-    background = Setting(_validate.color, "_view")
-    material = Setting(_validate.material, "_element")
+    visible = Setting(bool, "element")
+    opacity = Setting(_validate.opacity, "element")
+    color = Setting(_validate.color, "element")
+    background = Setting(_validate.color, "view")
+    material = Setting(_validate.material, "element")
 
     def __init__(
         self,
@@ -158,7 +165,11 @@ class Style:
         if self._users:
             from ._runtime import refresh
 
-            refresh(self._users, view_only=setting.storage == "_view")
+            refresh(self._users, view_only=setting.scope == "view")
+
+    def _declarations(self, element):
+        """Local declarations at this resolution level."""
+        return self._view if element is None else self._element
 
     def resolve(self, element=None):
         """Resolve view-wide declarations or those for one element."""
@@ -212,7 +223,6 @@ def resolve(sources, element=None):
     """Resolve view-wide declarations or those for one element."""
     result = {}
     for style, _ in _applicable(sources, element):
-        values = style._view if element is None else style._element
-        for name, value in values.items():
+        for name, value in style._declarations(element).items():
             result.setdefault(name, value)
     return result

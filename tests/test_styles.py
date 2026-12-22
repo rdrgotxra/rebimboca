@@ -10,10 +10,10 @@ from rebimboca._style import Setting
 from rebimboca.presets import hidden, visible
 
 
-def test_setting_storage_selects_element_or_view_scope():
+def test_setting_scope_selects_element_or_view():
     assert isinstance(bim.Style.material, Setting)
-    assert bim.Style.material.storage == "_element"
-    assert bim.Style.background.storage == "_view"
+    assert bim.Style.material.scope == "element"
+    assert bim.Style.background.scope == "view"
     with pytest.raises(TypeError):
         Setting(int)
 
@@ -31,8 +31,8 @@ def test_omitted_setting_leaves_subclass_property_untouched():
 
 def test_setting_domains_follow_subclass_overrides_and_live_values():
     class Ink(bim.Style):
-        width = Setting(int, "_element")
-        color = Setting(str, "_view")
+        width = Setting(int, "element")
+        color = Setting(str, "view")
 
     class Pen(Ink):
         width = None
@@ -132,7 +132,7 @@ def test_empty_specializations_are_independent_but_follow_the_source():
 
 def test_scoped_style_owns_local_declarations():
     class Ink(bim.Style):
-        width = Setting(int, "_element")
+        width = Setting(int, "element")
 
         def __copy__(self):
             raise AssertionError("Styles must not be copied")
@@ -492,8 +492,8 @@ def test_restricting_a_style_with_a_background_remains_allowed():
 
 def test_inherited_custom_settings_follow_view_and_element_scope():
     class Ink(bim.Style):
-        width = Setting(int, "_element")
-        paper_size = Setting(str, "_view")
+        width = Setting(int, "element")
+        paper_size = Setting(str, "view")
 
     class Pen(Ink):
         __slots__ = ("label",)
@@ -526,7 +526,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
 
 def test_resolution_releases_dynamic_subclasses():
     class Temporary(bim.Style):
-        width = Setting(int, "_element")
+        width = Setting(int, "element")
 
     ref = weakref.ref(Temporary)
     Temporary(opacity=0.5).resolve("wall")
