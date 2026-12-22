@@ -14,15 +14,16 @@ def _is_visible(props):
 
 
 def _layer(value):
-    return None if value is None else _style.check_source(value)
+    return _style.Style() if value is None else _style.check_source(value)
 
 
 class View:
     """Compose a working style and a temporary overlay.
 
-    Both layers start at None. Assigning None or deleting a layer
-    restores the contributions below it. Selection feedback applies
-    last, only during presentation.
+    Both layers start as distinct empty local styles. Assigning None or
+    deleting a layer detaches its current object and installs a fresh
+    empty local Style; the previous object is left untouched. Selection
+    feedback applies last, only during presentation.
     """
 
     __slots__ = (
@@ -81,14 +82,14 @@ class View:
 
     @property
     def style(self):
-        """The working representation, below the temporary overlay."""
+        """The working layer, an empty local Style until assigned."""
         return self._style
 
     @style.setter
     def style(self, value):
         previous = self._style
         self._style = _layer(value)
-        self._layer_changed(previous, value)
+        self._layer_changed(previous, self._style)
 
     @style.deleter
     def style(self):
@@ -96,29 +97,28 @@ class View:
 
     @property
     def overlay(self):
-        """The temporary intervention above the working style."""
+        """The temporary layer above the working style."""
         return self._overlay
 
     @overlay.setter
     def overlay(self, value):
         previous = self._overlay
         self._overlay = _layer(value)
-        self._layer_changed(previous, value)
+        self._layer_changed(previous, self._overlay)
 
     @overlay.deleter
     def overlay(self):
         self.overlay = None
 
     def _layers(self):
-        layers = presets.default, self._style, self._overlay
-        return tuple(layer for layer in layers if layer is not None)
+        return presets.default, self._style, self._overlay
 
     def _layer_changed(self, previous, value):
         if previous is value:
             return
         self._bind_layers()
         layers = (previous, value)
-        if any(not layer._is_empty() for layer in layers if layer is not None):
+        if any(not layer._is_empty() for layer in layers):
             self._refresh()
 
     @property

@@ -15,6 +15,18 @@ def test_setting_domains_are_independent_of_style_scope():
     assert isinstance(bim.Style.background, ViewSetting)
 
 
+def test_empty_reports_sources_and_local_declarations():
+    source = bim.Style()
+    style = bim.Style()
+    assert style.empty
+    style.opacity = 0.5
+    assert not style.empty
+    del style.opacity
+    assert style.empty
+    assert not bim.Style(source).empty
+    assert bim.Style(name="Ink").empty
+
+
 def test_omitted_setting_leaves_subclass_property_untouched():
     class Ink(bim.Style):
         @property

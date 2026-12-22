@@ -144,8 +144,13 @@ class Style:
         """Bind this style to a selection without copying it."""
         return Restriction(self, _ElementSet._bind(target))
 
-    def _is_empty(self):
+    @property
+    def empty(self):
+        """Whether the style has no sources or local declarations."""
         return not self._sources and not self._element and not self._view
+
+    def _is_empty(self):
+        return self.empty
 
     def _notify(self, setting):
         if self._users:

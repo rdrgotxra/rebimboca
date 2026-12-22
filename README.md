@@ -57,7 +57,9 @@ del vista.overlay
 
 As vistas usam `bim.presets.default` como base, com fundo cinza-azulado
 claro e as aparências do IFC. Use `vista.style` para a representação de
-trabalho e `vista.overlay` para estudos temporários.
+trabalho e `vista.overlay` para estudos temporários. Cada vista começa com
+duas camadas locais distintas: `vista.style` e `vista.overlay` são `Style()`
+vazios que não contribuem para a aparência.
 
 ```python
 papel = bim.Style(background="ivory")
@@ -67,25 +69,40 @@ outra = bim.View(source=modelo, style=papel)
 vista.style = bim.Style(papel, background="white")  # Variação local
 papel.background = "gray"  # Muda o fundo de quem ainda o herda
 vista.overlay = bim.Style(color="tomato") @ paredes
-del vista.overlay  # Preserva o fundo branco
+del vista.overlay  # Preserva o fundo branco e deixa um Style() vazio
 vista.style = papel  # Volta a acompanhar o fundo compartilhado
 del vista.style  # Volta ao padrão da Rebimboca
 ```
 
-Sem atribuição, `vista.style` e `vista.overlay` valem `None`. A vista usa
-`bim.presets.default` como base. Para iniciar um estudo, atribua por exemplo
-`vista.overlay = bim.Style(opacity=0.5)`. Para removê-lo, use
-`vista.overlay = None` ou `del vista.overlay`. A mesma regra vale para
-`vista.style`.
+Em repouso, cada camada é um `Style` local e exclusivo da vista, então é
+possível editá-la diretamente sem criar um novo estilo:
+
+```python
+del vista.style
+vista.style.background = "black"  # A camada vazia continua editável
+vista.style.empty  # False depois da declaração
+del vista.style
+vista.style.empty  # True
+```
+
+`None` e `del` têm o mesmo efeito nas camadas: descartam o objeto que estava
+naquela camada **só nesta vista** e instalam um `Style()` vazio novo. O
+objeto anterior continua intacto para outras vistas que o compartilham. Para
+remover um estudo, use `vista.overlay = None` ou `del vista.overlay`; a mesma
+regra vale para `vista.style`. Uma camada vazia também pode ser consultada
+com `vista.style.empty` e `vista.overlay.empty`.
 
 Atribuir um estilo preserva sua identidade. Editar `vista.style.background`
-altera o objeto associado e pode afetar outras vistas. Para uma mudança
-local, atribua uma variação à camada desejada.
+altera o objeto que está na camada e pode afetar outras vistas que
+compartilham esse estilo. Para uma mudança local, atribua uma variação à
+camada desejada.
 
-`None` significa ausência de declaração local. `bim.Style(papel, color=None)`
-herda a cor de `papel`. Depois da criação, `estilo.color = None` equivale a
-`del estilo.color`. Se o valor vier de `dict.get()`, uma chave ausente pode
-remover uma declaração existente.
+Nas propriedades de um `Style`, `None` significa ausência de declaração
+local. `bim.Style(papel, color=None)` herda a cor de `papel`. Depois da
+criação, `estilo.color = None` equivale a `del estilo.color`. Se o valor vier
+de `dict.get()`, uma chave ausente pode remover uma declaração existente. Um
+`Style` está vazio quando não tem fontes nem declarações locais; consulte
+`estilo.empty`.
 
 `vista.resolve(None)` e `vista.explain(None)` consultam a vista inteira,
 assim como as chamadas sem argumento. Para consultar um elemento, passe-o
@@ -114,7 +131,7 @@ opacidade só nesta vista e manter a seleção vinculada, use
 vista.overlay = bim.Style(azul, opacity=0.3) @ local.selection
 ```
 
-Se já houver um overlay, acrescente uma intervenção com `vista.overlay = bim.Style(vista.overlay, estudo)`.
+Para acrescentar uma intervenção à camada atual, use `vista.overlay = bim.Style(vista.overlay, estudo)`; funciona também quando o overlay está vazio.
 Em células reativas, componha sempre a partir de uma base estável.
 Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
 do estilo de trabalho e do estudo, sem o realce do cursor.

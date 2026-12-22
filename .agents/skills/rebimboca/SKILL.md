@@ -172,11 +172,13 @@ alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
 |---|---|---|
 | Selecionar | `vista.selection.set(*elementos)` | Substitui a seleção desse cursor; sem argumentos, limpa |
 | Consultar | `vista.selection()` | Lê a seleção atual desse cursor |
+| Editar a camada de trabalho | `vista.style.background = "ivory"` | Edita o `Style` que está na camada, inclusive quando ela está vazia |
+| Editar o estudo atual | `vista.overlay.opacity = 0.5` | Funciona quando a camada guarda um `Style` |
 | Variar um estilo de trabalho existente | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
 | Acrescentar a um overlay existente | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
 | Substituir os estudos | `vista.overlay = regra` | Troca a camada inteira |
-| Limpar os estudos | `del vista.overlay` | Conserva a representação de trabalho |
-| Limpar a base local | `del vista.style` | Conserva os estudos e revela o padrão global |
+| Limpar os estudos | `del vista.overlay` | Descarta o overlay atual só nesta vista e instala um `Style()` vazio local; conserva a representação de trabalho |
+| Limpar a base local | `del vista.style` | Descarta o estilo atual só nesta vista e instala um `Style()` vazio local; conserva os estudos e revela o padrão global |
 
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estudo enquanto o elemento
@@ -190,7 +192,7 @@ alvos = vista.selection()
 anterior = vista.overlay
 amarelo = bim.Style(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
-vista.overlay = regra if anterior is None else bim.Style(anterior, regra)
+vista.overlay = bim.Style(anterior, regra)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
@@ -201,8 +203,14 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
 ## Compor e editar sem efeitos inesperados
 
 - A prioridade cresce de `bim.presets.default` para `vista.style` e depois
-  `vista.overlay`. Cada camada começa em `None`. Atribua um estilo ou uma restrição antes de compor com ela. Em
-  `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável vence **por
+  `vista.overlay`. Cada camada começa em `Style()` vazio, local à vista.
+  `vista.style` e `vista.overlay` aceitam um `Style` ou uma restrição; quando
+  guardam uma restrição, não expõem propriedades editáveis até serem zeradas.
+  `None` ou `del` descartam o objeto atual só nesta vista e instalam um
+  `Style()` vazio novo; o objeto anterior não é modificado. Uma camada
+  `Style` pode ser editada diretamente (`vista.style.background = ...`) e
+  `vista.style.empty` indica que ela não tem fontes nem declarações locais.
+  Em `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável vence **por
   propriedade** e a declaração local tem prioridade sobre as fontes.
   `del estilo.opacity` remove só a declaração local.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
