@@ -14,7 +14,7 @@ def _is_visible(props):
 
 
 def _layer(value):
-    return _style.Style() if value is None else _style.check_source(value)
+    return None if value is None else _style.check_source(value)
 
 
 class _Layer:
@@ -69,10 +69,9 @@ class _Elements:
 class View:
     """Compose a working style and a temporary overlay.
 
-    Both layers start as distinct empty local styles. Assigning None or
-    deleting a layer detaches its current object and installs a fresh
-    empty local Style; the previous object is left untouched. Selection
-    feedback applies last, only during presentation.
+    Both layers start at None. Assigning None or deleting a layer
+    restores the contributions below it. Selection feedback applies
+    last, only during presentation.
     """
 
     __slots__ = (
@@ -90,8 +89,8 @@ class View:
         "_subscriptions",
     )
 
-    style = _Layer("The working layer, an empty local Style until assigned.")
-    overlay = _Layer("The temporary layer above the working style.")
+    style = _Layer("The working representation, below the temporary overlay.")
+    overlay = _Layer("The temporary intervention above the working style.")
     source = _Elements(
         "_source_changed",
         "The frozen union of explicit elements and file products.",
@@ -141,14 +140,15 @@ class View:
             port.reset_framing()
 
     def _layers(self):
-        return presets.default, self._style, self._overlay
+        layers = presets.default, self._style, self._overlay
+        return tuple(layer for layer in layers if layer is not None)
 
     def _layer_changed(self, previous, value):
         if previous is value:
             return
         self._bind_layers()
         layers = (previous, value)
-        if any(not layer._is_empty() for layer in layers):
+        if any(not layer._is_empty() for layer in layers if layer is not None):
             self._refresh()
 
     def _source_changed(self, previous, source):
