@@ -87,6 +87,11 @@ vista.overlay = ajustes
 ajustes.background = "black"  # Local, porque ajustes é seu
 ```
 
+A leitura de um atributo mostra apenas a declaração local.
+Se `filho = bim.Style(papel)`, então `filho.background` vale `None`,
+enquanto `filho.resolve()` inclui o fundo herdado. Para propriedades
+de um elemento, use `filho.resolve(elemento)`.
+
 `None` significa ausência de declaração local. `bim.Style(papel, color=None)`
 herda a cor de `papel`. Depois da criação, `estilo.color = None` equivale a
 `del estilo.color`. Se o valor vier de `dict.get()`, uma chave ausente pode
@@ -264,7 +269,8 @@ por `bim.users()` mantêm referências enquanto estiverem guardados.
 No console iniciado com `poetry run rebimboca`, digite `views` e `styles`
 para ver também as variáveis atuais, inclusive aliases e modelos IFC
 reconhecidos na fonte da vista. O resumo de estilos omite camadas vazias
-anônimas sem variável, que continuam disponíveis na iteração. Esses nomes
+e aplicações sem declarações próprias quando não há nome nem alias.
+A iteração continua incluindo todos os estilos vivos. Esses nomes
 são pistas de leitura. A busca entre colchetes usa somente `name`.
 As listas mostram as definições atuais, sem reconstruir expressões
 Python anteriores. `bim.presets` contém os estilos compartilhados.

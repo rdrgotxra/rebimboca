@@ -15,7 +15,7 @@ class _Dependencies(NamedTuple):
 
 
 class Setting:
-    """Read effective values and manage local declarations."""
+    """Read and edit one local declaration."""
 
     def __init__(self, rule, storage):
         self.rule = rule
@@ -27,14 +27,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        if instance._selection is not None:
-            return getattr(instance, self.storage).get(self.name)
-        for style, _ in _applicable((instance,)):
-            if self.name in style._element:
-                return style._element[self.name]
-            if self.name in style._view:
-                return style._view[self.name]
-        return None
+        return getattr(instance, self.storage).get(self.name)
 
     def __set__(self, instance, value):
         if value is None:
@@ -63,7 +56,7 @@ class Style:
     """Compose live styles in order, then apply local declarations.
 
     None leaves a setting undeclared. Assigning None is equivalent
-    to deleting the local declaration and restores inheritance.
+    to deleting it. Use resolve() to include inherited values.
     Binding with @ returns a mutable style with a narrower scope.
     """
 

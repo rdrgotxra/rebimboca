@@ -152,3 +152,13 @@ def test_deleted_query_leaves_the_global_update_cycle():
     assert ref() is None
     bim.update()
     query.assert_called_once_with()
+
+
+def test_inventory_summarizes_bindings_without_losing_live_styles():
+    ink = bim.Style(name="Hatching")
+    rule = ink @ "wall"
+    assert rule in bim.styles
+    assert repr(rule) not in repr(bim.styles)
+    assert "study =" in repr(bim.styles._in_console({"study": rule}))
+    rule.opacity = 0.4
+    assert repr(rule) in repr(bim.styles)

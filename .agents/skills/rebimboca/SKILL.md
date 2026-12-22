@@ -211,6 +211,10 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   modificado. Em `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável
   vence **por propriedade** e a declaração local tem prioridade sobre as
   fontes. `del estilo.opacity` remove só a declaração local.
+  A leitura de `estilo.opacity` também é local. Para incluir herança use
+  `estilo.resolve(elemento)` ou `estilo.resolve()` para o fundo.
+  O resumo do inventário omite aplicações anônimas sem declarações
+  próprias. Itere sobre `bim.styles` para ver todas.
 - `regra = estilo @ grupo` vincula o estilo à seleção e devolve outro `Style`,
   editável. `regra.sources == (estilo,)` e `regra.selection`
   guarda o vínculo. Editar `estilo` afeta todos os usos, inclusive outras

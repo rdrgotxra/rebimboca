@@ -486,7 +486,9 @@ def test_deep_composition_keeps_live_sources_without_recursion():
     port = view.show()
     base.opacity = 0.6
     assert len(port.colors) == 2
-    assert study.opacity == view.resolve("wall")["opacity"] == 0.6
+    assert study.opacity is None
+    assert study.resolve("wall") == view.resolve("wall")
+    assert view.resolve("wall")["opacity"] == 0.6
     assert view.resolve("wall")["visible"] is True
     view.close()
 
