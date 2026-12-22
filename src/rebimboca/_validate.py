@@ -32,3 +32,13 @@ def material(value):
 
     if not isinstance(value, MeshAbstractMaterial):
         raise TypeError("Expected a mesh material or surface interpreter")
+
+
+def name(value):
+    """Names describe objects without identifying them uniquely."""
+    if value is not None:
+        if not isinstance(value, str):
+            raise TypeError("Expected a string name")
+        if not value.strip():
+            raise ValueError("Expected a nonblank name")
+    return value

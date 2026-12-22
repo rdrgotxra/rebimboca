@@ -10,7 +10,7 @@ import rebimboca as bim
 
 
 def test_membership_is_independent_of_visibility():
-    view = bim.View(source="wall", overlay=bim.hidden)
+    view = bim.View(source="wall", overlay=bim.presets.hidden)
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
@@ -59,9 +59,15 @@ def test_content_snapshots_the_selection():
 def test_content_rejects_styles_and_keeps_previous_value(attribute):
     view = bim.View(source={"w1", "w2"}, exclude="w2")
     previous = getattr(view, attribute)
-    mixed = ["w3", bim.ghost]
+    mixed = ["w3", bim.presets.ghost]
     generated = (item for item in mixed)
-    for value in (bim.Style(), bim.ghost, bim.hidden, mixed, generated):
+    for value in (
+        bim.Style(),
+        bim.presets.ghost,
+        bim.presets.hidden,
+        mixed,
+        generated,
+    ):
         with pytest.raises(TypeError, match="not Styles"):
             setattr(view, attribute, value)
         assert getattr(view, attribute) == previous
@@ -76,7 +82,7 @@ def test_python_selections_do_not_import_ifcopenshell():
         assert "ifcopenshell" not in sys.modules
         view.source = ["w1", "w2"]
         view.exclude = {"w2"}
-        view.overlay = bim.ghost @ (key for key in view.source)
+        view.overlay = bim.presets.ghost @ (key for key in view.source)
         assert view.resolve("w1") == {"opacity": 0.3}
         assert "ifcopenshell" not in sys.modules
     """)
@@ -84,12 +90,12 @@ def test_python_selections_do_not_import_ifcopenshell():
 
 
 def test_empty_source_represents_nothing():
-    view = bim.View(overlay=bim.visible)
+    view = bim.View(overlay=bim.presets.visible)
     assert view.resolve("w1") == {"visible": False}
 
 
 def test_source_limits_the_universe():
-    view = bim.View(source={"w1"}, overlay=bim.ghost)
+    view = bim.View(source={"w1"}, overlay=bim.presets.ghost)
     assert view.resolve("w1") == {"opacity": 0.3}
     assert view.resolve("w2") == {"visible": False}
     assert bim.View(source={"w1"}).resolve("w1") == {}
@@ -99,7 +105,7 @@ def test_exclude_is_absolute_over_styles():
     view = bim.View(
         source={"w1", "w2"},
         exclude={"w1"},
-        overlay=bim.Style(bim.visible, bim.ghost),
+        overlay=bim.Style(bim.presets.visible, bim.presets.ghost),
     )
     assert view.resolve("w1") == {"visible": False}
     assert view.resolve("w2") == {"visible": True, "opacity": 0.3}
@@ -149,7 +155,7 @@ def test_invalid_nested_selection_preserves_previous_value(attribute):
     view = bim.View(source="wall", exclude="door")
     before = getattr(view, attribute)
     with pytest.raises(TypeError, match="not Styles"):
-        setattr(view, attribute, (["w1"], [("d1", bim.hidden)]))
+        setattr(view, attribute, (["w1"], [("d1", bim.presets.hidden)]))
     assert getattr(view, attribute) == before
 
 
@@ -161,7 +167,7 @@ def test_cyclic_selection_is_rejected():
 
 
 def test_exclusion_survives_source_replacement():
-    view = bim.View(exclude="wall", overlay=bim.visible)
+    view = bim.View(exclude="wall", overlay=bim.presets.visible)
     assert "wall" not in view
     view.source = "wall"
     assert "wall" not in view
@@ -186,6 +192,6 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     assert wall not in view
     assert column in view
     del view.exclude
-    view.overlay = bim.ghost @ wall
+    view.overlay = bim.presets.ghost @ wall
     assert view.resolve(wall) == {"opacity": 0.3}
     assert view.resolve(column) == {}

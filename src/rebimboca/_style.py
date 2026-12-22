@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from . import _validate
-from ._context import style_changed
+from ._inventory import styles
 from ._selection import Selection
 
 _MISSING = object()
@@ -78,7 +78,14 @@ class Style:
     to deleting the local declaration and restores inheritance.
     """
 
-    __slots__ = ("_element", "_sources", "_view")
+    __slots__ = (
+        "__weakref__",
+        "_element",
+        "_name",
+        "_sources",
+        "_users",
+        "_view",
+    )
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -89,18 +96,21 @@ class Style:
     def __init__(
         self,
         *sources,
+        name=None,
         visible=None,
         opacity=None,
         color=None,
         background=None,
         material=None,
     ):
+        self._name = _validate.name(name)
+        self._users = None
         self._element = {}
         self._view = {}
         for source in sources:
             check_source(source)
         # A subclass may replace a setting with a read-only property.
-        for name, value in (
+        for key, value in (
             ("visible", visible),
             ("opacity", opacity),
             ("color", color),
@@ -108,19 +118,19 @@ class Style:
             ("material", material),
         ):
             if value is not None:
-                setattr(self, name, value)
+                setattr(self, key, value)
         self._sources = sources
+        styles._add(self)
+
+    @property
+    def name(self):
+        """The optional description of this definition alone."""
+        return self._name
 
     def __repr__(self):
-        """Display sources and local declarations."""
-        return self._describe(4)
+        from ._inspect import describe_style
 
-    def _describe(self, depth):
-        if not depth:
-            return "..."
-        values = [source._describe(depth - 1) for source in self._sources]
-        values.extend(f"{k}={v!r}" for k, v in self.declared.items())
-        return f"{type(self).__name__}({', '.join(values)})"
+        return describe_style(self)
 
     @property
     def declared(self):
@@ -140,9 +150,10 @@ class Style:
         return not self._sources and not self._element and not self._view
 
     def _notify(self, setting):
-        # A new style has no consumers until construction completes.
-        if hasattr(self, "_sources"):
-            style_changed(self, view_only=isinstance(setting, ViewSetting))
+        if self._users:
+            from ._runtime import refresh
+
+            refresh(self._users, view_only=isinstance(setting, ViewSetting))
 
     def resolve(self, element=_MISSING):
         """Resolve view-wide declarations or those for one element."""
@@ -169,12 +180,9 @@ class Restriction:
         return resolve((self,), element)
 
     def __repr__(self):
-        return self._describe(4)
+        from ._inspect import describe_style
 
-    def _describe(self, depth):
-        count = len(self.selection())
-        noun = "element" if count == 1 else "elements"
-        return f"{self.style._describe(depth)} @ {count} {noun}"
+        return describe_style(self)
 
 
 Contribution = Style | Restriction
@@ -188,29 +196,44 @@ def check_source(source):
     return source
 
 
-def dependencies(sources):
-    """Collect each dependency once, including empty selections."""
-    styles = set()
-    selections = set()
+def contributions(sources):
+    """Walk all bindings, expanding each shared style only once."""
+    seen = set()
     pending = list(sources)
     while pending:
         style = pending.pop()
         if isinstance(style, Restriction):
-            selections.add(style.selection)
+            yield style
             style = style.style
-        if style in styles:
+        if style in seen:
             continue
-        styles.add(style)
+        seen.add(style)
+        yield style
         pending.extend(style._sources)
+
+
+def dependencies(sources):
+    """Collect each dependency once, including empty selections."""
+    styles = set()
+    selections = set()
+    for item in contributions(sources):
+        if isinstance(item, Restriction):
+            selections.add(item.selection)
+        else:
+            styles.add(item)
     return _Dependencies(styles, selections)
 
 
-def _applicable(sources, element=_MISSING):
+def _applicable(sources, element=_MISSING, *, trace=None):
     """Yield styles with declarations, highest priority first."""
     pending = list(sources)
+    if trace is not None:
+        paths = [()] * len(pending)
     visited = set()
     while pending:
         style = pending.pop()
+        if trace is not None:
+            path = paths.pop() + (style,)
         if isinstance(style, Restriction):
             if element is _MISSING or element not in style.selection():
                 continue
@@ -219,8 +242,12 @@ def _applicable(sources, element=_MISSING):
             continue
         visited.add(style)
         if style._element or style._view:
+            if trace is not None:
+                trace["path"] = path
             yield style
         pending.extend(style._sources)
+        if trace is not None:
+            paths.extend([path] * len(style._sources))
 
 
 def resolve(sources, element=_MISSING):

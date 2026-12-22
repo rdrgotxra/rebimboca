@@ -1,0 +1,165 @@
+"""Check host isolation and explicit sharing in one process."""
+
+import gc
+import subprocess
+import sys
+import weakref
+from unittest.mock import Mock
+
+import pytest
+
+import rebimboca as core
+
+from .test_ifc import _wall
+
+
+def test_core_works_without_either_adapter():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+for name in ("rebimboca._session", "rebimboca.console", "rebimboca.marimo",
+             "rebimboca._viewport", "rendercanvas.auto", "marimo"):
+    sys.modules[name] = None
+import rebimboca as bim
+from rendercanvas.offscreen import RenderCanvas
+view = bim.View(source=lambda: ["w"], style=bim.Style(color="red"))
+assert hasattr(view, "show")
+assert not hasattr(bim, "session")
+assert "red" in repr(view) and "red" in repr(view.style)
+panel = view.present(RenderCanvas(size=(32, 32)))
+bim.update(view)
+assert view.explain("w")["resolved"] == {"color": "red"}
+assert panel.canvas.draw().shape == (32, 32, 4)
+view.close()
+""",
+        ],
+        check=True,
+        timeout=30,
+    )
+
+
+def test_default_cursor_is_shared_and_can_be_replaced():
+    a, b = core.View(), core.View()
+    isolated = core.View(selection=core.ActiveSelection())
+    try:
+        a.selection.select("w")
+        assert b.selection is core.selection
+        assert b.selection() == {"w"}
+        assert not isolated.selection()
+    finally:
+        core.select()
+
+
+def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
+    query = Mock(return_value=["w"])
+    broken = core.View(source=query)
+    query.side_effect = ValueError("unavailable")
+    active = core.View(source=lambda: ["door"])
+    other = core.View(source=lambda: ["column"])
+    core.update(active)
+    core.update(other)
+    assert active.source == {"door"} and other.source == {"column"}
+    query.assert_called_once_with()
+    with pytest.raises(ValueError, match="unavailable"):
+        core.update(broken)
+    with pytest.raises(ValueError, match="unavailable"):
+        core.update()
+    assert broken.source == {"w"}
+    query.side_effect = None
+
+
+def test_detached_study_participates_in_general_update_only():
+    query = Mock(return_value=["w"])
+    study = core.presets.hidden @ query
+    view = core.View(overlay=study)
+    del view.overlay
+    query.return_value = ["door"]
+    core.update(view)
+    assert study.selection() == {"w"}
+    core.update()
+    view.overlay = study
+    assert view.overlay.selection() == {"door"}
+    assert query.call_count == 2
+
+
+def test_update_uses_the_file_returned_by_the_new_query():
+    first, wall = _wall(0)
+    second, column = _wall(4)
+    source = Mock(return_value=first)
+    changing = core.View(source=source)
+    a = core.View(source=first)
+    b = core.View(source=second)
+    before = a._geometry.shapes()[wall]
+    old = b._geometry.shapes()[column]
+    source.return_value = second
+    core.update(changing)
+    assert a._geometry.shapes()[wall] is before
+    assert changing._geometry.shapes()[column] is not old
+    assert changing._geometry.shapes()[column] is b._geometry.shapes()[column]
+
+
+def test_shared_inputs_propagate_without_running_unrelated_queries():
+    query = Mock(return_value=["wall"])
+    shared = core.Selection(query)
+    independent = Mock(return_value=["floor"])
+    combined = core.Selection((shared, independent))
+    paper = core.Style()
+    a = core.View(source=shared, style=paper)
+    b = core.View(source=combined, style=paper)
+    other = core.View(source="door")
+    ports = [Mock(), Mock(), Mock()]
+    for view, port in zip((a, b, other), ports, strict=True):
+        view._presentations.add(port)
+    query.return_value = ["door"]
+    independent.side_effect = ValueError("outside scope")
+    core.update(a)
+    assert a.source == {"door"} and b.source == {"door", "floor"}
+    assert query.call_count == 2
+    independent.assert_called_once_with()
+    paper.background = "ivory"
+    for port in ports[:2]:
+        assert port.update.call_count == 2
+    ports[2].update.assert_not_called()
+    ref = weakref.ref(b)
+    ports[1].reset_mock()
+    del b
+    gc.collect()
+    assert ref() is None
+
+
+def test_update_only_invalidates_requested_model_stores():
+    model, wall = _wall(0)
+    unrelated, column = _wall(4)
+    a = core.View(source=model)
+    b = core.View(source=unrelated)
+    original = a._geometry.shapes()[wall]
+    untouched = b._geometry.shapes()[column]
+    core.update(a)
+    assert a._geometry.shapes()[wall] is not original
+    assert b._geometry.shapes()[column] is untouched
+
+
+def test_marimo_show_reuses_and_releases_widget(monkeypatch):
+    from rendercanvas.anywidget import AnywidgetRenderCanvas
+
+    from rebimboca import _viewport
+
+    monkeypatch.setattr(_viewport, "RenderCanvas", AnywidgetRenderCanvas)
+    view = core.View()
+    try:
+        canvas = view.show(size=(100, 80))
+        assert isinstance(canvas, AnywidgetRenderCanvas)
+        assert view.show() is canvas
+        view.style.background = "red"
+        first = next(iter(view._presentations))
+        assert first._background.material.color_bottom_left == "red"
+        canvas.close()
+        assert first.view is None
+        second = view.show()
+        assert second is not canvas
+    finally:
+        view.close()
+    assert second.get_closed()

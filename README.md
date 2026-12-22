@@ -8,7 +8,19 @@ Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
 Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
 destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
 
-## Primeira vista
+## Uma API para scripts, console e Marimo
+
+Use `import rebimboca as bim` nos três ambientes. `vista.show()` usa
+o backend escolhido pelo rendercanvas. No desktop abre uma janela.
+No Marimo devolve um widget. Para fornecer seu próprio canvas use
+`vista.present(canvas)`. Para obter pixels use `vista.render()`.
+
+Nesta branch experimental, substitua as importações de
+`rebimboca.console` e `rebimboca.marimo` pela importação acima.
+A sessão e seus registros foram removidos. Mantenha referências Python
+às definições que quiser reutilizar, inclusive no console.
+
+## Primeira vista no console
 
 Com Python 3.15 e Poetry, na raiz do repositório, execute
 
@@ -17,18 +29,20 @@ poetry install
 poetry run rebimboca
 ```
 
-No console, substitua o caminho pelo do seu arquivo IFC.
+No console, substitua o caminho pelo do seu arquivo IFC. O comando já
+oferece `bim` e os atalhos. A importação também permite usar o exemplo
+em um script.
 
 ```python
 import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(source=modelo)
+vista = bim.View(name="Arquitetura", source=modelo)
 vista.show()
 
 paredes = modelo.by_type("IfcWall")
-vista.overlay = bim.ghost @ paredes
+vista.overlay = bim.presets.ghost @ paredes
 ```
 
 As paredes ficam translúcidas. Experimente trocar o destaque com a
@@ -41,7 +55,7 @@ del vista.overlay
 
 ## Aparência inicial
 
-As vistas usam `bim.styles.default` como base, com fundo cinza-azulado
+As vistas usam `bim.presets.default` como base, com fundo cinza-azulado
 claro e as aparências do IFC. Use `vista.style` para a representação de
 trabalho e `vista.overlay` para estudos temporários.
 
@@ -90,25 +104,78 @@ opacidade só nesta vista e manter a seleção vinculada, use
 vista.overlay = bim.Style(azul, opacity=0.3) @ local.selection
 ```
 
-Para acrescentar uma intervenção, use `vista.overlay = bim.Style(vista.overlay, estudo)`.
+No console, acrescente uma intervenção com `vista.overlay = bim.Style(vista.overlay, estudo)`.
+Em células reativas, componha sempre a partir de uma base estável.
 Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
 do estilo de trabalho e do estudo, sem o realce do cursor.
 
 ## Seleção
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
-elementos e clique no fundo para limpar. A seleção e seu realce são
-globais. A cor de seleção prevalece sobre a do overlay.
+elementos e clique no fundo para limpar. Por padrão, todas as vistas do interpretador compartilham
+`bim.selection`, inclusive no Marimo. A cor do realce prevalece sobre a do overlay.
 
 ```python
-bim.styles.selected.color = "cyan"
+bim.presets.selected.color = "cyan"
 vista.overlay = bim.Style(color="tomato") @ bim.selection()
 bim.select()  # Limpa a seleção e revela a cor do estudo
 ```
 
-`bim.selection` é a instância de `bim.Selection` compartilhada pelas vistas.
-`@ bim.selection()` fixa o conjunto atual. Use `@ bim.selection` para
-acompanhar os próximos cliques.
+Crie uma `ActiveSelection` para vincular apenas algumas vistas.
+
+```python
+cursor = bim.ActiveSelection()
+planta = bim.View(source=modelo, selection=cursor)
+detalhe = bim.View(source=cursor, selection=cursor)
+cursor.select(paredes)
+cursor.select()  # Limpa apenas esse grupo
+```
+
+`@ cursor()` fixa o conjunto atual. `@ cursor` acompanha os próximos
+cliques, inclusive em outra vista. `vista.selection` identifica o cursor.
+O parâmetro opcional `on_change` recebe um `frozenset` a cada mudança,
+mesmo se alguma apresentação falhar ao atualizar. Todas as apresentações
+de uma vista compartilham o cursor. Use `print(bim.views)` para conferir as
+apresentações e o número de selecionados de cada cursor. Para isolar um
+painel passe `selection=bim.ActiveSelection()`. Limpe o cursor ao abandonar
+um modelo se ele ainda contiver entidades daquele arquivo.
+
+## Apresentações e marimo
+
+No marimo, crie a vista e o widget em uma célula estável. Chamadas
+sucessivas de `show()` reutilizam o widget até seu fechamento. O tamanho
+é aplicado na criação.
+
+```python
+import rebimboca as bim
+
+planta = bim.View(source=modelo)
+planta.show(size=(640, 480))
+```
+
+Em uma aplicação com canvas próprio, guarde a apresentação retornada.
+Para instalar somente o núcleo a partir deste repositório, use
+`poetry install --only main`. Acrescente `-E console` ou `-E marimo`
+para instalar as dependências opcionais.
+
+```python
+import rebimboca as bim
+
+planta = bim.View(source=modelo)
+detalhe = bim.View(source=paredes)
+painel = planta.present(canvas)
+```
+
+Cada apresentação tem câmera e controles próprios. `painel.view = detalhe`
+troca a vista e reenquadra o conteúdo no mesmo canvas. `painel.close()`
+fecha esse canvas. `planta.close()` fecha todas as apresentações ainda
+ligadas à planta. O ambiente controla o loop de eventos.
+
+No [exemplo marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
+e execute `poetry run marimo edit examples/ifc_marimo.py`. As células
+que criam as apresentações independem do slider. A célula de efeito
+substitui o overlay inteiro sem acumular estudos. Feche as apresentações
+antes de substituir a célula que as criou.
 
 ## Compartilhar uma consulta
 
@@ -119,13 +186,67 @@ consulta inicial.
 ```python
 grupo = bim.Selection(lambda: modelo.by_type("IfcWall"))
 detalhe = bim.View(source=grupo)
-geral = bim.View(source=modelo, overlay=bim.ghost @ grupo)
+geral = bim.View(source=modelo, overlay=bim.presets.ghost @ grupo)
 atuais = grupo()  # Lê o resultado sem consultar o IFC novamente
 ```
 
-Após editar o IFC, `bim.update()` atualiza as duas vistas com uma única
-consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
+Após editar o IFC, `bim.update(detalhe, geral)` atualiza as duas vistas com
+uma única consulta. O conjunto `atuais` permanece fixo. Se já tiver uma restrição
 como `regra = azul @ consulta`, reutilize `regra.selection` diretamente.
+
+Para atualizar um estudo ou uma seleção sem vista, use `bim.update(regra)`
+ou `bim.update(grupo)`. Mudanças em uma seleção compartilhada chegam aos
+seus consumidores, inclusive de outros ambientes. Uma consulta independente
+fica fora desse ciclo. Para atualizar geometria, passe as vistas interessadas.
+
+Para renovar todas as consultas vivas, inclusive estudos temporariamente
+fora das vistas, use `bim.update()`. Com arquivos IFC como argumentos,
+`bim.update(modelo)` limita a invalidação geométrica aos arquivos indicados,
+mas ainda reavalia todas as consultas. Uma consulta inválida pode interromper
+essa operação. Prefira `bim.update(vista)` para investigações independentes.
+Nenhuma dessas operações relê o disco.
+
+## Encontrar o trabalho em andamento
+
+```python
+papel = bim.Style(name="Papel", background="ivory")
+estudo = bim.Style(papel, bim.presets.ghost @ paredes)
+planta = bim.View(name="Planta", source=modelo, style=estudo)
+
+print(bim.views)
+print(bim.styles)
+print(bim.users(papel))
+assert bim.views["Planta"] is planta
+assert bim.styles["Papel"] is papel
+```
+
+Os inventários são iteráveis de leitura e usam referências fracas.
+`name` é opcional, local e definido na construção. Pode se repetir,
+inclusive durante a reexecução de células. A consulta por nome levanta
+`KeyError` se não houver resultado e `ValueError` se houver mais de um.
+Para comparar homônimos use `[v for v in bim.views if v.name == "Planta"]`.
+
+Uma variável mantém o objeto vivo. Uma vista também mantém seus estilos,
+e uma janela desktop aberta mantém sua vista. Fechar a janela preserva a
+definição enquanto houver outras referências. Dar um nome por si só não
+conserva nem salva o objeto. Listas de resultados e conjuntos devolvidos
+por `bim.users()` mantêm referências enquanto estiverem guardados.
+
+No console iniciado com `poetry run rebimboca`, digite `views` e `styles`
+para ver também as variáveis atuais, inclusive aliases e modelos IFC
+reconhecidos na fonte da vista. O resumo de estilos omite camadas vazias
+anônimas sem variável, que continuam disponíveis na iteração. Esses nomes
+são pistas de leitura. A busca entre colchetes usa somente `name`.
+As listas mostram as definições atuais, sem reconstruir expressões
+Python anteriores. `bim.presets` contém os estilos compartilhados.
+
+`bim.users(objeto)` encontra vistas vivas por estilo, seleção, restrição
+exata ou arquivo de origem. Uma função pode ocultar outros vínculos.
+
+`vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
+as declarações sem realce e `presented` inclui a seleção. Em `decisions`,
+a primeira declaração de cada propriedade vence. A consulta não executa
+funções de material nem calcula a cor final dos pixels.
 
 ## Geometria e materiais
 
@@ -144,7 +265,7 @@ alterações de cor ou opacidade, inclusive as de realce da seleção.
 
 - **Vistas** combinam modelos e elementos. Use `exclude` para retirar partes da vista.
 - **Estilos** controlam cor, opacidade, visibilidade e materiais [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
-- **Consultas vinculadas** permitem passar uma função em vez de uma lista de elementos. `bim.update()` refaz as consultas após mudanças no modelo.
+- **Consultas vinculadas** aceitam funções que `bim.update(vista)` reavalia após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.
 
 A biblioteca está em desenvolvimento. Veja os [exemplos em marimo](examples/) para explorar a API.

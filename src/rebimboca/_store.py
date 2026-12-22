@@ -22,9 +22,7 @@ class GeometryStore:
 
 
 def invalidate(models):
-    """Clear selected stores or all live stores."""
-    if models is None:
-        models = tuple(_stores)
+    """Clear the stores of the specified open files."""
     for model in models:
         store = _stores.get(model)
         if store is not None:

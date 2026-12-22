@@ -27,7 +27,7 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
     view = bim.View(source=(near, far))
     try:
         view.show()
-        port = view._viewport
+        port = _viewport._windows[view]
         layout = port._layout
         assert len(layout.group.children) == 2
         for mesh in layout.group.children:
@@ -51,9 +51,9 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
             view.exclude = wall
         else:
             if mode == "hide_all":
-                view.overlay = bim.hidden
+                view.overlay = bim.presets.hidden
                 port._canvas.draw()
-            view.overlay = bim.hidden @ wall
+            view.overlay = bim.presets.hidden @ wall
         isolated = np.asarray(port._canvas.draw())
         np.testing.assert_allclose(camera.local.rotation, rotation)
         assert camera.zoom == 1.25
@@ -94,7 +94,7 @@ def test_rotated_instances_pick_independently_at_large_coordinates(
     view = bim.View(source=model)
     try:
         view.show()
-        port = view._viewport
+        port = _viewport._windows[view]
         port._canvas.draw()
         layout = port._layout
         (mesh,) = layout.group.children
@@ -157,7 +157,7 @@ def test_membership_is_independent_of_visual_properties():
     assert "w" in plan.source and "w" not in plan
     assert "d" not in plan.source
     assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
-    assert bim.styles.alert is bim.styles.alert
+    assert bim.presets.alert is bim.presets.alert
 
 
 @pytest.mark.parametrize("layout", [by_material, by_surface])
@@ -171,7 +171,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
     try:
         left.show()
         right.show()
-        a, b = left._viewport, right._viewport
+        a, b = _viewport._windows[left], _viewport._windows[right]
         old = left._geometry.shapes()[wall]
         assert old is right._geometry.shapes()[wall]
         a._canvas.draw()
@@ -197,9 +197,9 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         after = np.asarray(b._canvas.draw()).copy()
         assert not np.array_equal(before, after)
         assert right.resolve(wall) == {}
-        original = bim.styles.selected.color
+        original = bim.presets.selected.color
         try:
-            bim.styles.selected.color = "cyan"
+            bim.presets.selected.color = "cyan"
             for viewport in (a, b):
                 (mesh,) = viewport._layout.group.children
                 assert tuple(mesh.material.color) == (0, 1, 1, 1)
@@ -213,17 +213,17 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
             (mesh,) = a._layout.group.children
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
         finally:
-            bim.styles.selected.color = original
+            bim.presets.selected.color = original
         click(("Shift",))
         assert not bim.selection()
         (mesh,) = b._layout.group.children
         assert tuple(mesh.material.color) == (1, 0, 0, 1)
         assert mesh.material.opacity == pytest.approx(0.4)
         assert left.resolve(wall) == {}
-        right.overlay = bim.styles.ghost
+        right.overlay = bim.presets.ghost
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.3)
-        right.overlay = bim.styles.hidden
+        right.overlay = bim.presets.hidden
         assert not b._layout.group.children
         del right.overlay
         matrix = np.eye(4)
@@ -272,8 +272,8 @@ def test_render_is_independent_of_open_windows(monkeypatch):
     np.testing.assert_array_equal(image, view.render((160, 120)))
     assert image.shape == (120, 160, 4)
     assert image[60, 80, 0] > image[60, 80, 1]
-    assert view._viewport is None
-    assert not _viewport._open_viewports
+    assert not view._presentations
+    assert not _viewport._windows
     assert calls == [{wall}]
 
 
@@ -300,7 +300,7 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
                 bim.update(model)
             assert len(error.value.exceptions) == 2
             assert calls == [{wall}, {wall}]
-        assert a._viewport is not None and b._viewport is not None
+        assert a._presentations and b._presentations
         bim.update(model)
         assert a._geometry.shapes()[wall] is not old
         assert a._geometry.shapes()[wall] is b._geometry.shapes()[wall]
@@ -321,7 +321,7 @@ def test_equal_source_can_change_its_origin():
 
     view.source = model, wall
     with pytest.raises(TypeError):
-        view.source = (extra, bim.hidden)
+        view.source = (extra, bim.presets.hidden)
     wall.Representation = None
     bim.update(model)
     assert view.source == {wall, extra}

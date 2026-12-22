@@ -87,7 +87,7 @@ def measure(model):
 
     def draw(view):
         view.show()
-        return np.asarray(view._viewport._canvas.draw())
+        return np.asarray(_viewport._windows[view]._canvas.draw())
 
     with (
         patch.object(_viewport, "by_surface", by_material),
@@ -101,7 +101,7 @@ def measure(model):
         b = bim.View()
         try:
             timed("first", lambda: draw(a))
-            port = a._viewport
+            port = _viewport._windows[a]
             adapter = port._renderer.device.adapter.info["device"]
             assert port._layout.key is by_material
             assert len(port._layout.group.children) == 1
@@ -111,8 +111,8 @@ def measure(model):
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
             def overlay():
-                a.overlay = bim.ghost @ subset
-                return np.asarray(a._viewport._canvas.draw())
+                a.overlay = bim.presets.ghost @ subset
+                return np.asarray(_viewport._windows[a]._canvas.draw())
 
             timed("overlay", overlay)
             del a.overlay

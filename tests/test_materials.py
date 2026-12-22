@@ -47,7 +47,7 @@ def test_material_is_a_scoped_live_declaration():
     paper = bim.Style(material=interpret)
     child = bim.Style(paper) @ wall
     view = bim.View(source=model, overlay=child)
-    assert view.resolve() == bim.styles.default.resolve()
+    assert view.resolve() == bim.presets.default.resolve()
     assert view.resolve(wall) == {"material": interpret}
     assert child.resolve("outside") == {}
     child.style.material = white
@@ -98,22 +98,22 @@ def test_selection_material_and_visibility():
     shapes = view._geometry.shapes()
     material = gfx.MeshPhongMaterial(color="lime", pick_write=True)
     palette = Palette()
-    color, opacity = bim.styles.selected.color, bim.styles.selected.opacity
+    color, opacity = bim.presets.selected.color, bim.presets.selected.opacity
     try:
         bim.select(wall)
-        bim.styles.selected.material = material
-        del bim.styles.selected.color
-        del bim.styles.selected.opacity
+        bim.presets.selected.material = material
+        del bim.presets.selected.color
+        del bim.presets.selected.opacity
         parts = palette.resolve(view._visible(), shapes)
         assert {part.material for part in parts.values()} == {material}
-        for style in (bim.hidden, bim.Style(opacity=0)):
+        for style in (bim.presets.hidden, bim.Style(opacity=0)):
             view.overlay = style
             assert view._visible() == {}
     finally:
         bim.select()
-        del bim.styles.selected.material
-        bim.styles.selected.color = color
-        bim.styles.selected.opacity = opacity
+        del bim.presets.selected.material
+        bim.presets.selected.color = color
+        bim.presets.selected.opacity = opacity
 
 
 @pytest.mark.parametrize("layout", [by_material, by_surface])
@@ -155,7 +155,7 @@ def test_bad_result_fails_at_presentation_and_can_be_corrected():
     view = bim.View(source=model, overlay=paper)
     with pytest.raises(TypeError, match="interpreter"):
         view.render((80, 60))
-    assert view._viewport is None and not _viewport._open_viewports
+    assert not view._presentations and not _viewport._windows
     assert view.resolve(wall)["material"] is paper.material
     paper.material = gfx.MeshPhongMaterial()
     assert view.render((80, 60)).shape == (60, 80, 4)
@@ -234,7 +234,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
     white = gfx.MeshStandardMaterial(color="white", roughness=0.37)
     try:
         view.show()
-        port = view._viewport
+        port = _viewport._windows[view]
         group = port._layout.group
         original = np.asarray(port._canvas.draw()).copy()
         assert len(group.children) == 2
@@ -263,7 +263,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         }
         if layout is not by_material:
             assert {m.geometry for m in group.children} == geometries
-        view.overlay = bim.Style(paper, bim.ghost @ wall)
+        view.overlay = bim.Style(paper, bim.presets.ghost @ wall)
         assert all(
             m.material.opacity == pytest.approx(0.3) for m in group.children
         )
@@ -294,7 +294,7 @@ def test_reassigning_interpreter_refreshes_material_and_keeps_geometry(
     view = bim.View(source=model, overlay=paper)
     try:
         view.show()
-        group = view._viewport._layout.group
+        group = _viewport._windows[view]._layout.group
         (mesh,) = group.children
         geometry = mesh.geometry
         assert mesh.material.color == gfx.Color("red")

@@ -28,51 +28,51 @@ def test_view_construction_does_not_choose_a_backend():
 def test_desktop_loop_and_native_close(monkeypatch):
     from rendercanvas.offscreen import RenderCanvas
 
-    from rebimboca import _viewport
+    from rebimboca import _presentation, _viewport
 
     runs = []
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
-    monkeypatch.setattr(_viewport.gfx, "WgpuRenderer", lambda canvas: None)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(
         _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
     )
     paper = bim.Style()
     view = bim.View(overlay=paper)
     view.show()
-    viewport = view._viewport
+    viewport = _viewport._windows[view]
     assert runs == [1]
-    assert viewport in _viewport._open_viewports
+    assert view in _viewport._windows
     material = viewport._background.material
 
     def unexpected_sync(view):
         pytest.fail("Background changes must not reconcile geometry")
 
     monkeypatch.setattr(viewport, "_sync", unexpected_sync)
-    assert material.color_bottom_left == bim.styles.default.background
+    assert material.color_bottom_left == bim.presets.default.background
     paper.background = "blue"
     assert material.color_bottom_left == "blue"
     del paper.background
-    assert material.color_bottom_left == bim.styles.default.background
+    assert material.color_bottom_left == bim.presets.default.background
 
     async def reuse():
         view.show()
-        assert view._viewport is viewport
+        assert _viewport._windows[view] is viewport
         assert runs == [1]
 
     asyncio.run(reuse())
     viewport._canvas.close()
-    assert view._viewport is None
-    assert viewport not in _viewport._open_viewports
-    assert not view._observed.styles
+    assert not view._presentations
+    assert view not in _viewport._windows
+    assert paper in view._dependencies.styles
 
 
 def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     from rendercanvas.offscreen import RenderCanvas
 
-    from rebimboca import _viewport
+    from rebimboca import _presentation, _viewport
 
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
-    monkeypatch.setattr(_viewport.gfx, "WgpuRenderer", lambda canvas: None)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
     paper = bim.Style(background="blue")
     review = bim.Style(paper)
@@ -90,14 +90,20 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
             view.show()
 
     assert failed[0].get_closed()
-    assert not _viewport._open_viewports
-    assert view._viewport is None
-    assert not view._observed.styles
+    assert not _viewport._windows
+    assert not view._presentations
+    assert paper in view._dependencies.styles
     assert view.overlay.sources == (review, overlay)
     view.show()
-    assert view._viewport._background.material.color_bottom_left == "red"
+    assert (
+        _viewport._windows[view]._background.material.color_bottom_left
+        == "red"
+    )
     view.overlay = review
-    assert view._viewport._background.material.color_bottom_left == "blue"
+    assert (
+        _viewport._windows[view]._background.material.color_bottom_left
+        == "blue"
+    )
     view.close()
 
 
@@ -105,14 +111,14 @@ def test_notebook_returns_widget_without_running_another_loop():
     script = dedent("""\
         import asyncio
         import rebimboca as bim
-        from rebimboca import _viewport
+        from rebimboca import _presentation, _viewport
         from rendercanvas.anywidget import AnywidgetRenderCanvas
 
         def unexpected_run():
             raise AssertionError("Notebook owns its loop")
 
         _viewport.loop.run = unexpected_run
-        _viewport.gfx.WgpuRenderer = lambda canvas: None
+        _presentation.gfx.WgpuRenderer = lambda canvas: None
 
         async def main():
             paper = bim.Style()
@@ -123,7 +129,7 @@ def test_notebook_returns_widget_without_running_another_loop():
             paper.background = "red"
             view.close()
             assert canvas.get_closed()
-            assert not _viewport._open_viewports
+            assert not _viewport._windows
 
         asyncio.run(main())
     """)

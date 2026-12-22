@@ -8,73 +8,88 @@ app = marimo.App()
 
 @app.cell
 def _():
-    import os
-    import pathlib
-
-    os.environ.setdefault("RENDERCANVAS_BACKEND", "anywidget")
-
     import ifcopenshell as ifc
     import marimo as mo
 
     import rebimboca as bim
-    from rebimboca import styles
 
-    return pathlib, bim, ifc, mo, styles
+    return bim, ifc, mo
 
 
 @app.cell
-def _(pathlib, ifc):
-    path = (
-        pathlib.Path.home() / "Documents/examples_ifc/C20-Institute-Var-2.ifc"
-    )
+def _(ifc, mo):
+    path = mo.notebook_dir() / "ifcs" / "C20-Institute-Var-2.ifc"
     model = ifc.open(str(path))
     return (model,)
 
 
 @app.cell
-def _(bim, mo, model, styles):
+def _(bim, mo, model):
+    picked, set_picked = mo.state(frozenset())
+    cursor = bim.ActiveSelection(on_change=set_picked)
     paper = bim.Style(background="#f5f2ec", color="#afbaca")
-    study = bim.Style(opacity=0.4)
     walls = model.by_type("IfcWall")
-    left = bim.View(source=model, style=paper, overlay=styles.alert @ walls)
-    right = bim.View(source=model, style=paper, overlay=study @ walls)
-    mo.hstack([left.show(), right.show()])
-    return left, right, study
+    left = bim.View(
+        source=model,
+        style=paper,
+        selection=cursor,
+        overlay=bim.presets.alert @ walls,
+    )
+    right = bim.View(source=model, style=paper, selection=cursor)
+    return cursor, left, picked, right, walls
+
+
+@app.cell
+def _(left, mo, right):
+    a = left.show(size=(480, 360))
+    b = right.show(size=(480, 360))
+    mo.hstack([a, b])
+    return a, b
 
 
 @app.cell
 def _(mo):
     opacity = mo.ui.slider(0, 1, step=0.1, value=0.4, label="Paredes")
-    inspect_selection = mo.ui.run_button(label="Consultar seleção")
+    clear = mo.ui.run_button(label="Limpar seleção")
     refresh = mo.ui.run_button(label="Atualizar IFC")
     close = mo.ui.run_button(label="Fechar vistas")
-    mo.hstack([opacity, inspect_selection, refresh, close])
-    return close, inspect_selection, opacity, refresh
+    mo.hstack([opacity, clear, refresh, close])
+    return clear, close, opacity, refresh
 
 
 @app.cell
-def _(opacity, study):
-    study.opacity = opacity.value
+def _(bim, opacity, right, walls):
+    right.overlay = bim.Style(opacity=opacity.value) @ walls
 
 
 @app.cell
-def _(bim, inspect_selection, left):
-    _ = inspect_selection.value
-    [(str(_e), _e in left, left.resolve(_e)) for _e in bim.selection()]
+def _(mo, picked):
+    mo.ui.table(
+        [
+            {"Classe": e.is_a(), "Nome": e.Name, "GlobalId": e.GlobalId}
+            for e in picked()
+        ],
+        selection=None,
+    )
 
 
 @app.cell
-def _(bim, model, refresh):
+def _(clear, cursor):
+    if clear.value:
+        cursor.select()
+
+
+@app.cell
+def _(bim, left, refresh, right):
     if refresh.value:
-        bim.update(model)
+        bim.update(left, right)
 
 
 @app.cell
-def _(bim, close, left, right):
+def _(a, b, close):
     if close.value:
-        bim.select()
-        left.close()
-        right.close()
+        a.close()
+        b.close()
 
 
 if __name__ == "__main__":

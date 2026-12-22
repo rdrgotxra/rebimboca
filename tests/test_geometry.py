@@ -46,7 +46,7 @@ def test_only_presentation_requests_missing_included_geometry(calls):
     assert calls == [{wall}, {extra}]
 
 
-@pytest.mark.parametrize("mask", [bim.hidden, bim.Style(opacity=0)])
+@pytest.mark.parametrize("mask", [bim.presets.hidden, bim.Style(opacity=0)])
 def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
     model, wall = _wall(0)
     other = model.create_entity(

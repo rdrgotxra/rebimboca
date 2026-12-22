@@ -1,21 +1,24 @@
-"""Compose declarative styles for architectural representation."""
+"""Compose and inspect live architectural representations."""
 
-from . import styles
-from ._context import select, update
-from ._selection import Selection, selection
+from . import presets
+from ._inventory import styles, users, views
+from ._runtime import update
+from ._selection import ActiveSelection, Selection, selection
 from ._style import Style
 from ._view import View
-from .styles import ghost, hidden, visible
+
+select = selection.select
 
 __all__ = [
+    "ActiveSelection",
     "Selection",
     "Style",
     "View",
-    "ghost",
-    "hidden",
+    "presets",
     "select",
     "selection",
     "styles",
     "update",
-    "visible",
+    "users",
+    "views",
 ]
