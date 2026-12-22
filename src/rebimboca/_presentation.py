@@ -2,6 +2,7 @@
 
 import pygfx as gfx
 
+from . import _validate
 from ._materials import Palette
 from ._meshes import CELL_SIZE, Layout, by_surface
 
@@ -66,13 +67,10 @@ class Presentation:
 
     @view.setter
     def view(self, value):
-        from ._view import View
-
         previous = self._view
         if previous is None:
             raise RuntimeError("Presentation is closed")
-        if not isinstance(value, View):
-            raise TypeError("Expected a View")
+        value = _validate.view(value)
         if value is previous:
             return
         camera_state = self._camera.get_state()

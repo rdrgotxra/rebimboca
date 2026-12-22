@@ -70,3 +70,19 @@ def selection(value):
     if not isinstance(value, Selection):
         raise TypeError("Expected a Selection")
     return value
+
+
+def view(value):
+    """Accept a live View."""
+    from ._view import View
+
+    if not isinstance(value, View):
+        raise TypeError("Expected a View")
+    return value
+
+
+def callback(value):
+    """Accept an optional callable callback."""
+    if value is not None and not callable(value):
+        raise TypeError("Expected a callable on_change")
+    return value

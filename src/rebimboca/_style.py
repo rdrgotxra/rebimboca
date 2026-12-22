@@ -29,7 +29,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        for style in _applicable((instance,)):
+        for style, _ in _applicable((instance,)):
             if self.name in style._element:
                 return style._element[self.name]
             if self.name in style._view:
@@ -102,11 +102,12 @@ class Style:
         material=None,
     ):
         self._name = _validate.name(name)
+        self._sources = tuple(
+            _validate.contribution(source) for source in sources
+        )
         self._users = None
         self._element = {}
         self._view = {}
-        for source in sources:
-            _validate.contribution(source)
         # A subclass may replace a setting with a read-only property.
         for key, value in (
             ("visible", visible),
@@ -117,7 +118,6 @@ class Style:
         ):
             if value is not None:
                 setattr(self, key, value)
-        self._sources = sources
         styles._add(self)
 
     @property
@@ -214,36 +214,31 @@ def dependencies(sources):
     return _Dependencies(styles, selections)
 
 
-def _applicable(sources, element=None, *, trace=None):
-    """Yield styles with declarations, highest priority first."""
-    pending = list(sources)
-    if trace is not None:
-        paths = [()] * len(pending)
+def _applicable(sources, element=None):
+    """Yield declared styles and paths, highest priority first."""
+    pending = [(source, ()) for source in sources]
     visited = set()
     while pending:
-        style = pending.pop()
-        if trace is not None:
-            path = paths.pop() + (style,)
-        if isinstance(style, Restriction):
-            if element is None or element not in style.selection():
+        item, parent = pending.pop()
+        path = parent + (item,)
+        if isinstance(item, Restriction):
+            if element is None or element not in item.selection():
                 continue
-            style = style.style
+            style = item.style
+        else:
+            style = item
         if style in visited:
             continue
         visited.add(style)
         if style._element or style._view:
-            if trace is not None:
-                trace["path"] = path
-            yield style
-        pending.extend(style._sources)
-        if trace is not None:
-            paths.extend([path] * len(style._sources))
+            yield style, path
+        pending.extend((source, path) for source in style._sources)
 
 
 def resolve(sources, element=None):
     """Resolve view-wide declarations or those for one element."""
     result = {}
-    for style in _applicable(sources, element):
+    for style, _ in _applicable(sources, element):
         values = style._view if element is None else style._element
         for name, value in values.items():
             result.setdefault(name, value)

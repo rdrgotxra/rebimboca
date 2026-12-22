@@ -90,15 +90,14 @@ def explain(view, element):
     def collect(layer, root):
         if root is None:
             return
-        trace = {}
-        for style in _applicable((root,), element, trace=trace):
+        for style, path in _applicable((root,), element):
             values = style._view if element is None else style._element
             for key, value in values.items():
                 decisions.setdefault(key, []).append(
                     {
                         "layer": layer,
                         "style": style,
-                        "path": trace["path"],
+                        "path": path,
                         "value": value,
                     }
                 )
