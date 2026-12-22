@@ -46,7 +46,12 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   processo; fechar a janela encerra `show()` com código 0. Como o
   inventário é por processo, reconstrua a vista no processo de auditoria
   para inspecioná-la. `vista.close()` fecha todas as apresentações e
-  conserva a definição da vista.
+  conserva a definição da vista. Para iterar na aparência de uma janela já
+  aberta, prefira mantê-la num console persistente com canal de comandos.
+  Se ela foi aberta por um script em segundo plano sem entrada controlável,
+  outro processo não consegue alterá-la: encerrar e reabrir perde câmera e
+  seleção e repete o carregamento do IFC. Decida isso antes de abrir um
+  modelo grande.
 - **Gerar uma imagem** — `rgba = vista.render(size=(1200, 800))` devolve um
   array NumPy RGBA com enquadramento próprio. Não captura o enquadramento da
   janela nem grava um arquivo. Para um script avulso use `poetry run python`.
@@ -156,9 +161,96 @@ produtos com representação gráfica e exclui espaços e volumes de abertura.
 Uma consulta ao arquivo pode encontrar mais elementos do que a vista contém.
 
 Não há método público de câmera. `render()` e `show()` enquadram todo o
-conteúdo visível; para um close-up, restrinja `source` ou use `exclude=`
-(por exemplo, excluir `IfcSite` costuma fazer o edifício preencher melhor o
-quadro). Na janela, o usuário ajusta o enquadramento com o OrbitController.
+conteúdo visível; para um close-up, restrinja `source` ou use `exclude=`.
+Excluir `IfcSite` costuma ajudar, mas não garante: lajes, pisos e outros
+elementos grandes podem continuar definindo o quadro. Na janela, o usuário
+ajusta o enquadramento com o OrbitController.
+
+## Inspecionar antes de colorir por tipo
+
+Tipos IFC são contentores semânticos, não categorias visuais. Antes de pintar
+por tipo, liste nomes, `ObjectType` e materiais. Em especial:
+
+- `IfcFlowTerminal` reúne louças, torneiras, cubas e reservatórios — não é
+  uma classe de luminárias. Pintá-lo de laranja pode deixar um reservatório
+  d'água parecendo aceso.
+- `IfcBuildingElementProxy` mistura árvores, vagas, equipamentos e terreno.
+  Para excluir o entorno sem perder árvores, filtre pelo nome ou `ObjectType`.
+
+```python
+from collections import Counter
+
+import ifcopenshell.util.element as ue
+
+for kind in ("IfcFlowTerminal", "IfcBuildingElementProxy"):
+    items = modelo.by_type(kind)
+    names = Counter((getattr(e, "Name", None), getattr(e, "ObjectType", None)) for e in items)
+    print(kind, len(items))
+    for key, count in names.most_common(10):
+        print(" ", count, key)
+
+tree = next(e for e in modelo.by_type("IfcBuildingElementProxy")
+            if "rvore" in ((e.Name or "") + (e.ObjectType or "")).lower())
+print(tree.Name, ue.get_material(tree, should_skip_usage=True))
+```
+
+## Derivar paleta da aparência IFC
+
+`Style` não expõe a cor IFC original diretamente. Para diferenciar brancos,
+azuis, cinzas e materiais metálicos sem achatar tudo no mesmo tom, leia o
+`SurfaceColour` dos `IfcSurfaceStyle` e o nome do material, e mapeie para uma
+paleta noturna. A leitura de estilos pode ser custosa em arquivos grandes;
+faça-a uma vez antes de montar as regras.
+
+```python
+from collections import Counter
+
+import ifcopenshell.util.element as ue
+
+
+def base_color(element):
+    colors = []
+    for style in ue.get_styles(element):
+        for sub in style.Styles or []:
+            color = getattr(sub, "SurfaceColour", None)
+            if color is not None:
+                colors.append((round(color.Red, 2), round(color.Green, 2), round(color.Blue, 2)))
+    return Counter(colors).most_common(1)[0][0] if colors else None
+
+
+def is_white(color):
+    return color is not None and min(color) >= 0.85
+
+
+def is_blue(color):
+    return color is not None and color[2] > color[0] * 1.3 and color[2] > color[1] * 1.1
+```
+
+Agrupe os elementos pelo tom desejado e crie uma regra por grupo:
+
+```python
+from collections import defaultdict
+
+by_color = defaultdict(list)
+for element in modelo.by_type("IfcProduct"):
+    by_color[night_color(element)].append(element)
+rules = [bim.Style(color=color) @ elements for color, elements in by_color.items()]
+vista.style = bim.Style(*rules, background="#0b1020")
+```
+
+## Receita: tema noturno inspirado no Tokyo Night
+
+- Fundo azul quase preto: `#0b1020`.
+- Estrutura em azuis escuros, separando brancos (`#2a3354`), azuis
+  (`#273a63`) e beiges (`#2b3048`).
+- Somente `IfcWindow` em laranja quente (`#ff9e64`) para sugerir janelas
+  iluminadas. Não use laranja em `IfcFlowTerminal`.
+- Árvores em verde bem escuro (`#122a20`), incluídas na vista mesmo que os
+  demais `IfcBuildingElementProxy` sejam excluídos.
+- Reservatório d'água em azul escuro (`#2c4a78`), coerente com seu material
+  original (`UnMEP_PVC Azul Escuro`).
+- `render()` serve para conferir a paleta; o enquadramento da janela continua
+  sob controle do OrbitController.
 
 ## Distinguir seleção, estudo e representação de trabalho
 
