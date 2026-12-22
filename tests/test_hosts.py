@@ -9,8 +9,6 @@ from unittest.mock import Mock
 import pytest
 
 import rebimboca as core
-import rebimboca.marimo as notebook
-from rebimboca import console
 
 from .test_ifc import _wall
 
@@ -28,7 +26,7 @@ for name in ("rebimboca._session", "rebimboca.console", "rebimboca.marimo",
 import rebimboca as bim
 from rendercanvas.offscreen import RenderCanvas
 view = bim.View(source=lambda: ["w"], style=bim.Style(color="red"))
-assert not hasattr(view, "show")
+assert hasattr(view, "show")
 assert not hasattr(bim, "session")
 assert "red" in repr(view) and "red" in repr(view.style)
 panel = view.present(RenderCanvas(size=(32, 32)))
@@ -43,53 +41,48 @@ view.close()
     )
 
 
-def test_common_language_and_host_defaults():
-    for host in (console, notebook):
-        for name in (
-            "Style",
-            "Selection",
-            "ActiveSelection",
-            "presets",
-            "update",
-        ):
-            assert getattr(host, name) is getattr(core, name)
-        assert issubclass(host.View, core.View)
-    assert console.View().selection is console.session.selection
-    for host in (core, notebook):
-        a, b = host.View(), host.View()
+def test_default_cursor_is_shared_and_can_be_replaced():
+    a, b = core.View(), core.View()
+    isolated = core.View(selection=core.ActiveSelection())
+    try:
         a.selection.select("w")
-        assert not b.selection() and not console.session.selection()
-        assert a not in console.session.anonymous
+        assert b.selection is core.selection
+        assert b.selection() == {"w"}
+        assert not isolated.selection()
+    finally:
+        core.select()
 
 
 def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
     query = Mock(return_value=["w"])
-    broken = notebook.View(source=query)
+    broken = core.View(source=query)
     query.side_effect = ValueError("unavailable")
-    active = console.View(source=lambda: ["door"])
-    other = notebook.View(source=lambda: ["column"])
-    console.session.update()
-    notebook.update(other)
+    active = core.View(source=lambda: ["door"])
+    other = core.View(source=lambda: ["column"])
+    core.update(active)
+    core.update(other)
     assert active.source == {"door"} and other.source == {"column"}
     query.assert_called_once_with()
     with pytest.raises(ValueError, match="unavailable"):
-        notebook.update(broken)
+        core.update(broken)
+    with pytest.raises(ValueError, match="unavailable"):
+        core.update()
     assert broken.source == {"w"}
+    query.side_effect = None
 
 
-def test_unregistered_study_only_runs_when_requested_or_attached():
+def test_detached_study_participates_in_general_update_only():
     query = Mock(return_value=["w"])
-    study = console.presets.hidden @ query
+    study = core.presets.hidden @ query
+    view = core.View(overlay=study)
+    del view.overlay
     query.return_value = ["door"]
-    console.session.update()
+    core.update(view)
     assert study.selection() == {"w"}
-    console.update(study)
-    assert study.selection() == {"door"}
-    view = console.View(overlay=study)
-    query.return_value = ["column"]
-    console.session.update()
-    assert view.overlay.selection() == {"column"}
-    assert query.call_count == 3
+    core.update()
+    view.overlay = study
+    assert view.overlay.selection() == {"door"}
+    assert query.call_count == 2
 
 
 def test_update_uses_the_file_returned_by_the_new_query():
@@ -114,15 +107,15 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
     independent = Mock(return_value=["floor"])
     combined = core.Selection((shared, independent))
     paper = core.Style()
-    a = console.View(source=shared, style=paper)
-    b = notebook.View(source=combined, style=paper)
+    a = core.View(source=shared, style=paper)
+    b = core.View(source=combined, style=paper)
     other = core.View(source="door")
     ports = [Mock(), Mock(), Mock()]
     for view, port in zip((a, b, other), ports, strict=True):
         view._presentations.add(port)
     query.return_value = ["door"]
     independent.side_effect = ValueError("outside scope")
-    console.session.update()
+    core.update(a)
     assert a.source == {"door"} and b.source == {"door", "floor"}
     assert query.call_count == 2
     independent.assert_called_once_with()
@@ -140,19 +133,22 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
 def test_update_only_invalidates_requested_model_stores():
     model, wall = _wall(0)
     unrelated, column = _wall(4)
-    a = console.View(source=model)
-    b = notebook.View(source=unrelated)
+    a = core.View(source=model)
+    b = core.View(source=unrelated)
     original = a._geometry.shapes()[wall]
     untouched = b._geometry.shapes()[column]
-    console.session.update()
+    core.update(a)
     assert a._geometry.shapes()[wall] is not original
     assert b._geometry.shapes()[column] is untouched
 
 
-def test_marimo_show_reuses_and_releases_widget():
+def test_marimo_show_reuses_and_releases_widget(monkeypatch):
     from rendercanvas.anywidget import AnywidgetRenderCanvas
 
-    view = notebook.View()
+    from rebimboca import _viewport
+
+    monkeypatch.setattr(_viewport, "RenderCanvas", AnywidgetRenderCanvas)
+    view = core.View()
     try:
         canvas = view.show(size=(100, 80))
         assert isinstance(canvas, AnywidgetRenderCanvas)

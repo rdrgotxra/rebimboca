@@ -1,6 +1,6 @@
 """Check provenance without a graphics backend."""
 
-import rebimboca.console as bim
+import rebimboca as bim
 
 
 def test_explain_reports_nested_scope_and_shadowed_declarations():
@@ -16,7 +16,7 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
     assert view.explain("outside")["content"] == "outside"
     assert view.explain("d")["presented"] == {"color": "blue"}
     try:
-        bim.session.select("w")
+        bim.select("w")
         report = view.explain("w")
         assert report["resolved"] == view.resolve("w")
         assert report["presented"] == view._visible()["w"]
@@ -31,4 +31,4 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
         red.opacity = 0
         assert view.explain("w")["presented"]["color"] == "red"
     finally:
-        bim.session.select()
+        bim.select()

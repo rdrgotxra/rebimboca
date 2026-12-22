@@ -11,7 +11,7 @@ def _():
     import ifcopenshell as ifc
     import marimo as mo
 
-    import rebimboca.marimo as bim
+    import rebimboca as bim
 
     return bim, ifc, mo
 

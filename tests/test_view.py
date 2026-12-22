@@ -7,14 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
-import rebimboca.console as bim
+import rebimboca as bim
 from rebimboca import _style
 
 
 def consumers(style):
     return {
         v
-        for v in bim.session.users(style)
+        for v in bim.users(style)
         if v._presentations and style in v._dependencies.styles
     }
 
@@ -37,7 +37,7 @@ class FakeViewport:
 
 @pytest.fixture(autouse=True)
 def fake_viewport(monkeypatch):
-    def show(view):
+    def show(view, size):
         if view._presentations:
             return next(iter(view._presentations))
         return FakeViewport(view)
@@ -58,12 +58,12 @@ def test_selection_propagates_a_single_failure_after_refreshing_peers():
     bad.update = fail
     try:
         with pytest.raises(RuntimeError, match="cannot select"):
-            bim.session.select("wall")
+            bim.select("wall")
         assert len(good.colors) == 2
     finally:
         first.close()
         second.close()
-        bim.session.select()
+        bim.select()
 
 
 def test_local_overlay_follows_the_shared_default():
@@ -512,22 +512,20 @@ def test_nested_sources_refresh_once_and_keep_precedence():
 
 @pytest.mark.parametrize("layer", ["style", "overlay"])
 def test_nested_linked_scope_refreshes_the_open_view(layer):
-    study = bim.Style(
-        bim.presets.ghost, bim.presets.hidden @ bim.session.selection
-    )
+    study = bim.Style(bim.presets.ghost, bim.presets.hidden @ bim.selection)
     view = bim.View(source="wall", **{layer: study})
     port = view.show()
     try:
         assert view.resolve("wall") == {"opacity": 0.3}
         # Only the nested scope changes, not the view's content.
-        bim.session.select("outside")
+        bim.select("outside")
         assert len(port.colors) == 2
-        bim.session.select("wall")
+        bim.select("wall")
         assert view.resolve("wall")["visible"] is False
         assert len(port.colors) == 3
     finally:
         view.close()
-        bim.session.select()
+        bim.select()
 
 
 def test_empty_layers_are_independent_and_detach_on_deletion():
@@ -565,10 +563,10 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
             assert view.resolve("wall") == {}
             for group in (left, right):
                 group.append("wall")
-                bim.session.update(unrelated)
+                bim.update(unrelated)
                 assert view.resolve("wall") == {"color": "red"}
                 group.clear()
-                bim.session.update(unrelated)
+                bim.update(unrelated)
                 assert view.resolve("wall") == {}
             assert len(port.colors) == 6
 
@@ -577,7 +575,7 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
         assert view._dependencies.selections == {first}
         assert view in consumers(paint)
         right.append("wall")
-        bim.session.update(unrelated)
+        bim.update(unrelated)
         assert len(port.colors) == 7
         del view.overlay
         assert not view._dependencies.selections
@@ -587,7 +585,7 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
 
 
 def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
-    active = bim.presets.ghost @ bim.session.selection
+    active = bim.presets.ghost @ bim.selection
     view = bim.View(source="wall", overlay=active)
     try:
         view.show()
@@ -596,17 +594,17 @@ def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
         view.overlay = bim.Style()
         assert not view._dependencies.selections
         port = view.show()
-        bim.session.select("outside")
+        bim.select("outside")
         assert len(port.colors) == 1
         view.overlay = active
-        bim.session.select("other")
+        bim.select("other")
         assert len(port.colors) == 3
         del view.overlay
-        bim.session.select("outside")
+        bim.select("outside")
         assert len(port.colors) == 4
     finally:
         view.close()
-        bim.session.select()
+        bim.select()
 
 
 def test_rejected_high_priority_path_does_not_hide_shared_defaults():

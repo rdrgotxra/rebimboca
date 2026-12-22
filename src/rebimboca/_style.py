@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from . import _validate
+from ._inventory import styles
 from ._selection import Selection
 
 _MISSING = object()
@@ -77,7 +78,14 @@ class Style:
     to deleting the local declaration and restores inheritance.
     """
 
-    __slots__ = ("_element", "_sources", "_users", "_view")
+    __slots__ = (
+        "__weakref__",
+        "_element",
+        "_name",
+        "_sources",
+        "_users",
+        "_view",
+    )
 
     visible = ElementSetting(bool)
     opacity = ElementSetting(_validate.opacity)
@@ -88,12 +96,14 @@ class Style:
     def __init__(
         self,
         *sources,
+        name=None,
         visible=None,
         opacity=None,
         color=None,
         background=None,
         material=None,
     ):
+        self._name = _validate.name(name)
         self._users = None
         self._element = {}
         self._view = {}
@@ -110,6 +120,12 @@ class Style:
             if value is not None:
                 setattr(self, key, value)
         self._sources = sources
+        styles._add(self)
+
+    @property
+    def name(self):
+        """The optional description of this definition alone."""
+        return self._name
 
     def __repr__(self):
         from ._inspect import describe_style

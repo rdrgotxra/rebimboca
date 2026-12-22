@@ -3,8 +3,10 @@
 from threading import local
 
 from ._ifc import is_model
+from ._inventory import views as live_views
 from ._selection import (
     Selection,
+    _linked,
     element_set,
     renew_models,
     renew_selection,
@@ -26,19 +28,23 @@ def select(selection, elements):
         _refresh_affected(set(), (), changed, delta, selection)
 
 
-def update(target, *others):
-    """Refresh views, studies or selections in a single query cycle."""
-    _update((target, *others))
+def update(*targets):
+    """Refresh explicit definitions, or all live queries by default.
 
-
-def _update(targets, models=None):
-    """Limit invalidation to participating or specified IFC files."""
+    Passing IFC files limits geometry invalidation only. Queries can
+    depend on several files, so this still refreshes all live queries.
+    """
     from ._view import View
 
     if getattr(_current, "updating", False):
         raise RuntimeError("Cannot call update() during an update")
-    if models is not None and not all(is_model(file) for file in models):
-        raise TypeError("Expected open IFC files")
+    models = None
+    if not targets or is_model(targets[0]):
+        if targets:
+            if not all(is_model(file) for file in targets):
+                raise TypeError("Expected open IFC files")
+            models = targets
+        targets = (*live_views, *_linked)
     views, groups = set(), set()
     for target in targets:
         if isinstance(target, View):

@@ -8,7 +8,7 @@ app = marimo.App()
 def _():
     import marimo as mo
 
-    import rebimboca.marimo as bim
+    import rebimboca as bim
 
     return bim, mo
 

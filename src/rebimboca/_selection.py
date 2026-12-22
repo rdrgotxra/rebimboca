@@ -9,6 +9,7 @@ from . import _ifc
 # Updates are synchronous. A task created by a query must never inherit
 # the pending snapshot through its copied asyncio context.
 _current = threading.local()
+_linked = WeakSet()
 
 
 def _elements(selection, active):
@@ -157,6 +158,7 @@ class Selection:
                 group._dependents.add(self)
                 dynamic = True
         if dynamic:
+            _linked.add(self)
             self._dependents = WeakSet()
 
     def __call__(self) -> frozenset:
@@ -277,3 +279,6 @@ def _publish(cycle):
             changed.add(group)
             group._result = elements
     return changed
+
+
+selection = ActiveSelection()

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca.console as bim
+import rebimboca as bim
 
 from .test_ifc import _wall
 
@@ -58,7 +58,7 @@ def test_replacing_a_layer_after_host_collection_releases_old_selection():
     del port, group
     gc.collect()
     assert not view._presentations
-    assert bim.session.users(ref()) == {view}
+    assert bim.users(ref()) == {view}
     del view.overlay
     gc.collect()
     assert ref() is None
@@ -90,10 +90,9 @@ def test_two_panels_follow_style_and_summary_until_individually_closed():
     view = bim.View(style=paper, selection=cursor)
     first, second = (view.present(RenderCanvas()) for _ in range(2))
     try:
-        bim.session.selections["Review"] = cursor
-        report = repr(bim.session)
+        report = repr(bim.views)
         assert "2 presentations" in report
-        assert "cursor='Review' (1 selected)" in report
+        assert "1 selected" in report
         paper.background = "red"
         for panel in (first, second):
             assert panel._background.material.color_bottom_left == "red"
@@ -101,10 +100,9 @@ def test_two_panels_follow_style_and_summary_until_individually_closed():
         paper.background = "blue"
         assert second._background.material.color_bottom_left == "blue"
         assert first.view is None
-        assert "1 presentation)" in repr(bim.session)
+        assert "1 presentation," in repr(bim.views)
     finally:
         view.close()
-        del bim.session.selections["Review"]
 
 
 def test_independent_cursors_and_cross_cursor_intersection():
@@ -126,8 +124,8 @@ def test_independent_cursors_and_cross_cursor_intersection():
     assert c.resolve("w") == {"opacity": 0.3}
     first.select()
     assert not c.resolve("w") and second() == {"w"}
-    assert bim.session.users(first) == {a, c}
-    assert bim.session.users(second) == {b, c}
+    assert bim.users(first) == {a, c}
+    assert bim.users(second) == {b, c}
     query.assert_called_once_with()
     with pytest.raises(TypeError):
         bim.View(selection=bim.Selection(()))
@@ -158,7 +156,7 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
                 }
             )
         assert cursor() == {wall}
-        assert not bim.session.selection()
+        assert not bim.selection()
         assert not np.array_equal(initial, b.canvas.draw())
         assert b._layout.group.children[0] is mesh
         assert a._camera.zoom == 1.3

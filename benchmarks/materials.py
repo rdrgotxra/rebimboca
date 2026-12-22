@@ -10,7 +10,7 @@ import numpy as np
 import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca.console as bim
+import rebimboca as bim
 from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
@@ -70,10 +70,10 @@ def measure(model, layout):
             stats["select_ms"] = []
             for _ in range(5):
                 start = perf_counter()
-                bim.session.select(hit)
+                bim.select(hit)
                 canvas.draw()
                 stats["select_ms"].append(elapsed(start))
-                bim.session.select()
+                bim.select()
                 canvas.draw()
             view.close()
             start = perf_counter()
@@ -82,7 +82,7 @@ def measure(model, layout):
             stats["reopen_ms"] = elapsed(start)
     finally:
         view.close()
-        bim.session.select()
+        bim.select()
     return stats
 
 

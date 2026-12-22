@@ -6,7 +6,7 @@ import pytest
 from ifcopenshell.api import geometry
 from rendercanvas.offscreen import RenderCanvas
 
-import rebimboca.console as bim
+import rebimboca as bim
 from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
@@ -116,10 +116,10 @@ def test_rotated_instances_pick_independently_at_large_coordinates(
             assert layout.pick(
                 mesh, info["face_index"], info["instance_index"]
             ) == (product, None)
-        bim.session.select(wall)
+        bim.select(wall)
         assert len(layout.group.children) == 2
         assert all(m.geometry is mesh.geometry for m in layout.group.children)
-        bim.session.select()
+        bim.select()
         assert len(layout.group.children) == 1
         near, _ = _wall(0)
         view.source = near
@@ -127,7 +127,7 @@ def test_rotated_instances_pick_independently_at_large_coordinates(
         np.testing.assert_allclose(layout.origin, [1, -1.9, 2.5])
     finally:
         view.close()
-        bim.session.select()
+        bim.select()
 
 
 def test_mixed_sources_and_updated_membership():
@@ -136,15 +136,15 @@ def test_mixed_sources_and_updated_membership():
     view = bim.View(source=(a, column, "survey"))
     view.source = wall, column, "survey"
     extra = a.create_entity("IfcWall", Representation=wall.Representation)
-    bim.session.update(a)
+    bim.update(a)
     assert extra not in view
     view.source = a, b, "survey"
     assert view.source == {wall, column, extra, "survey"}
     extra.Representation = None
-    bim.session.update(a)
+    bim.update(a)
     assert view.source == {wall, column, "survey"}
     del view.source
-    bim.session.update(a)
+    bim.update(a)
     assert not view.source
 
 
@@ -193,7 +193,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
                 )
 
         click()
-        assert bim.session.selection() == {wall}
+        assert bim.selection() == {wall}
         after = np.asarray(b._canvas.draw()).copy()
         assert not np.array_equal(before, after)
         assert right.resolve(wall) == {}
@@ -208,14 +208,14 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
             (mesh,) = b._layout.group.children
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
             assert mesh.material.opacity == 1
-            left.overlay = bim.Style(color="red") @ bim.session.selection
+            left.overlay = bim.Style(color="red") @ bim.selection
             assert left.resolve(wall) == {"color": "red"}
             (mesh,) = a._layout.group.children
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
         finally:
             bim.presets.selected.color = original
         click(("Shift",))
-        assert not bim.session.selection()
+        assert not bim.selection()
         (mesh,) = b._layout.group.children
         assert tuple(mesh.material.color) == (1, 0, 0, 1)
         assert mesh.material.opacity == pytest.approx(0.4)
@@ -229,7 +229,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         matrix = np.eye(4)
         matrix[0, 3] = 100
         geometry.edit_object_placement(model, product=wall, matrix=matrix)
-        bim.session.update(model)
+        bim.update(model)
         new = left._geometry.shapes()[wall]
         assert new is right._geometry.shapes()[wall]
         assert new is not old
@@ -240,7 +240,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
     finally:
         left.close()
         right.close()
-        bim.session.select()
+        bim.select()
 
 
 def test_render_is_independent_of_open_windows(monkeypatch):
@@ -297,11 +297,11 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
         with monkeypatch.context() as patch:
             patch.setattr(_ifc, "triangulate", fail)
             with pytest.raises(ExceptionGroup) as error:
-                bim.session.update(model)
+                bim.update(model)
             assert len(error.value.exceptions) == 2
             assert calls == [{wall}, {wall}]
         assert a._presentations and b._presentations
-        bim.session.update(model)
+        bim.update(model)
         assert a._geometry.shapes()[wall] is not old
         assert a._geometry.shapes()[wall] is b._geometry.shapes()[wall]
     finally:
@@ -316,17 +316,17 @@ def test_equal_source_can_change_its_origin():
     view.source = model
     assert view._geometry is original
     extra = model.create_entity("IfcWall", Representation=wall.Representation)
-    bim.session.update(model)
+    bim.update(model)
     assert extra in view
 
     view.source = model, wall
     with pytest.raises(TypeError):
         view.source = (extra, bim.presets.hidden)
     wall.Representation = None
-    bim.session.update(model)
+    bim.update(model)
     assert view.source == {wall, extra}
     del view.source
-    bim.session.update(model)
+    bim.update(model)
     assert not view.source
 
 

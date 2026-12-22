@@ -1,22 +1,30 @@
 """Adapt a presentation to the default rendercanvas host."""
 
 import asyncio
+from weakref import ref
 
 from rendercanvas.auto import RenderCanvas, loop
 
 from ._meshes import by_surface
 from ._presentation import Presentation
-from ._session import session
 
 # Only standalone presentations need a root for View().show().
 _windows = {}
 
 
-def show(view):
+def show(view, size):
     """Keep one default window alive per view until its native close."""
+    # The notebook owns the widget. Do not root it in _windows.
+    if hasattr(RenderCanvas, "_repr_mimebundle_"):
+        panel = view._panel() if view._panel else None
+        if panel is None or panel.view is not view:
+            panel = view.present(RenderCanvas(size=size))
+            view._panel = ref(panel)
+        return panel.canvas
+
     window = _windows.get(view)
     if window is None:
-        window = Viewport(view)
+        window = Viewport(view, size)
         _windows[view] = window
     else:
         window.canvas.request_draw()
@@ -34,10 +42,8 @@ def _title(name):
 class Viewport(Presentation):
     """Create the default canvas and run its loop when necessary."""
 
-    def __init__(self, view):
-        canvas = RenderCanvas(
-            size=(720, 540), title=_title(session.views._name(view))
-        )
+    def __init__(self, view, size):
+        canvas = RenderCanvas(size=size, title=_title(view.name))
         super().__init__(view, canvas=canvas, key=by_surface)
 
     def _release(self, event=None):
@@ -45,13 +51,8 @@ class Viewport(Presentation):
             _windows.pop(self.view, None)
         super()._release(event)
 
-    def set_title(self, name):
-        self.canvas.set_title(_title(name))
-
     def show(self):
-        """Return a notebook widget or run a standalone desktop loop."""
-        if hasattr(self._canvas, "_repr_mimebundle_"):
-            return self._canvas
+        """Run the desktop loop unless a host is running it."""
         try:
             asyncio.get_running_loop()
         except RuntimeError:

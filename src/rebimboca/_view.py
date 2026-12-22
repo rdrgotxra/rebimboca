@@ -2,8 +2,10 @@
 
 from weakref import WeakSet
 
-from . import _runtime, _style, presets
+from . import _runtime, _style, _validate, presets
+from ._inventory import views
 from ._selection import ActiveSelection, Selection
+from ._selection import selection as default_selection
 from ._store import GeometrySource
 from ._style import _MISSING, Style
 
@@ -24,7 +26,9 @@ class View:
         "_dependencies",
         "_exclude",
         "_geometry",
+        "_name",
         "_overlay",
+        "_panel",
         "_presentations",
         "_selection",
         "_source",
@@ -35,14 +39,15 @@ class View:
     def __init__(
         self,
         *,
-        selection=None,
+        name=None,
+        selection=default_selection,
         source=(),
         exclude=(),
         style=_MISSING,
         overlay=_MISSING,
     ):
-        if selection is None:
-            selection = ActiveSelection()
+        self._name = _validate.name(name)
+        self._panel = None
         if not isinstance(selection, ActiveSelection):
             raise TypeError("Expected an ActiveSelection")
         self._selection = selection
@@ -58,6 +63,12 @@ class View:
         )
         self._subscriptions = set()
         self._bind_layers()
+        views._add(self)
+
+    @property
+    def name(self):
+        """The optional view label, also used for desktop windows."""
+        return self._name
 
     @property
     def selection(self):
@@ -247,6 +258,12 @@ class View:
 
     def _refresh(self):
         _runtime.refresh((self,))
+
+    def show(self, *, size=(720, 540)):
+        """Show a widget in Marimo or open a desktop window."""
+        from ._viewport import show
+
+        return show(self, size)
 
     def present(self, canvas):
         """Attach an independent presentation to a supplied canvas."""

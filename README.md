@@ -8,18 +8,17 @@ Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
 Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
 destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
 
-## Escolha o ambiente
+## Uma API para scripts, console e Marimo
 
-| Ambiente | Importação | Apresentação | Seleção inicial |
-|---|---|---|---|
-| Aplicação com canvas próprio | `import rebimboca as bim` | `vista.present(canvas)` | Por vista |
-| Console ou script desktop | `import rebimboca.console as bim` | `vista.show()` abre uma janela | Compartilhada na sessão |
-| Marimo | `import rebimboca.marimo as bim` | `vista.show()` devolve um widget | Por vista |
+Use `import rebimboca as bim` nos três ambientes. `vista.show()` usa
+o backend escolhido pelo rendercanvas. No desktop abre uma janela.
+No Marimo devolve um widget. Para fornecer seu próprio canvas use
+`vista.present(canvas)`. Para obter pixels use `vista.render()`.
 
-Os três ambientes usam os mesmos estilos, seleções, presets e `bim.update(...)`.
-Toda vista aceita `present(canvas)`, `render()` e `close()`. Apenas o console
-acrescenta `bim.session`. Se seu script usava `import rebimboca as bim` com
-`show()` ou `session`, troque a importação pela do ambiente correspondente.
+Nesta branch experimental, substitua as importações de
+`rebimboca.console` e `rebimboca.marimo` pela importação acima.
+A sessão e seus registros foram removidos. Mantenha referências Python
+às definições que quiser reutilizar, inclusive no console.
 
 ## Primeira vista no console
 
@@ -36,10 +35,10 @@ em um script.
 
 ```python
 import ifcopenshell as ifc
-import rebimboca.console as bim
+import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(source=modelo)
+vista = bim.View(name="Arquitetura", source=modelo)
 vista.show()
 
 paredes = modelo.by_type("IfcWall")
@@ -113,13 +112,13 @@ do estilo de trabalho e do estudo, sem o realce do cursor.
 ## Seleção
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
-elementos e clique no fundo para limpar. No console, as vistas compartilham
-a seleção da sessão por padrão. A cor do realce prevalece sobre a do overlay.
+elementos e clique no fundo para limpar. Por padrão, todas as vistas do interpretador compartilham
+`bim.selection`, inclusive no Marimo. A cor do realce prevalece sobre a do overlay.
 
 ```python
 bim.presets.selected.color = "cyan"
-vista.overlay = bim.Style(color="tomato") @ bim.session.selection()
-bim.session.select()  # Limpa a seleção e revela a cor do estudo
+vista.overlay = bim.Style(color="tomato") @ bim.selection()
+bim.select()  # Limpa a seleção e revela a cor do estudo
 ```
 
 Crie uma `ActiveSelection` para vincular apenas algumas vistas.
@@ -136,8 +135,10 @@ cursor.select()  # Limpa apenas esse grupo
 cliques, inclusive em outra vista. `vista.selection` identifica o cursor.
 O parâmetro opcional `on_change` recebe um `frozenset` a cada mudança,
 mesmo se alguma apresentação falhar ao atualizar. Todas as apresentações
-de uma vista compartilham o cursor. No console, use `print(bim.session)` para conferir
-o cursor, a quantidade de selecionados e o número de apresentações por vista.
+de uma vista compartilham o cursor. Use `print(bim.views)` para conferir as
+apresentações e o número de selecionados de cada cursor. Para isolar um
+painel passe `selection=bim.ActiveSelection()`. Limpe o cursor ao abandonar
+um modelo se ele ainda contiver entidades daquele arquivo.
 
 ## Apresentações e marimo
 
@@ -146,7 +147,7 @@ sucessivas de `show()` reutilizam o widget até seu fechamento. O tamanho
 é aplicado na criação.
 
 ```python
-import rebimboca.marimo as bim
+import rebimboca as bim
 
 planta = bim.View(source=modelo)
 planta.show(size=(640, 480))
@@ -198,53 +199,49 @@ ou `bim.update(grupo)`. Mudanças em uma seleção compartilhada chegam aos
 seus consumidores, inclusive de outros ambientes. Uma consulta independente
 fica fora desse ciclo. Para atualizar geometria, passe as vistas interessadas.
 
-## Trabalhar no console
+Para renovar todas as consultas vivas, inclusive estudos temporariamente
+fora das vistas, use `bim.update()`. Com arquivos IFC como argumentos,
+`bim.update(modelo)` limita a invalidação geométrica aos arquivos indicados,
+mas ainda reavalia todas as consultas. Uma consulta inválida pode interromper
+essa operação. Prefira `bim.update(vista)` para investigações independentes.
+Nenhuma dessas operações relê o disco.
 
-Cada interpretador tem uma sessão. Use os registros quando quiser recuperar
-um objeto por nome entre comandos. Scripts podem continuar usando variáveis
-locais sem registrar nada.
+## Encontrar o trabalho em andamento
 
 ```python
-from rebimboca.console import Selection, Style, View, session
+papel = bim.Style(name="Papel", background="ivory")
+estudo = bim.Style(papel, bim.presets.ghost @ paredes)
+planta = bim.View(name="Planta", source=modelo, style=estudo)
 
-session.models["Arquitetura"] = modelo
-session.styles["Papel"] = Style(background="ivory")
-session.selections["Paredes"] = Selection(lambda: modelo.by_type("IfcWall"))
-session.views["Principal"] = View(source=modelo, style=session.styles["Papel"])
-
-vista = session.views["Principal"]
-vista.overlay = Style(color="tomato") @ session.selections["Paredes"]
-vista.show()
-print(session)
-session.users(session.styles["Papel"])
-del vista.overlay
+print(bim.views)
+print(bim.styles)
+print(bim.users(papel))
+assert bim.views["Planta"] is planta
+assert bim.styles["Papel"] is papel
 ```
 
-No console `poetry run rebimboca`, `models`, `views`, `styles` e `selections`
-são atalhos para os registros. `presets` contém os estilos da biblioteca.
-Em scripts, use `bim.presets`. No console, `presets.default` acessa o preset e
-`styles["default"]` consulta o registro do usuário.
+Os inventários são iteráveis de leitura e usam referências fracas.
+`name` é opcional, local e definido na construção. Pode se repetir,
+inclusive durante a reexecução de células. A consulta por nome levanta
+`KeyError` se não houver resultado e `ValueError` se houver mais de um.
+Para comparar homônimos use `[v for v in bim.views if v.name == "Planta"]`.
 
-A sessão mantém cada objeto registrado em memória, com um nome único
-por categoria. Para reutilizar um nome, remova a entrada primeiro.
-`del session.styles["Papel"]` conserva o estilo aplicado à vista.
-Fechar a janela conserva a vista registrada. Nada é salvo em disco.
-Para liberar memória, remova também os registros que não usa mais e
-as referências restantes, incluindo seleções e variáveis Python.
-Use `session.anonymous` para recuperar vistas sem nome. A tupla mantém
-essas vistas vivas enquanto estiver guardada.
+Uma variável mantém o objeto vivo. Uma vista também mantém seus estilos,
+e uma janela desktop aberta mantém sua vista. Fechar a janela preserva a
+definição enquanto houver outras referências. Dar um nome por si só não
+conserva nem salva o objeto. Listas de resultados e conjuntos devolvidos
+por `bim.users()` mantêm referências enquanto estiverem guardados.
 
-`session.update()` inclui as vistas vivas do console, os estilos e as
-seleções registrados. Um estudo guardado apenas em uma variável e sem
-vínculo com essas definições requer `bim.update(estudo)`.
-`session.update(modelo)` limita a invalidação geométrica ao IFC informado,
-mantendo as consultas da sessão. Nenhuma dessas operações relê o disco.
+No console iniciado com `poetry run rebimboca`, digite `views` e `styles`
+para ver também as variáveis atuais, inclusive aliases e modelos IFC
+reconhecidos na fonte da vista. O resumo de estilos omite camadas vazias
+anônimas sem variável, que continuam disponíveis na iteração. Esses nomes
+são pistas de leitura. A busca entre colchetes usa somente `name`.
+As listas mostram as definições atuais, sem reconstruir expressões
+Python anteriores. `bim.presets` contém os estilos compartilhados.
 
-`session.users(objeto)` encontra vistas vivas, inclusive anônimas e
-fechadas, pelos vínculos explícitos e pelos arquivos de origem. Consultas
-Python podem ter dependências internas que a sessão não conhece.
-Para uma regra criada com `@`, `session.users(regra)` verifica o uso
-daquela restrição específica, inclusive em composições.
+`bim.users(objeto)` encontra vistas vivas por estilo, seleção, restrição
+exata ou arquivo de origem. Uma função pode ocultar outros vínculos.
 
 `vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
 as declarações sem realce e `presented` inclui a seleção. Em `decisions`,

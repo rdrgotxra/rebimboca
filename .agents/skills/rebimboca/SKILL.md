@@ -10,18 +10,13 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
 - **Continuar no console** — Reutilize o mesmo processo Python, arquivo IFC e
   vista. Um novo processo perde as referências e a seleção. Se houver várias
   vistas, identifique o alvo pelos nomes e pelo contexto. Pergunte se ainda
-  houver ambiguidade. Comece com `session = bim.session` e `print(session)`.
-  Consulte `session.views`, `session.models`, `session.styles` e
-  `session.selections` pelo nome. Registre objetos reutilizáveis com
-  `session.styles["Papel"] = bim.Style(...)`, por exemplo. Cada objeto
-  registrado fica em memória até a remoção da entrada ou o fim do processo.
-  Nomes repetidos ou dois nomes para o mesmo objeto geram erro. Reutilize
-  a entrada existente quando apropriado. Remover uma entrada não desfaz
-  vínculos nem fecha janelas.
-  Consulte `session.anonymous` para recuperar vistas sem nome. Guarde a
-  tupla apenas enquanto precisar dela. Use `session.users(regra)` para
-  localizar uma restrição específica, mesmo dentro de uma composição.
-- **Marimo** — Use `import rebimboca.marimo as bim`. Crie a vista em uma
+  houver ambiguidade. Comece com `print(views)` e `print(styles)` no console
+  da Rebimboca. Eles mostram também aliases atuais. Em scripts, use
+  `bim.views` e `bim.styles`. Conserve variáveis para objetos reutilizáveis.
+  `name=` é uma descrição opcional. Só use `bim.views["Planta"]` se esse
+  nome for único. O inventário usa referências fracas. `bim.users(regra)`
+  localiza uma restrição específica, mesmo dentro de uma composição.
+- **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma
   célula estável e exiba `vista.show()`. A célula que lê o slider deve
   substituir o overlay a partir de uma base fixa, sem acumular `vista.overlay`.
   Para compartilhar cliques entre vistas e alimentar células, passe o mesmo
@@ -29,12 +24,10 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   Feche as vistas ao descartar os widgets.
 - **Aplicação com canvas próprio** — Use `import rebimboca as bim` e guarde
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
-  a vista e `painel.close()` ao descartar. O núcleo e o adaptador marimo
-  não possuem `bim.session`. No núcleo, `show()` também não existe.
+  a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com `bim`, `session`, `View`, `Style`, `Selection`, `ActiveSelection` e os atalhos
-  `models`, `views`, `styles` e `selections`. Nesse console, `styles` é o
-  registro do usuário e `presets` contém os estilos da biblioteca.
+  console com `bim`, `View`, `Style`, `Selection`, `ActiveSelection`,
+  `views`, `styles`, `presets`, `select`, `selection`, `update` e `users`.
   Mantenha o terminal aberto e envie
   os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
   Em um script comum, a chamada pode bloquear até a janela fechar.
@@ -50,11 +43,10 @@ zero, substitua o caminho pelo arquivo solicitado.
 
 ```python
 import ifcopenshell as ifc
-import rebimboca.console as bim
+import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-bim.session.models["Arquitetura"] = modelo
-vista = bim.session.views["Principal"] = bim.View(source=modelo)
+vista = bim.View(name="Principal", source=modelo)
 vista.show()
 ```
 
@@ -65,8 +57,8 @@ ao arquivo pode encontrar mais elementos do que a vista contém.
 
 ## Distinguir seleção, estudo e representação de trabalho
 
-Confira `vista.selection` antes de agir. Apenas o console compartilha
-`bim.session.selection` por padrão. Nos demais ambientes cada vista cria um cursor.
+Confira `vista.selection` antes de agir. Por padrão, as vistas compartilham
+`bim.selection` em todos os ambientes.
 Para grupos independentes, forneça a mesma `bim.ActiveSelection()` às vistas
 interessadas com `selection=`. Use `vista.selection.select(*elementos)` para
 alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
@@ -140,8 +132,8 @@ atualização durante uma atualização gera erro.
 Alterações de estilos atualizam as vistas abertas automaticamente. Após
 editar o IFC em memória, use `bim.update(vista_a, vista_b)` para atualizar
 as vistas interessadas em um único ciclo. Use `bim.update(estudo)` para
-consultas de um estudo avulso. No console, `bim.session.update()` inclui as
-vistas da sessão e estilos e seleções registrados. `bim.session.update(modelo)`
+consultas de um estudo avulso. `bim.update()` inclui todas as consultas
+vivas, mesmo de estudos fora das vistas. `bim.update(modelo)`
 limita a invalidação geométrica a esse arquivo. Nenhum relê o arquivo em disco.
 
 ## Investigar o resultado
@@ -150,7 +142,7 @@ limita a invalidação geométrica a esse arquivo. Nenhum relê o arquivo em dis
 2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
    investigar um elemento. Em `decisions`, a primeira contribuição de cada
    propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
-   o estilo no console, consulte `bim.session.users(estilo)` para identificar
+   o estilo no console, consulte `bim.users(estilo)` para identificar
    outras vistas afetadas, inclusive anônimas e fechadas.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.

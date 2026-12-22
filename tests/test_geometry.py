@@ -5,7 +5,7 @@ import weakref
 
 import pytest
 
-import rebimboca.console as bim
+import rebimboca as bim
 from rebimboca import _ifc, _store
 
 from .test_ifc import _wall
@@ -54,9 +54,9 @@ def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
     )
     view = bim.View(source=model, overlay=mask)
     try:
-        bim.session.select(wall)
+        bim.select(wall)
         view.render((64, 64))
-        assert wall in view and wall in bim.session.selection()
+        assert wall in view and wall in bim.selection()
         assert calls == []
         view.overlay = mask @ wall
         view.render((64, 64))
@@ -67,7 +67,7 @@ def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
         view.render((64, 64))
         assert len(calls) == 2
     finally:
-        bim.session.select()
+        bim.select()
 
 
 def test_last_interested_view_releases_the_store():
@@ -99,7 +99,7 @@ def test_update_rebuilds_only_interested_sources_once(calls):
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
     calls.clear()
-    bim.session.update(model)
+    bim.update(model)
     assert calls == []
     assert extra in a and extra not in b
     assert a._geometry.shapes()[column] is unchanged
@@ -117,7 +117,7 @@ def test_negative_result_is_shared_until_update(calls):
     assert a._geometry.shapes()[wall] is b._geometry.shapes()[wall] is None
     assert calls == [{wall}]
     wall.Representation = body
-    bim.session.update(model)
+    bim.update(model)
     assert calls == [{wall}]
     assert a._geometry.shapes()[wall] is not None
     assert a._geometry.shapes()[wall] is b._geometry.shapes()[wall]
@@ -134,7 +134,7 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
 
     with monkeypatch.context() as patch:
         patch.setattr(_ifc, "triangulate", fail)
-        bim.session.update(model)
+        bim.update(model)
         with pytest.raises(RuntimeError, match="tessellation"):
             view._geometry.shapes()
         assert view.source == {wall}
