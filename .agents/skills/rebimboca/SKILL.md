@@ -15,13 +15,22 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   `bim.views` e `bim.styles`. Conserve variáveis para objetos reutilizáveis.
   `name=` é uma descrição opcional. Só use `bim.views["Planta"]` se esse
   nome for único. O inventário usa referências fracas. `bim.users(regra)`
-  localiza uma restrição específica, mesmo dentro de uma composição.
-- **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma
-  célula estável e exiba `vista.show()`. A célula que lê o slider deve
-  substituir o overlay a partir de uma base fixa, sem acumular `vista.overlay`.
-  Para compartilhar cliques entre vistas e alimentar células, passe o mesmo
-  `bim.ActiveSelection(on_change=set_picked)` usando um setter de `mo.state`.
-  Feche as vistas ao descartar os widgets.
+  localiza uma restrição específica, mesmo dentro de uma composição. Cada
+  processo Python tem seu próprio inventário: outro processo não enxerga as
+  vistas, estilos ou aliases do console. Para inspecionar uma vista aberta
+  noutro processo, reconstrua-a no processo de auditoria.
+- **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
+  estável e exiba `vista.show()` noutra célula que dependa só dela.
+  Alterações em `style` e `overlay` atualizam a apresentação aberta sem
+  reexecutar `show()`. A célula que lê o slider deve substituir o overlay a
+  partir de uma base fixa, sem acumular `vista.overlay`. Para compartilhar
+  cliques entre vistas e alimentar células, passe o mesmo
+  `bim.ActiveSelection(on_change=set_picked)` usando um setter de
+  `mo.state`. Feche as vistas ao descartar os widgets. `vista.show()` só
+  cria o widget dentro do kernel (`marimo edit` ou `marimo run`), não em
+  script comum. No Marimo com anywidget, o render fica no shadow DOM de
+  `<marimo-anywidget>`, como um `<img class="renderview-view">`; não
+  procure `<canvas>` no documento. Veja o esqueleto abaixo.
 - **Aplicação com canvas próprio** — Use `import rebimboca as bim` e guarde
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
@@ -30,16 +39,107 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   `views`, `styles`, `presets`, `select`, `selection`, `update` e `users`.
   Mantenha o terminal aberto e envie
   os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
-  Em um script comum, a chamada pode bloquear até a janela fechar.
-  `vista.close()` fecha todas as apresentações e conserva a definição da vista.
+  Em um script comum, a chamada bloqueia até a janela fechar. Num shell de
+  agente, inicie o script em segundo plano e mantenha o processo; não rode
+  `vista.show()` em primeiro plano numa ferramenta que espera o comando
+  terminar. Confira a janela pelo título `Rebimboca - <name>` e pelo
+  processo; fechar a janela encerra `show()` com código 0. Como o
+  inventário é por processo, reconstrua a vista no processo de auditoria
+  para inspecioná-la. `vista.close()` fecha todas as apresentações e
+  conserva a definição da vista.
 - **Gerar uma imagem** — `rgba = vista.render(size=(1200, 800))` devolve um
   array NumPy RGBA com enquadramento próprio. Não captura o enquadramento da
   janela nem grava um arquivo. Para um script avulso use `poetry run python`.
+  Não pressuponha Pillow ou imageio no ambiente; salve com `struct` e `zlib`
+  (veja abaixo) ou com a ferramenta de imagem do host.
+
+### Esqueleto Marimo
+
+```python
+import marimo
+
+app = marimo.App()
+
+
+@app.cell
+def _():
+    import ifcopenshell as ifc
+    import marimo as mo
+
+    import rebimboca as bim
+
+    model = ifc.open("/caminho/modelo.ifc")
+    return bim, model, mo
+
+
+@app.cell
+def _(bim, mo, model):
+    picked, set_picked = mo.state(frozenset())
+    cursor = bim.ActiveSelection(on_change=set_picked)
+    vista = bim.View(source=model, selection=cursor)
+    return cursor, picked, vista
+
+
+@app.cell
+def _(vista):
+    vista.show(size=(760, 540))
+
+
+@app.cell
+def _(mo):
+    opacity = mo.ui.slider(0, 1, step=0.1, value=0.5)
+    return (opacity,)
+
+
+@app.cell
+def _(bim, model, opacity, vista):
+    windows = model.by_type("IfcWindow")
+    vista.overlay = bim.Style(
+        bim.Style(color="#ffd489", opacity=opacity.value) @ windows
+    )
+
+
+if __name__ == "__main__":
+    app.run()
+```
+
+Leia `picked()` noutra célula para alimentar uma tabela ou legenda.
+
+### Salvar o RGBA em PNG
+
+```python
+import struct
+import zlib
+
+
+def save_png(path, rgba):
+    height, width, _ = rgba.shape
+    rows = b"".join(b"\x00" + row.tobytes() for row in rgba)
+
+    def chunk(tag, data):
+        checksum = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return (
+            struct.pack(">I", len(data))
+            + tag
+            + data
+            + struct.pack(">I", checksum)
+        )
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", header)
+    png += chunk(b"IDAT", zlib.compress(rows, 6))
+    png += chunk(b"IEND", b"")
+    with open(path, "wb") as file:
+        file.write(png)
+```
 
 ## Partir de um IFC no console
 
 Se já houver uma sessão, aproveite os objetos existentes. Para começar do
-zero, substitua o caminho pelo arquivo solicitado.
+zero, substitua o caminho pelo arquivo solicitado. Exemplos do repositório
+podem apontar para IFCs não versionados (ex.: `examples/ifcs/...`); use o
+caminho fornecido pelo usuário.
 
 ```python
 import ifcopenshell as ifc
@@ -54,6 +154,11 @@ O IfcOpenShell fornece as entidades. Use essas mesmas entidades nas vistas,
 seleções e restrições. Ao receber um arquivo, a vista filtra produtos com
 representação gráfica e exclui espaços e volumes de abertura. Uma consulta
 ao arquivo pode encontrar mais elementos do que a vista contém.
+
+Não há método público de câmera. `render()` e `show()` enquadram todo o
+conteúdo visível; para um close-up, restrinja `source` ou use `exclude=`
+(por exemplo, excluir `IfcSite` costuma fazer o edifício preencher melhor o
+quadro). Na janela, o usuário ajusta o enquadramento com o OrbitController.
 
 ## Distinguir seleção, estudo e representação de trabalho
 
@@ -112,6 +217,14 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Restrições sucessivas fazem interseção. `background` vale para a vista
   inteira e não atravessa `@`.
+- Em Python, regras posicionais vêm antes das palavras-chave:
+  `bim.Style(regra1, regra2, background="#070c18")`. Escrever
+  `bim.Style(background="#070c18", regra)` é erro de sintaxe; monte
+  `rules = [...]` e use `bim.Style(*rules, background=...)` se precisar.
+- `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
+  Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
+  use `lambda: modelo.by_type(...)` ou `bim.Selection(...)` (veja a
+  tabela abaixo).
 
 ## Escolher quando atualizar
 
@@ -143,12 +256,31 @@ limita a invalidação geométrica a esse arquivo. Nenhum relê o arquivo em dis
    investigar um elemento. Em `decisions`, a primeira contribuição de cada
    propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
    o estilo no console, consulte `bim.users(estilo)` para identificar
-   outras vistas afetadas, inclusive anônimas e fechadas.
+   outras vistas afetadas, inclusive anônimas e fechadas. Chave ausente em
+   `resolve` significa "não declarado", não valor padrão:
+   `{"color": "#3c5782"}` sem `opacity` mantém o alpha original da
+   superfície IFC; sem `material`, vale a aparência IFC resolvida pelo
+   renderizador.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Confira os materiais. `material` aceita uma instância de material de malha
    pygfx ou uma função que recebe um `IfcSurfaceStyle` ou `None`. Se ela
    devolver `None`, vale a aparência IFC original, sem retomar o material
    anterior. `color` e `opacity` declaradas prevalecem sobre o material.
-5. Informe o que verificou. Consultar declarações, inspecionar uma imagem
-   renderizada e observar uma janela são verificações distintas.
+5. Verifique a janela desktop quando usou `show()` — confirme processo e
+   título ou captura; não deduza a janela a partir de `render()`. Informe
+   separadamente o que conferiu por declarações, por imagem renderizada e
+   por janela observada.
+
+Para auditar a cobertura de um estilo:
+
+```python
+visible = [element for element in vista.source if element in vista]
+uncolored = [
+    element
+    for element in visible
+    if vista.resolve(element).get("color") is None
+]
+print(len(visible), len(uncolored))
+print(vista.explain(visible[0])["decisions"])
+```
