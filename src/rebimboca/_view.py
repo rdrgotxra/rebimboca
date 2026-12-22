@@ -4,7 +4,7 @@ from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
 from ._inventory import views
-from ._selection import Selection, _ElementSet
+from ._selection import _ElementSet
 from ._selection import selection as default_selection
 from ._store import GeometrySource
 
@@ -13,36 +13,8 @@ def _is_visible(props):
     return props.get("visible", True) and props.get("opacity") != 0
 
 
-def _layer(value):
-    return None if value is None else _style.check_source(value)
-
-
-class _Layer:
-    """Manage a style layer slot and its replacement."""
-
-    def __init__(self, doc):
-        self.__doc__ = doc
-
-    def __set_name__(self, owner, name):
-        self.storage = f"_{name}"
-
-    def __get__(self, view, owner=None):
-        if view is None:
-            return self
-        return getattr(view, self.storage)
-
-    def __set__(self, view, value):
-        previous = getattr(view, self.storage)
-        layer = _layer(value)
-        setattr(view, self.storage, layer)
-        view._layer_changed(previous, layer)
-
-    def __delete__(self, view):
-        self.__set__(view, None)
-
-
-class _Elements:
-    """Bind an element set slot and report changes to the view."""
+class _Slot:
+    """Descriptor backed by a private slot within a View."""
 
     def __init__(self, changed, doc):
         self.changed = changed
@@ -54,16 +26,39 @@ class _Elements:
     def __get__(self, view, owner=None):
         if view is None:
             return self
-        return getattr(view, self.storage)()
+        return self._read(view)
 
     def __set__(self, view, value):
-        previous = getattr(view, self.storage)()
-        group = _ElementSet._bind(value)
-        setattr(view, self.storage, group)
-        getattr(view, self.changed)(previous, group)
+        previous = self._read(view)
+        current = self._convert(value)
+        setattr(view, self.storage, current)
+        getattr(view, self.changed)(previous, current)
 
     def __delete__(self, view):
         self.__set__(view, None)
+
+
+class _Layer(_Slot):
+    """Manage a style layer slot and its replacement."""
+
+    def __init__(self, doc):
+        super().__init__("_layer_changed", doc)
+
+    def _read(self, view):
+        return getattr(view, self.storage)
+
+    def _convert(self, value):
+        return _validate.layer(value)
+
+
+class _Elements(_Slot):
+    """Bind an element set slot and report changes to the view."""
+
+    def _read(self, view):
+        return getattr(view, self.storage)()
+
+    def _convert(self, value):
+        return _ElementSet._bind(value)
 
 
 class View:
@@ -81,7 +76,6 @@ class View:
         "_geometry",
         "_name",
         "_overlay",
-        "_panel",
         "_presentations",
         "_selection",
         "_source",
@@ -111,16 +105,13 @@ class View:
         overlay=None,
     ):
         self._name = _validate.name(name)
-        self._panel = None
-        if not isinstance(selection, Selection):
-            raise TypeError("Expected a Selection")
-        self._selection = selection
+        self._selection = _validate.selection(selection)
         self._presentations = WeakSet()
         self._source = _ElementSet._bind(source)
         self._rebind()
         self._exclude = _ElementSet._bind(exclude)
-        self._style = _layer(style)
-        self._overlay = _layer(overlay)
+        self._style = _validate.layer(style)
+        self._overlay = _validate.layer(overlay)
         self._subscriptions = set()
         self._bind_layers()
         views._add(self)

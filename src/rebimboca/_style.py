@@ -44,7 +44,7 @@ class Setting:
             if not isinstance(value, self.rule):
                 raise TypeError(f"{self.name} expects {self.rule.__name__}")
         else:
-            self.rule(value)
+            value = self.rule(value)
         values = getattr(instance, self.storage)
         previous = values.get(self.name)
         values[self.name] = value
@@ -106,7 +106,7 @@ class Style:
         self._element = {}
         self._view = {}
         for source in sources:
-            check_source(source)
+            _validate.contribution(source)
         # A subclass may replace a setting with a read-only property.
         for key, value in (
             ("visible", visible),
@@ -184,14 +184,6 @@ class Restriction:
 
 
 Contribution = Style | Restriction
-
-
-def check_source(source):
-    if not isinstance(source, Contribution):
-        raise TypeError(
-            "Expected a Style or restriction. Compose with Style(a, b)."
-        )
-    return source
 
 
 def contributions(sources):

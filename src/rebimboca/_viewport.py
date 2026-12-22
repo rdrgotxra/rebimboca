@@ -1,7 +1,7 @@
 """Adapt a presentation to the default rendercanvas host."""
 
 import asyncio
-from weakref import ref
+from weakref import WeakKeyDictionary, ref
 
 from rendercanvas.auto import RenderCanvas, loop
 
@@ -11,15 +11,19 @@ from ._presentation import Presentation
 # Only standalone presentations need a root for View().show().
 _windows = {}
 
+# Notebook widgets are retained by their cells, not by the view.
+_panels = WeakKeyDictionary()
+
 
 def show(view, size):
     """Keep one default window alive per view until its native close."""
     # The notebook owns the widget. Do not root it in _windows.
     if hasattr(RenderCanvas, "_repr_mimebundle_"):
-        panel = view._panel() if view._panel else None
+        cached = _panels.get(view)
+        panel = cached() if cached else None
         if panel is None or panel.view is not view:
             panel = view.present(RenderCanvas(size=size))
-            view._panel = ref(panel)
+            _panels[view] = ref(panel)
         return panel.canvas
 
     window = _windows.get(view)

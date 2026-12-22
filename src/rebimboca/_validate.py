@@ -1,4 +1,4 @@
-"""Check style declarations without converting their values."""
+"""Validate accepted inputs and return them unchanged."""
 
 from re import fullmatch
 
@@ -9,29 +9,32 @@ def opacity(value):
         raise TypeError("opacity expects int or float, excluding bool")
     if not 0 <= value <= 1:
         raise ValueError("opacity must be between 0 and 1")
+    return value
 
 
 def color(value):
     """Check a color declaration using pygfx's parser."""
     # Built-in RGB presets should not load pygfx in headless sessions.
     if isinstance(value, str) and fullmatch(r"#[0-9a-fA-F]{6}", value):
-        return
+        return value
 
     from pygfx import Color
 
     if not isinstance(value, (str, tuple, Color)):
         raise TypeError("Expected a color string, tuple or Color")
     Color(value)
+    return value
 
 
 def material(value):
     """Accept a mesh material or a surface interpreter."""
     if callable(value):
-        return
+        return value
     from pygfx import MeshAbstractMaterial
 
     if not isinstance(value, MeshAbstractMaterial):
         raise TypeError("Expected a mesh material or surface interpreter")
+    return value
 
 
 def name(value):
@@ -41,4 +44,29 @@ def name(value):
             raise TypeError("Expected a string name")
         if not value.strip():
             raise ValueError("Expected a nonblank name")
+    return value
+
+
+def contribution(value):
+    """Accept a Style or restriction without copying it."""
+    from ._style import Contribution
+
+    if not isinstance(value, Contribution):
+        raise TypeError(
+            "Expected a Style or restriction. Compose with Style(a, b)."
+        )
+    return value
+
+
+def layer(value):
+    """Accept a contribution, or None for an absent view layer."""
+    return None if value is None else contribution(value)
+
+
+def selection(value):
+    """Accept an interactive Selection cursor."""
+    from ._selection import Selection
+
+    if not isinstance(value, Selection):
+        raise TypeError("Expected a Selection")
     return value
