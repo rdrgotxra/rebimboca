@@ -227,14 +227,10 @@ class Selection(_ElementSet):
         self._dependents = WeakSet()
 
     def set(self, *elements):
-        """Replace the selection with the supplied elements."""
+        """Replace the selection; with no elements, clear it."""
         from ._runtime import select
 
         select(self, elements)
-
-    def clear(self):
-        """Remove all selected elements."""
-        self.set()
 
     def _evaluate(self, cycle):
         return self._result

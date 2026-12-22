@@ -67,7 +67,7 @@ def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
         view.render((64, 64))
         assert len(calls) == 2
     finally:
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def test_last_interested_view_releases_the_store():

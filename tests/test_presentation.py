@@ -121,7 +121,7 @@ def test_independent_cursors_and_cross_cursor_intersection():
     assert not c.resolve("w")
     second.set("w")
     assert c.resolve("w") == {"opacity": 0.3}
-    first.clear()
+    first.set()
     assert not c.resolve("w") and second() == {"w"}
     assert bim.users(first) == {a, c}
     assert bim.users(second) == {b, c}

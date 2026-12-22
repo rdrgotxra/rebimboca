@@ -50,7 +50,7 @@ def test_default_cursor_is_shared_and_can_be_replaced():
         assert b.selection() == {"w"}
         assert not isolated.selection()
     finally:
-        core.selection.clear()
+        core.selection.set()
 
 
 def test_broken_notebook_query_cannot_interrupt_console_or_another_view():

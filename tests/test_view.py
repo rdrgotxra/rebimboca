@@ -63,7 +63,7 @@ def test_selection_propagates_a_single_failure_after_refreshing_peers():
     finally:
         first.close()
         second.close()
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def test_local_overlay_follows_the_shared_default():
@@ -522,7 +522,7 @@ def test_nested_linked_scope_refreshes_the_open_view(layer):
         assert len(port.colors) == 3
     finally:
         view.close()
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def test_absent_layers_create_no_styles_and_none_detaches():
@@ -616,7 +616,7 @@ def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
         assert len(port.colors) == 4
     finally:
         view.close()
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def test_rejected_high_priority_path_does_not_hide_shared_defaults():

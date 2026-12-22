@@ -31,4 +31,4 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
         red.opacity = 0
         assert view.explain("w")["presented"]["color"] == "red"
     finally:
-        bim.selection.clear()
+        bim.selection.set()

@@ -76,7 +76,7 @@ def _(mo, picked):
 @app.cell
 def _(clear, cursor):
     if clear.value:
-        cursor.clear()
+        cursor.set()
 
 
 @app.cell

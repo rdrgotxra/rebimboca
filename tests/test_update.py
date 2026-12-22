@@ -104,7 +104,7 @@ def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
         assert view.source == {"column", "door"}
         assert query.call_count == 2
     finally:
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def test_deep_restrictions_keep_shared_results_and_live_cursor():
@@ -129,11 +129,11 @@ def test_deep_restrictions_keep_shared_results_and_live_cursor():
         bim.update(rule)
         query.assert_called_once_with()
         assert shared() == middle() == rule.selection() == {"door"}
-        bim.selection.clear()
+        bim.selection.set()
         assert not rule.selection()
         query.assert_called_once_with()
     finally:
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def test_indirect_query_reads_this_cycle_without_early_publication():
@@ -194,10 +194,10 @@ def test_active_selection_preserves_identity_across_clicks_and_updates():
         assert fixed == {"wall"}
         assert "door" in active and "wall" not in active
         assert rule.resolve("door") == {"opacity": 0.3}
-        bim.selection.clear()
+        bim.selection.set()
         assert not active() and not view.source and not other.exclude
     finally:
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def test_live_selection_reuses_other_queries_and_preserves_snapshots():
@@ -221,11 +221,11 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         bim.update(view, other, linked, mixed)
         query.assert_called_once_with()
         assert linked.selection() == mixed.selection() == {"c"}
-        bim.selection.clear()
+        bim.selection.set()
         assert not linked.selection() and not view.source
         assert mixed.selection() == {"c"}
     finally:
-        bim.selection.clear()
+        bim.selection.set()
 
 
 def extra_wall(model, wall):
@@ -548,11 +548,12 @@ def test_bound_method_targets_distinguish_instances():
 def test_interactive_selection_is_the_only_public_selection_class():
     assert not hasattr(bim, "ActiveSelection")
     assert not hasattr(bim, "select")
+    assert not hasattr(bim.Selection, "clear")
     changes = []
     focus = bim.Selection(on_change=changes.append)
     detail = bim.View(source=focus)
     focus.set("door", "wall")
     assert detail.source == {"door", "wall"}
-    focus.clear()
+    focus.set()
     assert not detail.source
     assert changes == [{"door", "wall"}, set()]

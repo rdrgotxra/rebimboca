@@ -170,8 +170,8 @@ alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
 
 | Intenção | Operação | Efeito |
 |---|---|---|
-| Selecionar | `vista.selection.set(*elementos)` | Substitui a seleção desse cursor |
-| Consultar ou limpar | `vista.selection()` ou `vista.selection.clear()` | A primeira lê, a segunda limpa |
+| Selecionar | `vista.selection.set(*elementos)` | Substitui a seleção desse cursor; sem argumentos, limpa |
+| Consultar | `vista.selection()` | Lê a seleção atual desse cursor |
 | Variar um estilo de trabalho existente | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
 | Acrescentar a um overlay existente | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
 | Substituir os estudos | `vista.overlay = regra` | Troca a camada inteira |
@@ -194,7 +194,7 @@ vista.overlay = regra if anterior is None else bim.Style(anterior, regra)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
-`vista.selection.clear()`. Se o usuário quiser manter a seleção, explique o realce.
+`vista.selection.set()`. Se o usuário quiser manter a seleção, explique o realce.
 Para voltar ao estudo anterior, use `vista.overlay = anterior`. Isso recupera
 a referência guardada, inclusive alterações posteriores no objeto compartilhado.
 

@@ -39,7 +39,7 @@ def measure(model, layout):
                 bim.selection.set(members[i])
                 canvas.draw()
                 hits.append(round(1000 * (perf_counter() - start), 2))
-                bim.selection.clear()
+                bim.selection.set()
                 canvas.draw()
                 start = perf_counter()
                 view.overlay = presets.ghost @ members[i::10]
@@ -50,7 +50,7 @@ def measure(model, layout):
             results[n] = {"selection_ms": hits, "ghost_ms": overlays}
     finally:
         view.close()
-        bim.selection.clear()
+        bim.selection.set()
     return results
 
 

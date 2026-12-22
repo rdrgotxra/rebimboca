@@ -128,7 +128,7 @@ elementos e clique no fundo para limpar. Por padrão, todas as vistas do interpr
 ```python
 bim.presets.selected.color = "cyan"
 vista.overlay = bim.Style(color="tomato") @ bim.selection()
-bim.selection.clear()  # Limpa a seleção e revela a cor do estudo
+bim.selection.set()  # Limpa a seleção e revela a cor do estudo
 ```
 
 Crie uma `Selection` para vincular apenas algumas vistas.
@@ -138,7 +138,7 @@ cursor = bim.Selection()
 planta = bim.View(source=modelo, selection=cursor)
 detalhe = bim.View(source=cursor, selection=cursor)
 cursor.set(paredes)
-cursor.clear()  # Limpa apenas esse grupo
+cursor.set()  # Limpa apenas esse grupo
 ```
 
 `@ cursor()` fixa o conjunto atual. `@ cursor` acompanha os próximos

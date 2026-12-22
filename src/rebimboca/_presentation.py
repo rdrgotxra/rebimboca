@@ -109,7 +109,7 @@ class Presentation:
         )
         element = part[0] if part is not None else None
         if element is None:
-            self.view.selection.clear()
+            self.view.selection.set()
         elif "Shift" in event.modifiers:
             self.view.selection.set(self.view.selection() ^ {element})
         else:
