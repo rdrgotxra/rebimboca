@@ -72,6 +72,12 @@ vista.style = papel  # Volta a acompanhar o fundo compartilhado
 del vista.style  # Volta ao padrão da Rebimboca
 ```
 
+Sem atribuição, `vista.style` e `vista.overlay` valem `None`. A vista usa
+`bim.presets.default` como base. Para iniciar um estudo, atribua por exemplo
+`vista.overlay = bim.Style(opacity=0.5)`. Para removê-lo, use
+`vista.overlay = None` ou `del vista.overlay`. A mesma regra vale para
+`vista.style`.
+
 Atribuir um estilo preserva sua identidade. Editar `vista.style.background`
 altera o objeto associado e pode afetar outras vistas. Para uma mudança
 local, atribua uma variação à camada desejada.
@@ -80,6 +86,10 @@ local, atribua uma variação à camada desejada.
 herda a cor de `papel`. Depois da criação, `estilo.color = None` equivale a
 `del estilo.color`. Se o valor vier de `dict.get()`, uma chave ausente pode
 remover uma declaração existente.
+
+`vista.resolve(None)` e `vista.explain(None)` consultam a vista inteira,
+assim como as chamadas sem argumento. Para consultar um elemento, passe-o
+explicitamente.
 
 ## Composição
 
@@ -104,7 +114,7 @@ opacidade só nesta vista e manter a seleção vinculada, use
 vista.overlay = bim.Style(azul, opacity=0.3) @ local.selection
 ```
 
-No console, acrescente uma intervenção com `vista.overlay = bim.Style(vista.overlay, estudo)`.
+Se já houver um overlay, acrescente uma intervenção com `vista.overlay = bim.Style(vista.overlay, estudo)`.
 Em células reativas, componha sempre a partir de uma base estável.
 Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
 do estilo de trabalho e do estudo, sem o realce do cursor.

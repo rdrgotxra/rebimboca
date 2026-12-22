@@ -67,8 +67,8 @@ alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
 |---|---|---|
 | Selecionar | `vista.selection.select(*elementos)` | Substitui a seleção desse cursor |
 | Consultar ou limpar | `vista.selection()` ou `vista.selection.select()` | A primeira lê, a segunda limpa |
-| Mudar a representação de trabalho | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
-| Acrescentar um estudo | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
+| Variar um estilo de trabalho existente | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
+| Acrescentar a um overlay existente | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
 | Substituir os estudos | `vista.overlay = regra` | Troca a camada inteira |
 | Limpar os estudos | `del vista.overlay` | Conserva a representação de trabalho |
 | Limpar a base local | `del vista.style` | Conserva os estudos e revela o padrão global |
@@ -85,7 +85,7 @@ alvos = vista.selection()
 anterior = vista.overlay
 amarelo = bim.Style(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
-vista.overlay = bim.Style(anterior, regra)
+vista.overlay = regra if anterior is None else bim.Style(anterior, regra)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
@@ -96,7 +96,7 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
 ## Compor e editar sem efeitos inesperados
 
 - A prioridade cresce de `bim.presets.default` para `vista.style` e depois
-  `vista.overlay`. Cada camada aceita um estilo ou uma restrição. Em
+  `vista.overlay`. Cada camada começa em `None`. Atribua um estilo ou uma restrição antes de compor com ela. Em
   `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável vence **por
   propriedade** e a declaração local tem prioridade sobre as fontes.
   `del estilo.opacity` remove só a declaração local.

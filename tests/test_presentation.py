@@ -135,7 +135,9 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
     model, wall = _wall(0)
     cursor = bim.ActiveSelection()
     view = bim.View(source=model, selection=cursor)
-    peer = bim.View(source=model, selection=bim.ActiveSelection())
+    peer = bim.View(
+        source=model, style=bim.Style(), selection=bim.ActiveSelection()
+    )
     a, b = [view.present(RenderCanvas(size=(96, 96))) for _ in range(2)]
     try:
         a.canvas.draw()

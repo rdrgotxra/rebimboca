@@ -1,12 +1,14 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import presets
-from ._style import _MISSING, Restriction, _applicable
+from ._style import Restriction, _applicable
 from ._view import View, _is_visible
 
 
 def describe_style(item, depth=4, *, names=None, expand=False):
     """Expand anonymous sources and abbreviate named ones."""
+    if item is None:
+        return "None"
     if names and not expand and id(item) in names:
         return names[id(item)][0]
     if isinstance(item, Restriction):
@@ -74,7 +76,7 @@ def listing(items, namespace):
 def explain(view, element):
     """Trace declarations by priority without invoking materials."""
 
-    if element is not _MISSING and element not in view:
+    if element is not None and element not in view:
         reason = "excluded" if element in view.source else "outside"
         return {
             "content": reason,
@@ -86,9 +88,11 @@ def explain(view, element):
     decisions = {}
 
     def collect(layer, root):
+        if root is None:
+            return
         trace = {}
         for style in _applicable((root,), element, trace=trace):
-            values = style._view if element is _MISSING else style._element
+            values = style._view if element is None else style._element
             for key, value in values.items():
                 decisions.setdefault(key, []).append(
                     {
@@ -101,7 +105,7 @@ def explain(view, element):
 
     resolved = view.resolve(element)
     if (
-        element is not _MISSING
+        element is not None
         and _is_visible(resolved)
         and element in view.selection
     ):
@@ -113,7 +117,7 @@ def explain(view, element):
         key: choices[0]["value"] for key, choices in decisions.items()
     }
     return {
-        "content": "view" if element is _MISSING else "included",
+        "content": "view" if element is None else "included",
         "resolved": resolved,
         "presented": presented,
         "decisions": decisions,

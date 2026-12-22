@@ -148,7 +148,7 @@ def test_marimo_show_reuses_and_releases_widget(monkeypatch):
     from rebimboca import _viewport
 
     monkeypatch.setattr(_viewport, "RenderCanvas", AnywidgetRenderCanvas)
-    view = core.View()
+    view = core.View(style=core.Style())
     try:
         canvas = view.show(size=(100, 80))
         assert isinstance(canvas, AnywidgetRenderCanvas)

@@ -7,8 +7,6 @@ from . import _validate
 from ._inventory import styles
 from ._selection import Selection
 
-_MISSING = object()
-
 
 class _Dependencies(NamedTuple):
     """Live objects referenced by a composition, regardless of scope."""
@@ -48,10 +46,10 @@ class Setting:
         else:
             self.rule(value)
         values = getattr(instance, self.storage)
-        previous = values.get(self.name, _MISSING)
+        previous = values.get(self.name)
         values[self.name] = value
         # A reassigned interpreter may read an edited external palette.
-        if callable(value) or previous is _MISSING or previous != value:
+        if callable(value) or previous is None or previous != value:
             instance._notify(self)
 
     def __delete__(self, instance):
@@ -155,7 +153,7 @@ class Style:
 
             refresh(self._users, view_only=isinstance(setting, ViewSetting))
 
-    def resolve(self, element=_MISSING):
+    def resolve(self, element=None):
         """Resolve view-wide declarations or those for one element."""
         return resolve((self,), element)
 
@@ -175,7 +173,7 @@ class Restriction:
         """Narrow the selection while keeping the same style."""
         return Restriction(self.style, self.selection._intersect(target))
 
-    def resolve(self, element=_MISSING):
+    def resolve(self, element=None):
         """Contribute element properties only inside the selection."""
         return resolve((self,), element)
 
@@ -224,7 +222,7 @@ def dependencies(sources):
     return _Dependencies(styles, selections)
 
 
-def _applicable(sources, element=_MISSING, *, trace=None):
+def _applicable(sources, element=None, *, trace=None):
     """Yield styles with declarations, highest priority first."""
     pending = list(sources)
     if trace is not None:
@@ -235,7 +233,7 @@ def _applicable(sources, element=_MISSING, *, trace=None):
         if trace is not None:
             path = paths.pop() + (style,)
         if isinstance(style, Restriction):
-            if element is _MISSING or element not in style.selection():
+            if element is None or element not in style.selection():
                 continue
             style = style.style
         if style in visited:
@@ -250,11 +248,11 @@ def _applicable(sources, element=_MISSING, *, trace=None):
             paths.extend([path] * len(style._sources))
 
 
-def resolve(sources, element=_MISSING):
+def resolve(sources, element=None):
     """Resolve view-wide declarations or those for one element."""
     result = {}
     for style in _applicable(sources, element):
-        values = style._view if element is _MISSING else style._element
+        values = style._view if element is None else style._element
         for name, value in values.items():
             result.setdefault(name, value)
     return result

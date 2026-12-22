@@ -7,17 +7,21 @@ from ._inventory import views
 from ._selection import ActiveSelection, Selection
 from ._selection import selection as default_selection
 from ._store import GeometrySource
-from ._style import _MISSING, Style
 
 
 def _is_visible(props):
     return props.get("visible", True) and props.get("opacity") != 0
 
 
+def _layer(value):
+    return None if value is None else _style.check_source(value)
+
+
 class View:
     """Compose a working style and a temporary overlay.
 
-    Both layers override shared defaults. Selection feedback applies
+    Both layers start at None. Assigning None or deleting a layer
+    restores the contributions below it. Selection feedback applies
     last, only during presentation.
     """
 
@@ -41,10 +45,10 @@ class View:
         *,
         name=None,
         selection=default_selection,
-        source=(),
-        exclude=(),
-        style=_MISSING,
-        overlay=_MISSING,
+        source=None,
+        exclude=None,
+        style=None,
+        overlay=None,
     ):
         self._name = _validate.name(name)
         self._panel = None
@@ -55,12 +59,8 @@ class View:
         self._source = Selection._bind(source)
         self._rebind()
         self._exclude = Selection._bind(exclude)
-        self._style = (
-            Style() if style is _MISSING else _style.check_source(style)
-        )
-        self._overlay = (
-            Style() if overlay is _MISSING else _style.check_source(overlay)
-        )
+        self._style = _layer(style)
+        self._overlay = _layer(overlay)
         self._subscriptions = set()
         self._bind_layers()
         views._add(self)
@@ -87,12 +87,12 @@ class View:
     @style.setter
     def style(self, value):
         previous = self._style
-        self._style = _style.check_source(value)
+        self._style = _layer(value)
         self._layer_changed(previous, value)
 
     @style.deleter
     def style(self):
-        self.style = Style()
+        self.style = None
 
     @property
     def overlay(self):
@@ -102,21 +102,24 @@ class View:
     @overlay.setter
     def overlay(self, value):
         previous = self._overlay
-        self._overlay = _style.check_source(value)
+        self._overlay = _layer(value)
         self._layer_changed(previous, value)
 
     @overlay.deleter
     def overlay(self):
-        self.overlay = Style()
+        self.overlay = None
 
     def _layers(self):
-        return presets.default, self._style, self._overlay
+        layers = presets.default, self._style, self._overlay
+        return tuple(layer for layer in layers if layer is not None)
 
     def _layer_changed(self, previous, value):
-        if previous is not value:
-            self._bind_layers()
-            if not (previous._is_empty() and value._is_empty()):
-                self._refresh()
+        if previous is value:
+            return
+        self._bind_layers()
+        layers = (previous, value)
+        if any(not layer._is_empty() for layer in layers if layer is not None):
+            self._refresh()
 
     @property
     def source(self):
@@ -197,13 +200,13 @@ class View:
         """Return whether the element belongs to the view's content."""
         return element in self.source and element not in self.exclude
 
-    def resolve(self, element=_MISSING):
+    def resolve(self, element=None):
         """Resolve the composition without cursor feedback."""
-        if element is not _MISSING and element not in self:
+        if element is not None and element not in self:
             return {"visible": False}
         return _style.resolve(self._layers(), element)
 
-    def explain(self, element=_MISSING):
+    def explain(self, element=None):
         """Trace applicable declarations, including cursor feedback."""
         from ._inspect import explain
 
