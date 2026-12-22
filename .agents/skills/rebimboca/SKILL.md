@@ -51,12 +51,73 @@ description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
   Se ela foi aberta por um script em segundo plano sem entrada controlável,
   outro processo não consegue alterá-la: encerrar e reabrir perde câmera e
   seleção e repete o carregamento do IFC. Decida isso antes de abrir um
-  modelo grande.
+  modelo grande. **Todas as janelas que devem compartilhar seleção precisam
+  nascer no mesmo processo**: por padrão, `View` usa o mesmo `bim.selection`,
+  mas cada processo tem seu próprio cursor. Não abra uma viewport por script
+  em segundo plano. Num script comum, `show()` bloqueia no primeiro loop;
+  para abrir várias janelas na mesma sessão, chame `show()` dentro de uma
+  coroutine e mantenha o loop vivo:
+
+  ```python
+  import asyncio
+
+  import rebimboca as bim
+
+  async def main():
+      noite = bim.View(name="Noite", source=modelo, style=estilo_noite)
+      dia = bim.View(name="Dia", source=modelo, style=estilo_dia)
+      noite.show()
+      dia.show()
+      await asyncio.Event().wait()
+
+  asyncio.run(main())
+  ```
+
+  As duas vistas compartilham `bim.selection` por padrão; selecionar numa
+  janela destaca o mesmo elemento na outra. Use `selection=bim.Selection()`
+  apenas quando quiser grupos independentes.
 - **Gerar uma imagem** — `rgba = vista.render(size=(1200, 800))` devolve um
   array NumPy RGBA com enquadramento próprio. Não captura o enquadramento da
   janela nem grava um arquivo. Para um script avulso use `poetry run python`.
   Não pressuponha Pillow ou imageio no ambiente; salve com `struct` e `zlib`
   (veja abaixo) ou com a ferramenta de imagem do host.
+
+### Console persistente numa sessão de agente
+
+Quando houver mais de uma viewport, ajustes iterativos de estilo ou necessidade
+de consultar o inventário real, **não use um script avulso por viewport**. Um
+script em segundo plano sem entrada controlável não pode receber novos comandos:
+outro processo não enxerga suas views e, para adicionar uma janela, seria
+preciso encerrar e reabrir tudo, perdendo câmera e seleção.
+
+Prefira um único processo persistente:
+
+- Use `poetry run rebimboca` num terminal/processo que continue aceitando
+  comandos enquanto as janelas estão abertas. O console já roda com loop
+  asyncio; `vista.show()` retorna sem encerrar o console, permitindo criar e
+  editar outras vistas depois.
+- Se a ferramenta de shell só executa comandos isolados, inicie um processo
+  “ponte” que mantenha o loop asyncio vivo e leia comandos de um canal local
+  (socket TCP em `localhost`, named pipe ou arquivos de comando/resposta). Cada
+  chamada do agente envia um comando e aguarda a resposta; todos os comandos
+  rodam no mesmo namespace e no mesmo processo. Exemplo de estrutura:
+
+  ```python
+  # processo persistente (conceito): mesmo loop, mesmas views
+  # recebe código Python de um socket/arquivo e executa em globals()
+  # responde com stdout/erro; não fecha as janelas entre comandos
+  ```
+
+- Mantenha referências às views e aos estilos no namespace persistente; o
+  inventário usa referências fracas.
+- Confirme que todas as janelas pertencem ao mesmo PID antes de dizer que a
+  seleção é compartilhada. `print(bim.views)` deve listar todas as views no
+  processo persistente.
+- Para auditar sem o console, reconstrua as definições noutro processo e
+  lembre que ali `open=False` e `0 presentations`; isso não reflete as janelas
+  reais.
+- Ao encerrar a sessão, feche as apresentações (`vista.close()`) ou termine o
+  processo persistente e confira que as janelas sumiram.
 
 ### Esqueleto Marimo
 
@@ -176,6 +237,8 @@ por tipo, liste nomes, `ObjectType` e materiais. Em especial:
   d'água parecendo aceso.
 - `IfcBuildingElementProxy` mistura árvores, vagas, equipamentos e terreno.
   Para excluir o entorno sem perder árvores, filtre pelo nome ou `ObjectType`.
+  Não exclua todos os proxies cegamente: pórticos metálicos, mesas,
+  micro-ondas, vergas e racks também podem chegar como proxy.
 
 ```python
 from collections import Counter
