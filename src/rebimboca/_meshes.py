@@ -78,15 +78,15 @@ def _regions(parts, origin):
     centers = np.array([p.occurrence.transform[:3, 3] for p in parts.values()])
     cells = np.rint((centers - origin) / CELL_SIZE)
     if not cells.any():
-        return {_HOME: parts}
+        return {_HOME: list(parts)}
     regions = {}
     for part, cell in zip(parts, cells, strict=True):
         regions.setdefault(tuple(cell), []).append(part)
     return regions
 
 
-def _batches(parts, region, key):
-    """Balance extra draw calls against repeated vertex storage."""
+def _instanced_geometries(parts, region):
+    """Choose repeated geometries worth sharing as instances."""
     counts = Counter(parts[p].occurrence.geometry for p in region)
     instances = set()
     for data, count in counts.items():
@@ -95,6 +95,12 @@ def _batches(parts, region, key):
         # keep small runs together unless they save substantial storage.
         if count > 1 and (len(counts) == 1 or count >= 32 or saved >= 65536):
             instances.add(data)
+    return instances
+
+
+def _batches(parts, region, key):
+    """Balance extra draw calls against repeated vertex storage."""
+    instances = _instanced_geometries(parts, region)
     batches = {}
     for part in region:
         item = parts[part].occurrence
@@ -213,18 +219,16 @@ class Layout:
         """Resolve an instance or a contiguous batch of faces."""
         if mesh not in self._ranges or face_index is None:
             return None
-        elements, ends = self._ranges[mesh]
+        keys, ends = self._ranges[mesh]
         if ends is None:
             if not 0 <= face_index < mesh.geometry.indices.nitems:
                 return None
-            if instance_index is None and len(elements) == 1:
+            if instance_index is None and len(keys) == 1:
                 instance_index = 0
-            if instance_index is not None and 0 <= instance_index < len(
-                elements
-            ):
-                return elements[instance_index]
+            if instance_index is not None and 0 <= instance_index < len(keys):
+                return keys[instance_index]
         elif 0 <= face_index < ends[-1]:
-            return elements[bisect_right(ends, face_index)]
+            return keys[bisect_right(ends, face_index)]
         return None
 
     def clear(self):

@@ -62,13 +62,13 @@ class Palette:
     """Reuse IFC materials and interpret user declarations per cycle."""
 
     def __init__(self):
-        self._originals = {}
+        self._base_materials = {}
 
     def resolve(self, visible, shapes):
         """Return triangle parts and finishes for one presentation."""
         interpreted = {}
-        cache = {}
-        originals = {}
+        base_materials = {}
+        appearances = {}
         variants = {}
         parts = {}
         for element, shape in shapes.items():
@@ -84,27 +84,29 @@ class Palette:
             for surface, occurrence in shape.items():
                 base = _interpret(declaration, surface, interpreted)
                 if base is None:
-                    key = _resolve_rgba(surface, color, opacity, originals)
-                    if key not in cache:
-                        material = self._originals.get(key)
+                    key = _base_appearance(
+                        surface, color, opacity, appearances
+                    )
+                    if key not in base_materials:
+                        material = self._base_materials.get(key)
                         if material is None:
                             material = _make(*key)
-                        cache[key] = material
-                    material = cache[key]
+                        base_materials[key] = material
+                    material = base_materials[key]
                 else:
                     key = base, color, opacity
                     if key not in variants:
                         variants[key] = _variant(*key)
                     material = variants[key]
                 parts[element, surface] = Part(occurrence, material)
-        self._originals = cache
+        self._base_materials = base_materials
         return parts
 
 
-def _resolve_rgba(surface, color, opacity, originals):
-    if surface not in originals:
-        originals[surface] = surface_appearance(surface)
-    original, alpha = originals[surface]
+def _base_appearance(surface, color, opacity, appearances):
+    if surface not in appearances:
+        appearances[surface] = surface_appearance(surface)
+    original, alpha = appearances[surface]
     return (
         original if color is None else color,
         alpha if opacity is None else opacity,
