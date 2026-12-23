@@ -8,13 +8,13 @@ from types import SimpleNamespace
 import pytest
 
 import rebimboca as bim
-from rebimboca import _style
+from rebimboca import _inventory, _style
 
 
 def consumers(style):
     return {
         v
-        for v in bim.users(style)
+        for v in _inventory.users(_inventory._live_views, style)
         if v._presentations and style in v._dependencies.styles
     }
 
@@ -525,19 +525,19 @@ def test_nested_linked_scope_refreshes_the_open_view(layer):
 
 
 def test_absent_layers_create_no_styles_and_none_detaches():
-    before = set(bim.styles)
-    a = bim.View(style=None, overlay=None)
-    assert set(bim.styles) == before
+    project = bim.Project()
+    a = project.view(style=None, overlay=None)
+    assert set(project.styles) == set()
     assert a.resolve(None) == a.resolve() == bim.presets.default.resolve()
     assert a.explain(None) == a.explain()
     assert "style=None, overlay=None" in repr(a)
     paper = bim.Style(background="blue")
     a.style = a.overlay = paper
     a.overlay = None
-    assert a in bim.users(paper)
+    assert a in project.users(paper)
     assert a.resolve() == {"background": "blue"}
     a.style = None
-    assert a not in bim.users(paper)
+    assert a not in project.users(paper)
     assert a.style is a.overlay is None
     assert a.resolve() == bim.presets.default.resolve()
 

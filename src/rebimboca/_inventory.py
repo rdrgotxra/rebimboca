@@ -1,6 +1,8 @@
 """Discover live definitions without owning them."""
 
-from weakref import WeakValueDictionary
+from weakref import WeakSet, WeakValueDictionary
+
+_live_views = WeakSet()
 
 
 class _Inventory:
@@ -40,12 +42,8 @@ class _Inventory:
         return listing(self, self._namespace)
 
 
-styles = _Inventory()
-views = _Inventory()
-
-
-def users(obj):
-    """Find views using an input without running queries."""
+def users(views, obj):
+    """Find views in one collection using an input without queries."""
     from ._ifc import is_model
     from ._selection import _ElementSet, inputs, query_groups
     from ._style import Restriction, Style, contributions

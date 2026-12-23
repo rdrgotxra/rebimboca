@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from . import _validate
-from ._inventory import styles
 from ._selection import _ElementSet
 
 
@@ -260,7 +259,6 @@ class Style:
                 )
             if value is not None:
                 setattr(self, key, value)
-        styles._add(self)
 
     @property
     def name(self):

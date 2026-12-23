@@ -53,16 +53,17 @@ def test_cursor_reports_renderer_and_callback_errors_together():
 
 
 def test_replacing_a_layer_after_host_collection_releases_old_selection():
+    project = bim.Project()
     group = bim.Selection()
     group.set("w")
     ref = weakref.ref(group)
-    view = bim.View(overlay=bim.presets.ghost @ group)
+    view = project.view(overlay=bim.presets.ghost @ group)
     port = Mock()
     view._presentations.add(port)
     del port, group
     gc.collect()
     assert not view._presentations
-    assert bim.users(ref()) == {view}
+    assert project.users(ref()) == {view}
     del view.overlay
     gc.collect()
     assert ref() is None
@@ -88,13 +89,13 @@ def test_failed_canvas_attachment_closes_only_that_canvas(monkeypatch):
 
 
 def test_two_panels_follow_style_and_summary_until_individually_closed():
-    cursor = bim.Selection()
-    cursor.set("w")
+    project = bim.Project()
+    project.selection.set("w")
     paper = bim.Style()
-    view = bim.View(style=paper, selection=cursor)
+    view = project.view(style=paper)
     first, second = (view.present(RenderCanvas()) for _ in range(2))
     try:
-        report = repr(bim.views)
+        report = repr(project.views)
         assert "2 presentations" in report
         assert "1 selected" in report
         paper.background = "red"
@@ -104,20 +105,21 @@ def test_two_panels_follow_style_and_summary_until_individually_closed():
         paper.background = "blue"
         assert second._background.material.color_bottom_left == "blue"
         assert first.view is None
-        assert "1 presentation," in repr(bim.views)
+        assert "1 presentation," in repr(project.views)
     finally:
         view.close()
 
 
 def test_independent_cursors_and_cross_cursor_intersection():
+    project = bim.Project()
     changed = Mock()
     first = bim.Selection(on_change=changed)
     second = bim.Selection()
     query = Mock(return_value=["w"])
     rule = bim.presets.ghost @ first @ second @ query
-    a = bim.View(source="w", selection=first)
-    b = bim.View(source="w", selection=second)
-    c = bim.View(source="w", overlay=rule)
+    a = project.view(source="w", selection=first)
+    b = project.view(source="w", selection=second)
+    c = project.view(source="w", overlay=rule)
     first.set("w")
     first.set("w")
     changed.assert_called_once_with(frozenset({"w"}))
@@ -128,8 +130,8 @@ def test_independent_cursors_and_cross_cursor_intersection():
     assert c.resolve("w") == {"opacity": 0.3}
     first.set()
     assert not c.resolve("w") and second() == {"w"}
-    assert bim.users(first) == {a, c}
-    assert bim.users(second) == {b, c}
+    assert project.users(first) == {a, c}
+    assert project.users(second) == {b, c}
     query.assert_called_once_with()
     with pytest.raises(TypeError):
         bim.View(selection=(bim.presets.ghost @ "w").selection)

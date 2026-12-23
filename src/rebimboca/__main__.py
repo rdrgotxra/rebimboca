@@ -20,10 +20,11 @@ if __name__ == "__main__":
         import rebimboca as bim
 
         for _name in bim.__all__:
-            if _name not in ("views", "styles"):
-                globals()[_name] = getattr(bim, _name)
+            globals()[_name] = getattr(bim, _name)
         del _name
-        views = bim.views._in_console(globals())
-        styles = bim.styles._in_console(globals())
+        project = bim.Project()
+        views = project.views._in_console(globals())
+        styles = project.styles._in_console(globals())
+        selection = project.selection
     else:
         main()

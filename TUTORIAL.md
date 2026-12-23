@@ -29,28 +29,33 @@ import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(name="Arquitetura", source=modelo)
+projeto = bim.Project(models=modelo, name="Obra")
+vista = projeto.view(name="Arquitetura")
 vista.show()
 ```
 
-A janela abre com o modelo e a câmera enquadrada no conteúdo. O `name` é
-opcional e serve como uma pista legível nos inventários; `description`
-permite guardar uma frase sobre o que aquela vista representa.
+O `Project` é o registro formal do trabalho aberto: guarda os modelos IFC,
+as vistas, os estilos e a seleção padrão. As vistas criadas por
+`projeto.view()` usam os modelos do projeto como matéria-prima; `source`
+continua disponível como override opcional. O `name` é opcional e serve
+como pista legível nos inventários; `description` permite guardar uma
+frase sobre o que aquela vista ou projeto representa.
 
 A mesma vista pode rodar em três ambientes:
 
 - **Desktop**: `vista.show()` abre uma janela.
 - **Marimo**: `vista.show()` devolve um widget; alterações de `style` e
   `overlay` atualizam a apresentação aberta.
-- **Script/headless**: `vista.render()` devolve uma imagem RGBA sem abrir
-  janela.
+- **Script/headless**: `vista.render()` ou `vista.save()` produzem uma
+  imagem sem abrir janela.
 
 ## 2. O modelo mental: prancha, ficha e papel-manteiga
 
-Para usar bem a Rebimboca, vale separar quatro conceitos:
+Para usar bem a Rebimboca, vale separar cinco conceitos:
 
 | Conceito | Metáfora | O que faz |
 |---|---|---|
+| `Project` | mesa de trabalho | registra os modelos abertos, as vistas, os estilos e a seleção padrão |
 | `View` | prancha | escolhe quais elementos entram e quais camadas de apresentação valem |
 | `Style` | ficha de apresentação | reúne declarações sobre aparência e comportamento do ponteiro |
 | `overlay` | papel-manteiga | intervenção temporária sobre a representação de trabalho |
@@ -158,32 +163,39 @@ modelo pode encontrar mais entidades do que a vista contém; isso é normal.
 
 ### Quando usar `source` em vez de `overlay`
 
-- Use `source` para limitar o **conteúdo** da vista: só os elementos
-  passados entram nela, e o enquadramento considera apenas eles.
+- `projeto.view()` sem `source` usa todos os `projeto.models`.
+- `source` é um override opcional de matéria-prima: pode ser um modelo,
+  uma lista de modelos do projeto ou um conjunto de elementos IFC.
+- Usar elementos em `source` é útil para uma vista focada: reduz o
+  universo percorrido, a memória e o trabalho de triângulo, além de deixar
+  o enquadramento restrito àqueles elementos.
 - Use `overlay` ou `Style(visible=False)` para manter o conteúdo na vista
   e apenas mudar a aparência ou a visibilidade visual.
 
 ```python
 # Vista focada apenas em um conjunto
-detalhe = bim.View(source=paredes, name="Paredes")
+detalhe = projeto.view(name="Paredes", source=paredes)
+
+# Vista com um subconjunto de modelos
+estrutura = projeto.view(name="Estrutura", source=[modelo_estrutural])
 ```
 
 ## 5. Seleção como linguagem compartilhada
 
 Clique seleciona; Shift + clique adiciona ou retira um elemento; clicar no
-fundo limpa a seleção. Por padrão, todas as vistas do mesmo processo
-compartilham `bim.selection`.
+fundo limpa a seleção. Por padrão, todas as vistas de um mesmo `Project`
+compartilham `projeto.selection`.
 
 ```python
-bim.selection.set(paredes)  # seleção programática
-print(bim.selection())  # conjunto atual
-bim.selection.set()  # limpa
+projeto.selection.set(paredes)  # seleção programática
+print(projeto.selection())  # conjunto atual
+projeto.selection.set()  # limpa
 ```
 
 Vincular um estilo à seleção cria uma regra viva:
 
 ```python
-vista.overlay = bim.Style(color="tomato", opacity=0.5) @ bim.selection
+vista.overlay = bim.Style(color="tomato", opacity=0.5) @ projeto.selection
 ```
 
 Agora, cada novo clique atualiza a regra. Para uma regra fixa, parando no
@@ -209,8 +221,8 @@ import rebimboca as bim
 
 
 async def main():
-    vista_3d = bim.View(source=modelo, name="3D")
-    vista_planta = bim.View(source=modelo, name="Planta")
+    vista_3d = projeto.view(name="3D")
+    vista_planta = projeto.view(name="Planta")
     vista_3d.show()
     vista_planta.show()
     await asyncio.Event().wait()
@@ -225,8 +237,8 @@ em uma destaca o mesmo elemento na outra. Para grupos independentes:
 
 ```python
 cursor = bim.Selection()
-planta = bim.View(source=modelo, selection=cursor)
-detalhe = bim.View(source=cursor, selection=cursor)
+planta = projeto.view(name="Planta", selection=cursor)
+detalhe = projeto.view(name="Detalhe", source=cursor, selection=cursor)
 cursor.set(paredes)
 ```
 
@@ -258,19 +270,27 @@ filtre `source`; para apenas ocultar, use `visible=False` ou
 
 ## 6. Investigando decisões e trabalho em andamento
 
-A Rebimboca mantém inventários vivos de vistas e estilos:
+O `Project` mantém os inventários formais do trabalho aberto:
 
 ```python
-print(bim.views)
-print(bim.styles)
-print(bim.users(vista.style))
+print(projeto.views)
+print(projeto.styles)
+print(projeto.users(vista.style))
 ```
 
 O resumo mostra fontes, camadas, arquivos reconhecidos, número de
 apresentações e selecionados. `name` busca por rótulo; `description` é
-documentação livre. Os inventários usam referências fracas: uma variável
+documentação livre. Os modelos e a seleção padrão pertencem ao projeto;
+os inventários de vistas e estilos usam referências fracas: uma variável
 ou uma janela aberta mantém a definição viva, mas só dar um nome não
 salva nada em disco.
+
+`projeto.styles` registra explicitamente estilos criados por `projeto.style()`
+ou `projeto.register()`. Estilos inline e presets usados nas camadas de uma
+view não são adicionados automaticamente, mas continuam encontráveis por
+`projeto.users(estilo)` quando estão em uso. Fontes de views que usam modelos
+fora de `projeto.models` são rejeitadas na criação, no registro e em
+`projeto.update()`.
 
 Para entender por que um elemento está com determinada aparência:
 
@@ -295,18 +315,19 @@ def paredes_atuais():
 
 
 vista.overlay = bim.presets.ghost @ paredes_atuais
-bim.update(vista)  # reavalia a consulta
-bim.users(paredes_atuais)  # encontra quem depende dela
+projeto.update(vista)  # reavalia a consulta
+projeto.users(paredes_atuais)  # encontra quem depende dela
 ```
 
 Isso é útil quando você edita o IFC em memória ou quando uma consulta
 depende de uma seleção compartilhada. Durante uma atualização, cada
 função é executada uma única vez, mesmo que várias vistas dependam dela.
 
-- `bim.update(vista)` atualiza a vista e suas dependências.
-- `bim.update(modelo)` limita a invalidação geométrica ao arquivo, mas
-  reavalia as consultas vivas.
-- `bim.update()` reavalia todas as consultas vivas.
+- `projeto.update(vista)` atualiza apenas a vista e suas dependências.
+- `projeto.update(modelo)` inclui vistas e estilos do projeto e limita a
+  invalidação geométrica ao arquivo.
+- `projeto.update()` reavalia as consultas das vistas e estilos
+  registrados no projeto.
 - Nenhuma dessas operações relê o arquivo do disco.
 
 **Dica:** para respostas reativas, componha sempre a partir de uma base
@@ -356,7 +377,8 @@ import marimo as mo
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(source=modelo)
+projeto = bim.Project(models=modelo)
+vista = projeto.view(name="Arquitetura")
 ```
 
 ```python
@@ -438,12 +460,8 @@ de transparência.
 ### Comparar duas opções
 
 ```python
-opcao_a = bim.View(
-    source=modelo, name="Opção A", style=bim.Style(background="ivory")
-)
-opcao_b = bim.View(
-    source=modelo, name="Opção B", style=bim.Style(background="#0b1020")
-)
+opcao_a = projeto.view(name="Opção A", style=bim.Style(background="ivory"))
+opcao_b = projeto.view(name="Opção B", style=bim.Style(background="#0b1020"))
 ```
 
 Abra as duas na mesma sessão e use a seleção compartilhada para comparar
@@ -550,13 +568,16 @@ esses recursos sejam construídos em cima da mesma composição de `View`,
 
 - **Comece pelo `source` certo.** Quanto menos elementos na vista, mais
   rápida a geometria e mais claro o enquadramento.
+- **Use o `Project` como mesa de trabalho**: registre modelos, crie views
+  e estilos por ele e use `projeto.selection` como cursor padrão.
 - **Prefira `overlay` para experimentar** e `style` para a base.
 - **Use `@` para recortar uma regra**; use `Style(a, b)` para compor
   fichas.
 - **`None` e `del` limpam declarações**; uma declaração local vence a
   herança.
-- **Guarde as referências que você quer manter.** O inventário usa
-  referências fracas; `name` não salva nem conserva seu objeto.
+- **Guarde as referências que você quer manter.** Os inventários de
+  vistas e estilos usam referências fracas; `name` não salva nem conserva
+  seu objeto.
 - **Selecione programaticamente** com `vista.selection.set(...)` quando
   quiser destacar algo sem depender de clique.
 - **Use `selectable=False`** em contexto que deve ficar visível mas não
@@ -569,7 +590,7 @@ esses recursos sejam construídos em cima da mesma composição de `View`,
 - **`render()` é para imagens reproduzíveis**; o enquadramento manual da
   janela é controlado pelo usuário.
 - **Em consultas vivas, componha a partir de uma base estável** e chame
-  `bim.update(...)` depois de editar o modelo em memória.
+  `projeto.update(...)` depois de editar o modelo em memória.
 
 No fim, a Rebimboca serve como uma bancada de investigação: o arquiteto
 ganha leitura visual e comparação; o gestor ganha destaque de exceções e

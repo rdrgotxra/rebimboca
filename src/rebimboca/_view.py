@@ -3,7 +3,7 @@
 from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
-from ._inventory import views
+from ._inventory import _live_views
 from ._selection import _ElementSet, inputs
 from ._selection import selection as default_selection
 from ._store import GeometrySource
@@ -60,7 +60,7 @@ class View:
         self._overlay = _validate.layer(overlay)
         self._subscriptions = set()
         self._bind_layers()
-        views._add(self)
+        _live_views.add(self)
 
     def _set_layer(self, attribute, value):
         previous = getattr(self, attribute)

@@ -1,4 +1,4 @@
-"""Check the live inventory and its object lifetimes."""
+"""Check project inventories and definition lifetimes."""
 
 import gc
 import weakref
@@ -37,12 +37,16 @@ def test_view_title_uses_name(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("items", "create"), [(bim.views, bim.View), (bim.styles, bim.Style)]
+    ("attribute", "create"),
+    [("views", "view"), ("styles", "style")],
 )
-def test_names_are_descriptive_and_weak(items, create):
-    first = create(name="West")
+def test_names_are_descriptive_and_weak(attribute, create):
+    project = bim.Project()
+    items = getattr(project, attribute)
+    factory = getattr(project, create)
+    first = factory(name="West")
     assert items["West"] is first
-    second = create(name="West")
+    second = factory(name="West")
     assert first in items and second in items
     with pytest.raises(ValueError, match="Ambiguous"):
         items["West"]
@@ -58,25 +62,26 @@ def test_names_are_descriptive_and_weak(items, create):
     with pytest.raises(KeyError):
         items["West"]
     with pytest.raises(TypeError):
-        create(name=True)
+        factory(name=True)
     with pytest.raises(ValueError):
-        create(name=" ")
+        factory(name=" ")
 
 
 def test_views_keep_styles_alive_and_users_observe_exact_bindings():
-    ink = bim.Style(name="Ink", color="red")
+    project = bim.Project()
+    ink = project.style(name="Ink", color="red")
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
-    a = bim.View(style=ink, overlay=bim.Style(rule))
-    b = bim.View(overlay=ink @ walls)
-    assert bim.users(rule) == {a}
-    assert bim.users(b.overlay) == {b}
-    assert bim.users(ink) == bim.users(walls) == {a, b}
+    a = project.view(style=ink, overlay=bim.Style(rule))
+    b = project.view(overlay=ink @ walls)
+    assert project.users(rule) == {a}
+    assert project.users(b.overlay) == {b}
+    assert project.users(ink) == project.users(walls) == {a, b}
     assert a.overlay.name is None
     assert "name='Ink'" in repr(a)
     del ink
-    assert bim.styles["Ink"] is a.style
+    assert project.styles["Ink"] is a.style
     ref = weakref.ref(a)
     del a
     gc.collect()
@@ -84,37 +89,43 @@ def test_views_keep_styles_alive_and_users_observe_exact_bindings():
 
 
 def test_discovery_does_not_rerun_queries():
+    project = bim.Project()
     query = Mock(return_value=["w"])
     walls = query
     floor = bim.Selection()
     floor.set("w")
-    paper = bim.Style(name="Paper", color="gray")
-    a = bim.View(name="Plan", overlay=paper @ walls @ floor)
-    assert "Plan" in repr(bim.views)
-    assert "Paper" in repr(bim.styles)
-    assert bim.users(paper) == bim.users(walls) == bim.users(floor) == {a}
+    paper = project.style(name="Paper", color="gray")
+    a = project.view(name="Plan", overlay=paper @ walls @ floor)
+    assert "Plan" in repr(project.views)
+    assert "Paper" in repr(project.styles)
+    assert project.users(paper) == project.users(walls) == {a}
+    assert project.users(floor) == {a}
     query.assert_called_once_with()
-    bim.update()
+    project.update()
     assert query.call_count == 2
 
 
 def test_empty_model_is_discoverable_via_its_source():
     model = ifcopenshell.file()
-    view = bim.View(source=model)
-    assert bim.users(model) == {view}
+    project = bim.Project(models=[model])
+    view = project.view(source=model)
+    assert project.users(model) == {view}
     source = (bim.Style() @ model).selection
-    linked = bim.View(source=source)
+    linked = project.view(source=source)
     assert linked._files() == {model}
-    assert bim.users(model) == {view, linked}
+    assert project.users(model) == {view, linked}
 
 
 def test_console_reads_live_aliases_without_registering_them():
     shell = {"__name__": "__main__", "__spec__": None}
     with open(__main__.__file__) as startup:
         exec(startup.read(), shell)  # noqa: S102
-    shell["paper"] = shell["base"] = shell["Style"](opacity=0.4)
+    shell["paper"] = shell["base"] = shell["project"].style(opacity=0.4)
     shell["arch"] = ifcopenshell.file()
-    shell["plan"] = shell["View"](style=shell["paper"], source=shell["arch"])
+    shell["project"].add_model(shell["arch"])
+    shell["plan"] = shell["project"].view(
+        style=shell["paper"], source=shell["arch"]
+    )
     assert "[arch]" in repr(shell["views"])
     assert "paper = base = Style" in repr(shell["styles"])
     assert "plan = View" in repr(shell["views"])
@@ -122,6 +133,9 @@ def test_console_reads_live_aliases_without_registering_them():
     del shell["paper"]
     assert "style=base" in repr(shell["views"])
     assert not hasattr(bim, "session")
+    assert not hasattr(bim, "views")
+    assert not hasattr(bim, "styles")
+    assert not hasattr(bim, "users")
 
 
 def test_name_is_local_metadata_and_cannot_be_reassigned():

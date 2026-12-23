@@ -538,18 +538,19 @@ def test_direct_and_queried_files_use_same_products_on_targeted_update():
 
 
 def test_function_targets_follow_live_bindings_and_skip_snapshots():
+    project = bim.Project()
     query = Mock(return_value=["wall"])
     other = Mock(return_value=["floor"])
-    a = bim.View(source=query)
-    b = bim.View(overlay=bim.presets.ghost @ query)
+    a = project.view(source=query)
+    b = project.view(overlay=bim.presets.ghost @ query)
     rule = bim.presets.hidden @ query @ ["door"]
-    c = bim.View(source=["door"], overlay=rule)
-    fixed = bim.View(source=query())
-    independent = bim.View(source=other)
+    c = project.view(source=["door"], overlay=rule)
+    fixed = project.view(source=query())
+    independent = project.view(source=other)
     detached = bim.presets.ghost @ query
     query.reset_mock()
     query.return_value = ["door"]
-    assert bim.users(query) == {a, b, c}
+    assert project.users(query) == {a, b, c}
     query.assert_not_called()
     bim.update(query)
     query.assert_called_once_with()
@@ -560,13 +561,14 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
     assert c.resolve("door") == {"visible": False}
     assert fixed.source == {"wall"} and independent.source == {"floor"}
     del c.overlay
-    assert bim.users(query) == {a, b}
+    assert project.users(query) == {a, b}
 
 
 def test_builtin_bound_method_is_recognized_as_query():
+    project = bim.Project()
     items = ["a"]
-    view = bim.View(source=items.copy)
-    assert bim.users(items.copy) == {view}
+    view = project.view(source=items.copy)
+    assert project.users(items.copy) == {view}
     items.append("b")
     bim.update(items.copy)
     assert view.source == {"a", "b"}
@@ -579,11 +581,12 @@ def test_bound_method_targets_distinguish_instances():
         def walls(self):
             return self.elements
 
+    project = bim.Project()
     first, second = Model(), Model()
-    a = bim.View(source=first.walls)
-    b = bim.View(source=second.walls)
+    a = project.view(source=first.walls)
+    b = project.view(source=second.walls)
     first.elements = second.elements = ("new",)
-    assert bim.users(first.walls) == {a}
+    assert project.users(first.walls) == {a}
     bim.update(first.walls)
     assert a.source == {"new"} and b.source == {"wall"}
 

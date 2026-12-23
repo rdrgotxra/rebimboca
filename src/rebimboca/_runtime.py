@@ -3,7 +3,7 @@
 from threading import local
 
 from ._ifc import is_model
-from ._inventory import views as live_views
+from ._inventory import _live_views
 from ._selection import (
     _derived,
     _ElementSet,
@@ -26,28 +26,45 @@ def select(selection, elements):
     delta = selection() ^ current
     if delta:
         changed = renew_selection(selection, current)
-        _refresh_affected(changed, delta=delta, cursor=selection)
+        _refresh_affected(changed, models=set(), delta=delta, cursor=selection)
 
 
 def update(*targets):
     """Refresh explicit definitions, or all live queries by default.
 
     Passing IFC files limits geometry invalidation only. Queries can
-    depend on several files, so this still refreshes all live queries.
+    depend on several files, so this still refreshes live queries.
     """
+    _update(targets, include_live=True)
+
+
+def update_scoped(targets, *, views=(), styles=(), validate=None):
+    """Refresh only explicit project definitions and their consumers."""
+    _update(
+        (*targets, *views, *styles),
+        include_live=False,
+        validate=validate,
+    )
+
+
+def _update(targets, *, include_live, validate=None):
     from ._view import View
 
     if getattr(_current, "updating", False):
         raise RuntimeError("Cannot call update() during an update")
     models = None
-    if not targets or is_model(targets[0]):
-        if targets:
-            if not all(is_model(file) for file in targets):
-                raise TypeError("Expected open IFC files")
-            models = targets
-        targets = (*live_views, *_derived)
-    views, groups = set(), set()
+    selected = []
     for target in targets:
+        if is_model(target):
+            if models is None:
+                models = set()
+            models.add(target)
+        else:
+            selected.append(target)
+    if include_live and (not targets or (models is not None and not selected)):
+        selected = [*_live_views, *_derived]
+    views, groups = set(), set()
+    for target in selected:
         if isinstance(target, View):
             views.add(target)
             groups.update(target._groups())
@@ -65,19 +82,31 @@ def update(*targets):
     _current.updating = True
     try:
         changed = renew_models(groups)
-        _refresh_affected(changed, views=views, models=models)
+        _refresh_affected(
+            changed,
+            views=views,
+            models=models,
+            validate=validate,
+        )
     finally:
         _current.updating = False
 
 
 def _refresh_affected(
-    changed, *, views=(), models=None, delta=frozenset(), cursor=None
+    changed,
+    *,
+    views=(),
+    models=None,
+    delta=frozenset(),
+    cursor=None,
+    validate=None,
 ):
     """Rebind all sources before the first presentation redraws.
 
     Consumers include affected views beyond explicit targets. When no
-    model list is supplied, invalidate files referenced after rebinding
-    so a query that moves to another file cannot reuse stale geometry.
+    model list is supplied, invalidate files referenced by explicit
+    views after rebinding; views sharing an invalidated model refresh
+    together to keep the shared store consistent.
     """
     consumers = set(views)
     for group in changed:
@@ -86,6 +115,8 @@ def _refresh_affected(
     for view in consumers:
         if view._source in changed:
             view._rebind()
+    if validate is not None:
+        validate()
     if models is None:
         models = (
             {file for view in consumers for file in view._geometry.files}
@@ -95,6 +126,9 @@ def _refresh_affected(
     else:
         models = set(models)
     if models:
+        for view in tuple(_live_views):
+            if not models.isdisjoint(view._geometry.files):
+                consumers.add(view)
         invalidate(models)
     affected = [
         v for v in consumers if v._apply_update(models, changed, delta)
