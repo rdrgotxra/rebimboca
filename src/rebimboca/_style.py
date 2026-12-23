@@ -217,7 +217,19 @@ class Style:
         volatile=True,
     )
 
-    def __init__(self, *sources, name=None, description=None, **settings):
+    def __init__(
+        self,
+        *sources,
+        name=None,
+        description=None,
+        visible=None,
+        selectable=None,
+        opacity=None,
+        color=None,
+        background=None,
+        material=None,
+        **extra,
+    ):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._sources = tuple(
@@ -228,7 +240,17 @@ class Style:
         self._view = {}
         # Skip unset options so a subclass may shadow a setting with a
         # read-only property.
-        for key, value in settings.items():
+        for key, value in (
+            ("visible", visible),
+            ("selectable", selectable),
+            ("opacity", opacity),
+            ("color", color),
+            ("background", background),
+            ("material", material),
+        ):
+            if value is not None:
+                setattr(self, key, value)
+        for key, value in extra.items():
             if _class_setting(type(self), key) is None:
                 if value is None and _declares_setting(type(self), key):
                     continue
