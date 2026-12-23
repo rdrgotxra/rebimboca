@@ -53,7 +53,8 @@ def test_material_is_a_scoped_live_declaration():
     child.style.material = white
     assert view.resolve(wall)["material"] is white
     del child.style.material
-    assert child.style.material is interpret
+    assert child.style.material is None
+    assert view.resolve(wall)["material"] is interpret
     for bad in ({red: white}, gfx.LineMaterial()):
         with pytest.raises(TypeError):
             paper.material = bad

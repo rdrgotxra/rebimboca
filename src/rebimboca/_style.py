@@ -16,11 +16,18 @@ class _Dependencies(NamedTuple):
 
 
 class Setting:
-    """Read effective values and manage local declarations."""
+    """Read and edit one local declaration.
 
-    def __init__(self, rule, storage):
+    ``scope`` selects where the declaration applies: ``"element"`` for
+    per-element settings or ``"view"`` for view-wide ones.
+    """
+
+    def __init__(self, rule, scope):
+        if scope not in ("element", "view"):
+            raise ValueError(f"Expected 'element' or 'view', got {scope!r}")
         self.rule = rule
-        self.storage = storage
+        self.scope = scope
+        self.storage = f"_{scope}"
 
     def __set_name__(self, owner, name):
         self.name = name
@@ -28,12 +35,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        for style, _ in _applicable((instance,)):
-            if self.name in style._element:
-                return style._element[self.name]
-            if self.name in style._view:
-                return style._view[self.name]
-        return None
+        return getattr(instance, self.storage).get(self.name)
 
     def __set__(self, instance, value):
         if value is None:
@@ -62,7 +64,7 @@ class Style:
     """Compose live styles in order, then apply local declarations.
 
     None leaves a setting undeclared. Assigning None is equivalent
-    to deleting the local declaration and restores inheritance.
+    to deleting it. Use resolve() to include inherited values.
     """
 
     __slots__ = (
@@ -74,11 +76,11 @@ class Style:
         "_view",
     )
 
-    visible = Setting(bool, "_element")
-    opacity = Setting(_validate.opacity, "_element")
-    color = Setting(_validate.color, "_element")
-    background = Setting(_validate.color, "_view")
-    material = Setting(_validate.material, "_element")
+    visible = Setting(bool, "element")
+    opacity = Setting(_validate.opacity, "element")
+    color = Setting(_validate.color, "element")
+    background = Setting(_validate.color, "view")
+    material = Setting(_validate.material, "element")
 
     def __init__(
         self,
@@ -140,7 +142,11 @@ class Style:
         if self._users:
             from ._runtime import refresh
 
-            refresh(self._users, view_only=setting.storage == "_view")
+            refresh(self._users, view_only=setting.scope == "view")
+
+    def _declarations(self, element):
+        """Local declarations at this resolution level."""
+        return self._view if element is None else self._element
 
     def resolve(self, element=None):
         """Resolve view-wide declarations or those for one element."""
@@ -228,7 +234,6 @@ def resolve(sources, element=None):
     """Resolve view-wide declarations or those for one element."""
     result = {}
     for style, _ in _applicable(sources, element):
-        values = style._view if element is None else style._element
-        for name, value in values.items():
+        for name, value in style._declarations(element).items():
             result.setdefault(name, value)
     return result

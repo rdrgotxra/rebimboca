@@ -87,6 +87,11 @@ vista.overlay = ajustes
 ajustes.background = "black"  # Local, porque ajustes é seu
 ```
 
+A leitura de um atributo mostra apenas a declaração local.
+Se `filho = bim.Style(papel)`, então `filho.background` vale `None`,
+enquanto `filho.resolve()` inclui o fundo herdado. Para propriedades
+de um elemento, use `filho.resolve(elemento)`.
+
 `None` significa ausência de declaração local. `bim.Style(papel, color=None)`
 herda a cor de `papel`. Depois da criação, `estilo.color = None` equivale a
 `del estilo.color`. Se o valor vier de `dict.get()`, uma chave ausente pode

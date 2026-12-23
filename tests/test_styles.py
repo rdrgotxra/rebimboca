@@ -10,12 +10,14 @@ from rebimboca._style import Setting
 from rebimboca.presets import hidden, visible
 
 
-def test_setting_storage_selects_element_or_view_scope():
+def test_setting_scope_selects_element_or_view():
     assert isinstance(bim.Style.material, Setting)
-    assert bim.Style.material.storage == "_element"
-    assert bim.Style.background.storage == "_view"
+    assert bim.Style.material.scope == "element"
+    assert bim.Style.background.scope == "view"
     with pytest.raises(TypeError):
         Setting(int)
+    with pytest.raises(ValueError, match="Expected 'element' or 'view'"):
+        Setting(int, "_element")
 
 
 def test_omitted_setting_leaves_subclass_property_untouched():
@@ -31,8 +33,8 @@ def test_omitted_setting_leaves_subclass_property_untouched():
 
 def test_setting_domains_follow_subclass_overrides_and_live_values():
     class Ink(bim.Style):
-        width = Setting(int, "_element")
-        color = Setting(str, "_view")
+        width = Setting(int, "element")
+        color = Setting(str, "view")
 
     class Pen(Ink):
         width = None
@@ -41,7 +43,8 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
     ink.width = 1
     assert ink.resolve("wall") == {"width": 1}
     assert ink.resolve() == {"color": "red"}
-    assert bim.Style(ink).color == "red"
+    assert bim.Style(ink).color is None
+    assert bim.Style(ink).resolve()["color"] == "red"
     assert Pen().resolve("wall") == {}
     assert ink.declared == {"color": "red", "width": 1}
     ink.width = 2
@@ -60,15 +63,19 @@ def test_none_restores_inheritance_on_construction_and_assignment(name):
         background="white",
         material=lambda surface: None,
     )
+    target = None if name == "background" else "wall"
     style = bim.Style(base, **{name: None})
     assert style.declared == {}
-    assert getattr(style, name) is getattr(base, name)
+    assert getattr(style, name) is None
+    assert style.resolve(target)[name] is getattr(base, name)
     setattr(style, name, getattr(base, name))
     assert name in style.declared
     setattr(style, name, None)
     assert style.declared == {}
-    assert getattr(style, name) is getattr(base, name)
+    assert getattr(style, name) is None
+    assert style.resolve(target)[name] is getattr(base, name)
     delattr(base, name)
+    assert name not in style.resolve(target)
     assert getattr(style, name) is None
 
 
@@ -118,7 +125,8 @@ def test_empty_specializations_are_independent_but_follow_the_source():
     assert isinstance(a, bim.Style)
     assert a is not b and a is not source
     assert a.declared == {} and b.declared == {}
-    assert a.opacity == 0.3 and a.visible is False
+    assert a.opacity is a.visible is None
+    assert a.resolve("wall") == {"opacity": 0.3, "visible": False}
     a.visible = True
     source.opacity = 0.6
     assert a.resolve("wall") == {"opacity": 0.6, "visible": True}
@@ -129,7 +137,7 @@ def test_restriction_keeps_the_original_style_without_copying_it():
     from rebimboca._style import Restriction
 
     class Ink(bim.Style):
-        width = Setting(int, "_element")
+        width = Setting(int, "element")
 
         def __copy__(self):
             raise AssertionError("Styles must not be copied")
@@ -168,18 +176,21 @@ def test_only_explicit_restrictions_limit_local_declarations():
     assert not callable(red)
 
 
-def test_composed_reads_skip_restricted_sources():
+def test_composed_reads_are_local_and_resolution_follows_sources():
     base = bim.Style(color="red", background="white", opacity=0.7)
     top = bim.Style(color="blue")
     study = bim.Style(base, top, bim.presets.hidden @ "wall")
-    assert study.color == "blue" and study.background == "white"
+    assert study.color is study.background is None
+    assert study.resolve("wall")["color"] == "blue"
+    assert study.resolve()["background"] == "white"
     assert study.visible is None
     assert study.resolve("wall")["visible"] is False
     del top.color
-    assert study.color == "red"
+    assert study.resolve("wall")["color"] == "red"
     study.opacity = 0.2
     del study.opacity
-    assert study.opacity == 0.7
+    assert study.opacity is None
+    assert study.resolve("wall")["opacity"] == 0.7
 
 
 def test_repeated_restrictions_share_one_style():
@@ -435,11 +446,12 @@ def test_source_and_scope_are_read_only_links():
         walls.selection = bim.Selection()
 
 
-def test_reading_a_setting_returns_the_effective_value():
+def test_reading_a_setting_returns_the_local_value():
     paper = bim.Style(background="ivory")
     faint = bim.Style(paper, opacity=0.1)
     assert faint.opacity == 0.1
-    assert faint.background == "ivory"
+    assert faint.background is None
+    assert faint.resolve()["background"] == "ivory"
     assert faint.declared == {"opacity": 0.1}
     assert paper.declared == {"background": "ivory"}
     assert repr(faint) == "Style(Style(background='ivory'), opacity=0.1)"
@@ -455,8 +467,8 @@ def test_view_wide_settings_do_not_cross_a_restriction():
 
 def test_inherited_custom_settings_follow_view_and_element_scope():
     class Ink(bim.Style):
-        width = Setting(int, "_element")
-        paper_size = Setting(str, "_view")
+        width = Setting(int, "element")
+        paper_size = Setting(str, "view")
 
     class Pen(Ink):
         __slots__ = ("label",)
@@ -487,7 +499,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
 
 def test_resolution_releases_dynamic_subclasses():
     class Temporary(bim.Style):
-        width = Setting(int, "_element")
+        width = Setting(int, "element")
 
     ref = weakref.ref(Temporary)
     Temporary(opacity=0.5).resolve("wall")
