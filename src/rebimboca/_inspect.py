@@ -2,7 +2,7 @@
 
 from . import presets
 from ._style import Restriction, _applicable
-from ._view import View, _is_visible
+from ._view import View
 
 
 def describe_style(item, depth=4, *, names=None, expand=False):
@@ -102,15 +102,11 @@ def explain(view, element):
                 )
 
     resolved = view.resolve(element)
-    if (
-        element is not None
-        and _is_visible(resolved)
-        and element in view.selection
-    ):
-        collect("selection", presets.selected)
-    collect("overlay", view.overlay)
-    collect("style", view.style)
-    collect("default", presets.default)
+    feedback = view._feedback(element, resolved)
+    for layer, style in reversed(feedback):
+        collect(layer, style)
+    for layer, style in reversed(view._named_layers()):
+        collect(layer, style)
     presented = {
         key: choices[0]["value"] for key, choices in decisions.items()
     }

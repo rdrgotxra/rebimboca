@@ -57,12 +57,7 @@ def users(obj):
     if isinstance(obj, _ElementSet) or callable(obj):
         groups = {obj} if isinstance(obj, _ElementSet) else query_groups(obj)
         return {
-            v
-            for v in views
-            if obj is v.selection
-            or not groups.isdisjoint(
-                inputs(v._source, v._exclude, *v._dependencies.selections)
-            )
+            v for v in views if not groups.isdisjoint(inputs(*v._groups()))
         }
     if is_model(obj):
         return {

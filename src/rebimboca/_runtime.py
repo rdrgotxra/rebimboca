@@ -26,7 +26,7 @@ def select(selection, elements):
     delta = selection() ^ current
     if delta:
         changed = renew_selection(selection, current)
-        _refresh_affected(set(), (), changed, delta, selection)
+        _refresh_affected(changed, delta=delta, cursor=selection)
 
 
 def update(*targets):
@@ -50,8 +50,7 @@ def update(*targets):
     for target in targets:
         if isinstance(target, View):
             views.add(target)
-            groups.update((target._source, target._exclude))
-            groups.update(target._dependencies.selections)
+            groups.update(target._groups())
         elif isinstance(target, _ElementSet):
             groups.add(target)
         elif isinstance(target, Contribution):
@@ -66,14 +65,16 @@ def update(*targets):
     _current.updating = True
     try:
         changed = renew_models(groups)
-        _refresh_affected(views, models, changed)
+        _refresh_affected(changed, views=views, models=models)
     finally:
         _current.updating = False
 
 
-def _refresh_affected(views, models, changed, delta=frozenset(), cursor=None):
+def _refresh_affected(
+    changed, *, views=(), models=None, delta=frozenset(), cursor=None
+):
     """Rebind all sources before the first presentation redraws."""
-    consumers = views.copy()
+    consumers = set(views)
     for group in changed:
         if group._users:
             consumers.update(group._users)

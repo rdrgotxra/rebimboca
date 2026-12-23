@@ -130,9 +130,32 @@ class View:
         for port in tuple(self._presentations):
             port.reset_framing()
 
+    def _named_layers(self):
+        """Return labeled content layers, lowest priority first."""
+        layers = (
+            ("default", presets.default),
+            ("style", self._style),
+            ("overlay", self._overlay),
+        )
+        return tuple(pair for pair in layers if pair[1] is not None)
+
     def _layers(self):
-        layers = presets.default, self._style, self._overlay
-        return tuple(layer for layer in layers if layer is not None)
+        return tuple(layer for _, layer in self._named_layers())
+
+    def _groups(self):
+        """Return the element groups this view observes."""
+        return (
+            self._source,
+            self._exclude,
+            self.selection,
+            *self._dependencies.selections,
+        )
+
+    def _feedback(self, element, resolved):
+        """Return feedback layers that apply above content, in order."""
+        if not _is_visible(resolved) or element not in self.selection:
+            return ()
+        return (("selection", presets.selected),)
 
     def _layer_changed(self, previous, value):
         if previous is value:
@@ -212,7 +235,6 @@ class View:
     def _visible(self):
         """Resolve visibility before requesting triangles."""
         visible = {}
-        selected = self.selection()
         layers = self._layers()
         for element in self.source:
             if element in self.exclude:
@@ -220,11 +242,10 @@ class View:
             props = _style.resolve(layers, element)
             if not _is_visible(props):
                 continue
-            if element in selected:
-                props.update(presets.selected.resolve(element))
-                if not _is_visible(props):
-                    continue
-            visible[element] = props
+            for _, feedback in self._feedback(element, props):
+                props.update(feedback.resolve(element))
+            if _is_visible(props):
+                visible[element] = props
         return visible
 
     def render(self, size=(800, 600)):
@@ -242,10 +263,7 @@ class View:
     def _subscribe(self):
         """Subscribe to direct inputs and the active cursor."""
         current = {
-            self._source,
-            self._exclude,
-            self.selection,
-            *self._dependencies.selections,
+            *self._groups(),
             *self._dependencies.styles,
         }
         for item in self._subscriptions - current:
