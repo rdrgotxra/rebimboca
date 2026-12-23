@@ -17,14 +17,6 @@ def main():
 
 if __name__ == "__main__":
     if __spec__ is None:  # PYTHONSTARTUP runs this file inside the console.
-        import rebimboca as bim
-
-        for _name in bim.__all__:
-            globals()[_name] = getattr(bim, _name)
-        del _name
-        project = bim.Project()
-        views = project.views._in_console(globals())
-        styles = project.styles._in_console(globals())
-        selection = project.selection
+        import rebimboca as bim  # noqa: F401
     else:
         main()

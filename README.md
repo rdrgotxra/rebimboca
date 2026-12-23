@@ -25,8 +25,21 @@ poetry run rebimboca
 ```
 
 No console, substitua o caminho pelo do seu arquivo IFC. O comando já
-oferece `bim` e os atalhos. A importação também permite usar o exemplo
-em um script.
+importa a biblioteca como `bim`:
+
+```python
+import ifcopenshell as ifc
+
+modelo = ifc.open("projeto.ifc")
+projeto = bim.Project(models=modelo, name="Obra")
+vista = projeto.view(name="Arquitetura")
+vista.show()
+
+paredes = modelo.by_type("IfcWall")
+vista.overlay = bim.presets.ghost @ paredes
+```
+
+Em um script comum, importe a biblioteca do mesmo jeito:
 
 ```python
 import ifcopenshell as ifc
@@ -36,9 +49,6 @@ modelo = ifc.open("projeto.ifc")
 projeto = bim.Project(models=modelo, name="Obra")
 vista = projeto.view(name="Arquitetura")
 vista.show()
-
-paredes = modelo.by_type("IfcWall")
-vista.overlay = bim.presets.ghost @ paredes
 ```
 
 As paredes ficam translúcidas. Experimente trocar o destaque com a
@@ -303,14 +313,14 @@ outras referências. Dar um nome por si só não conserva nem salva o objeto.
 Listas de resultados e conjuntos devolvidos por `projeto.users()` mantêm
 referências enquanto estiverem guardados.
 
-No console iniciado com `poetry run rebimboca`, existe um `project`
-padrão; `views`, `styles` e `selection` são aliases desse projeto e mostram
-também as variáveis atuais, inclusive aliases e modelos IFC reconhecidos na
-fonte da vista. O resumo de estilos omite camadas vazias anônimas sem
-variável, que continuam disponíveis na iteração. Esses nomes são pistas de
-leitura. A busca entre colchetes usa somente `name`. As listas mostram as
-definições atuais, sem reconstruir expressões Python anteriores.
-`bim.presets` contém os estilos compartilhados.
+No console iniciado com `poetry run rebimboca`, a biblioteca fica
+disponível como `bim`. Crie um projeto com `projeto = bim.Project(...)` e
+consulte `projeto.views`/`projeto.styles`; esses inventários mostram as
+definições vivas do projeto. O resumo de estilos omite camadas vazias
+anônimas sem variável, que continuam disponíveis na iteração. A busca entre
+colchetes usa somente `name`. As listas mostram as definições atuais, sem
+reconstruir expressões Python anteriores. `bim.presets` contém os estilos
+compartilhados.
 
 `projeto.users(objeto)` encontra vistas vivas do projeto por estilo, seleção,
 consulta, restrição exata ou arquivo de origem. Uma função pode ocultar outros

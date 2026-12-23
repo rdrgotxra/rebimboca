@@ -116,22 +116,30 @@ def test_empty_model_is_discoverable_via_its_source():
     assert project.users(model) == {view, linked}
 
 
-def test_console_reads_live_aliases_without_registering_them():
+def test_console_exposes_only_bim_module():
     shell = {"__name__": "__main__", "__spec__": None}
     with open(__main__.__file__) as startup:
         exec(startup.read(), shell)  # noqa: S102
-    shell["paper"] = shell["base"] = shell["project"].style(opacity=0.4)
-    shell["arch"] = ifcopenshell.file()
-    shell["project"].add_model(shell["arch"])
-    shell["plan"] = shell["project"].view(
-        style=shell["paper"], source=shell["arch"]
-    )
-    assert "[arch]" in repr(shell["views"])
-    assert "paper = base = Style" in repr(shell["styles"])
-    assert "plan = View" in repr(shell["views"])
-    assert "style=paper" in repr(shell["views"])
-    del shell["paper"]
-    assert "style=base" in repr(shell["views"])
+    assert "bim" in shell
+    for name in (
+        "Project",
+        "Selection",
+        "Setting",
+        "Style",
+        "View",
+        "presets",
+        "update",
+        "project",
+        "views",
+        "styles",
+        "selection",
+    ):
+        assert name not in shell
+    project = shell["bim"].Project()
+    arch = ifcopenshell.file()
+    project.add_model(arch)
+    plan = project.view(name="Plan", source=arch)
+    assert plan.selection is project.selection
     assert not hasattr(bim, "session")
     assert not hasattr(bim, "views")
     assert not hasattr(bim, "styles")

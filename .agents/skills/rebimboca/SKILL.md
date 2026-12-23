@@ -17,16 +17,16 @@ description: >-
   houver ambiguidade. O `Project` é o registro formal do que está aberto:
   possui os modelos e a seleção padrão e expõe `project.views`,
   `project.styles`, `project.users(...)` e `project.update(...)`. O console
-  da Rebimboca cria um `project` padrão e aliases `views`, `styles` e
-  `selection` para esse projeto. Comece com `print(views)` e `print(styles)`.
-  Em scripts, use `project.views`/`project.styles`; `bim.views`/`bim.styles`
-  não existem mais. Conserve variáveis para views e estilos: os inventários
-  do projeto usam referências fracas. `name=` é um rótulo opcional; só use
-  `project.views["Planta"]` se o nome for único. `project.users(regra)`
-  localiza uma restrição específica, mesmo dentro de uma composição. Cada
-  processo Python tem seus próprios projetos e objetos: outro processo não
-  enxerga as vistas, estilos ou aliases do console. Para inspecionar uma
-  vista aberta noutro processo, reconstrua-a no processo de auditoria. Ao
+  da Rebimboca importa a biblioteca como `bim`; crie/use um `project` no
+  namespace. Comece com `print(project.views)` e `print(project.styles)`.
+  `bim.views`/`bim.styles` não existem mais. Conserve variáveis para views e
+  estilos: os inventários do projeto usam referências fracas. `name=` é um
+  rótulo opcional; só use `project.views["Planta"]` se o nome for único.
+  `project.users(regra)` localiza uma restrição específica, mesmo dentro de
+  uma composição. Cada processo Python tem seus próprios projetos e objetos:
+  outro processo não enxerga as vistas, estilos ou variáveis do console. Para
+  inspecionar uma vista aberta noutro processo, reconstrua-a no processo de
+  auditoria. Ao
   criar uma vista, estilo ou projeto para um pedido, preencha `description=`
   com uma frase curta, na língua da conversa, resumindo o que a definição
   representa. `description` é texto livre editável e não participa da
@@ -47,9 +47,9 @@ description: >-
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com `bim`, `Project`, `View`, `Style`, `Setting`, `Selection`,
-  `presets`, `update` e os aliases `project`, `views`, `styles` e `selection`
-  do projeto padrão do console.
+  console com a biblioteca disponível como `bim`; não há aliases de classes
+  nem `project`/`views`/`styles`/`selection` pré-criados. Crie um projeto no
+  namespace: `project = bim.Project(...)`.
   Mantenha o terminal aberto e envie
   os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
   Em um script comum, a chamada bloqueia até a janela fechar. Num shell de
