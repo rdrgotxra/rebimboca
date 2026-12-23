@@ -236,9 +236,18 @@ Nenhuma dessas operações relê o disco.
 ## Encontrar o trabalho em andamento
 
 ```python
-papel = bim.Style(name="Papel", background="ivory")
+papel = bim.Style(
+    name="Papel",
+    description="Fundo marfim para a prancha",
+    background="ivory",
+)
 estudo = bim.Style(papel, bim.presets.ghost @ paredes)
-planta = bim.View(name="Planta", source=modelo, style=estudo)
+planta = bim.View(
+    name="Planta",
+    description="Pavimento térreo com paredes em ghost",
+    source=modelo,
+    style=estudo,
+)
 
 print(bim.views)
 print(bim.styles)
@@ -248,10 +257,15 @@ assert bim.styles["Papel"] is papel
 ```
 
 Os inventários são iteráveis de leitura e usam referências fracas.
-`name` é opcional, local e definido na construção. Pode se repetir,
-inclusive durante a reexecução de células. A consulta por nome levanta
-`KeyError` se não houver resultado e `ValueError` se houver mais de um.
-Para comparar homônimos use `[v for v in bim.views if v.name == "Planta"]`.
+`name` é um rótulo curto, opcional, local e definido na construção. Pode
+se repetir, inclusive durante a reexecução de células. A consulta por
+nome levanta `KeyError` se não houver resultado e `ValueError` se houver
+mais de um. Para comparar homônimos use
+`[v for v in bim.views if v.name == "Planta"]`.
+
+`description` é texto livre opcional em vistas e estilos. Pode ser
+alterada depois e não interfere na resolução, na busca por nome, no
+título da janela nem no resumo do console.
 
 Uma variável mantém o objeto vivo. Uma vista também mantém seus estilos,
 e uma janela desktop aberta mantém sua vista. Fechar a janela preserva a
@@ -288,6 +302,11 @@ a Rebimboca pode precisar reconstruí-lo. Materiais personalizados devem
 expor as opções do construtor como atributos compatíveis. Um material
 com `pick_write=True` pode ser usado diretamente enquanto não houver
 alterações de cor ou opacidade, inclusive as de realce da seleção.
+
+Materiais padrão com opacidade menor que 1 usam composição independente
+da ordem. A opacidade continua por elemento e não há teto acumulado:
+várias superfícies translúcidas sobrepostas podem ficar opacas. Materiais
+personalizados controlam seu próprio modo de transparência.
 
 ## Recursos
 

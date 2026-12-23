@@ -22,7 +22,11 @@ description: >-
   localiza uma restrição específica, mesmo dentro de uma composição. Cada
   processo Python tem seu próprio inventário: outro processo não enxerga as
   vistas, estilos ou aliases do console. Para inspecionar uma vista aberta
-  noutro processo, reconstrua-a no processo de auditoria.
+  noutro processo, reconstrua-a no processo de auditoria. Ao criar uma
+  vista ou um estilo para um pedido, preencha `description=` com uma frase
+  curta, na língua da conversa, resumindo o que a definição representa.
+  `description` é texto livre editável e não participa da resolução nem
+  do inventário.
 - **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
   estável e exiba `vista.show()` noutra célula que dependa só dela.
   Alterações em `style` e `overlay` atualizam a apresentação aberta sem

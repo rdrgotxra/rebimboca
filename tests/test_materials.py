@@ -3,7 +3,7 @@
 import numpy as np
 import pygfx as gfx
 import pytest
-from ifcopenshell.api import style
+from ifcopenshell.api import geometry, style
 from ifcopenshell.util.element import copy_deep
 from rendercanvas.offscreen import RenderCanvas
 
@@ -188,6 +188,32 @@ def test_variant_reads_live_options_from_custom_material():
     assert first.shininess == 8
     assert second.shininess == 32
     assert second.uniform_buffer is not base.uniform_buffer
+
+
+def test_translucent_materials_use_order_independent_blending():
+    model, wall = _wall(0)
+    view = bim.View(source=model, overlay=bim.Style(opacity=0.4))
+    palette = Palette()
+    shapes = view._geometry.shapes()
+    material = next(iter(palette.resolve(view._visible(), shapes).values()))
+    assert material.material.alpha_mode == "weighted_blend"
+    view.overlay = bim.Style(opacity=1)
+    material = next(iter(palette.resolve(view._visible(), shapes).values()))
+    assert material.material.alpha_mode == "auto"
+
+    other = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    matrix = np.eye(4)
+    matrix[:3, 3] = (0.4, -2, 1)
+    geometry.edit_object_placement(model, product=other, matrix=matrix)
+    red = bim.Style(color="red", opacity=0.5) @ wall
+    blue = bim.Style(color="blue", opacity=0.5) @ other
+    first = bim.View(source=(wall, other), overlay=bim.Style(red, blue))
+    second = bim.View(source=(other, wall), overlay=bim.Style(red, blue))
+    np.testing.assert_array_equal(
+        first.render((128, 96)), second.render((128, 96))
+    )
 
 
 def test_surface_ids_are_local_to_the_file():

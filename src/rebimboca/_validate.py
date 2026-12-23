@@ -47,6 +47,13 @@ def name(value):
     return value
 
 
+def description(value):
+    """Accept optional free-form text."""
+    if value is not None and not isinstance(value, str):
+        raise TypeError("Expected a string description")
+    return value
+
+
 def contribution(value):
     """Accept a Style or restriction without copying it."""
     from ._style import Contribution

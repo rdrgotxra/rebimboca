@@ -131,9 +131,12 @@ def _interpret(declaration, surface, interpreted):
 
 
 def _make(color, opacity):
+    # Weighted blending keeps translucent batches independent of order.
+    alpha_mode = "weighted_blend" if opacity < 1 else "auto"
     return gfx.MeshPhongMaterial(
         color=color,
         opacity=opacity,
+        alpha_mode=alpha_mode,
         flat_shading=True,
         side="both",
         pick_write=True,

@@ -72,6 +72,7 @@ class View:
     __slots__ = (
         "__weakref__",
         "_dependencies",
+        "_description",
         "_exclude",
         "_geometry",
         "_name",
@@ -98,6 +99,7 @@ class View:
         self,
         *,
         name=None,
+        description=None,
         selection=default_selection,
         source=None,
         exclude=None,
@@ -105,6 +107,7 @@ class View:
         overlay=None,
     ):
         self._name = _validate.name(name)
+        self._description = _validate.description(description)
         self._selection = _validate.selection(selection)
         self._presentations = WeakSet()
         self._source = _ElementSet._bind(source)
@@ -120,6 +123,15 @@ class View:
     def name(self):
         """The optional view label, also used for desktop windows."""
         return self._name
+
+    @property
+    def description(self):
+        """The optional free-form description of this definition."""
+        return self._description
+
+    @description.setter
+    def description(self, value):
+        self._description = _validate.description(value)
 
     @property
     def selection(self):
