@@ -60,12 +60,7 @@ def users(obj):
             v for v in views if not groups.isdisjoint(inputs(*v._groups()))
         }
     if is_model(obj):
-        return {
-            v
-            for v in views
-            if obj in v._geometry.files
-            or any(obj in group._files for group in inputs(v._source))
-        }
+        return {v for v in views if obj in v._files()}
     raise TypeError(
         "Expected a Style, restriction, Selection, query or IFC file"
     )

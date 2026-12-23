@@ -102,6 +102,10 @@ def test_empty_model_is_discoverable_via_its_source():
     model = ifcopenshell.file()
     view = bim.View(source=model)
     assert bim.users(model) == {view}
+    source = (bim.Style() @ model).selection
+    linked = bim.View(source=source)
+    assert linked._files() == {model}
+    assert bim.users(model) == {view, linked}
 
 
 def test_console_reads_live_aliases_without_registering_them():

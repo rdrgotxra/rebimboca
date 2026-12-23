@@ -55,7 +55,7 @@ def listing(items, namespace):
         label = " = ".join(names.get(id(item), ()))
         if isinstance(item, View):
             text = describe_view(item, names=names)
-            files = set(item._geometry.files) | item._source._files
+            files = item._files()
             models = sorted(names[id(m)][0] for m in files if id(m) in names)
             if models:
                 text += f" [{', '.join(models)}]"

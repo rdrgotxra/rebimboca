@@ -4,7 +4,7 @@ from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
 from ._inventory import views
-from ._selection import _ElementSet
+from ._selection import _ElementSet, inputs
 from ._selection import selection as default_selection
 from ._store import GeometrySource
 
@@ -150,6 +150,12 @@ class View:
             self.selection,
             *self._dependencies.selections,
         )
+
+    def _files(self):
+        """Return every IFC file referenced by the source."""
+        return set(self._geometry.files) | {
+            model for group in inputs(self._source) for model in group._files
+        }
 
     def _feedback(self, element, resolved):
         """Return feedback layers that apply above content, in order."""
