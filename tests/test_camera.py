@@ -129,8 +129,16 @@ def test_view_camera_assignment_and_shared_world_pov(monkeypatch):
                 np.asarray(port._camera.local.position) + port._layout.origin
             )
             assert world == pytest.approx(camera.position)
+        target = camera.target
+        radius = np.linalg.norm(
+            np.asarray(camera.position) - np.asarray(target)
+        )
         first._controller.rotate((0.15, 0.0), (0, 0, 96, 96))
         assert camera.position != pytest.approx((30, -20, 12))
+        assert camera.target == pytest.approx(target, abs=1e-5)
+        assert np.linalg.norm(
+            np.asarray(camera.position) - np.asarray(camera.target)
+        ) == pytest.approx(radius, abs=1e-5)
         world_second = (
             np.asarray(second._camera.local.position) + second._layout.origin
         )
@@ -145,6 +153,35 @@ def test_view_camera_assignment_and_shared_world_pov(monkeypatch):
         detail.camera = object()
     del full.camera
     assert full.camera is None
+
+
+@pytest.mark.parametrize("projection", ["orthographic", "perspective"])
+def test_orbit_stays_centered_on_explicit_target(projection):
+    model, _ = _wall(0)
+    view = bim.View(source=model)
+    target = (1, -2, 1)
+    camera = bim.Camera(
+        projection,
+        position=(8, -8, 6),
+        target=target,
+        fov=45 if projection == "perspective" else None,
+        width=10 if projection == "orthographic" else None,
+        height=8 if projection == "orthographic" else None,
+    )
+    view.camera = camera
+    port = view.present(RenderCanvas(size=(96, 96)))
+    try:
+        port._canvas.draw()
+        radius = np.linalg.norm(
+            np.asarray(camera.position) - np.asarray(target)
+        )
+        port._controller.rotate((0.3, 0.1), (0, 0, 96, 96))
+        assert camera.target == pytest.approx(target, abs=1e-5)
+        assert np.linalg.norm(
+            np.asarray(camera.position) - np.asarray(camera.target)
+        ) == pytest.approx(radius, abs=1e-5)
+    finally:
+        port.close()
 
 
 def test_assigned_camera_is_authoritative_and_free_camera_restores(

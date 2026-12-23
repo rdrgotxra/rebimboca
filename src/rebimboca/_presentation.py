@@ -150,6 +150,22 @@ class Presentation:
             return
         state = self._external_camera._local_state(self._layout.origin)
         self._camera.set_state(state)
+        self._apply_controller_target()
+
+    def _apply_controller_target(self):
+        if self._controller is None:
+            return
+        target = None
+        if self._external_camera is not None:
+            target = self._external_camera.target
+            if target is not None and self._layout.origin is not None:
+                origin = self._layout.origin
+                target = (
+                    float(target[0] - origin[0]),
+                    float(target[1] - origin[1]),
+                    float(target[2] - origin[2]),
+                )
+        self._controller.target = target
 
     def _bind_camera(self, camera):
         if camera is self._external_camera:
@@ -164,8 +180,6 @@ class Presentation:
             self._external_camera = camera
             self._proxy_camera = self._new_proxy_camera(camera)
             self._camera = self._proxy_camera
-            self._sync_external_camera()
-            camera._attach(self)
         else:
             self._external_camera = None
             self._proxy_camera = None
@@ -173,6 +187,11 @@ class Presentation:
         if self._controller is not None and old_camera is not self._camera:
             self._controller.remove_camera(old_camera)
             self._controller.add_camera(self._camera)
+        if self._external_camera is not None:
+            self._sync_external_camera()
+            camera._attach(self)
+        else:
+            self._apply_controller_target()
         self._canvas.request_draw()
 
     def _on_camera_changed(self):
@@ -274,6 +293,7 @@ class Presentation:
                 on_change=self._controller_changed,
                 register_events=self._renderer,
             )
+            self._apply_controller_target()
             self._renderer.add_event_handler(
                 self._pointer, "pointer_down", "pointer_up"
             )
