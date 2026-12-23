@@ -6,8 +6,8 @@ from weakref import WeakSet
 
 from . import _ifc, _validate
 
-# Updates are synchronous. A task created by a query must never inherit
-# the pending snapshot through its copied asyncio context.
+# Updates are synchronous. A task created by a query must never
+# inherit the pending snapshot through its copied asyncio context.
 _current = threading.local()
 _derived = WeakSet()
 
@@ -45,7 +45,7 @@ def _elements(selection, active):
 
 
 def _query_key(function):
-    # Reading the same bound method twice produces distinct objects.
+    # Each lookup of a bound method creates a distinct object.
     if isinstance(function, MethodType):
         return id(function.__self__), function.__func__
     return id(function)
@@ -250,7 +250,7 @@ def inputs(*groups):
 def renew_models(groups):
     """Reevaluate linked selections using one query snapshot."""
     cycle = _Cycle()
-    # A query may read another selection before its turn in the loop.
+    # A query may read another selection before its own turn.
     _current.cycle = cycle
     try:
         for group in groups:

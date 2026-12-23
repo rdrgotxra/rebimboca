@@ -261,7 +261,7 @@ class View:
         return render(self, size)
 
     def _bind_layers(self):
-        """Dependencies belong to the composition, even when closed."""
+        """Collect composition dependencies, even when closed."""
         self._dependencies = _style.dependencies(self._layers())
         self._dependencies.styles.add(presets.selected)
         self._subscribe()

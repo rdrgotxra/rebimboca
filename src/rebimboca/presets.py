@@ -1,4 +1,4 @@
-"""Shared visual presets with editable local declarations."""
+"""Declare shared visual presets with editable local declarations."""
 
 from ._style import Style
 

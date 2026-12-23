@@ -10,13 +10,13 @@ def main():
     os.environ["PYTHONSTARTUP"] = os.path.abspath(__file__)
     command = [sys.executable, "-q", "-m", "asyncio"]
     if sys.platform == "win32":
-        # Windows os.execv spawns a detached process and exits this one.
+        # On Windows, os.execv detaches the child and exits the caller.
         raise SystemExit(subprocess.call(command))
     os.execv(sys.executable, command)
 
 
 if __name__ == "__main__":
-    if __spec__ is None:  # Executed as PYTHONSTARTUP inside the console.
+    if __spec__ is None:  # PYTHONSTARTUP runs this file inside the console.
         import rebimboca as bim
         from rebimboca import (  # noqa: F401
             Selection,

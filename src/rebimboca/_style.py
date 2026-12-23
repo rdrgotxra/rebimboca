@@ -99,7 +99,8 @@ class Style:
         self._users = None
         self._element = {}
         self._view = {}
-        # A subclass may replace a setting with a read-only property.
+        # Skip unset options so a subclass may shadow a setting with a
+        # read-only property.
         for key, value in (
             ("visible", visible),
             ("opacity", opacity),
@@ -161,7 +162,7 @@ class Restriction:
     selection: _ElementSet
 
     def _is_empty(self):
-        # A currently empty selection can gain members on update.
+        # A currently empty selection may gain members on update.
         return False
 
     def __matmul__(self, target) -> Restriction:

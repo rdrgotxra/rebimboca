@@ -7,7 +7,7 @@ def _surface_parts(model, geometry, positions, indices):
     """Split one triangulation by IFC surface style."""
     import numpy as np
 
-    # Indices into materials are local to this triangulation.
+    # Material indices are local to this triangulation.
     surfaces = []
     for style in geometry.materials:
         key = style.instance_id()
@@ -123,6 +123,7 @@ def triangulate(model, elements, *, pool=None):
         points = vertices.reshape(-1, 3)
         matrix = get_shape_matrix(item).copy()
         # Some exporters bake large offsets into local vertices.
+        # Recenter so float32 coordinates stay precise.
         center = (points.min(axis=0) + points.max(axis=0)) / 2
         matrix[:3, 3] += matrix[:3, :3] @ center
         parts = _surface_parts(

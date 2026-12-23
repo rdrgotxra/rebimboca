@@ -142,7 +142,7 @@ class Presentation:
             )
 
     def _draw(self):
-        # Shift site and camera together before GPU conversion.
+        # Shift the model and camera together before GPU conversion.
         # Keep the controller and picking in the original scene frame.
         camera = self._camera
         offset = camera.local.position.copy()

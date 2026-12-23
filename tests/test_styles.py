@@ -1,4 +1,4 @@
-"""Verify the style experiment with plain Python element keys."""
+"""Check style declarations, composition and resolution."""
 
 import gc
 import weakref

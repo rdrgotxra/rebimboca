@@ -65,7 +65,7 @@ def listing(items, namespace):
                 f" [{count} {noun}, {len(item.selection._result)} selected]"
             )
         else:
-            # Blank layers are already visible in their view's summary.
+            # Anonymous blank layers appear in their view's summary.
             if not label and not item.name and item._is_empty():
                 continue
             text = describe_style(item, names=names, expand=True)

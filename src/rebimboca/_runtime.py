@@ -81,7 +81,7 @@ def _refresh_affected(
     for view in consumers:
         if view._source in changed:
             view._rebind()
-    # Queries may have moved a view to a different IFC file.
+    # A query may move a view to a different IFC file.
     if models is None:
         models = {file for view in views for file in view._geometry.files}
     else:

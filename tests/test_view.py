@@ -550,7 +550,7 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
 ):
     import ifcopenshell as ifc
 
-    # Only a change to a bound selection can trigger a redraw here.
+    # During unrelated updates, only bound selections cause redraws.
     unrelated = ifc.file(schema="IFC4")
     left, right = [], []
 

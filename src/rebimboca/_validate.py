@@ -38,7 +38,7 @@ def material(value):
 
 
 def name(value):
-    """Names describe objects without identifying them uniquely."""
+    """Accept an optional nonblank string name."""
     if value is not None:
         if not isinstance(value, str):
             raise TypeError("Expected a string name")

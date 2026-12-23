@@ -1,4 +1,4 @@
-"""Exercise identical study workflows in both style implementations."""
+"""Exercise shared working styles and temporary study layers."""
 
 import rebimboca as bim
 

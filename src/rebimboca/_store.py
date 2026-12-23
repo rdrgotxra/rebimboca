@@ -55,7 +55,7 @@ class GeometrySource:
         )
 
     def shapes(self, requested=None):
-        """Request only missing elements in the current content."""
+        """Return requested shapes, preparing only missing elements."""
         result = {}
         for model, (store, elements) in self.files.items():
             included = elements if requested is None else elements & requested

@@ -8,17 +8,17 @@ from rendercanvas.auto import RenderCanvas, loop
 from ._meshes import by_surface
 from ._presentation import Presentation
 
-# Only standalone presentations need a root for View().show().
+# Only desktop windows opened by View().show() are rooted here.
 _windows = {}
 
 # Both view and presentation stay weak; the notebook cell
-# owns the widget.
+# retains the widget.
 _panels = WeakKeyDictionary()
 
 
 def show(view, size):
     """Reuse one default presentation for the active host."""
-    # The notebook owns the widget. Do not root it in _windows.
+    # Return the notebook widget without rooting it in _windows.
     if hasattr(RenderCanvas, "_repr_mimebundle_"):
         cached = _panels.get(view)
         panel = cached() if cached else None

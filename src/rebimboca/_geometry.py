@@ -1,4 +1,4 @@
-"""Local triangle buffers and their placements in world metres."""
+"""Store local triangle buffers and their world placements."""
 
 from dataclasses import dataclass
 
