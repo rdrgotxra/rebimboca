@@ -5,8 +5,8 @@ from threading import local
 from ._ifc import is_model
 from ._inventory import views as live_views
 from ._selection import (
+    _derived,
     _ElementSet,
-    _linked,
     element_set,
     query_groups,
     renew_models,
@@ -45,7 +45,7 @@ def update(*targets):
             if not all(is_model(file) for file in targets):
                 raise TypeError("Expected open IFC files")
             models = targets
-        targets = (*live_views, *_linked)
+        targets = (*live_views, *_derived)
     views, groups = set(), set()
     for target in targets:
         if isinstance(target, View):

@@ -9,7 +9,7 @@ from . import _ifc, _validate
 # Updates are synchronous. A task created by a query must never inherit
 # the pending snapshot through its copied asyncio context.
 _current = threading.local()
-_linked = WeakSet()
+_derived = WeakSet()
 
 
 def _elements(selection, active):
@@ -56,7 +56,7 @@ def query_groups(function):
     key = _query_key(function)
     return {
         group
-        for group in _linked
+        for group in _derived
         if any(_query_key(fn) == key for fn in group._queries)
     }
 
@@ -166,14 +166,15 @@ class _ElementSet:
         )
         self._connect(bool(self._files or self._queries))
 
-    def _connect(self, dynamic=False):
+    def _connect(self, own_dynamic=False):
         """Track derived groups only when membership can change."""
+        dynamic = own_dynamic
         for group in self._links:
             if group._dependents is not None:
                 group._dependents.add(self)
                 dynamic = True
         if dynamic:
-            _linked.add(self)
+            _derived.add(self)
             self._dependents = WeakSet()
 
     def __call__(self) -> frozenset:
@@ -269,13 +270,13 @@ def renew_selection(selection, active):
 def _propagate(cycle):
     """Recombine dependents without rerunning unrelated queries."""
     affected = set(cycle.pending)
-    pending = list(affected)
-    while pending:
-        group = pending.pop()
+    stack = list(affected)
+    while stack:
+        group = stack.pop()
         for dependent in group._dependents or ():
             if dependent not in affected:
                 affected.add(dependent)
-                pending.append(dependent)
+                stack.append(dependent)
     cycle.recompute = affected
     for group in affected:
         cycle.resolve(group)
@@ -288,7 +289,7 @@ def _publish(cycle):
     for group, local in cycle.own_results.items():
         group._own_result = local
     for group, elements in cycle.pending.items():
-        if elements != group():
+        if elements != group._result:
             changed.add(group)
             group._result = elements
     return changed
