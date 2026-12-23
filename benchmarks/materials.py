@@ -38,7 +38,6 @@ def measure(model, layout):
         "layout": ("Batched" if layout is by_material else "BySurface"),
         "create_ms": elapsed(start),
     }
-    stats["owner"] = "view" if hasattr(view, "_geometry") else "viewport"
     stats["products"] = len(view.source)
     try:
         with patch.object(_viewport, "by_surface", layout):

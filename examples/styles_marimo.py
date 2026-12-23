@@ -1,3 +1,5 @@
+"""Adjust a shared style background from a Marimo widget."""
+
 import marimo
 
 __generated_with = "0.26.0"

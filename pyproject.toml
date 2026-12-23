@@ -1,7 +1,7 @@
 [project]
 name = "rebimboca"
 version = "0.1.0"
-description = ""
+description = "A tiny Python library for exploring the beauty and complexity of BIM."
 authors = [
     {name = "Rodrigo Teixeira", email = "rdrgotxra@gmail.com"}
 ]

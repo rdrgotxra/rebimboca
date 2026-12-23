@@ -13,11 +13,6 @@ o backend escolhido pelo rendercanvas. No desktop abre uma janela.
 No Marimo devolve um widget. Para fornecer seu próprio canvas use
 `vista.present(canvas)`. Para obter pixels use `vista.render()`.
 
-Nesta branch experimental, substitua as importações de
-`rebimboca.console` e `rebimboca.marimo` pela importação acima.
-A sessão e seus registros foram removidos. Mantenha referências Python
-às definições que quiser reutilizar, inclusive no console.
-
 ## Primeira vista no console
 
 Com Python 3.15 e Poetry, na raiz do repositório, execute
@@ -103,9 +98,9 @@ explicitamente.
 
 ## Composição
 
-Cada camada aceita um `Style` ou uma restrição criada com `@`. Combine fontes com
-`bim.Style(a, b)`. A última fonte vence por propriedade e declarações
-locais têm prioridade. A posição de `@` determina o alcance.
+Cada camada aceita um `Style` ou uma restrição criada com `@`. Combine
+fontes com `bim.Style(a, b)`. A última fonte vence por propriedade e
+declarações locais têm prioridade. A posição de `@` determina o alcance.
 
 ```python
 azul = bim.Style(color="blue")
@@ -133,8 +128,9 @@ do estilo de trabalho e do estudo, sem o realce do cursor.
 ## Seleção
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
-elementos e clique no fundo para limpar. Por padrão, todas as vistas do interpretador compartilham
-`bim.selection`, inclusive no Marimo. A cor do realce prevalece sobre a do overlay.
+elementos e clique no fundo para limpar. Por padrão, todas as vistas do
+interpretador compartilham `bim.selection`, inclusive no Marimo. A cor do
+realce prevalece sobre a do overlay.
 
 ```python
 bim.presets.selected.color = "cyan"
@@ -161,9 +157,9 @@ apresentações e o número de selecionados de cada cursor. Para isolar um
 painel passe `selection=bim.Selection()`. Limpe o cursor ao abandonar
 um modelo se ele ainda contiver entidades daquele arquivo.
 
-## Apresentações e marimo
+## Apresentações e Marimo
 
-No marimo, crie a vista e o widget em uma célula estável. Chamadas
+No Marimo, crie a vista e o widget em uma célula estável. Chamadas
 sucessivas de `show()` reutilizam o widget até seu fechamento. O tamanho
 é aplicado na criação.
 
@@ -192,7 +188,7 @@ troca a vista e reenquadra o conteúdo no mesmo canvas. `painel.close()`
 fecha esse canvas. `planta.close()` fecha todas as apresentações ainda
 ligadas à planta. O ambiente controla o loop de eventos.
 
-No [exemplo marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
+No [exemplo Marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
 e execute `poetry run marimo edit examples/ifc_marimo.py`. As células
 que criam as apresentações independem do slider. A célula de efeito
 substitui o overlay inteiro sem acumular estudos. Feche as apresentações
@@ -271,8 +267,9 @@ são pistas de leitura. A busca entre colchetes usa somente `name`.
 As listas mostram as definições atuais, sem reconstruir expressões
 Python anteriores. `bim.presets` contém os estilos compartilhados.
 
-`bim.users(objeto)` encontra vistas vivas por estilo, seleção, consulta, restrição
-exata ou arquivo de origem. Uma função pode ocultar outros vínculos.
+`bim.users(objeto)` encontra vistas vivas por estilo, seleção, consulta,
+restrição exata ou arquivo de origem. Uma função pode ocultar outros
+vínculos.
 
 `vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
 as declarações sem realce e `presented` inclui a seleção. Em `decisions`,
@@ -294,9 +291,13 @@ alterações de cor ou opacidade, inclusive as de realce da seleção.
 
 ## Recursos
 
-- **Vistas** combinam modelos e elementos. Use `exclude` para retirar partes da vista.
-- **Estilos** controlam cor, opacidade, visibilidade e materiais [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
-- **Consultas vinculadas** aceitam funções que `bim.update(vista)` reavalia após mudanças no modelo.
+- **Vistas** combinam modelos e elementos. Use `exclude` para retirar
+  partes da vista.
+- **Estilos** controlam cor, opacidade, visibilidade e materiais do
+  [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
+- **Consultas vinculadas** aceitam funções que `bim.update(vista)`
+  reavalia após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.
 
-A biblioteca está em desenvolvimento. Veja os [exemplos em marimo](examples/) para explorar a API.
+A biblioteca está em desenvolvimento. Veja os
+[exemplos em Marimo](examples/) para explorar a API.

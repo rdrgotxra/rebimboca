@@ -1,6 +1,10 @@
 ---
 name: rebimboca
-description: Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma viewport, selecionar elementos, aplicar estilos e materiais, investigar a aparência ou renderizar imagens. Também se aplica a pedidos curtos durante uma sessão ativa.
+description: >-
+  Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
+  viewport, selecionar elementos, aplicar estilos e materiais,
+  investigar a aparência ou renderizar imagens. Também se aplica a
+  pedidos curtos durante uma sessão ativa.
 ---
 
 # Interagir com a Rebimboca
@@ -168,16 +172,23 @@ Para grupos independentes, forneça a mesma `bim.Selection()` às vistas
 interessadas com `selection=`. Use `vista.selection.set(*elementos)` para
 alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
 
-| Intenção | Operação | Efeito |
-|---|---|---|
-| Selecionar | `vista.selection.set(*elementos)` | Substitui a seleção desse cursor; sem argumentos, limpa |
-| Consultar | `vista.selection()` | Lê a seleção atual desse cursor |
-| Editar um estilo | `papel.background = "ivory"` | Altera o objeto `Style` e todas as vistas que o referenciam |
-| Variar um estilo de trabalho existente | `vista.style = bim.Style(vista.style, background="ivory")` | Preserva as demais contribuições |
-| Acrescentar a um overlay existente | `vista.overlay = bim.Style(vista.overlay, regra)` | Mantém os estudos anteriores |
-| Substituir os estudos | `vista.overlay = regra` | Troca a camada inteira |
-| Limpar os estudos | `del vista.overlay` | Conserva a representação de trabalho |
-| Limpar a base local | `del vista.style` | Conserva os estudos e revela o padrão global |
+- **Selecionar** — `vista.selection.set(*elementos)` substitui a seleção
+  desse cursor; sem argumentos, limpa.
+- **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
+- **Editar um estilo** — `papel.background = "ivory"` altera o objeto
+  `Style` e todas as vistas que o referenciam.
+- **Variar um estilo de trabalho existente** —
+  `vista.style = bim.Style(vista.style, background="ivory")` preserva as
+  demais contribuições.
+- **Acrescentar a um overlay existente** —
+  `vista.overlay = bim.Style(vista.overlay, regra)` mantém os estudos
+  anteriores.
+- **Substituir os estudos** — `vista.overlay = regra` troca a camada
+  inteira.
+- **Limpar os estudos** — `del vista.overlay` conserva a representação
+  de trabalho.
+- **Limpar a base local** — `del vista.style` conserva os estudos e
+  revela o padrão global.
 
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estudo enquanto o elemento
@@ -195,9 +206,10 @@ vista.overlay = regra if anterior is None else bim.Style(anterior, regra)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
-`vista.selection.set()`. Se o usuário quiser manter a seleção, explique o realce.
-Para voltar ao estudo anterior, use `vista.overlay = anterior`. Isso recupera
-a referência guardada, inclusive alterações posteriores no objeto compartilhado.
+`vista.selection.set()`. Se o usuário quiser manter a seleção, explique
+o realce. Para voltar ao estudo anterior, use
+`vista.overlay = anterior`. Isso recupera a referência guardada,
+inclusive alterações posteriores no objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
@@ -214,9 +226,10 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
   A leitura de `estilo.opacity` também é local. Para incluir herança use
   `estilo.resolve(elemento)` ou `estilo.resolve()` para o fundo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
-  `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os usos,
-  inclusive outras vistas. Isso também vale para `bim.presets.ghost`, `bim.presets.hidden`,
-  `bim.presets.visible` e os padrões globais.
+  `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os
+  usos, inclusive outras vistas. Isso também vale para
+  `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
+  padrões globais.
 - Para mudar apenas uma aplicação, substitua essa contribuição por
   `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
@@ -232,19 +245,21 @@ a referência guardada, inclusive alterações posteriores no objeto compartilha
 - `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
-  (veja a tabela abaixo). Reserve `bim.Selection()` para seleções
+  (veja a lista abaixo). Reserve `bim.Selection()` para seleções
   interativas.
 
 ## Escolher quando atualizar
 
 Em `source`, `exclude` e `@`, a forma de passar o alvo determina o vínculo.
 
-| Alvo | Quando muda |
-|---|---|
-| `modelo.by_type("IfcWall")` ou `vista.selection()` | Conjunto fixado naquele momento |
-| `vista.selection` | A cada alteração desse cursor |
-| Função sem argumentos, como `lambda: modelo.by_type("IfcWall")` | Na criação e em `bim.update(vista)` |
-| `regra.selection` | Reutiliza o vínculo da restrição. `regra.selection()` lê o resultado atual |
+- **Conjunto fixo** — `modelo.by_type("IfcWall")` ou
+  `vista.selection()`: fixado naquele momento.
+- **Cursor interativo** — `vista.selection`: muda a cada alteração desse
+  cursor.
+- **Função sem argumentos** — `lambda: modelo.by_type("IfcWall")`: muda
+  na criação e em `bim.update(vista)`.
+- **Seleção da restrição** — `regra.selection`: reutiliza o vínculo da
+  restrição; `regra.selection()` lê o resultado atual.
 
 Passe a função diretamente. Use `bim.users(consulta)` para descobrir
 as vistas vinculadas e `bim.update(consulta)` para reavaliar as entradas
