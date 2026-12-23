@@ -32,7 +32,7 @@ import ifcopenshell as ifc
 
 modelo = ifc.open("projeto.ifc")
 projeto = bim.Project(models=modelo, name="Obra")
-vista = projeto.view(name="Arquitetura")
+vista = bim.View(project=projeto, name="Arquitetura")
 vista.show()
 
 paredes = modelo.by_type("IfcWall")
@@ -47,7 +47,7 @@ import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
 projeto = bim.Project(models=modelo, name="Obra")
-vista = projeto.view(name="Arquitetura")
+vista = bim.View(project=projeto, name="Arquitetura")
 vista.show()
 ```
 
@@ -71,9 +71,10 @@ claro e as aparências do IFC. Use `vista.style` para a representação de
 trabalho e `vista.overlay` para estudos temporários.
 
 ```python
-papel = projeto.style(name="Papel", background="ivory")
+papel = bim.Style(name="Papel", background="ivory")
+projeto.register(papel)
 vista.style = papel
-outra = projeto.view(name="Outra", style=papel)
+outra = bim.View(project=projeto, name="Outra", style=papel)
 
 vista.style = bim.Style(papel, background="white")  # Variação local
 papel.background = "gray"  # Muda o fundo de quem ainda o herda
@@ -173,8 +174,10 @@ Crie uma `Selection` para vincular apenas algumas vistas.
 
 ```python
 cursor = bim.Selection()
-planta = projeto.view(name="Planta", selection=cursor)
-detalhe = projeto.view(name="Detalhe", source=cursor, selection=cursor)
+planta = bim.View(project=projeto, name="Planta", selection=cursor)
+detalhe = bim.View(
+    project=projeto, name="Detalhe", source=cursor, selection=cursor
+)
 cursor.set(paredes)
 cursor.set()  # Limpa apenas esse grupo
 ```
@@ -197,7 +200,7 @@ sucessivas de `show()` reutilizam o widget até seu fechamento. O tamanho
 ```python
 import rebimboca as bim
 
-planta = projeto.view(name="Planta")
+planta = bim.View(project=projeto, name="Planta")
 planta.show(size=(640, 480))
 ```
 
@@ -209,8 +212,8 @@ para instalar as dependências opcionais.
 ```python
 import rebimboca as bim
 
-planta = projeto.view(name="Planta")
-detalhe = projeto.view(name="Detalhe", source=paredes)
+planta = bim.View(project=projeto, name="Planta")
+detalhe = bim.View(project=projeto, name="Detalhe", source=paredes)
 painel = planta.present(canvas)
 ```
 
@@ -235,10 +238,11 @@ def paredes_atuais():
     return modelo.by_type("IfcWall")
 
 
-detalhe = projeto.view(name="Detalhe", source=paredes_atuais)
-regra = projeto.style(bim.presets.ghost @ paredes_atuais)
-geral = projeto.view(name="Geral", overlay=regra)
-fixa = projeto.view(name="Fixa", source=paredes_atuais())
+detalhe = bim.View(project=projeto, name="Detalhe", source=paredes_atuais)
+regra = bim.Style(bim.presets.ghost @ paredes_atuais)
+projeto.register(regra)
+geral = bim.View(project=projeto, name="Geral", overlay=regra)
+fixa = bim.View(project=projeto, name="Fixa", source=paredes_atuais())
 
 projeto.users(paredes_atuais)  # Encontra detalhe e geral sem executar a função
 projeto.update(paredes_atuais)  # Reavalia os vínculos e preserva fixa
@@ -246,7 +250,7 @@ projeto.update(paredes_atuais)  # Reavalia os vínculos e preserva fixa
 
 Cada uso direto avalia a função na criação. Em uma mesma atualização,
 a Rebimboca executa a função uma única vez. Para compartilhar também a
-avaliação inicial, use `projeto.view(source=regra.selection)`. Leia o resultado
+avaliação inicial, use `bim.View(project=projeto, source=regra.selection)`. Leia o resultado
 armazenado com `regra.selection()` ou `detalhe.source`.
 
 Use a mesma função ao consultar ou atualizar seus vínculos. Redefinir uma
@@ -268,13 +272,16 @@ operações relê o disco.
 
 ```python
 projeto = bim.Project(models=modelo, name="Obra")
-papel = projeto.style(
+papel = bim.Style(
     name="Papel",
     description="Fundo marfim para a prancha",
     background="ivory",
 )
-estudo = projeto.style(papel, bim.presets.ghost @ paredes)
-planta = projeto.view(
+projeto.register(papel)
+estudo = bim.Style(papel, bim.presets.ghost @ paredes)
+projeto.register(estudo)
+planta = bim.View(
+    project=projeto,
     name="Planta",
     description="Pavimento térreo com paredes em ghost",
     style=estudo,
@@ -289,12 +296,15 @@ assert projeto.styles["Papel"] is papel
 
 O `Project` é o registro formal do trabalho aberto: ele possui os modelos
 IFC e a seleção padrão, e expõe inventários de leitura para vistas e estilos.
-`View` criada por `projeto.view()` usa `projeto.models` como matéria-prima
-padrão; `source` continua aceitando um modelo, uma lista de modelos ou
-elementos como override. Fontes estáticas precisam usar modelos registrados
-no projeto (ou elementos deles); o vinculo é validado na criação da view, no
-registro e em `projeto.update()`. `projeto.add_model(modelo)` registra outro
-arquivo e atualiza as vistas que herdam a fonte padrão.
+`View(project=projeto, ...)` usa `projeto.models` como matéria-prima
+padrão quando `source` é omitido; `source` continua aceitando um modelo, uma
+lista de modelos ou elementos como override. Fontes estáticas precisam usar
+modelos registrados no projeto (ou elementos deles); o vínculo é validado na
+criação da view e na atribuição de `source`. `projeto.add_model(modelo)`
+registra outro arquivo e atualiza as vistas que herdam a fonte padrão. Não há
+fábricas `projeto.view()`/`projeto.style()`: a relação explícita é
+`bim.View(project=projeto, ...)` e o registro explícito de estilos é
+`projeto.register(estilo)`.
 
 Os inventários são iteráveis de leitura e usam referências fracas.
 `name` é um rótulo curto, opcional, local e definido na construção. Pode
@@ -326,10 +336,11 @@ compartilhados.
 consulta, restrição exata ou arquivo de origem. Uma função pode ocultar outros
 vínculos.
 
-`projeto.styles` é um registro explícito: inclui estilos criados por
-`projeto.style()` ou `projeto.register()`, mas não presets globais nem estilos
-inline usados apenas como camadas de uma view. `projeto.users()` ainda encontra
-esses estilos se estiverem em uso.
+`projeto.styles` é um registro explícito: inclui estilos passados a
+`projeto.register(estilo)`, mas não presets globais nem estilos inline usados
+apenas como camadas de uma view. `projeto.users()` ainda encontra esses
+estilos se estiverem em uso. Views são registradas ao nascer com
+`bim.View(project=projeto, ...)`; `projeto.register` aceita apenas estilos.
 
 `projeto.update(vista)` atualiza explicitamente a vista e suas dependências;
 `projeto.update(modelo)` inclui as vistas e estilos registrados e limita a

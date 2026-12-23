@@ -1,12 +1,12 @@
 """Own the models, views, styles and cursor of one investigation."""
 
+from weakref import ref
+
 from . import _ifc, _runtime, _validate
 from ._inventory import _Inventory, users
 from ._selection import Selection, _ElementSet
 from ._style import Style
 from ._view import View
-
-_INHERIT = object()
 
 
 def _models(value):
@@ -44,7 +44,7 @@ class Project:
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._models = _models(models)
-        self._source = None
+        self._source_ref = None
         self._selection = Selection()
         self._views = _Inventory()
         self._styles = _Inventory()
@@ -74,26 +74,31 @@ class Project:
             raise TypeError("Expected an open IFC file")
         if any(item is model for item in self._models):
             return model
-        previous_source = self._source
+        previous_source = (
+            None if self._source_ref is None else self._source_ref()
+        )
         self._models = (*self._models, model)
         if previous_source is None:
             return model
-        self._source = _ElementSet._bind(self._models)
+        source = _ElementSet._bind(self._models)
+        self._source_ref = ref(source)
         inherited = []
         for view in tuple(self._views):
-            if view._source is previous_source:
+            if view._inherited:
                 inherited.append(view)
-                view._source = self._source
-                view._source_seen = self._source()
+                view._source = source
+                view._source_seen = source()
                 view._rebind()
         if inherited:
             _runtime.update(*inherited)
         return model
 
     def _default_source(self):
-        if self._source is None:
-            self._source = _ElementSet._bind(self._models)
-        return self._source
+        source = None if self._source_ref is None else self._source_ref()
+        if source is None:
+            source = _ElementSet._bind(self._models)
+            self._source_ref = ref(source)
+        return source
 
     def _validate_files(self, view):
         registered = set(self._models)
@@ -120,46 +125,14 @@ class Project:
         return self._styles
 
     def register(self, obj):
-        """Register an existing View or Style in this project."""
-        if isinstance(obj, View):
-            self._validate_files(obj)
-            self._views._add(obj)
-        elif isinstance(obj, Style):
+        """Register an existing Style in this project."""
+        if isinstance(obj, Style):
             self._styles._add(obj)
+        elif isinstance(obj, View):
+            raise TypeError("Create project views with View(project=...)")
         else:
-            raise TypeError("Expected a View or Style")
+            raise TypeError("Expected a Style")
         return obj
-
-    def view(
-        self,
-        *,
-        name=None,
-        description=None,
-        source=_INHERIT,
-        style=None,
-        overlay=None,
-        selection=None,
-    ):
-        """Create and register a view, inheriting models by default."""
-        if source is _INHERIT:
-            source = self._default_source()
-        view = View(
-            name=name,
-            description=description,
-            selection=self._selection if selection is None else selection,
-            source=source,
-            style=style,
-            overlay=overlay,
-        )
-        self._validate_files(view)
-        self._views._add(view)
-        return view
-
-    def style(self, *sources, **settings):
-        """Create and register a Style in this project."""
-        style = Style(*sources, **settings)
-        self._styles._add(style)
-        return style
 
     def users(self, obj):
         """Find views in this project using an input without queries."""

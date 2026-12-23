@@ -36,14 +36,19 @@ def test_view_title_uses_name(monkeypatch):
         view.close()
 
 
-@pytest.mark.parametrize(
-    ("attribute", "create"),
-    [("views", "view"), ("styles", "style")],
-)
-def test_names_are_descriptive_and_weak(attribute, create):
+@pytest.mark.parametrize("kind", ["view", "style"])
+def test_names_are_descriptive_and_weak(kind):
     project = bim.Project()
-    items = getattr(project, attribute)
-    factory = getattr(project, create)
+    items = project.views if kind == "view" else project.styles
+
+    def factory(**kwargs):
+        obj = (
+            bim.View(project=project, **kwargs)
+            if kind == "view"
+            else bim.Style(**kwargs)
+        )
+        return project.register(obj) if kind == "style" else obj
+
     first = factory(name="West")
     assert items["West"] is first
     second = factory(name="West")
@@ -69,12 +74,13 @@ def test_names_are_descriptive_and_weak(attribute, create):
 
 def test_views_keep_styles_alive_and_users_observe_exact_bindings():
     project = bim.Project()
-    ink = project.style(name="Ink", color="red")
+    ink = bim.Style(name="Ink", color="red")
+    project.register(ink)
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
-    a = project.view(style=ink, overlay=bim.Style(rule))
-    b = project.view(overlay=ink @ walls)
+    a = bim.View(project=project, style=ink, overlay=bim.Style(rule))
+    b = bim.View(project=project, overlay=ink @ walls)
     assert project.users(rule) == {a}
     assert project.users(b.overlay) == {b}
     assert project.users(ink) == project.users(walls) == {a, b}
@@ -94,8 +100,9 @@ def test_discovery_does_not_rerun_queries():
     walls = query
     floor = bim.Selection()
     floor.set("w")
-    paper = project.style(name="Paper", color="gray")
-    a = project.view(name="Plan", overlay=paper @ walls @ floor)
+    paper = bim.Style(name="Paper", color="gray")
+    project.register(paper)
+    a = bim.View(project=project, name="Plan", overlay=paper @ walls @ floor)
     assert "Plan" in repr(project.views)
     assert "Paper" in repr(project.styles)
     assert project.users(paper) == project.users(walls) == {a}
@@ -108,10 +115,10 @@ def test_discovery_does_not_rerun_queries():
 def test_empty_model_is_discoverable_via_its_source():
     model = ifcopenshell.file()
     project = bim.Project(models=[model])
-    view = project.view(source=model)
+    view = bim.View(project=project, source=model)
     assert project.users(model) == {view}
     source = (bim.Style() @ model).selection
-    linked = project.view(source=source)
+    linked = bim.View(project=project, source=source)
     assert linked._files() == {model}
     assert project.users(model) == {view, linked}
 
@@ -138,7 +145,7 @@ def test_console_exposes_only_bim_module():
     project = shell["bim"].Project()
     arch = ifcopenshell.file()
     project.add_model(arch)
-    plan = project.view(name="Plan", source=arch)
+    plan = bim.View(project=project, name="Plan", source=arch)
     assert plan.selection is project.selection
     assert not hasattr(bim, "session")
     assert not hasattr(bim, "views")

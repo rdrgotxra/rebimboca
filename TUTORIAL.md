@@ -31,13 +31,13 @@ import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
 projeto = bim.Project(models=modelo, name="Obra")
-vista = projeto.view(name="Arquitetura")
+vista = bim.View(project=projeto, name="Arquitetura")
 vista.show()
 ```
 
 O `Project` é o registro formal do trabalho aberto: guarda os modelos IFC,
 as vistas, os estilos e a seleção padrão. As vistas criadas por
-`projeto.view()` usam os modelos do projeto como matéria-prima; `source`
+`bim.View(project=projeto, ...)` usam os modelos do projeto como matéria-prima; `source`
 continua disponível como override opcional. O `name` é opcional e serve
 como pista legível nos inventários; `description` permite guardar uma
 frase sobre o que aquela vista ou projeto representa.
@@ -164,7 +164,7 @@ modelo pode encontrar mais entidades do que a vista contém; isso é normal.
 
 ### Quando usar `source` em vez de `overlay`
 
-- `projeto.view()` sem `source` usa todos os `projeto.models`.
+- `bim.View(project=projeto, ...)` sem `source` usa todos os `projeto.models`.
 - `source` é um override opcional de matéria-prima: pode ser um modelo,
   uma lista de modelos do projeto ou um conjunto de elementos IFC.
 - Usar elementos em `source` é útil para uma vista focada: reduz o
@@ -175,10 +175,12 @@ modelo pode encontrar mais entidades do que a vista contém; isso é normal.
 
 ```python
 # Vista focada apenas em um conjunto
-detalhe = projeto.view(name="Paredes", source=paredes)
+detalhe = bim.View(project=projeto, name="Paredes", source=paredes)
 
 # Vista com um subconjunto de modelos
-estrutura = projeto.view(name="Estrutura", source=[modelo_estrutural])
+estrutura = bim.View(
+    project=projeto, name="Estrutura", source=[modelo_estrutural]
+)
 ```
 
 ## 5. Seleção como linguagem compartilhada
@@ -222,8 +224,8 @@ import rebimboca as bim
 
 
 async def main():
-    vista_3d = projeto.view(name="3D")
-    vista_planta = projeto.view(name="Planta")
+    vista_3d = bim.View(project=projeto, name="3D")
+    vista_planta = bim.View(project=projeto, name="Planta")
     vista_3d.show()
     vista_planta.show()
     await asyncio.Event().wait()
@@ -238,8 +240,10 @@ em uma destaca o mesmo elemento na outra. Para grupos independentes:
 
 ```python
 cursor = bim.Selection()
-planta = projeto.view(name="Planta", selection=cursor)
-detalhe = projeto.view(name="Detalhe", source=cursor, selection=cursor)
+planta = bim.View(project=projeto, name="Planta", selection=cursor)
+detalhe = bim.View(
+    project=projeto, name="Detalhe", source=cursor, selection=cursor
+)
 cursor.set(paredes)
 ```
 
@@ -286,12 +290,13 @@ os inventários de vistas e estilos usam referências fracas: uma variável
 ou uma janela aberta mantém a definição viva, mas só dar um nome não
 salva nada em disco.
 
-`projeto.styles` registra explicitamente estilos criados por `projeto.style()`
-ou `projeto.register()`. Estilos inline e presets usados nas camadas de uma
+`projeto.styles` registra explicitamente estilos passados a
+`projeto.register(estilo)`. Estilos inline e presets usados nas camadas de uma
 view não são adicionados automaticamente, mas continuam encontráveis por
-`projeto.users(estilo)` quando estão em uso. Fontes de views que usam modelos
-fora de `projeto.models` são rejeitadas na criação, no registro e em
-`projeto.update()`.
+`projeto.users(estilo)` quando estão em uso. Views nascem registradas quando
+criadas com `bim.View(project=projeto, ...)`; `projeto.register` aceita apenas
+estilos. Fontes de views que usam modelos fora de `projeto.models` são
+rejeitadas na criação, na atribuição de `source` e em `projeto.update()`.
 
 Para entender por que um elemento está com determinada aparência:
 
@@ -379,7 +384,7 @@ import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
 projeto = bim.Project(models=modelo)
-vista = projeto.view(name="Arquitetura")
+vista = bim.View(project=projeto, name="Arquitetura")
 ```
 
 ```python
@@ -461,8 +466,12 @@ de transparência.
 ### Comparar duas opções
 
 ```python
-opcao_a = projeto.view(name="Opção A", style=bim.Style(background="ivory"))
-opcao_b = projeto.view(name="Opção B", style=bim.Style(background="#0b1020"))
+opcao_a = bim.View(
+    project=projeto, name="Opção A", style=bim.Style(background="ivory")
+)
+opcao_b = bim.View(
+    project=projeto, name="Opção B", style=bim.Style(background="#0b1020")
+)
 ```
 
 Abra as duas na mesma sessão e use a seleção compartilhada para comparar

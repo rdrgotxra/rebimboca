@@ -1,6 +1,6 @@
 """Keep an architectural view independent of its presentation."""
 
-from weakref import WeakSet
+from weakref import WeakSet, ref
 
 from . import _runtime, _style, _validate, presets
 from ._inventory import _live_views
@@ -29,9 +29,11 @@ class View:
         "_dependencies",
         "_description",
         "_geometry",
+        "_inherited",
         "_name",
         "_overlay",
         "_presentations",
+        "_project_ref",
         "_selection",
         "_source",
         "_source_seen",
@@ -42,25 +44,43 @@ class View:
     def __init__(
         self,
         *,
+        project=None,
         name=None,
         description=None,
-        selection=default_selection,
+        selection=None,
         source=None,
         style=None,
         overlay=None,
     ):
+        if project is not None:
+            from ._project import Project
+
+            if not isinstance(project, Project):
+                raise TypeError("Expected a Project")
         self._name = _validate.name(name)
         self._description = _validate.description(description)
+        self._project_ref = ref(project) if project is not None else None
+        if selection is None:
+            selection = (
+                project.selection if project is not None else default_selection
+            )
         self._selection = _validate.selection(selection)
         self._presentations = WeakSet()
+        self._inherited = project is not None and source is None
+        if self._inherited:
+            source = project._default_source()
         self._source = _ElementSet._bind(source)
         self._source_seen = self._source()
         self._rebind()
+        if project is not None:
+            project._validate_files(self)
         self._style = _validate.layer(style)
         self._overlay = _validate.layer(overlay)
         self._subscriptions = set()
         self._bind_layers()
         _live_views.add(self)
+        if project is not None:
+            project.views._add(self)
 
     def _set_layer(self, attribute, value):
         previous = getattr(self, attribute)
@@ -72,8 +92,19 @@ class View:
 
     def _set_source(self, value):
         previous = self._source()
-        current = _ElementSet._bind(value)
+        project = self.project
+        inherited = project is not None and value is None
+        current = (
+            project._default_source()
+            if inherited
+            else _ElementSet._bind(value)
+        )
+        if project is not None and not self._source_files(current) <= set(
+            project.models
+        ):
+            raise ValueError("View source uses models outside the Project")
         self._source = current
+        self._inherited = inherited
         self._source_changed(previous, current)
 
     @property
@@ -101,6 +132,11 @@ class View:
     @overlay.deleter
     def overlay(self):
         self._set_layer("_overlay", None)
+
+    @property
+    def project(self):
+        """The owning project, or None for a standalone view."""
+        return None if self._project_ref is None else self._project_ref()
 
     @property
     def source(self):
@@ -157,6 +193,12 @@ class View:
             self.selection,
             *self._dependencies.selections,
         )
+
+    def _source_files(self, source):
+        snapshot = source()
+        files = {model for group in inputs(source) for model in group._files}
+        files.update(GeometrySource(snapshot).files)
+        return files
 
     def _files(self):
         """Return every IFC file referenced by the source."""

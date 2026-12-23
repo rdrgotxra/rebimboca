@@ -541,12 +541,12 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
     project = bim.Project()
     query = Mock(return_value=["wall"])
     other = Mock(return_value=["floor"])
-    a = project.view(source=query)
-    b = project.view(overlay=bim.presets.ghost @ query)
+    a = bim.View(project=project, source=query)
+    b = bim.View(project=project, overlay=bim.presets.ghost @ query)
     rule = bim.presets.hidden @ query @ ["door"]
-    c = project.view(source=["door"], overlay=rule)
-    fixed = project.view(source=query())
-    independent = project.view(source=other)
+    c = bim.View(project=project, source=["door"], overlay=rule)
+    fixed = bim.View(project=project, source=query())
+    independent = bim.View(project=project, source=other)
     detached = bim.presets.ghost @ query
     query.reset_mock()
     query.return_value = ["door"]
@@ -567,7 +567,7 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
 def test_builtin_bound_method_is_recognized_as_query():
     project = bim.Project()
     items = ["a"]
-    view = project.view(source=items.copy)
+    view = bim.View(project=project, source=items.copy)
     assert project.users(items.copy) == {view}
     items.append("b")
     bim.update(items.copy)
@@ -583,8 +583,8 @@ def test_bound_method_targets_distinguish_instances():
 
     project = bim.Project()
     first, second = Model(), Model()
-    a = project.view(source=first.walls)
-    b = project.view(source=second.walls)
+    a = bim.View(project=project, source=first.walls)
+    b = bim.View(project=project, source=second.walls)
     first.elements = second.elements = ("new",)
     assert project.users(first.walls) == {a}
     bim.update(first.walls)

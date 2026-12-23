@@ -57,7 +57,7 @@ def test_replacing_a_layer_after_host_collection_releases_old_selection():
     group = bim.Selection()
     group.set("w")
     ref = weakref.ref(group)
-    view = project.view(overlay=bim.presets.ghost @ group)
+    view = bim.View(project=project, overlay=bim.presets.ghost @ group)
     port = Mock()
     view._presentations.add(port)
     del port, group
@@ -92,7 +92,7 @@ def test_two_panels_follow_style_and_summary_until_individually_closed():
     project = bim.Project()
     project.selection.set("w")
     paper = bim.Style()
-    view = project.view(style=paper)
+    view = bim.View(project=project, style=paper)
     first, second = (view.present(RenderCanvas()) for _ in range(2))
     try:
         report = repr(project.views)
@@ -117,9 +117,9 @@ def test_independent_cursors_and_cross_cursor_intersection():
     second = bim.Selection()
     query = Mock(return_value=["w"])
     rule = bim.presets.ghost @ first @ second @ query
-    a = project.view(source="w", selection=first)
-    b = project.view(source="w", selection=second)
-    c = project.view(source="w", overlay=rule)
+    a = bim.View(project=project, source="w", selection=first)
+    b = bim.View(project=project, source="w", selection=second)
+    c = bim.View(project=project, source="w", overlay=rule)
     first.set("w")
     first.set("w")
     changed.assert_called_once_with(frozenset({"w"}))

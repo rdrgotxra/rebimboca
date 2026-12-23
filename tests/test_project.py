@@ -22,20 +22,23 @@ def test_project_models_and_source_inheritance():
     assert project.description == "Estudo principal"
     assert project.models == (model_a,)
 
-    view = project.view(name="Herdeira")
+    view = bim.View(project=project, name="Herdeira")
+    assert view.project is project
     assert view.source == {wall_a}
     assert project.views["Herdeira"] is view
 
-    empty = project.view(name="Vazia", source=None)
+    empty = bim.View(project=project, name="Vazia", source=())
     assert empty.source == frozenset()
-    detail = project.view(name="Detalhe", source=[wall_a])
+    detail = bim.View(project=project, name="Detalhe", source=[wall_a])
     assert detail.source == {wall_a}
 
     with pytest.raises(ValueError, match="outside"):
-        project.view(source=model_b)
+        bim.View(project=project, source=model_b)
     project.add_model(model_b)
     assert view.source == {wall_a, wall_b}
     assert detail.source == {wall_a}
+    detail.source = None
+    assert detail.source == {wall_a, wall_b}
 
     with pytest.raises(TypeError):
         bim.Project(models=[object()])
@@ -47,16 +50,19 @@ def test_project_models_and_source_inheritance():
 
 def test_project_selection_and_style_registration():
     project = bim.Project()
-    view = project.view(source=["w"])
+    view = bim.View(project=project, source=["w"])
     other_cursor = bim.Selection()
-    independent = project.view(source=["w"], selection=other_cursor)
+    independent = bim.View(
+        project=project, source=["w"], selection=other_cursor
+    )
     assert view.selection is project.selection
     assert independent.selection is other_cursor
     project.selection.set("w")
     assert project.selection() == {"w"}
     assert other_cursor() == frozenset()
 
-    ink = project.style(name="Ink", color="red")
+    ink = bim.Style(name="Ink", color="red")
+    assert project.register(ink) is ink
     assert project.styles["Ink"] is ink
     paper = bim.Style(color="blue")
     assert project.register(paper) is paper
@@ -71,7 +77,7 @@ def test_project_selection_and_style_registration():
 def test_project_users_do_not_run_queries():
     project = bim.Project()
     query = Mock(return_value=["w"])
-    view = project.view(source=query)
+    view = bim.View(project=project, source=query)
     query.assert_called_once_with()
     query.reset_mock()
     assert project.users(query) == {view}
@@ -81,8 +87,8 @@ def test_project_users_do_not_run_queries():
 def test_project_update_scopes_queries_once_per_cycle():
     project = bim.Project()
     query = Mock(return_value=["w"])
-    a = project.view(source=query)
-    b = project.view(source=query)
+    a = bim.View(project=project, source=query)
+    b = bim.View(project=project, source=query)
     query.reset_mock()
     project.update()
     query.assert_called_once_with()
@@ -94,8 +100,8 @@ def test_project_update_explicit_view_stays_scoped():
     project = bim.Project()
     first = Mock(return_value=["a"])
     second = Mock(return_value=["b"])
-    a = project.view(source=first)
-    b = project.view(source=second)
+    a = bim.View(project=project, source=first)
+    b = bim.View(project=project, source=second)
     first.reset_mock()
     second.reset_mock()
     project.update(a)
@@ -105,21 +111,21 @@ def test_project_update_explicit_view_stays_scoped():
 
 
 def test_project_update_validates_registered_models_and_views():
-    model_a, _ = _wall(0)
+    model_a, wall_a = _wall(0)
     model_b, _ = _wall(4)
     project = bim.Project(models=[model_a])
-    view_a = project.view(name="A")
+    view_a = bim.View(project=project, name="A")
     view_b = bim.View(source=model_b)
     with pytest.raises(ValueError, match="View is not registered"):
         project.update(view_b)
     with pytest.raises(ValueError, match="Model is not registered"):
         project.update(model_b)
-    with pytest.raises(ValueError, match="outside"):
+    with pytest.raises(TypeError, match="Create project views"):
         project.register(view_b)
 
-    view_a.source = model_b
     with pytest.raises(ValueError, match="outside"):
-        project.update(view_a)
+        view_a.source = model_b
+    assert view_a.source == {wall_a}
 
 
 def test_live_query_cannot_migrate_to_unregistered_model():
@@ -127,7 +133,7 @@ def test_live_query_cannot_migrate_to_unregistered_model():
     _, wall_b = _wall(4)
     project = bim.Project(models=[model_a])
     query = Mock(return_value=[wall_a])
-    view = project.view(source=query)
+    view = bim.View(project=project, source=query)
     query.return_value = [wall_b]
     with pytest.raises(ValueError, match="outside"):
         project.update(view)
@@ -137,7 +143,7 @@ def test_query_only_update_preserves_cached_geometry():
     model, wall = _wall(0)
     project = bim.Project(models=[model])
     query = Mock(return_value=[wall])
-    view = project.view(overlay=bim.presets.ghost @ query)
+    view = bim.View(project=project, overlay=bim.presets.ghost @ query)
     old = view._geometry.shapes()[wall]
     query.return_value = []
     project.update(query)
@@ -147,7 +153,7 @@ def test_query_only_update_preserves_cached_geometry():
 def test_shared_model_update_refreshes_all_live_views():
     model, _ = _wall(0)
     project = bim.Project(models=[model])
-    first = project.view(name="Project")
+    first = bim.View(project=project, name="Project")
     second = bim.View(source=model)
     first_port, second_port = Mock(), Mock()
     first._presentations.add(first_port)
@@ -164,8 +170,9 @@ def test_shared_model_update_refreshes_all_live_views():
 def test_project_weak_definitions_and_lifecycle():
     model, _ = _wall(0)
     project = bim.Project(models=[model])
-    view = project.view(name="View")
-    style = project.style(name="Style")
+    view = bim.View(project=project, name="View")
+    style = bim.Style(name="Style")
+    project.register(style)
     view.style = style
     view_ref = weakref.ref(view)
     style_ref = weakref.ref(style)
@@ -186,9 +193,10 @@ def test_project_weak_definitions_and_lifecycle():
 
     empty = ifcopenshell.file()
     project = bim.Project(models=[empty])
-    view = project.view()
+    view = bim.View(project=project)
     project_ref = weakref.ref(project)
     del project
     gc.collect()
     assert project_ref() is None
+    assert view.project is None
     assert view.source == frozenset()

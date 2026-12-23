@@ -90,7 +90,7 @@ def _():
 def _(bim, mo, project):
     picked, set_picked = mo.state(frozenset())
     cursor = bim.Selection(on_change=set_picked)
-    vista = project.view(name="Vista", selection=cursor)
+    vista = bim.View(project=project, name="Vista", selection=cursor)
     return cursor, picked, vista
 
 
@@ -161,7 +161,7 @@ import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
 projeto = bim.Project(models=modelo, name="Obra")
-vista = projeto.view(name="Principal")
+vista = bim.View(project=projeto, name="Principal")
 vista.show()
 ```
 
@@ -306,9 +306,11 @@ operação de baixo nível sobre objetos vivos e consultas derivadas (use
 do projeto e limita a invalidação geométrica a esse arquivo. Nenhum relê o
 arquivo em disco.
 
-`projeto.styles` registra apenas estilos criados por `projeto.style()` ou
-`projeto.register()`; presets e estilos inline usados em views não entram
-automaticamente no inventário, mas `projeto.users(estilo)` os encontra.
+`projeto.styles` registra apenas estilos passados a `projeto.register(estilo)`;
+presets e estilos inline usados em views não entram automaticamente no
+inventário, mas `projeto.users(estilo)` os encontra. Views são registradas
+diretamente com `bim.View(project=projeto, ...)`; não há `projeto.view()` e
+`projeto.register` aceita apenas estilos.
 
 ## Investigar o resultado
 
