@@ -36,18 +36,12 @@ def test_view_title_uses_name(monkeypatch):
         view.close()
 
 
-@pytest.mark.parametrize("kind", ["view", "style"])
-def test_names_are_descriptive_and_weak(kind):
+def test_names_are_descriptive_and_weak():
     project = bim.Project()
-    items = project.views if kind == "view" else project.styles
+    items = project.views
 
     def factory(**kwargs):
-        obj = (
-            bim.View(project=project, **kwargs)
-            if kind == "view"
-            else bim.Style(**kwargs)
-        )
-        return project.register(obj) if kind == "style" else obj
+        return bim.View(project=project, **kwargs)
 
     first = factory(name="West")
     assert items["West"] is first
@@ -75,7 +69,6 @@ def test_names_are_descriptive_and_weak(kind):
 def test_views_keep_styles_alive_and_users_observe_exact_bindings():
     project = bim.Project()
     ink = bim.Style(name="Ink", color="red")
-    project.register(ink)
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
@@ -87,7 +80,7 @@ def test_views_keep_styles_alive_and_users_observe_exact_bindings():
     assert a.overlay.name is None
     assert "name='Ink'" in repr(a)
     del ink
-    assert project.styles["Ink"] is a.style
+    assert a.style.name == "Ink"
     ref = weakref.ref(a)
     del a
     gc.collect()
@@ -101,10 +94,8 @@ def test_discovery_does_not_rerun_queries():
     floor = bim.Selection()
     floor.set("w")
     paper = bim.Style(name="Paper", color="gray")
-    project.register(paper)
     a = bim.View(project=project, name="Plan", overlay=paper @ walls @ floor)
     assert "Plan" in repr(project.views)
-    assert "Paper" in repr(project.styles)
     assert project.users(paper) == project.users(walls) == {a}
     assert project.users(floor) == {a}
     query.assert_called_once_with()

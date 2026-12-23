@@ -16,17 +16,17 @@ description: >-
   vistas, identifique o alvo pelos nomes e pelo contexto. Pergunte se ainda
   houver ambiguidade. O `Project` é o registro formal do que está aberto:
   possui os modelos e a seleção padrão e expõe `project.views`,
-  `project.styles`, `project.users(...)` e `project.update(...)`. O console
-  da Rebimboca importa a biblioteca como `bim`; crie/use um `project` no
-  namespace. Comece com `print(project.views)` e `print(project.styles)`.
-  `bim.views`/`bim.styles` não existem mais. Conserve variáveis para views e
-  estilos: os inventários do projeto usam referências fracas. `name=` é um
-  rótulo opcional; só use `project.views["Planta"]` se o nome for único.
-  `project.users(regra)` localiza uma restrição específica, mesmo dentro de
-  uma composição. Cada processo Python tem seus próprios projetos e objetos:
-  outro processo não enxerga as vistas, estilos ou variáveis do console. Para
-  inspecionar uma vista aberta noutro processo, reconstrua-a no processo de
-  auditoria. Ao
+  `project.users(...)` e `project.update(...)`. O console da Rebimboca importa
+  a biblioteca como `bim`; crie/use um `project` no namespace. Comece com
+  `print(project.views)`. `bim.views`/`bim.styles` não existem mais; estilos
+  são valores associados às vistas e composições, sem catálogo separado no
+  projeto. Conserve variáveis para views e estilos: o inventário de views do
+  projeto usa referências fracas. `name=` é um rótulo opcional; só use
+  `project.views["Planta"]` se o nome for único. `project.users(regra)`
+  localiza uma restrição específica, mesmo dentro de uma composição. Cada
+  processo Python tem seus próprios projetos e objetos: outro processo não
+  enxerga as vistas, estilos ou variáveis do console. Para inspecionar uma
+  vista aberta noutro processo, reconstrua-a no processo de auditoria. Ao
   criar uma vista, estilo ou projeto para um pedido, preencha `description=`
   com uma frase curta, na língua da conversa, resumindo o que a definição
   representa. `description` é texto livre editável e não participa da
@@ -306,11 +306,11 @@ operação de baixo nível sobre objetos vivos e consultas derivadas (use
 do projeto e limita a invalidação geométrica a esse arquivo. Nenhum relê o
 arquivo em disco.
 
-`projeto.styles` registra apenas estilos passados a `projeto.register(estilo)`;
-presets e estilos inline usados em views não entram automaticamente no
-inventário, mas `projeto.users(estilo)` os encontra. Views são registradas
-diretamente com `bim.View(project=projeto, ...)`; não há `projeto.view()` e
-`projeto.register` aceita apenas estilos.
+Não há `projeto.styles` nem `projeto.register`: estilos são valores
+declarativos associados às vistas e composições. `projeto.users(estilo)`
+encontra as vistas do projeto que os usam, inclusive estilos aninhados ou de
+overlay. Views são registradas diretamente com
+`bim.View(project=projeto, ...)`; não há `projeto.view()`.
 
 ## Investigar o resultado
 

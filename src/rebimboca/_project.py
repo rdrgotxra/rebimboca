@@ -5,7 +5,6 @@ from weakref import ref
 from . import _ifc, _runtime, _validate
 from ._inventory import _Inventory, users
 from ._selection import Selection, _ElementSet
-from ._style import Style
 from ._view import View
 
 
@@ -33,11 +32,11 @@ def _models(value):
 
 
 class Project:
-    """Register the live definitions of one investigation.
+    """Own the live context of one investigation.
 
-    Models and the default selection are owned strongly. Views and
-    styles are exposed through weak inventories so a local variable or
-    an open presentation keeps a definition alive.
+    Models and the default selection are owned strongly. Views are
+    exposed through a weak inventory so a local variable or an open
+    presentation keeps a definition alive.
     """
 
     def __init__(self, models=(), *, name=None, description=None):
@@ -47,7 +46,6 @@ class Project:
         self._source_ref = None
         self._selection = Selection()
         self._views = _Inventory()
-        self._styles = _Inventory()
 
     @property
     def name(self):
@@ -119,21 +117,6 @@ class Project:
         """Weak inventory of views registered in this project."""
         return self._views
 
-    @property
-    def styles(self):
-        """Weak inventory of styles registered in this project."""
-        return self._styles
-
-    def register(self, obj):
-        """Register an existing Style in this project."""
-        if isinstance(obj, Style):
-            self._styles._add(obj)
-        elif isinstance(obj, View):
-            raise TypeError("Create project views with View(project=...)")
-        else:
-            raise TypeError("Expected a Style")
-        return obj
-
     def users(self, obj):
         """Find views in this project using an input without queries."""
         return users(self._views, obj)
@@ -157,7 +140,6 @@ class Project:
             _runtime.update_scoped(
                 targets,
                 views=tuple(self._views),
-                styles=tuple(self._styles),
                 validate=self._validate_views,
             )
 
@@ -165,5 +147,5 @@ class Project:
         name = f"name={self.name!r}, " if self.name is not None else ""
         return (
             f"Project({name}models={len(self._models)}, "
-            f"views={len(self._views)}, styles={len(self._styles)})"
+            f"views={len(self._views)})"
         )

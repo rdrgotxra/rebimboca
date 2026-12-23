@@ -44,11 +44,9 @@ def test_project_models_and_source_inheritance():
         bim.Project(models=[object()])
     with pytest.raises(TypeError):
         project.add_model("not a model")
-    with pytest.raises(TypeError):
-        project.register(object())
 
 
-def test_project_selection_and_style_registration():
+def test_project_selection_and_users():
     project = bim.Project()
     view = bim.View(project=project, source=["w"])
     other_cursor = bim.Selection()
@@ -61,17 +59,10 @@ def test_project_selection_and_style_registration():
     assert project.selection() == {"w"}
     assert other_cursor() == frozenset()
 
-    ink = bim.Style(name="Ink", color="red")
-    assert project.register(ink) is ink
-    assert project.styles["Ink"] is ink
-    paper = bim.Style(color="blue")
-    assert project.register(paper) is paper
-    assert paper in project.styles
-    assert bim.presets.ghost not in project.styles
     external = bim.Style(color="green")
     view.overlay = external @ ["w"]
     assert project.users(external) == {view}
-    assert project.users(ink) == set()
+    assert project.users(bim.Style()) == set()
 
 
 def test_project_users_do_not_run_queries():
@@ -120,8 +111,6 @@ def test_project_update_validates_registered_models_and_views():
         project.update(view_b)
     with pytest.raises(ValueError, match="Model is not registered"):
         project.update(model_b)
-    with pytest.raises(TypeError, match="Create project views"):
-        project.register(view_b)
 
     with pytest.raises(ValueError, match="outside"):
         view_a.source = model_b
@@ -172,20 +161,16 @@ def test_project_weak_definitions_and_lifecycle():
     project = bim.Project(models=[model])
     view = bim.View(project=project, name="View")
     style = bim.Style(name="Style")
-    project.register(style)
     view.style = style
     view_ref = weakref.ref(view)
     style_ref = weakref.ref(style)
     project_ref = weakref.ref(project)
 
-    del view
+    del view, style
     gc.collect()
     assert view_ref() is None
-    assert len(project.views) == 0
-    del style
-    gc.collect()
     assert style_ref() is None
-    assert len(project.styles) == 0
+    assert len(project.views) == 0
 
     del project
     gc.collect()

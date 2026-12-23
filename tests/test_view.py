@@ -527,7 +527,6 @@ def test_nested_linked_scope_refreshes_the_open_view(layer):
 def test_absent_layers_create_no_styles_and_none_detaches():
     project = bim.Project()
     a = bim.View(project=project, style=None, overlay=None)
-    assert set(project.styles) == set()
     assert a.resolve(None) == a.resolve() == bim.presets.default.resolve()
     assert a.explain(None) == a.explain()
     assert "style=None, overlay=None" in repr(a)

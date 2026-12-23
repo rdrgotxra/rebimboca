@@ -72,7 +72,6 @@ trabalho e `vista.overlay` para estudos temporários.
 
 ```python
 papel = bim.Style(name="Papel", background="ivory")
-projeto.register(papel)
 vista.style = papel
 outra = bim.View(project=projeto, name="Outra", style=papel)
 
@@ -240,7 +239,6 @@ def paredes_atuais():
 
 detalhe = bim.View(project=projeto, name="Detalhe", source=paredes_atuais)
 regra = bim.Style(bim.presets.ghost @ paredes_atuais)
-projeto.register(regra)
 geral = bim.View(project=projeto, name="Geral", overlay=regra)
 fixa = bim.View(project=projeto, name="Fixa", source=paredes_atuais())
 
@@ -277,9 +275,7 @@ papel = bim.Style(
     description="Fundo marfim para a prancha",
     background="ivory",
 )
-projeto.register(papel)
 estudo = bim.Style(papel, bim.presets.ghost @ paredes)
-projeto.register(estudo)
 planta = bim.View(
     project=projeto,
     name="Planta",
@@ -288,14 +284,15 @@ planta = bim.View(
 )
 
 print(projeto.views)
-print(projeto.styles)
 print(projeto.users(papel))
 assert projeto.views["Planta"] is planta
-assert projeto.styles["Papel"] is papel
+assert planta.style is estudo
 ```
 
 O `Project` é o registro formal do trabalho aberto: ele possui os modelos
-IFC e a seleção padrão, e expõe inventários de leitura para vistas e estilos.
+IFC e a seleção padrão, e expõe o inventário de leitura das vistas. Estilos
+vivem nas camadas das próprias vistas e composições; não há um catálogo
+separado de estilos no projeto.
 `View(project=projeto, ...)` usa `projeto.models` como matéria-prima
 padrão quando `source` é omitido; `source` continua aceitando um modelo, uma
 lista de modelos ou elementos como override. Fontes estáticas precisam usar
@@ -303,8 +300,7 @@ modelos registrados no projeto (ou elementos deles); o vínculo é validado na
 criação da view e na atribuição de `source`. `projeto.add_model(modelo)`
 registra outro arquivo e atualiza as vistas que herdam a fonte padrão. Não há
 fábricas `projeto.view()`/`projeto.style()`: a relação explícita é
-`bim.View(project=projeto, ...)` e o registro explícito de estilos é
-`projeto.register(estilo)`.
+`bim.View(project=projeto, ...)`.
 
 Os inventários são iteráveis de leitura e usam referências fracas.
 `name` é um rótulo curto, opcional, local e definido na construção. Pode
@@ -325,22 +321,20 @@ referências enquanto estiverem guardados.
 
 No console iniciado com `poetry run rebimboca`, a biblioteca fica
 disponível como `bim`. Crie um projeto com `projeto = bim.Project(...)` e
-consulte `projeto.views`/`projeto.styles`; esses inventários mostram as
-definições vivas do projeto. O resumo de estilos omite camadas vazias
-anônimas sem variável, que continuam disponíveis na iteração. A busca entre
-colchetes usa somente `name`. As listas mostram as definições atuais, sem
-reconstruir expressões Python anteriores. `bim.presets` contém os estilos
-compartilhados.
+consulte `projeto.views`; esse inventário mostra as vistas vivas do projeto.
+A busca entre colchetes usa somente `name`. As listas mostram as definições
+atuais, sem reconstruir expressões Python anteriores. `bim.presets` contém
+os estilos compartilhados.
 
 `projeto.users(objeto)` encontra vistas vivas do projeto por estilo, seleção,
 consulta, restrição exata ou arquivo de origem. Uma função pode ocultar outros
 vínculos.
 
-`projeto.styles` é um registro explícito: inclui estilos passados a
-`projeto.register(estilo)`, mas não presets globais nem estilos inline usados
-apenas como camadas de uma view. `projeto.users()` ainda encontra esses
-estilos se estiverem em uso. Views são registradas ao nascer com
-`bim.View(project=projeto, ...)`; `projeto.register` aceita apenas estilos.
+Não há `projeto.styles` nem `register`: estilos são valores declarativos
+associados às vistas e composições. `projeto.users(estilo)` encontra as vistas
+do projeto que usam um estilo, mesmo que ele esteja aninhado em outra
+composição ou usado apenas como overlay. Views são registradas ao nascer com
+`bim.View(project=projeto, ...)`.
 
 `projeto.update(vista)` atualiza explicitamente a vista e suas dependências;
 `projeto.update(modelo)` inclui as vistas e estilos registrados e limita a

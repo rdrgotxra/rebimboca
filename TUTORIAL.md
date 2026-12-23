@@ -279,24 +279,22 @@ O `Project` mantém os inventários formais do trabalho aberto:
 
 ```python
 print(projeto.views)
-print(projeto.styles)
 print(projeto.users(vista.style))
 ```
 
 O resumo mostra fontes, camadas, arquivos reconhecidos, número de
 apresentações e selecionados. `name` busca por rótulo; `description` é
-documentação livre. Os modelos e a seleção padrão pertencem ao projeto;
-os inventários de vistas e estilos usam referências fracas: uma variável
-ou uma janela aberta mantém a definição viva, mas só dar um nome não
-salva nada em disco.
+documentação livre. Os modelos e a seleção padrão pertencem ao projeto; o
+inventário de vistas usa referências fracas: uma variável ou uma janela aberta
+mantém a definição viva, mas só dar um nome não salva nada em disco.
 
-`projeto.styles` registra explicitamente estilos passados a
-`projeto.register(estilo)`. Estilos inline e presets usados nas camadas de uma
-view não são adicionados automaticamente, mas continuam encontráveis por
-`projeto.users(estilo)` quando estão em uso. Views nascem registradas quando
-criadas com `bim.View(project=projeto, ...)`; `projeto.register` aceita apenas
-estilos. Fontes de views que usam modelos fora de `projeto.models` são
-rejeitadas na criação, na atribuição de `source` e em `projeto.update()`.
+Estilos são valores associados às vistas e composições; não há
+`projeto.styles` nem registro separado. `projeto.users(estilo)` encontra as
+vistas do projeto que usam um estilo, inclusive estilos aninhados ou usados
+apenas como overlay. Views nascem registradas quando criadas com
+`bim.View(project=projeto, ...)`. Fontes de views que usam modelos fora de
+`projeto.models` são rejeitadas na criação, na atribuição de `source` e em
+`projeto.update()`.
 
 Para entender por que um elemento está com determinada aparência:
 
