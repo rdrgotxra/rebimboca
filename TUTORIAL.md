@@ -412,10 +412,43 @@ painel.view = outra_vista  # troca a vista e reenquadra no mesmo canvas
 painel.close()
 ```
 
-Cada apresentação tem câmera e controles próprios. O ambiente fornece o
-canvas e controla o loop de eventos.
+Sem câmera atribuída, cada apresentação tem câmera livre e controles
+próprios. O ambiente fornece o canvas e controla o loop de eventos.
 
-## 10. Receitas para estudos visuais
+## 10. Câmera compartilhada
+
+Para controlar o POV explicitamente ou compartilhar o mesmo ponto de vista
+entre views:
+
+```python
+camera = bim.Camera(
+    "perspective",
+    position=(30, -20, 12),
+    target=(0, 0, 2),
+    up=(0, 0, 1),
+    fov=45,
+)
+vista_3d.camera = camera
+vista_detalhe.camera = camera
+
+camera.position = (35, -22, 14)
+camera.look_at((0, 0, 2))
+```
+
+`Camera` também pode ser `"orthographic"`, usando `width`, `height`, `zoom`
+e, se quiser, `depth_range`. O POV é sempre em coordenadas de mundo do IFC,
+não nas coordenadas internas de cada layout.
+
+Diferentemente da câmera livre, a câmera atribuída é autoritativa: a
+Rebimboca não a reenquadra automaticamente ao abrir uma janela, mudar o
+source ou gerar uma imagem com `render()`. Para voltar à câmera livre de cada
+apresentação:
+
+```python
+vista_3d.camera = None
+```
+
+## 11. Receitas para estudos visuais
 
 ### Destacar elementos por tipo ou por nome
 
@@ -473,12 +506,11 @@ opcao_b = bim.View(
 ```
 
 Abra as duas na mesma sessão e use a seleção compartilhada para comparar
-o mesmo elemento nas duas propostas. Hoje não há API pública de câmera;
-o usuário ajusta o enquadramento na própria janela. Em um host customizado
-ou em uma evolução futura, o controle de câmera e a comparação automática
-de vistas podem virar recursos de primeira classe.
+o mesmo elemento nas duas propostas. Uma `Camera` compartilhada sincroniza
+o POV entre as opções; um divisor arrastável com antes/depois ainda é uma
+possibilidade futura.
 
-## 11. Extensões: novos tipos de propriedades
+## 12. Extensões: novos tipos de propriedades
 
 Até aqui, o `Style` foi usado como objeto. Para quem desenvolve um host,
 plugin ou painel próprio, é possível criar um **esquema** com novos
@@ -543,7 +575,7 @@ Ainda em construção, mas diretamente favorecidas por esse esquema:
 - hosts com canvas próprio, ferramentas de medição, cortes e seções;
 - plugins que combinam `Setting`s customizados com seleção compartilhada.
 
-## 12. Possibilidades futuras (visão de produto)
+## 13. Possibilidades futuras (visão de produto)
 
 A Rebimboca está sendo construída como **infraestrutura**: composição de
 vistas, seleção viva, estilos declarativos, consultas vinculadas e
@@ -572,7 +604,7 @@ servem como direção: a Rebimboca tenta manter a API pequena para que
 esses recursos sejam construídos em cima da mesma composição de `View`,
 `Style`, `Selection` e `Presentation`, sem duplicar conceitos.
 
-## 13. Dicas rápidas
+## 14. Dicas rápidas
 
 - **Comece pelo `source` certo.** Quanto menos elementos na vista, mais
   rápida a geometria e mais claro o enquadramento.

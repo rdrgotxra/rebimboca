@@ -53,6 +53,19 @@ def save(view, path, size):
         file.write(png)
 
 
+class _OrbitController(gfx.OrbitController):
+    """Notify its presentation when the controller updates a camera."""
+
+    def __init__(self, camera=None, *, on_change, **kwargs):
+        self._on_change = on_change
+        super().__init__(camera, **kwargs)
+
+    def _update_cameras(self):
+        state = super()._update_cameras()
+        self._on_change()
+        return state
+
+
 class Presentation:
     """Own one canvas, its camera and the visible mesh layout."""
 
@@ -64,7 +77,11 @@ class Presentation:
         self._palette = Palette()
         self._needs_fit = True
         self._fitted_bounds = None
-        self._camera = gfx.OrthographicCamera()
+        self._free_camera = gfx.OrthographicCamera()
+        self._camera = self._free_camera
+        self._external_camera = None
+        self._proxy_camera = None
+        self._syncing_camera = False
         sun = gfx.DirectionalLight(intensity=2)
         sun.local.position = (3, -4, 8)
         self._scene.add(
@@ -79,6 +96,7 @@ class Presentation:
             self._renderer = gfx.WgpuRenderer(self._canvas)
             self._canvas.add_event_handler(self._release, "close")
             self._controller = None
+            self._bind_camera(view.camera)
             self._sync(view)
             view._presentations.add(self)
             canvas.request_draw(self._draw)
@@ -104,20 +122,89 @@ class Presentation:
         value = _validate.view(value)
         if value is previous:
             return
+        previous_external = self._external_camera
         camera_state = self._camera.get_state()
         needs_fit = self._needs_fit
         self._fitted_bounds = None
         self.reset_framing()
         try:
+            self._bind_camera(value.camera)
             self.update(value)
         except Exception:
             self._needs_fit = needs_fit
-            self.update(previous)
+            self._bind_camera(previous_external)
             self._camera.set_state(camera_state)
+            self.update(previous)
             raise
         previous._presentations.discard(self)
         self._view = value
         value._presentations.add(self)
+
+    def _new_proxy_camera(self, camera):
+        if camera.projection == "orthographic":
+            return gfx.OrthographicCamera()
+        return gfx.PerspectiveCamera()
+
+    def _sync_external_camera(self):
+        if self._external_camera is None:
+            return
+        state = self._external_camera._local_state(self._layout.origin)
+        self._camera.set_state(state)
+
+    def _bind_camera(self, camera):
+        if camera is self._external_camera:
+            if camera is not None:
+                self._sync_external_camera()
+            return
+        old_wrapper = self._external_camera
+        old_camera = self._camera
+        if old_wrapper is not None:
+            old_wrapper._detach(self)
+        if camera is not None:
+            self._external_camera = camera
+            self._proxy_camera = self._new_proxy_camera(camera)
+            self._camera = self._proxy_camera
+            self._sync_external_camera()
+            camera._attach(self)
+        else:
+            self._external_camera = None
+            self._proxy_camera = None
+            self._camera = self._free_camera
+        if self._controller is not None and old_camera is not self._camera:
+            self._controller.remove_camera(old_camera)
+            self._controller.add_camera(self._camera)
+        self._canvas.request_draw()
+
+    def _on_camera_changed(self):
+        if self.view is None or self._external_camera is None:
+            return
+        self._sync_external_camera()
+        self._canvas.request_draw()
+
+    def _controller_changed(self):
+        if self._external_camera is None:
+            self._canvas.request_draw()
+            return
+        if self._syncing_camera:
+            return
+        self._syncing_camera = True
+        try:
+            origin = self._layout.origin
+            state = self._camera.get_state()
+            target = None
+            if self._controller is not None:
+                target = self._controller.target
+            if target is not None and origin is not None:
+                target = (
+                    float(target[0] + origin[0]),
+                    float(target[1] + origin[1]),
+                    float(target[2] + origin[2]),
+                )
+            self._external_camera._set_local_state(state, origin, target)
+        finally:
+            self._syncing_camera = False
+        self._external_camera._notify(exclude=self)
+        self._canvas.request_draw()
 
     def _pointer(self, event):
         if self.view is None:
@@ -154,7 +241,7 @@ class Presentation:
         visible = view._visible()
         shapes = view._geometry.shapes(visible.keys())
         parts = self._palette.resolve(visible, shapes)
-        fit = self._needs_fit
+        fit = self._needs_fit and self._external_camera is None
         if fit and parts:
             low, high = bounds(parts)
             if self._fitted_bounds is not None:
@@ -166,6 +253,8 @@ class Presentation:
             if fit:
                 self._fitted_bounds = low.copy(), high.copy()
         self._layout.update(parts, reframe=fit)
+        if self._external_camera is not None:
+            self._sync_external_camera()
         # Pickable colors are written only by pickable batches, but
         # every batch writes depth. Draw pickable batches first so a
         # click can reach selectable geometry behind a non-selectable
@@ -174,14 +263,16 @@ class Presentation:
             mesh.render_order = 0 if mesh.material.pick_write else 1
         if not parts:
             return
-        if fit:
+        if fit and self._external_camera is None:
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
             )
-        self._needs_fit = False
+            self._needs_fit = False
         if self._controller is None:
-            self._controller = gfx.OrbitController(
-                self._camera, register_events=self._renderer
+            self._controller = _OrbitController(
+                self._camera,
+                on_change=self._controller_changed,
+                register_events=self._renderer,
             )
             self._renderer.add_event_handler(
                 self._pointer, "pointer_down", "pointer_up"
@@ -219,6 +310,7 @@ class Presentation:
             if changed:
                 self._canvas.request_draw()
             return
+        self._bind_camera(view.camera)
         had_shapes = bool(self._layout.group.children)
         self._sync(view)
         if changed or had_shapes or self._layout.group.children:
@@ -236,6 +328,9 @@ class Presentation:
     def _release(self, event=None):
         if self._view is None:
             return
+        if self._external_camera is not None:
+            self._external_camera._detach(self)
+            self._external_camera = None
         self._view._presentations.discard(self)
         self._view = None
         self._layout.clear()

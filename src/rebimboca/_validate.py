@@ -89,6 +89,17 @@ def view(value):
     return value
 
 
+def camera(value):
+    """Accept a Camera or None."""
+    if value is None:
+        return None
+    from ._camera import Camera
+
+    if not isinstance(value, Camera):
+        raise TypeError("Expected a Camera")
+    return value
+
+
 def callback(value):
     """Accept an optional callable callback."""
     if value is not None and not callable(value):

@@ -170,11 +170,20 @@ seleções e restrições. Ao receber um arquivo, a vista filtra produtos com
 representação gráfica e exclui espaços e volumes de abertura. Uma consulta
 ao arquivo pode encontrar mais elementos do que a vista contém.
 
-Não há método público de câmera. `render()` e `show()` enquadram todo o
-conteúdo visível; para um close-up, restrinja `source` (por exemplo,
-selecionar apenas os produtos do edifício costuma fazer o edifício
-preencher melhor o quadro). Na janela, o usuário ajusta o enquadramento
-com o OrbitController.
+Sem `vista.camera`, `render()` e `show()` usam a câmera livre local de cada
+apresentação e enquadram todo o conteúdo visível; para um close-up,
+restrinja `source` (por exemplo, selecionar apenas os produtos do edifício
+costuma fazer o edifício preencher melhor o quadro). Na janela, o usuário
+ajusta o enquadramento livre com o OrbitController.
+
+Com `vista.camera = bim.Camera("orthographic" | "perspective", position=...,
+target=..., up=..., fov=.../width=..., height=...)`, a câmera é uma declaração
+de POV em coordenadas de mundo e é compartilhável entre views; ela é
+autoritativa e não é reenquadrada automaticamente. Mudanças programáticas e
+do OrbitController sincronizam todas as apresentações ligadas. `vista.camera
+= None` ou `del vista.camera` volta à câmera livre local. `camera.pygfx`
+expõe o objeto pygfx para uso avançado, mas mutações diretas nele não
+notificam as apresentações.
 
 ## Distinguir seleção, estudo e representação de trabalho
 

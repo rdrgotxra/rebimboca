@@ -216,10 +216,45 @@ detalhe = bim.View(project=projeto, name="Detalhe", source=paredes)
 painel = planta.present(canvas)
 ```
 
-Cada apresentação tem câmera e controles próprios. `painel.view = detalhe`
-troca a vista e reenquadra o conteúdo no mesmo canvas. `painel.close()`
-fecha esse canvas. `planta.close()` fecha todas as apresentações ainda
-ligadas à planta. O ambiente controla o loop de eventos.
+Sem `vista.camera`, cada apresentação tem sua câmera livre e controles
+próprios, com enquadramento automático. `painel.view = detalhe` troca a vista
+e reenquadra o conteúdo no mesmo canvas. `painel.close()` fecha esse canvas.
+`planta.close()` fecha todas as apresentações ainda ligadas à planta. O
+ambiente controla o loop de eventos.
+
+## Câmera
+
+Uma `Camera` é uma declaração de POV e projeção em coordenadas de mundo
+(IFC), independente de canvas e apresentações:
+
+```python
+camera = bim.Camera(
+    "perspective",
+    position=(8, -8, 6),
+    target=(0, 0, 2),
+    up=(0, 0, 1),
+    fov=45,
+    zoom=1,
+)
+vista.camera = camera
+outra_vista.camera = camera  # compartilha o mesmo POV
+camera.look_at((0, 0, 0))  # atualiza as duas vistas
+vista.camera = None  # volta à câmera livre da apresentação
+```
+
+A projeção pode ser `"orthographic"` ou `"perspective"`, escolhida na
+criação. Para ortográfica, use `width`, `height`, `zoom` e opcionalmente
+`depth_range`; para perspectiva, `fov`. A câmera expõe `position`, `target`,
+`up`, `pov`, `look_at`, `set_pov`, `get_state`/`set_state` e os métodos
+`show_object`, `show_pos` e `show_rect` do pygfx. `camera.pygfx` dá acesso
+avançado ao objeto subjacente, sem notificação automática se ele for mutado
+diretamente.
+
+Uma câmera atribuída é autoritativa: não é reenquadrada automaticamente ao
+abrir a vista, mudar a fonte ou chamar `render()`. Views e apresentações que
+compartilham a mesma `Camera` são sincronizadas quando o POV muda pelo código
+ou pelo OrbitController. Remover a câmera (`vista.camera = None` ou
+`del vista.camera`) devolve cada apresentação à sua câmera livre local.
 
 No [exemplo Marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
 e execute `poetry run marimo edit examples/ifc_marimo.py`. As células

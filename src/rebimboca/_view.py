@@ -26,6 +26,7 @@ class View:
 
     __slots__ = (
         "__weakref__",
+        "_camera",
         "_dependencies",
         "_description",
         "_geometry",
@@ -51,6 +52,7 @@ class View:
         source=None,
         style=None,
         overlay=None,
+        camera=None,
     ):
         if project is not None:
             from ._project import Project
@@ -59,6 +61,7 @@ class View:
                 raise TypeError("Expected a Project")
         self._name = _validate.name(name)
         self._description = _validate.description(description)
+        self._camera = _validate.camera(camera)
         self._project_ref = ref(project) if project is not None else None
         if selection is None:
             selection = (
@@ -137,6 +140,24 @@ class View:
     def project(self):
         """The owning project, or None for a standalone view."""
         return None if self._project_ref is None else self._project_ref()
+
+    @property
+    def camera(self):
+        """The explicit world camera, or None for each free camera."""
+        return self._camera
+
+    @camera.setter
+    def camera(self, value):
+        value = _validate.camera(value)
+        if value is self._camera:
+            return
+        self._camera = value
+        if self._presentations:
+            _runtime.refresh((self,))
+
+    @camera.deleter
+    def camera(self):
+        self.camera = None
 
     @property
     def source(self):
