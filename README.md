@@ -5,6 +5,7 @@
 Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
 Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
 destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
+Para uma visão ampla das possibilidades, veja o [tutorial](TUTORIAL.md).
 
 ## Uma API para scripts, console e Marimo
 

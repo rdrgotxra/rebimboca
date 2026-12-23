@@ -1,0 +1,572 @@
+# Rebimboca: tutorial de possibilidades
+
+A Rebimboca é uma biblioteca Python para explorar modelos IFC visualmente.
+Ela foi pensada para quem trabalha com arquitetura, engenharia, gestão de
+projetos ou desenvolvimento de ferramentas: a mesma base atende desde uma
+investigação rápida no console até uma aplicação própria com canvas.
+
+O ponto central é simples: você descreve **o que quer ver** com objetos
+Python e a Rebimboca mantém a representação viva enquanto você programa.
+O modelo IFC continua sendo a fonte dos dados; a `View` é uma leitura
+possível desse modelo.
+
+> Algumas ideias deste tutorial ainda são possibilidades em construção.
+> Elas estão marcadas como tal quando não fazem parte da infraestrutura atual.
+
+## 1. A primeira vista
+
+Com Python, Poetry e o pacote instalado:
+
+```sh
+poetry install
+poetry run rebimboca
+```
+
+No console da Rebimboca, ou em qualquer script Python:
+
+```python
+import ifcopenshell as ifc
+import rebimboca as bim
+
+modelo = ifc.open("projeto.ifc")
+vista = bim.View(name="Arquitetura", source=modelo)
+vista.show()
+```
+
+A janela abre com o modelo e a câmera enquadrada no conteúdo. O `name` é
+opcional e serve como uma pista legível nos inventários; `description`
+permite guardar uma frase sobre o que aquela vista representa.
+
+A mesma vista pode rodar em três ambientes:
+
+- **Desktop**: `vista.show()` abre uma janela.
+- **Marimo**: `vista.show()` devolve um widget; alterações de `style` e
+  `overlay` atualizam a apresentação aberta.
+- **Script/headless**: `vista.render()` devolve uma imagem RGBA sem abrir
+  janela.
+
+## 2. O modelo mental: prancha, ficha e papel-manteiga
+
+Para usar bem a Rebimboca, vale separar quatro conceitos:
+
+| Conceito | Metáfora | O que faz |
+|---|---|---|
+| `View` | prancha | escolhe quais elementos entram e quais camadas de apresentação valem |
+| `Style` | ficha de apresentação | reúne declarações sobre aparência e comportamento do ponteiro |
+| `overlay` | papel-manteiga | intervenção temporária sobre a representação de trabalho |
+| `Selection` | cursor de seleção | guarda os elementos clicados e pode ser compartilhado entre vistas |
+
+Uma vista tem duas camadas de estilo:
+
+- `vista.style`: a representação de trabalho;
+- `vista.overlay`: um estudo temporário acima dela.
+
+Por baixo de tudo está `bim.presets.default`, que dá o fundo inicial e
+mantém as aparências originais do IFC quando nada foi declarado.
+
+```python
+paredes = modelo.by_type("IfcWall")
+
+# Estudo temporário: paredes translúcidas
+vista.overlay = bim.presets.ghost @ paredes
+
+# Trocar por outro destaque
+vista.overlay = bim.Style(color="tomato") @ paredes
+
+# Remover o estudo, preservando a representação de trabalho
+del vista.overlay
+```
+
+**Dica:** use `overlay` quando quiser experimentar sem estragar a base.
+Use `style` para a aparência que deve permanecer na vista.
+
+## 3. A ficha de apresentação (`Style`)
+
+Um `Style` é um conjunto de declarações. Você pode criar fichas pequenas
+e combiná-las:
+
+```python
+azul = bim.Style(color="blue")
+geral = bim.Style(azul @ paredes, opacity=0.5)  # opacidade geral
+local = bim.Style(azul, opacity=0.5) @ paredes  # só nas paredes
+vista.overlay = local
+```
+
+As regras de composição são simples:
+
+1. **A regra da direita vence** por propriedade:
+   `bim.Style(base, ajuste)` aplica `ajuste` depois de `base`.
+2. **A declaração local vence suas fontes**:
+   `bim.Style(azul, color="red")` declara vermelho localmente.
+3. **`@` restringe a aplicação**:
+   `estilo @ elementos` só vale para aquele conjunto.
+4. **`style` é a base e `overlay` tem prioridade** quando os dois existem.
+
+Os settings nativos hoje incluem:
+
+- `visible`: mostra ou esconde o elemento;
+- `selectable`: permite ou impede que o ponteiro selecione o elemento;
+- `opacity`: multiplicador de transparência;
+- `color`: cor uniforme sobre a aparência IFC;
+- `background`: cor de fundo da vista inteira;
+- `material`: material pygfx ou função que interpreta superfícies IFC.
+
+Também existem presets compartilhados e editáveis:
+
+```python
+bim.presets.default  # fundo inicial e aparências IFC
+bim.presets.ghost  # opacidade 0.3
+bim.presets.hidden  # visible=False
+bim.presets.visible  # visible=True
+bim.presets.selected  # realce da seleção; cor laranja por padrão
+bim.presets.alert  # destaque de alerta
+```
+
+Como os presets são objetos compartilhados, editar `bim.presets.ghost`
+altera todos os usos ainda vivos. Para uma variação local:
+
+```python
+vista.overlay = bim.Style(bim.presets.ghost, opacity=0.6) @ paredes
+```
+
+## 4. Explorando o IFC
+
+A Rebimboca não esconde o IfcOpenShell. Você consulta o modelo como
+quiser e passa as entidades para a vista:
+
+```python
+paredes = modelo.by_type("IfcWall")
+portas = modelo.by_type("IfcDoor")
+janelas = modelo.by_type("IfcWindow")
+
+vista.overlay = bim.Style(
+    bim.presets.ghost @ paredes,
+    bim.Style(color="#ff9e64", opacity=0.8) @ janelas,
+)
+```
+
+Também é possível buscar um elemento específico pelo IFC:
+
+```python
+elemento = modelo.by_guid("25BYCZtVr0381o19W$b0n3")
+vista.overlay = bim.presets.alert @ elemento
+```
+
+**Dica:** ao receber um arquivo, a vista filtra produtos sem representação
+gráfica e exclui espaços e volumes de abertura. Uma consulta direta ao
+modelo pode encontrar mais entidades do que a vista contém; isso é normal.
+
+### Quando usar `source` em vez de `overlay`
+
+- Use `source` para limitar o **conteúdo** da vista: só os elementos
+  passados entram nela, e o enquadramento considera apenas eles.
+- Use `overlay` ou `Style(visible=False)` para manter o conteúdo na vista
+  e apenas mudar a aparência ou a visibilidade visual.
+
+```python
+# Vista focada apenas em um conjunto
+detalhe = bim.View(source=paredes, name="Paredes")
+```
+
+## 5. Seleção como linguagem compartilhada
+
+Clique seleciona; Shift + clique adiciona ou retira um elemento; clicar no
+fundo limpa a seleção. Por padrão, todas as vistas do mesmo processo
+compartilham `bim.selection`.
+
+```python
+bim.selection.set(paredes)  # seleção programática
+print(bim.selection())  # conjunto atual
+bim.selection.set()  # limpa
+```
+
+Vincular um estilo à seleção cria uma regra viva:
+
+```python
+vista.overlay = bim.Style(color="tomato", opacity=0.5) @ bim.selection
+```
+
+Agora, cada novo clique atualiza a regra. Para uma regra fixa, parando no
+conjunto atual:
+
+```python
+alvos = vista.selection()
+anterior = vista.overlay
+vista.overlay = bim.Style(color="yellow", opacity=0.5) @ alvos
+# depois, para voltar:
+vista.overlay = anterior
+```
+
+### Vistas com seleção compartilhada
+
+O caso de uso clássico é ter uma planta/3D/detalhe apontando para o mesmo
+elemento:
+
+```python
+import asyncio
+
+import rebimboca as bim
+
+
+async def main():
+    vista_3d = bim.View(source=modelo, name="3D")
+    vista_planta = bim.View(source=modelo, name="Planta")
+    vista_3d.show()
+    vista_planta.show()
+    await asyncio.Event().wait()
+
+
+# em um script; no console interativo ou no Marimo o host controla o loop
+asyncio.run(main())
+```
+
+As duas janelas pertencem ao mesmo processo e usam o mesmo cursor; clicar
+em uma destaca o mesmo elemento na outra. Para grupos independentes:
+
+```python
+cursor = bim.Selection()
+planta = bim.View(source=modelo, selection=cursor)
+detalhe = bim.View(source=cursor, selection=cursor)
+cursor.set(paredes)
+```
+
+O parâmetro `on_change` recebe um `frozenset` a cada mudança e é útil para
+alimentar tabelas, dashboards ou painéis próprios:
+
+```python
+def mostrar_selecao(elementos):
+    print([e.GlobalId for e in elementos])
+
+
+cursor = bim.Selection(on_change=mostrar_selecao)
+```
+
+### Impedir o clique sem esconder
+
+```python
+vista.overlay = bim.Style(selectable=False) @ paredes
+```
+
+O clique atravessa essas paredes e pode selecionar o que está atrás. A
+seleção programática continua funcionando normalmente. Camadas superiores
+podem restaurar `selectable=True` para exceções.
+
+**Dica:** use `selectable=False` para fundos, entorno ou contexto que você
+quer ver mas não quer que roube o clique. Para realmente tirar da vista,
+filtre `source`; para apenas ocultar, use `visible=False` ou
+`opacity=0`.
+
+## 6. Investigando decisões e trabalho em andamento
+
+A Rebimboca mantém inventários vivos de vistas e estilos:
+
+```python
+print(bim.views)
+print(bim.styles)
+print(bim.users(vista.style))
+```
+
+O resumo mostra fontes, camadas, arquivos reconhecidos, número de
+apresentações e selecionados. `name` busca por rótulo; `description` é
+documentação livre. Os inventários usam referências fracas: uma variável
+ou uma janela aberta mantém a definição viva, mas só dar um nome não
+salva nada em disco.
+
+Para entender por que um elemento está com determinada aparência:
+
+```python
+print(vista.resolve(parede))
+print(vista.explain(parede))
+```
+
+`resolve` devolve as declarações efetivas sem o realce do cursor.
+`explain` mostra a decisão por camada, a primeira contribuição que venceu
+e o caminho de estilos até ela. É a ferramenta certa quando você pensa
+“por que esta parede ficou verde?”.
+
+## 7. Consultas vivas e atualização
+
+Um conjunto fixo é congelado na criação. Uma função sem argumentos mantém
+o vínculo vivo:
+
+```python
+def paredes_atuais():
+    return modelo.by_type("IfcWall")
+
+
+vista.overlay = bim.presets.ghost @ paredes_atuais
+bim.update(vista)  # reavalia a consulta
+bim.users(paredes_atuais)  # encontra quem depende dela
+```
+
+Isso é útil quando você edita o IFC em memória ou quando uma consulta
+depende de uma seleção compartilhada. Durante uma atualização, cada
+função é executada uma única vez, mesmo que várias vistas dependam dela.
+
+- `bim.update(vista)` atualiza a vista e suas dependências.
+- `bim.update(modelo)` limita a invalidação geométrica ao arquivo, mas
+  reavalia as consultas vivas.
+- `bim.update()` reavalia todas as consultas vivas.
+- Nenhuma dessas operações relê o arquivo do disco.
+
+**Dica:** para respostas reativas, componha sempre a partir de uma base
+estável. Não faça `vista.overlay = ...` a partir de `vista.overlay` em
+célula que reexecuta, pois os estudos se acumulam; guarde as partes em
+variáveis.
+
+## 8. Imagens, relatórios e renderização headless
+
+Para gerar uma figura sem abrir janela:
+
+```python
+rgba = vista.render(size=(1200, 800))
+```
+
+O resultado é um array NumPy RGBA enquadrado automaticamente no conteúdo
+visível. É útil para relatórios, documentação, miniaturas e comparação de
+opções. A Rebimboca não impõe uma biblioteca de imagem; salve os pixels
+com o formato que o seu ambiente já usa.
+
+```python
+# Exemplo de fluxo para um relatório
+vista.overlay = bim.Style(color="#ff9e64", opacity=0.9) @ modelo.by_type(
+    "IfcWindow"
+)
+imagem = vista.render(size=(1600, 1000))
+# salvar imagem...
+del vista.overlay
+```
+
+**Dica:** `render()` usa uma apresentação temporária; ele não altera a
+câmera da janela aberta. Use-o para imagens reproduzíveis, não para
+capturar o enquadramento manual de uma janela.
+
+## 9. Marimo e aplicações com canvas próprio
+
+No Marimo, crie a vista em uma célula estável e mostre-a noutra:
+
+```python
+import ifcopenshell as ifc
+import marimo as mo
+import rebimboca as bim
+
+modelo = ifc.open("projeto.ifc")
+vista = bim.View(source=modelo)
+```
+
+```python
+vista.show(size=(760, 540))
+```
+
+```python
+opacidade = mo.ui.slider(0, 1, step=0.1, value=0.4)
+opacidade
+```
+
+```python
+paredes = modelo.by_type("IfcWall")
+vista.overlay = bim.Style(
+    bim.Style(color="#ffd489", opacity=opacidade.value) @ paredes
+)
+```
+
+Alterações de `style` e `overlay` atualizam o widget aberto sem chamar
+`show()` novamente.
+
+Para uma aplicação própria:
+
+```python
+painel = vista.present(canvas)
+painel.view = outra_vista  # troca a vista e reenquadra no mesmo canvas
+painel.close()
+```
+
+Cada apresentação tem câmera e controles próprios. O ambiente fornece o
+canvas e controla o loop de eventos.
+
+## 10. Receitas para estudos visuais
+
+### Destacar elementos por tipo ou por nome
+
+```python
+forros = modelo.by_type("IfcCovering")
+vista.overlay = bim.Style(color="red", opacity=1) @ forros
+```
+
+### Transformar o modelo em um estudo noturno ou temático
+
+```python
+paleta = [
+    bim.Style(color="#2a3354") @ modelo.by_type("IfcWall"),
+    bim.Style(color="#ff9e64") @ modelo.by_type("IfcWindow"),
+    bim.Style(color="#1a2036") @ modelo.by_type("IfcSlab"),
+]
+vista.style = bim.Style(*paleta, background="#0b1020")
+```
+
+### Deixar o contexto translúcido
+
+```python
+vista.overlay = bim.Style(
+    bim.presets.ghost @ paredes,
+    bim.Style(visible=False) @ modelo.by_type("IfcSite"),
+)
+```
+
+### Usar materiais do pygfx ou um intérprete de superfícies
+
+```python
+import pygfx as gfx
+
+vista.overlay = bim.Style(
+    material=lambda surface: gfx.MeshPhongMaterial(
+        color="#9ecbff",
+        flat_shading=True,
+    )
+)
+```
+
+Materiais padrão com `opacity < 1` usam composição translúcida
+independente da ordem. Materiais personalizados controlam o próprio modo
+de transparência.
+
+### Comparar duas opções
+
+```python
+opcao_a = bim.View(
+    source=modelo, name="Opção A", style=bim.Style(background="ivory")
+)
+opcao_b = bim.View(
+    source=modelo, name="Opção B", style=bim.Style(background="#0b1020")
+)
+```
+
+Abra as duas na mesma sessão e use a seleção compartilhada para comparar
+o mesmo elemento nas duas propostas. Hoje não há API pública de câmera;
+o usuário ajusta o enquadramento na própria janela. Em um host customizado
+ou em uma evolução futura, o controle de câmera e a comparação automática
+de vistas podem virar recursos de primeira classe.
+
+## 11. Extensões: novos tipos de propriedades
+
+Até aqui, o `Style` foi usado como objeto. Para quem desenvolve um host,
+plugin ou painel próprio, é possível criar um **esquema** com novos
+`Setting`s:
+
+```python
+class SectionStyle(bim.Style):
+    line_width = bim.Setting(
+        float,
+        "element",
+        default=1.0,
+        doc="Espessura da linha no host.",
+    )
+    hatch = bim.Setting(
+        str,
+        "element",
+        default="solid",
+        doc="Padrão de hachura no host.",
+    )
+
+
+estudo = SectionStyle(line_width=2.5, hatch="diagonal")
+props = estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
+```
+
+O `Setting` ganha validação de tipo, escopo por elemento ou por vista,
+herança, `@`, inventário e metadados `default` e `doc` somente leitura.
+Settings de uma subclasse são recebidos como palavras-chave na própria
+subclasse; o `Style` base não os conhece.
+
+Um ponto importante: **um setting customizado não muda a apresentação
+padrão sozinho**. A apresentação padrão interpreta os settings nativos
+(`visible`, `selectable`, `opacity`, `color`, `background`, `material`).
+Um host customizado pode ler `view.resolve(elemento)` e interpretar
+`hatch`, por exemplo:
+
+```python
+def desenhar_parede_com_hachura(view, parede):
+    props = view.resolve(parede)
+    espessura = props.get("line_width", SectionStyle.line_width.default)
+    padrao = props.get("hatch", SectionStyle.hatch.default)
+    # desenhar no canvas do host usando espessura e padrao...
+```
+
+Funções armazenadas em settings customizados são dados: `resolve`,
+`explain` e `repr` não as executam. O host decide o contrato e o momento
+de avaliação. Para aceitar funções como dados, use `object` ou
+`collections.abc.Callable` como regra.
+
+**Dica:** um plugin deve expor objetos prontos ou presets para o usuário
+final, em vez de exigir que ele instancie subclasses de `Style`.
+
+### Possibilidades abertas por essa extensão
+
+Ainda em construção, mas diretamente favorecidas por esse esquema:
+
+- anotações e etiquetas 3D/2D;
+- propriedades de status, fase, custo ou risco lidas por dashboards;
+- filtros e mapas de calor por dados externos ao IFC;
+- integração com agentes e scripts que criam vistas e estilos em um
+  console persistente;
+- hosts com canvas próprio, ferramentas de medição, cortes e seções;
+- plugins que combinam `Setting`s customizados com seleção compartilhada.
+
+## 12. Possibilidades futuras (visão de produto)
+
+A Rebimboca está sendo construída como **infraestrutura**: composição de
+vistas, seleção viva, estilos declarativos, consultas vinculadas e
+apresentação desacoplada. Sobre essa base, alguns recursos finais podem
+ser imaginados:
+
+- **Anotações e marcações**: comentários, etiquetas, setas e destaques
+  presos a elementos por GUID.
+- **Medição e corte**: seções, planos de corte, ferramentas de distância
+  e área.
+- **Mapas de calor e filtros**: colorir por propriedade IFC, quantidade,
+  status de tarefa, custo, fase ou resultado de análise.
+- **Comparação de versões**: carregar duas revisões do IFC e destacar
+  elementos adicionados, removidos ou alterados.
+- **Dashboards sincronizados**: tabelas e gráficos alimentados por
+  `Selection.on_change` e consultas vinculadas.
+- **Revisão e colaboração**: links profundos por GUID, listas de
+  pendências e sessões de revisão.
+- **Automação e agentes**: um console persistente ou serviço que recebe
+  comandos e mantém vistas e estilos vivos para investigação.
+- **Apresentações e narrativas**: roteiros de vistas, imagens em lote,
+  animações e controle programático de câmera.
+
+Nenhuma dessas ideias é obrigatória para usar a biblioteca hoje. Elas
+servem como direção: a Rebimboca tenta manter a API pequena para que
+esses recursos sejam construídos em cima da mesma composição de `View`,
+`Style`, `Selection` e `Presentation`, sem duplicar conceitos.
+
+## 13. Dicas rápidas
+
+- **Comece pelo `source` certo.** Quanto menos elementos na vista, mais
+  rápida a geometria e mais claro o enquadramento.
+- **Prefira `overlay` para experimentar** e `style` para a base.
+- **Use `@` para recortar uma regra**; use `Style(a, b)` para compor
+  fichas.
+- **`None` e `del` limpam declarações**; uma declaração local vence a
+  herança.
+- **Guarde as referências que você quer manter.** O inventário usa
+  referências fracas; `name` não salva nem conserva seu objeto.
+- **Selecione programaticamente** com `vista.selection.set(...)` quando
+  quiser destacar algo sem depender de clique.
+- **Use `selectable=False`** em contexto que deve ficar visível mas não
+  roubar o clique.
+- **Várias janelas com seleção compartilhada** precisam nascer no mesmo
+  processo; no desktop, use um console persistente em vez de relançar
+  scripts.
+- **`explain` antes de adivinhar** quando uma cor ou visibilidade não
+  estiver como esperado.
+- **`render()` é para imagens reproduzíveis**; o enquadramento manual da
+  janela é controlado pelo usuário.
+- **Em consultas vivas, componha a partir de uma base estável** e chame
+  `bim.update(...)` depois de editar o modelo em memória.
+
+No fim, a Rebimboca serve como uma bancada de investigação: o arquiteto
+ganha leitura visual e comparação; o gestor ganha destaque de exceções e
+relatórios; o programador ganha uma API pequena para compor, consultar,
+selecionar, renderizar e estender sem sair do Python.
