@@ -8,7 +8,6 @@ import pygfx as gfx
 
 from ._geometry import Occurrence
 from ._ifc import surface_appearance
-from ._style import Style
 
 
 class Part(NamedTuple):
@@ -79,7 +78,7 @@ class Palette:
             props = visible[element]
             color = props.get("color")
             opacity = props.get("opacity")
-            selectable = props.get("selectable", Style.selectable.default)
+            selectable = props.get("selectable", True)
             if color is not None:
                 color = tuple(gfx.Color(color))
 

@@ -46,6 +46,11 @@ vista.overlay = bim.Style(color="tomato") @ paredes
 del vista.overlay
 ```
 
+Pense em `Style` como uma ficha de apresentação reutilizável. A `View` é a
+prancha: escolhe quais elementos entram (`source`), qual ficha é a
+representação de trabalho (`style`) e qual é o papel-manteiga de estudo
+(`overlay`).
+
 ## Aparência inicial
 
 As vistas usam `bim.presets.default` como base, com fundo cinza-azulado
@@ -124,28 +129,6 @@ Se já houver um overlay, acrescente uma intervenção com
 Em células reativas, componha sempre a partir de uma base estável.
 Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
 do estilo de trabalho e do estudo, sem o realce do cursor.
-
-## Estender o esquema
-
-`Style` é um esquema declarativo de atributos de apresentação. Subclasses
-podem declarar novos `Setting`s tipados, com escopo por elemento ou por
-vista, e recebê-los como palavras-chave no construtor:
-
-```python
-class Revisao(bim.Style):
-    largura = bim.Setting(int, "element", default=2, doc="Largura em mm.")
-    prancha = bim.Setting(str, "view")
-
-
-estudo = Revisao(largura=3, prancha="A3")
-estudo.resolve("parede")  # {"largura": 3}
-```
-
-`Setting` guarda o tipo ou validador, o escopo e metadados opcionais
-`default` e `doc`. `default` é metadado para o consumidor: `resolve` não
-injeta valores ausentes. Funções armazenadas são dados — `resolve`,
-`explain` e `bim.update` não as executam; o consumidor do host decide como
-interpretá-las.
 
 ## Seleção
 
@@ -343,6 +326,61 @@ Materiais padrão com opacidade menor que 1 usam composição independente
 da ordem. A opacidade continua por elemento e não há teto acumulado:
 várias superfícies translúcidas sobrepostas podem ficar opacas. Materiais
 personalizados controlam seu próprio modo de transparência.
+
+## Extensões para hosts e plugins
+
+Você não precisa criar subclasses de `Style` para usar a Rebimboca. Esta
+seção é para quem publica um host, material ou plugin com novas
+propriedades. Um plugin deve preferir expor objetos prontos ou presets,
+para que o usuário final não precise instanciar a subclasse.
+
+Uma subclasse de `Style` declara um esquema com novos `Setting`s tipados,
+de escopo por elemento ou por vista:
+
+```python
+class SectionStyle(bim.Style):
+    line_width = bim.Setting(
+        float,
+        "element",
+        default=1.0,
+        doc="Espessura da linha no host.",
+    )
+    hatch = bim.Setting(
+        str,
+        "element",
+        default="solid",
+        doc="Padrão de hachura no host.",
+    )
+
+
+estudo = SectionStyle(line_width=2.5, hatch="diagonal")
+estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
+```
+
+Um `Setting` customizado só muda algo quando existe um consumidor que
+leia `view.resolve(elemento)`. A `Presentation` padrão interpreta apenas
+os settings nativos (`visible`, `selectable`, `opacity`, `color`,
+`background` e `material`); um host customizado pode interpretar `hatch`,
+por exemplo.
+
+`Setting` guarda o tipo ou validador, o escopo e metadados opcionais
+`default` e `doc`, somente leitura. `default` é metadado para o consumidor:
+`resolve` não injeta valores ausentes, e os fallbacks da apresentação
+padrão continuam fixos no núcleo. `has_default` distingue um `default`
+omitido de um `None` explícito.
+
+Nomes de `Setting` não podem começar com `_` nem colidir com atributos ou
+métodos existentes de `Style`; é permitido redeclarar um `Setting` da
+herança. Settings de uma subclasse são aceitos como palavras-chave no
+construtor dessa subclasse — `Style` base não os conhece.
+
+Funções armazenadas em settings customizados são dados: `resolve`,
+`explain` e `repr` não as executam. A apresentação padrão interpreta
+apenas o setting `material` durante o redesenho, inclusive em
+`bim.update(view)`. Um `Setting(..., volatile=True)` volta a notificar
+quando o mesmo callable é reatribuído. Para aceitar funções como dados,
+declare o tipo como `object` ou `collections.abc.Callable`; `callable`
+como `rule` é rejeitado.
 
 ## Recursos
 

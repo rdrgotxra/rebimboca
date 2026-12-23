@@ -244,10 +244,15 @@ inclusive alterações posteriores no objeto compartilhado.
   `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
-- Para esquemas próprios, subclasses de `Style` podem declarar
+- Para esquemas próprios (extensão avançada de host/plugin; no uso comum
+  prefira `Style` e presets), subclasses de `Style` podem declarar
   `bim.Setting(tipo, "element" | "view", default=..., doc=...)` e receber os
-  valores como palavras-chave. `resolve` devolve somente declarações e nunca
-  executa callables armazenados; o consumidor interpreta o valor.
+  valores como palavras-chave. Settings customizados só têm efeito quando um
+  consumidor lê `resolve(elemento)`; a apresentação padrão interpreta apenas
+  os nativos. `default`/`doc` são metadados somente leitura e não preenchem
+  ausências. `resolve` devolve somente declarações e não executa callables de
+  settings customizados; apenas `material` é interpretado pela apresentação.
+  Para dados callable use `object` ou `collections.abc.Callable` como regra.
 - Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Restrições sucessivas fazem interseção. `background` vale para a vista

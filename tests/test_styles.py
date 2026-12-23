@@ -1,11 +1,13 @@
 """Check style declarations, composition and resolution."""
 
 import gc
+import typing
 import weakref
 
 import pytest
 
 import rebimboca as bim
+from rebimboca import _runtime
 from rebimboca._style import Setting
 from rebimboca.presets import hidden, visible
 
@@ -126,14 +128,74 @@ def test_settings_expose_scope_defaults_and_documentation():
     assert bim.Setting is Setting
     custom = Setting(int, "element", default=2, doc="Width in mm.")
     assert custom.default == 2 and custom.doc == "Width in mm."
+    assert custom.has_default is True
+    plain = Setting(object, "element")
+    assert plain.has_default is False and plain.default is None
+    explicit = Setting(object, "element", default=None)
+    assert explicit.has_default is True and explicit.default is None
     assert bim.Style.visible.name == "visible"
     assert bim.Style.visible.default is True
     assert bim.Style.selectable.default is True
     assert bim.Style.background.default == "white"
     assert bim.Style.opacity.default is None
     assert "drawn" in bim.Style.visible.doc
+    with pytest.raises(AttributeError):
+        custom.default = 3
+    with pytest.raises(AttributeError):
+        custom.doc = 3
+    with pytest.raises(TypeError, match="default expects int"):
+        Setting(int, "element", default="dois")
+    with pytest.raises(TypeError, match="rule"):
+        Setting(42, "element")
+    with pytest.raises(TypeError, match="Callable"):
+        Setting(callable, "element")
+    with pytest.raises(TypeError, match="isinstance"):
+        Setting(typing.Any, "element")
     with pytest.raises(TypeError, match="doc"):
         Setting(bool, "element", doc=1)
+
+
+def test_custom_setting_names_cannot_shadow_style_api():
+    with pytest.raises(TypeError, match="conflicts"):
+
+        class BadName(bim.Style):
+            name = bim.Setting(str, "view")
+
+    with pytest.raises(TypeError, match="conflicts"):
+
+        class BadMethod(bim.Style):
+            resolve = bim.Setting(object, "element")
+
+    with pytest.raises(TypeError, match="private"):
+
+        class BadPrivate(bim.Style):
+            _hidden = bim.Setting(bool, "view")
+
+
+def test_volatile_setting_notifies_on_same_callable(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        _runtime, "refresh", lambda affected, **kwargs: calls.append(affected)
+    )
+
+    class Dynamic(bim.Style):
+        computed = bim.Setting(object, "element")
+        live = bim.Setting(object, "element", volatile=True)
+
+    style = Dynamic()
+    view = bim.View(source="wall", overlay=style)
+
+    def compute(view, element):
+        return True
+
+    style.computed = compute
+    style.computed = compute
+    assert len(calls) == 1
+    calls.clear()
+    style.live = compute
+    style.live = compute
+    assert len(calls) == 2
+    assert view.overlay is style
 
 
 def test_third_party_style_declares_and_accepts_custom_settings():
@@ -153,6 +215,17 @@ def test_third_party_style_declares_and_accepts_custom_settings():
         review.width = "wide"
     with pytest.raises(TypeError, match="bogus"):
         Review(bogus=1)
+
+
+def test_shadowed_setting_keyword_accepts_none():
+    class Width(bim.Style):
+        width = bim.Setting(int, "element")
+
+    class HiddenWidth(Width):
+        width = property(lambda self: 7)
+
+    hidden = HiddenWidth(width=None, opacity=0.5)
+    assert hidden.width == 7 and hidden.opacity == 0.5
 
 
 def test_custom_callable_setting_is_data_not_evaluation():

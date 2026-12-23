@@ -5,11 +5,12 @@ import pygfx as gfx
 from . import _validate
 from ._materials import Palette
 from ._meshes import CELL_SIZE, Layout, by_surface
-from ._style import Style
+
+_DEFAULT_BACKGROUND = "white"
 
 
 def _background_color(view):
-    return view.resolve().get("background", Style.background.default)
+    return view.resolve().get("background", _DEFAULT_BACKGROUND)
 
 
 def render(view, size):

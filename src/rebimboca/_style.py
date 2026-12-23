@@ -15,28 +15,89 @@ class _Dependencies(NamedTuple):
     selections: set[_ElementSet]
 
 
+_MISSING = object()
+
+
 class Setting:
     """Describe one typed declaration with an element or view scope.
 
     ``rule`` is a type checked with isinstance, or a validator returning
     the accepted value. Stored callables are data: resolution returns
     them without invoking them. ``default`` and ``doc`` are optional
-    metadata for consumers; an absent declaration is never filled with
-    ``default`` by resolve().
+    read-only metadata for consumers; an absent declaration is never
+    filled with ``default`` by resolve(). Set ``volatile`` when
+    assigning the same callable must invalidate external readers.
     """
 
-    def __init__(self, rule, scope, *, default=None, doc=None):
+    def __init__(
+        self,
+        rule,
+        scope,
+        *,
+        default=_MISSING,
+        doc=None,
+        volatile=False,
+    ):
         if scope not in ("element", "view"):
             raise ValueError(f"Expected 'element' or 'view', got {scope!r}")
+        if not isinstance(rule, type) and not callable(rule):
+            raise TypeError("Setting rule must be a type or callable")
+        if rule is callable:
+            raise TypeError(
+                "Use collections.abc.Callable or object to store callable data"
+            )
+        if isinstance(rule, type):
+            try:
+                isinstance(None, rule)
+            except TypeError as error:
+                raise TypeError(
+                    "Setting type rule must support isinstance"
+                ) from error
         if doc is not None and not isinstance(doc, str):
             raise TypeError("Expected a string doc")
+        if (
+            default is not _MISSING
+            and default is not None
+            and isinstance(rule, type)
+            and not isinstance(default, rule)
+        ):
+            raise TypeError(
+                f"default expects {rule.__name__} for this Setting"
+            )
         self.rule = rule
         self.scope = scope
-        self.default = default
-        self.doc = doc
+        self._default = default
+        self._doc = doc
+        self.volatile = bool(volatile)
         self.storage = f"_{scope}"
 
+    @property
+    def default(self):
+        """The optional read-only default metadata, or None."""
+        return None if self._default is _MISSING else self._default
+
+    @property
+    def has_default(self):
+        """Whether a default was supplied, including explicit None."""
+        return self._default is not _MISSING
+
+    @property
+    def doc(self):
+        """The optional read-only documentation string."""
+        return self._doc
+
     def __set_name__(self, owner, name):
+        if name.startswith("_"):
+            raise TypeError(f"Setting name cannot be private: {name!r}")
+        for base in owner.__mro__:
+            if name not in vars(base):
+                continue
+            existing = vars(base)[name]
+            if existing is self or isinstance(existing, Setting):
+                continue
+            raise TypeError(
+                f"Setting {name!r} conflicts with {base.__name__}.{name}"
+            )
         self.name = name
 
     def __get__(self, instance, owner=None):
@@ -56,8 +117,9 @@ class Setting:
         values = getattr(instance, self.storage)
         previous = values.get(self.name)
         values[self.name] = value
-        # A reassigned interpreter may read an edited external palette.
-        if callable(value) or previous is None or previous != value:
+        # A volatile interpreter may read an edited external palette.
+        changed = previous is None or previous != value
+        if changed or (self.volatile and callable(value)):
             instance._notify(self)
 
     def __delete__(self, instance):
@@ -74,6 +136,13 @@ def _class_setting(cls, name):
             value = vars(base)[name]
             return value if isinstance(value, Setting) else None
     return None
+
+
+def _declares_setting(cls, name):
+    """Return whether any base declares name as a Setting."""
+    return any(
+        isinstance(vars(base).get(name), Setting) for base in cls.__mro__
+    )
 
 
 class Style:
@@ -127,6 +196,7 @@ class Style:
         _validate.material,
         "element",
         doc="Mesh material or surface interpreter.",
+        volatile=True,
     )
 
     def __init__(
@@ -164,6 +234,8 @@ class Style:
                 setattr(self, key, value)
         for key, value in extra.items():
             if _class_setting(type(self), key) is None:
+                if value is None and _declares_setting(type(self), key):
+                    continue
                 raise TypeError(
                     f"{type(self).__name__}() got an unexpected keyword "
                     f"argument {key!r}"
