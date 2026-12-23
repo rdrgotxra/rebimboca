@@ -55,6 +55,38 @@ def test_content_snapshots_the_selection():
     assert view.exclude == frozenset({"w1", "w2"})
 
 
+def test_selectable_filter_is_optional_and_independent_of_content():
+    view = bim.View(source={"w1", "w2"})
+    assert view.selectable is None
+    assert "selectable=" not in repr(view)
+    view.selectable = "w1"
+    assert view.selectable == frozenset({"w1"})
+    assert "w1" in view and "w2" in view
+    assert "selectable=1" in repr(view)
+    view.selectable = ["w2", "w2"]
+    assert view.selectable == frozenset({"w2"})
+    view.selectable = []
+    assert view.selectable == frozenset()
+    view.selectable = None
+    assert view.selectable is None
+    del view.selectable
+    assert view.selectable is None
+    for value in (bim.Style(), bim.presets.ghost):
+        with pytest.raises(TypeError):
+            view.selectable = value
+
+
+def test_selectable_query_follows_updates_without_changing_content():
+    allowed = ["w1"]
+    view = bim.View(source={"w1", "w2"}, selectable=lambda: allowed)
+    assert view.selectable == frozenset({"w1"})
+    allowed[:] = ["w2"]
+    assert view.selectable == frozenset({"w1"})
+    bim.update(view)
+    assert view.selectable == frozenset({"w2"})
+    assert view.source == frozenset({"w1", "w2"})
+
+
 @pytest.mark.parametrize("attribute", ["source", "exclude"])
 def test_content_rejects_styles_and_keeps_previous_value(attribute):
     view = bim.View(source={"w1", "w2"}, exclude="w2")

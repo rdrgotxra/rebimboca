@@ -61,6 +61,17 @@ class _Elements(_Slot):
         return _ElementSet._bind(value)
 
 
+class _Selectable(_Elements):
+    """Bind an optional element filter slot."""
+
+    def _read(self, view):
+        group = getattr(view, self.storage)
+        return None if group is None else group()
+
+    def _convert(self, value):
+        return None if value is None else _ElementSet._bind(value)
+
+
 class View:
     """Compose a working style and a temporary overlay.
 
@@ -78,6 +89,7 @@ class View:
         "_name",
         "_overlay",
         "_presentations",
+        "_selectable",
         "_selection",
         "_source",
         "_style",
@@ -94,6 +106,10 @@ class View:
         "_exclude_changed",
         "Current elements excluded before applying styles.",
     )
+    selectable = _Selectable(
+        "_selectable_changed",
+        "Elements the pointer may select; None allows all elements.",
+    )
 
     def __init__(
         self,
@@ -103,6 +119,7 @@ class View:
         selection=default_selection,
         source=None,
         exclude=None,
+        selectable=None,
         style=None,
         overlay=None,
     ):
@@ -113,6 +130,9 @@ class View:
         self._source = _ElementSet._bind(source)
         self._rebind()
         self._exclude = _ElementSet._bind(exclude)
+        self._selectable = (
+            None if selectable is None else _ElementSet._bind(selectable)
+        )
         self._style = _validate.layer(style)
         self._overlay = _validate.layer(overlay)
         self._subscriptions = set()
@@ -156,12 +176,15 @@ class View:
 
     def _groups(self):
         """Return the element groups this view observes."""
-        return (
+        groups = (
             self._source,
             self._exclude,
             self.selection,
             *self._dependencies.selections,
         )
+        if self._selectable is None:
+            return groups
+        return (*groups, self._selectable)
 
     def _files(self):
         """Return every IFC file referenced by the source."""
@@ -202,6 +225,12 @@ class View:
         if previous != exclude():
             self._refresh()
 
+    def _selectable_changed(self, previous, group):
+        self._subscribe()
+        current = None if group is None else group()
+        if previous != current:
+            self._refresh()
+
     def _rebind(self):
         """Bind the current source to stores without triangulating."""
         self._geometry = GeometrySource(self.source)
@@ -223,6 +252,7 @@ class View:
         # An appearance change alone must preserve the camera.
         return (
             self._exclude in changed
+            or self._selectable in changed
             or not changed.isdisjoint(self._dependencies.selections)
             or (
                 self.selection in changed and not delta.isdisjoint(self.source)

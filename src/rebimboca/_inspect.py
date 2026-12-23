@@ -31,9 +31,13 @@ def describe_style(item, depth=4, *, names=None, expand=False):
 def describe_view(view, *, names=None):
     """Summarize the definition without evaluating user queries."""
     name = f"name={view.name!r}, " if view.name is not None else ""
+    selectable = view.selectable
+    selectable_text = (
+        "" if selectable is None else f"selectable={len(selectable)}, "
+    )
     return (
         f"View({name}source={len(view._source._result)}, "
-        f"exclude={len(view._exclude._result)}, "
+        f"exclude={len(view._exclude._result)}, {selectable_text}"
         f"style={describe_style(view.style, names=names)}, "
         f"overlay={describe_style(view.overlay, names=names)}, "
         f"open={bool(view._presentations)})"

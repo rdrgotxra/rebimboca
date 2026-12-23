@@ -8,9 +8,11 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
+from ifcopenshell.api import geometry
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
+from rebimboca import _viewport
 
 from .test_ifc import _wall
 
@@ -173,6 +175,58 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
     finally:
         view.close()
         peer.close()
+
+
+def test_view_selectable_filter_lets_click_reach_element_behind(monkeypatch):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, front = _wall(0)
+    back = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=front.Representation
+    )
+    matrix = np.eye(4)
+    matrix[:3, 3] = (0, -1.5, 1)
+    geometry.edit_object_placement(model, product=back, matrix=matrix)
+    allowed = [back]
+    view = bim.View(source=model, selectable=lambda: allowed)
+    try:
+        view.show()
+        port = _viewport._windows[view]
+        port._camera.show_object(
+            port._layout.group, view_dir=(0, 1, 0), up=(0, 0, 1)
+        )
+        x, y = (v / 2 for v in port._canvas.get_logical_size())
+
+        def click():
+            port._canvas.draw()
+            for kind in ("pointer_down", "pointer_up"):
+                port._renderer.convert_event(
+                    {
+                        "event_type": kind,
+                        "x": x,
+                        "y": y,
+                        "button": 1,
+                        "buttons": (),
+                        "modifiers": (),
+                        "time_stamp": 0,
+                    }
+                )
+
+        click()
+        assert bim.selection() == {back}
+        allowed[:] = [front]
+        bim.update(view)
+        bim.selection.set()
+        click()
+        assert bim.selection() == {front}
+        view.selectable = []
+        click()
+        assert not bim.selection()
+        bim.selection.set(back)
+        assert bim.selection() == {back}
+    finally:
+        view.close()
+        bim.selection.set()
 
 
 def test_offscreen_does_not_select_a_window_backend():

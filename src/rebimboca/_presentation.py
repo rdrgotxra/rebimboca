@@ -124,7 +124,9 @@ class Presentation:
     def _sync(self, view):
         visible = view._visible()
         shapes = view._geometry.shapes(visible.keys())
-        parts = self._palette.resolve(visible, shapes)
+        parts = self._palette.resolve(
+            visible, shapes, selectable=view.selectable
+        )
         self._layout.update(parts, reframe=self._needs_fit)
         if not parts:
             return

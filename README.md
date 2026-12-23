@@ -138,6 +138,17 @@ vista.overlay = bim.Style(color="tomato") @ bim.selection()
 bim.selection.set()  # Limpa a seleção e revela a cor do estudo
 ```
 
+Use `vista.selectable` para limitar quais elementos o ponteiro pode
+selecionar. `None` (o padrão) permite todos; um elemento, uma coleção,
+um modelo ou uma consulta vinculada definem o conjunto permitido.
+Elementos fora do conjunto continuam visíveis e selecionáveis por
+código, e o clique atravessa para o que estiver atrás.
+
+```python
+vista.selectable = vista.source - set(paredes)
+vista.selectable = None  # Todos voltam a ser selecionáveis
+```
+
 Crie uma `Selection` para vincular apenas algumas vistas.
 
 ```python
@@ -311,7 +322,7 @@ personalizados controlam seu próprio modo de transparência.
 ## Recursos
 
 - **Vistas** combinam modelos e elementos. Use `exclude` para retirar
-  partes da vista.
+  partes da vista e `selectable` para limitar o que o ponteiro seleciona.
 - **Estilos** controlam cor, opacidade, visibilidade e materiais do
   [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
 - **Consultas vinculadas** aceitam funções que `bim.update(vista)`

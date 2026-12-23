@@ -26,7 +26,10 @@ description: >-
   vista ou um estilo para um pedido, preencha `description=` com uma frase
   curta, na língua da conversa, resumindo o que a definição representa.
   `description` é texto livre editável e não participa da resolução nem
-  do inventário.
+  do inventário. Para limitar o que o mouse pode selecionar sem esconder
+  elementos, defina `vista.selectable` com os elementos permitidos;
+  `None` permite todos. A seleção programática com `cursor.set(...)`
+  continua válida.
 - **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
   estável e exiba `vista.show()` noutra célula que dependa só dela.
   Alterações em `style` e `overlay` atualizam a apresentação aberta sem
