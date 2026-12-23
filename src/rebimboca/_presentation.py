@@ -9,16 +9,22 @@ from ._meshes import CELL_SIZE, Layout, by_surface
 _DEFAULT_BACKGROUND = "white"
 
 
+def _background_color(view):
+    return view.resolve().get("background", _DEFAULT_BACKGROUND)
+
+
 def render(view, size):
-    """Draw a temporary viewport without opening a desktop window."""
+    """Draw a temporary presentation without a desktop window."""
     import numpy as np
     from rendercanvas.offscreen import RenderCanvas as Offscreen
 
-    viewport = Presentation(view, canvas=Offscreen(size=size, pixel_ratio=1))
+    presentation = Presentation(
+        view, canvas=Offscreen(size=size, pixel_ratio=1)
+    )
     try:
-        return np.asarray(viewport.canvas.draw()).copy()
+        return np.asarray(presentation.canvas.draw()).copy()
     finally:
-        viewport.close()
+        presentation.close()
 
 
 class Presentation:
@@ -27,9 +33,7 @@ class Presentation:
     def __init__(self, view, *, canvas, key=by_surface):
         self._view = view
         self._scene = gfx.Scene()
-        self._background = gfx.Background.from_color(
-            view.resolve().get("background", _DEFAULT_BACKGROUND)
-        )
+        self._background = gfx.Background.from_color(_background_color(view))
         self._layout = Layout(key=key)
         self._palette = Palette()
         self._needs_fit = True
@@ -122,12 +126,13 @@ class Presentation:
         shapes = view._geometry.shapes(visible.keys())
         parts = self._palette.resolve(visible, shapes)
         self._layout.update(parts, reframe=self._needs_fit)
-        if not parts or not self._needs_fit:
+        if not parts:
             return
-        self._camera.show_object(
-            self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
-        )
-        self._needs_fit = False
+        if self._needs_fit:
+            self._camera.show_object(
+                self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
+            )
+            self._needs_fit = False
         if self._controller is None:
             self._controller = gfx.OrbitController(
                 self._camera, register_events=self._renderer
@@ -155,7 +160,7 @@ class Presentation:
 
     def update(self, view, *, view_only=False):
         """Reconcile meshes and schedule a redraw."""
-        color = view.resolve().get("background", _DEFAULT_BACKGROUND)
+        color = _background_color(view)
         material = self._background.material
         changed = gfx.Color(color) != material.color_bottom_left
         if changed:
