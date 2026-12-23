@@ -14,25 +14,31 @@ import pygfx as gfx
 from ._geometry import Triangulation
 
 
-def _center(parts):
-    """Center the visible bounds without merging vertex arrays."""
+def bounds(parts):
+    """Return the low and high corners of the visible bounds."""
     low = np.full(3, np.inf)
     high = -low
-    bounds = {}
+    local = {}
     for part in parts.values():
         item = part.occurrence
-        if item.geometry not in bounds:
+        if item.geometry not in local:
             points = item.geometry.positions
             a = points.min(axis=0).astype(float)
             b = points.max(axis=0).astype(float)
-            bounds[item.geometry] = (a + b) / 2, (b - a) / 2
+            local[item.geometry] = (a + b) / 2, (b - a) / 2
         # Transform the local box instead of expanding every instance.
-        center, extent = bounds[item.geometry]
+        center, extent = local[item.geometry]
         linear = item.transform[:3, :3]
         middle = linear @ center + item.transform[:3, 3]
         radius = np.abs(linear) @ extent
         low = np.minimum(low, middle - radius)
         high = np.maximum(high, middle + radius)
+    return low, high
+
+
+def _center(parts):
+    """Center the visible bounds without merging vertex arrays."""
+    low, high = bounds(parts)
     return (low + high) / 2
 
 

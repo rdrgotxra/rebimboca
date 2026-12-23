@@ -274,6 +274,32 @@ def test_render_is_independent_of_open_windows(monkeypatch):
     assert calls == [{wall}]
 
 
+def test_model_update_preserves_camera_framing(monkeypatch):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, _ = _wall(0)
+    view = bim.View(source=model)
+    try:
+        view.show()
+        port = _viewport._windows[view]
+        port._canvas.draw()
+        port._camera.zoom = 1.25
+        port._camera.local.position = port._camera.local.position + [
+            0.15,
+            0,
+            0.1,
+        ]
+        position = port._camera.local.position.copy()
+        rotation = port._camera.local.rotation.copy()
+        bim.update(model)
+        port._canvas.draw()
+        assert port._camera.zoom == 1.25
+        np.testing.assert_array_equal(port._camera.local.position, position)
+        np.testing.assert_array_equal(port._camera.local.rotation, rotation)
+    finally:
+        view.close()
+
+
 def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
     from rebimboca import _ifc
 

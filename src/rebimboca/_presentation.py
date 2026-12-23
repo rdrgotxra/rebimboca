@@ -1,10 +1,11 @@
 """Render a view on a supplied canvas without starting an event loop."""
 
+import numpy as np
 import pygfx as gfx
 
 from . import _validate
 from ._materials import Palette
-from ._meshes import CELL_SIZE, Layout, by_surface
+from ._meshes import CELL_SIZE, Layout, bounds, by_surface
 from ._style import _FALLBACK_BACKGROUND
 
 
@@ -14,7 +15,6 @@ def _background_color(view):
 
 def render(view, size):
     """Draw a temporary presentation without a desktop window."""
-    import numpy as np
     from rendercanvas.offscreen import RenderCanvas as Offscreen
 
     presentation = Presentation(
@@ -36,6 +36,7 @@ class Presentation:
         self._layout = Layout(key=key)
         self._palette = Palette()
         self._needs_fit = True
+        self._fitted_bounds = None
         self._camera = gfx.OrthographicCamera()
         sun = gfx.DirectionalLight(intensity=2)
         sun.local.position = (3, -4, 8)
@@ -78,6 +79,7 @@ class Presentation:
             return
         camera_state = self._camera.get_state()
         needs_fit = self._needs_fit
+        self._fitted_bounds = None
         self.reset_framing()
         try:
             self.update(value)
@@ -125,7 +127,18 @@ class Presentation:
         visible = view._visible()
         shapes = view._geometry.shapes(visible.keys())
         parts = self._palette.resolve(visible, shapes)
-        self._layout.update(parts, reframe=self._needs_fit)
+        fit = self._needs_fit
+        if fit and parts:
+            low, high = bounds(parts)
+            if self._fitted_bounds is not None:
+                previous = self._fitted_bounds
+                same = np.allclose(low, previous[0]) and np.allclose(
+                    high, previous[1]
+                )
+                fit = not same
+            if fit:
+                self._fitted_bounds = low.copy(), high.copy()
+        self._layout.update(parts, reframe=fit)
         # Pickable colors are written only by pickable batches, but
         # every batch writes depth. Draw pickable batches first so a
         # click can reach selectable geometry behind a non-selectable
@@ -134,11 +147,11 @@ class Presentation:
             mesh.render_order = 0 if mesh.material.pick_write else 1
         if not parts:
             return
-        if self._needs_fit:
+        if fit:
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
             )
-            self._needs_fit = False
+        self._needs_fit = False
         if self._controller is None:
             self._controller = gfx.OrbitController(
                 self._camera, register_events=self._renderer

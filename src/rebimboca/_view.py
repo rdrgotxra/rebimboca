@@ -82,6 +82,7 @@ class View:
         "_presentations",
         "_selection",
         "_source",
+        "_source_seen",
         "_style",
         "_subscriptions",
     )
@@ -108,6 +109,7 @@ class View:
         self._selection = _validate.selection(selection)
         self._presentations = WeakSet()
         self._source = _ElementSet._bind(source)
+        self._source_seen = self._source()
         self._rebind()
         self._style = _validate.layer(style)
         self._overlay = _validate.layer(overlay)
@@ -191,6 +193,7 @@ class View:
         current = source()
         if current == previous:
             return
+        self._source_seen = current
         self._rebind()
         if (
             self._presentations
@@ -210,7 +213,10 @@ class View:
             return False
 
         if self._source in changed:
-            self._reset_framing()
+            current = self._source()
+            if current.isdisjoint(self._source_seen):
+                self._reset_framing()
+            self._source_seen = current
             return True
 
         if not models.isdisjoint(self._geometry.files):
@@ -218,7 +224,7 @@ class View:
                 self._reset_framing()
             return True
 
-        # An appearance change alone must preserve the camera.
+        # Appearance and incremental changes preserve the camera.
         return not changed.isdisjoint(self._dependencies.selections) or (
             self.selection in changed and not delta.isdisjoint(self.source)
         )
