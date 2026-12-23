@@ -53,11 +53,13 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
 
 
 @pytest.mark.parametrize(
-    "name", ["visible", "opacity", "color", "background", "material"]
+    "name",
+    ["visible", "selectable", "opacity", "color", "background", "material"],
 )
 def test_none_restores_inheritance_on_construction_and_assignment(name):
     base = bim.Style(
         visible=False,
+        selectable=False,
         opacity=0,
         color="red",
         background="white",
@@ -94,6 +96,21 @@ def test_effect_stores_only_valid_local_declarations():
     del style.visible
     del style.visible
     assert style.visible is None
+    assert style.resolve("wall") == {}
+
+
+def test_selectable_is_an_element_setting_with_boolean_values():
+    style = bim.Style(selectable=False)
+    assert isinstance(bim.Style.selectable, Setting)
+    assert bim.Style.selectable.scope == "element"
+    assert style.resolve() == {}
+    assert style.resolve("wall") == {"selectable": False}
+    for invalid in (0, 1, "yes"):
+        with pytest.raises(TypeError, match="selectable expects bool"):
+            style.selectable = invalid
+    style.selectable = True
+    assert style.resolve("wall") == {"selectable": True}
+    del style.selectable
     assert style.resolve("wall") == {}
 
 

@@ -138,6 +138,19 @@ vista.overlay = bim.Style(color="tomato") @ bim.selection()
 bim.selection.set()  # Limpa a seleção e revela a cor do estudo
 ```
 
+Use `selectable=False` num `Style` para impedir que o clique do mouse
+atinja esses elementos. O clique atravessa e pode selecionar o que
+estiver atrás. A seleção programática continua funcionando e recebe o
+realce normal. Por padrão, os elementos são selecionáveis, e camadas
+superiores podem restaurar `selectable=True`.
+
+```python
+estudo = bim.Style(selectable=False) @ paredes
+vista.overlay = estudo
+vista.overlay = bim.Style(estudo, bim.Style(selectable=True) @ portas)
+bim.selection.set(paredes)  # Seleção programática continua válida
+```
+
 Crie uma `Selection` para vincular apenas algumas vistas.
 
 ```python
@@ -312,8 +325,9 @@ personalizados controlam seu próprio modo de transparência.
 
 - **Vistas** combinam modelos e elementos. Use `exclude` para retirar
   partes da vista.
-- **Estilos** controlam cor, opacidade, visibilidade e materiais do
-  [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
+- **Estilos** controlam cor, opacidade, visibilidade, seleção por mouse
+  e materiais do [pygfx](https://pygfx.org/) por elemento ou superfície
+  IFC.
 - **Consultas vinculadas** aceitam funções que `bim.update(vista)`
   reavalia após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.

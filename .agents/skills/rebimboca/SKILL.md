@@ -26,7 +26,10 @@ description: >-
   vista ou um estilo para um pedido, preencha `description=` com uma frase
   curta, na língua da conversa, resumindo o que a definição representa.
   `description` é texto livre editável e não participa da resolução nem
-  do inventário.
+  do inventário. Para impedir que o mouse selecione alguns elementos sem
+  escondê-los, use `bim.Style(selectable=False) @ elementos` numa camada
+  `style` ou `overlay`. A seleção programática com `cursor.set(...)`
+  continua válida.
 - **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
   estável e exiba `vista.show()` noutra célula que dependa só dela.
   Alterações em `style` e `overlay` atualizam a apresentação aberta sem

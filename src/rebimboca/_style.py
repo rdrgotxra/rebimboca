@@ -78,6 +78,7 @@ class Style:
     )
 
     visible = Setting(bool, "element")
+    selectable = Setting(bool, "element")
     opacity = Setting(_validate.opacity, "element")
     color = Setting(_validate.color, "element")
     background = Setting(_validate.color, "view")
@@ -89,6 +90,7 @@ class Style:
         name=None,
         description=None,
         visible=None,
+        selectable=None,
         opacity=None,
         color=None,
         background=None,
@@ -106,6 +108,7 @@ class Style:
         # read-only property.
         for key, value in (
             ("visible", visible),
+            ("selectable", selectable),
             ("opacity", opacity),
             ("color", color),
             ("background", background),
