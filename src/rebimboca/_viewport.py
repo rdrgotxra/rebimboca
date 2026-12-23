@@ -11,12 +11,13 @@ from ._presentation import Presentation
 # Only standalone presentations need a root for View().show().
 _windows = {}
 
-# Notebook widgets are retained by their cells, not by the view.
+# Both view and presentation stay weak; the notebook cell
+# owns the widget.
 _panels = WeakKeyDictionary()
 
 
 def show(view, size):
-    """Keep one default window alive per view until its native close."""
+    """Reuse one default presentation for the active host."""
     # The notebook owns the widget. Do not root it in _windows.
     if hasattr(RenderCanvas, "_repr_mimebundle_"):
         cached = _panels.get(view)
@@ -27,15 +28,16 @@ def show(view, size):
         return panel.canvas
 
     window = _windows.get(view)
-    if window is None:
-        window = Viewport(view, size)
-        _windows[view] = window
-    else:
-        window.canvas.request_draw()
     try:
+        if window is None:
+            window = Viewport(view, size)
+            _windows[view] = window
+        else:
+            window.canvas.request_draw()
         return window.show()
     except Exception:
-        window.close()
+        if window is not None:
+            window.close()
         raise
 
 

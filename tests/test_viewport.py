@@ -107,6 +107,37 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     view.close()
 
 
+def test_failed_redraw_request_closes_reused_viewport_and_allows_retry(
+    monkeypatch,
+):
+    from rendercanvas.offscreen import RenderCanvas
+
+    from rebimboca import _presentation, _viewport
+
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
+    monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
+    view = bim.View()
+    try:
+        view.show()
+        first = _viewport._windows[view]
+
+        def fail(*args):
+            raise RuntimeError("cannot request draw")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(first.canvas, "request_draw", fail)
+            with pytest.raises(RuntimeError, match="cannot request draw"):
+                view.show()
+        assert first.canvas.get_closed()
+        assert not _viewport._windows
+        assert not view._presentations
+        view.show()
+        assert _viewport._windows[view] is not first
+    finally:
+        view.close()
+
+
 def test_notebook_returns_widget_without_running_another_loop():
     script = dedent("""\
         import asyncio
