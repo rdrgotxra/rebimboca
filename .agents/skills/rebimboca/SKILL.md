@@ -22,7 +22,11 @@ description: >-
   localiza uma restrição específica, mesmo dentro de uma composição. Cada
   processo Python tem seu próprio inventário: outro processo não enxerga as
   vistas, estilos ou aliases do console. Para inspecionar uma vista aberta
-  noutro processo, reconstrua-a no processo de auditoria.
+  noutro processo, reconstrua-a no processo de auditoria. Ao criar uma
+  vista ou um estilo para um pedido, preencha `description=` com uma frase
+  curta, na língua da conversa, resumindo o que a definição representa.
+  `description` é texto livre editável e não participa da resolução nem
+  do inventário.
 - **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
   estável e exiba `vista.show()` noutra célula que dependa só dela.
   Alterações em `style` e `overlay` atualizam a apresentação aberta sem
@@ -160,9 +164,10 @@ representação gráfica e exclui espaços e volumes de abertura. Uma consulta
 ao arquivo pode encontrar mais elementos do que a vista contém.
 
 Não há método público de câmera. `render()` e `show()` enquadram todo o
-conteúdo visível; para um close-up, restrinja `source` ou use `exclude=`
-(por exemplo, excluir `IfcSite` costuma fazer o edifício preencher melhor o
-quadro). Na janela, o usuário ajusta o enquadramento com o OrbitController.
+conteúdo visível; para um close-up, restrinja `source` (por exemplo,
+selecionar apenas os produtos do edifício costuma fazer o edifício
+preencher melhor o quadro). Na janela, o usuário ajusta o enquadramento
+com o OrbitController.
 
 ## Distinguir seleção, estudo e representação de trabalho
 
@@ -193,6 +198,11 @@ alterar só esse cursor. Os exemplos globais abaixo usam o cursor padrão.
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estudo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
+Para impedir que o mouse selecione alguns elementos sem escondê-los, use
+`bim.Style(selectable=False) @ elementos` numa camada `style` ou `overlay`.
+O clique atravessa para o que estiver atrás, e a seleção programática com
+`cursor.set(...)` continua válida. Camadas superiores podem restaurar
+`selectable=True`.
 
 Para manter uma intervenção depois que a seleção mudar, capture o conjunto
 atual. Se estiver vazio, confira o alvo antes de criar o estudo.
@@ -250,7 +260,7 @@ inclusive alterações posteriores no objeto compartilhado.
 
 ## Escolher quando atualizar
 
-Em `source`, `exclude` e `@`, a forma de passar o alvo determina o vínculo.
+Em `source` e `@`, a forma de passar o alvo determina o vínculo.
 
 - **Conjunto fixo** — `modelo.by_type("IfcWall")` ou
   `vista.selection()`: fixado naquele momento.

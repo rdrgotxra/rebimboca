@@ -13,7 +13,7 @@ from rebimboca._meshes import by_material, by_surface
 from .test_ifc import _wall
 
 
-@pytest.mark.parametrize("mode", ["overlay", "exclude", "hide_all"])
+@pytest.mark.parametrize("mode", ["overlay", "hide_all"])
 def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
     monkeypatch, mode
 ):
@@ -47,13 +47,10 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
         w, h = port._canvas.get_logical_size()
         info = port._renderer.get_pick_info((w / 2, h / 2))
         assert info["world_object"] is remote
-        if mode == "exclude":
-            view.exclude = wall
-        else:
-            if mode == "hide_all":
-                view.overlay = bim.presets.hidden
-                port._canvas.draw()
-            view.overlay = bim.presets.hidden @ wall
+        if mode == "hide_all":
+            view.overlay = bim.presets.hidden
+            port._canvas.draw()
+        view.overlay = bim.presets.hidden @ wall
         isolated = np.asarray(port._canvas.draw())
         np.testing.assert_allclose(camera.local.rotation, rotation)
         assert camera.zoom == 1.25
@@ -153,8 +150,8 @@ def test_membership_is_independent_of_visual_properties():
     plan = bim.View(source="w", overlay=bim.Style(paper) @ "w")
     assert "w" in plan
     assert plan.resolve("w") == {"color": "blue"}
-    plan.exclude = "w"
-    assert "w" in plan.source and "w" not in plan
+    plan.overlay = bim.presets.hidden
+    assert "w" in plan
     assert "d" not in plan.source
     assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
     assert bim.presets.alert is bim.presets.alert
@@ -330,7 +327,7 @@ def test_equal_source_can_change_its_origin():
     assert not view.source
 
 
-def test_resolution_visits_shared_sources_once_and_skips_exclusions():
+def test_resolution_visits_shared_sources_once():
     calls = []
 
     class Traced(dict):
@@ -347,7 +344,3 @@ def test_resolution_visits_shared_sources_once_and_skips_exclusions():
     calls.clear()
     assert view.resolve("wall") == {"visible": False, "opacity": 0}
     assert calls == [Traced]
-    calls.clear()
-    view.exclude = ("wall", "door")
-    assert view.resolve("door") == view.resolve("wall") == {"visible": False}
-    assert not calls

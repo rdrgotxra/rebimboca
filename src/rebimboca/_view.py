@@ -72,7 +72,7 @@ class View:
     __slots__ = (
         "__weakref__",
         "_dependencies",
-        "_exclude",
+        "_description",
         "_geometry",
         "_name",
         "_overlay",
@@ -89,27 +89,23 @@ class View:
         "_source_changed",
         "The frozen union of explicit elements and file products.",
     )
-    exclude = _Elements(
-        "_exclude_changed",
-        "Current elements excluded before applying styles.",
-    )
 
     def __init__(
         self,
         *,
         name=None,
+        description=None,
         selection=default_selection,
         source=None,
-        exclude=None,
         style=None,
         overlay=None,
     ):
         self._name = _validate.name(name)
+        self._description = _validate.description(description)
         self._selection = _validate.selection(selection)
         self._presentations = WeakSet()
         self._source = _ElementSet._bind(source)
         self._rebind()
-        self._exclude = _ElementSet._bind(exclude)
         self._style = _validate.layer(style)
         self._overlay = _validate.layer(overlay)
         self._subscriptions = set()
@@ -120,6 +116,15 @@ class View:
     def name(self):
         """The optional view label, also used for desktop windows."""
         return self._name
+
+    @property
+    def description(self):
+        """The optional free-form description of this definition."""
+        return self._description
+
+    @description.setter
+    def description(self, value):
+        self._description = _validate.description(value)
 
     @property
     def selection(self):
@@ -146,7 +151,6 @@ class View:
         """Return the element groups this view observes."""
         return (
             self._source,
-            self._exclude,
             self.selection,
             *self._dependencies.selections,
         )
@@ -185,11 +189,6 @@ class View:
             self._reset_framing()
         self._refresh()
 
-    def _exclude_changed(self, previous, exclude):
-        self._subscribe()
-        if previous != exclude():
-            self._refresh()
-
     def _rebind(self):
         """Bind the current source to stores without triangulating."""
         self._geometry = GeometrySource(self.source)
@@ -204,17 +203,13 @@ class View:
             return True
 
         if not models.isdisjoint(self._geometry.files):
-            if self._geometry.all_included_in(models, self.exclude):
+            if self._geometry.all_included_in(models):
                 self._reset_framing()
             return True
 
         # An appearance change alone must preserve the camera.
-        return (
-            self._exclude in changed
-            or not changed.isdisjoint(self._dependencies.selections)
-            or (
-                self.selection in changed and not delta.isdisjoint(self.source)
-            )
+        return not changed.isdisjoint(self._dependencies.selections) or (
+            self.selection in changed and not delta.isdisjoint(self.source)
         )
 
     def __repr__(self):
@@ -224,7 +219,7 @@ class View:
 
     def __contains__(self, element):
         """Return whether the element belongs to the view's content."""
-        return element in self.source and element not in self.exclude
+        return element in self.source
 
     def resolve(self, element=None):
         """Resolve the composition without cursor feedback."""
@@ -243,8 +238,6 @@ class View:
         visible = {}
         layers = self._layers()
         for element in self.source:
-            if element in self.exclude:
-                continue
             props = _style.resolve(layers, element)
             if not _is_visible(props):
                 continue

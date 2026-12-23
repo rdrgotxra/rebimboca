@@ -126,6 +126,12 @@ class Presentation:
         shapes = view._geometry.shapes(visible.keys())
         parts = self._palette.resolve(visible, shapes)
         self._layout.update(parts, reframe=self._needs_fit)
+        # Pickable colors are written only by pickable batches, but
+        # every batch writes depth. Draw pickable batches first so a
+        # click can reach selectable geometry behind a non-selectable
+        # surface.
+        for mesh in self._layout.group.children:
+            mesh.render_order = 0 if mesh.material.pick_write else 1
         if not parts:
             return
         if self._needs_fit:

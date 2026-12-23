@@ -91,7 +91,7 @@ def test_local_overlay_follows_the_shared_default():
 
 def test_only_style_and_overlay_are_public_layers():
     view = bim.View()
-    for name in ("default", "selection", "selected", "hover"):
+    for name in ("default", "selection", "selected", "hover", "exclude"):
         with pytest.raises(AttributeError):
             setattr(view, name, bim.Style())
         with pytest.raises(TypeError):
@@ -128,7 +128,7 @@ def test_view_keeps_its_definition_without_a_viewport():
     assert view.overlay is paper
     empty = bim.View()
     assert empty.overlay is None
-    assert empty.source == frozenset() and empty.exclude == frozenset()
+    assert empty.source == frozenset()
     assert not consumers(paper)
     with pytest.raises(AttributeError):
         view.background = "red"
@@ -350,7 +350,6 @@ def test_equal_components_and_empty_deletions_do_not_refresh():
     view.source = ["wall", "wall"]
     view.overlay = paper
     del view.overlay
-    del view.exclude
     assert viewport.colors == [bim.presets.default.background]
 
 
@@ -375,17 +374,15 @@ def test_content_changes_refresh_without_rebuilding_dependencies(monkeypatch):
     assert viewport.colors == [bim.presets.default.background]
     view.source = {"w1"}
     assert len(viewport.colors) == 2
-    view.exclude = {"w1"}
+    view.source = {"w1", "w2"}
     assert len(viewport.colors) == 3
-    del view.exclude
-    assert len(viewport.colors) == 4
     view.close()
 
 
 def test_view_repr_shows_composition_and_open_state():
     study = bim.Style(bim.presets.ghost, bim.presets.hidden)
-    view = bim.View(source={"w1", "w2"}, exclude={"w2"}, overlay=study)
-    prefix = f"View(source=2, exclude=1, style=None, overlay={study!r}, open="
+    view = bim.View(source={"w1", "w2"}, overlay=study)
+    prefix = f"View(source=2, style=None, overlay={study!r}, open="
     assert repr(view) == prefix + "False)"
     port = view.show()
     assert repr(view) == prefix + "True)"

@@ -29,7 +29,7 @@ def test_only_presentation_requests_missing_included_geometry(calls):
     extra = model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
-    left = bim.View(source=model, exclude=extra)
+    left = bim.View(source=wall)
     right = bim.View()
     right.source = model
     left.resolve(wall)
@@ -41,7 +41,7 @@ def test_only_presentation_requests_missing_included_geometry(calls):
     assert (
         right._geometry.shapes(right._visible().keys())[wall] is shapes[wall]
     )
-    del left.exclude
+    left.source = model
     assert left._geometry.shapes(left._visible().keys())[extra] is not None
     assert calls == [{wall}, {extra}]
 

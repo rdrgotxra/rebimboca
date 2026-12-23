@@ -138,6 +138,19 @@ vista.overlay = bim.Style(color="tomato") @ bim.selection()
 bim.selection.set()  # Limpa a seleção e revela a cor do estudo
 ```
 
+Use `selectable=False` num `Style` para impedir que o clique do mouse
+atinja esses elementos. O clique atravessa e pode selecionar o que
+estiver atrás. A seleção programática continua funcionando e recebe o
+realce normal. Por padrão, os elementos são selecionáveis, e camadas
+superiores podem restaurar `selectable=True`.
+
+```python
+estudo = bim.Style(selectable=False) @ paredes
+vista.overlay = estudo
+vista.overlay = bim.Style(estudo, bim.Style(selectable=True) @ portas)
+bim.selection.set(paredes)  # Seleção programática continua válida
+```
+
 Crie uma `Selection` para vincular apenas algumas vistas.
 
 ```python
@@ -196,7 +209,7 @@ antes de substituir a célula que as criou.
 
 ## Compartilhar uma consulta
 
-Passe uma função sem argumentos a `source`, `exclude` ou `@` para manter
+Passe uma função sem argumentos a `source` ou `@` para manter
 a consulta vinculada. Passe o resultado da chamada para fixar os elementos.
 
 ```python
@@ -236,9 +249,18 @@ Nenhuma dessas operações relê o disco.
 ## Encontrar o trabalho em andamento
 
 ```python
-papel = bim.Style(name="Papel", background="ivory")
+papel = bim.Style(
+    name="Papel",
+    description="Fundo marfim para a prancha",
+    background="ivory",
+)
 estudo = bim.Style(papel, bim.presets.ghost @ paredes)
-planta = bim.View(name="Planta", source=modelo, style=estudo)
+planta = bim.View(
+    name="Planta",
+    description="Pavimento térreo com paredes em ghost",
+    source=modelo,
+    style=estudo,
+)
 
 print(bim.views)
 print(bim.styles)
@@ -248,10 +270,15 @@ assert bim.styles["Papel"] is papel
 ```
 
 Os inventários são iteráveis de leitura e usam referências fracas.
-`name` é opcional, local e definido na construção. Pode se repetir,
-inclusive durante a reexecução de células. A consulta por nome levanta
-`KeyError` se não houver resultado e `ValueError` se houver mais de um.
-Para comparar homônimos use `[v for v in bim.views if v.name == "Planta"]`.
+`name` é um rótulo curto, opcional, local e definido na construção. Pode
+se repetir, inclusive durante a reexecução de células. A consulta por
+nome levanta `KeyError` se não houver resultado e `ValueError` se houver
+mais de um. Para comparar homônimos use
+`[v for v in bim.views if v.name == "Planta"]`.
+
+`description` é texto livre opcional em vistas e estilos. Pode ser
+alterada depois e não interfere na resolução, na busca por nome, no
+título da janela nem no resumo do console.
 
 Uma variável mantém o objeto vivo. Uma vista também mantém seus estilos,
 e uma janela desktop aberta mantém sua vista. Fechar a janela preserva a
@@ -283,18 +310,24 @@ oculto ou com opacidade zero continua na vista e pode ser selecionado.
 Ao revelá-lo pela primeira vez, a Rebimboca pode precisar triangulá-lo.
 As vistas de um mesmo arquivo compartilham as geometrias já preparadas.
 
-Para aplicar cor, opacidade ou seleção sem alterar o material original,
-a Rebimboca pode precisar reconstruí-lo. Materiais personalizados devem
-expor as opções do construtor como atributos compatíveis. Um material
-com `pick_write=True` pode ser usado diretamente enquanto não houver
-alterações de cor ou opacidade, inclusive as de realce da seleção.
+Para aplicar cor, opacidade, selecionabilidade ou seleção sem alterar o
+material original, a Rebimboca pode precisar reconstruí-lo. Materiais
+personalizados devem expor as opções do construtor como atributos
+compatíveis. Um material com `pick_write=True` pode ser usado diretamente
+enquanto não houver alterações de cor, opacidade ou `selectable`,
+inclusive as de realce da seleção.
+
+Materiais padrão com opacidade menor que 1 usam composição independente
+da ordem. A opacidade continua por elemento e não há teto acumulado:
+várias superfícies translúcidas sobrepostas podem ficar opacas. Materiais
+personalizados controlam seu próprio modo de transparência.
 
 ## Recursos
 
-- **Vistas** combinam modelos e elementos. Use `exclude` para retirar
-  partes da vista.
-- **Estilos** controlam cor, opacidade, visibilidade e materiais do
-  [pygfx](https://pygfx.org/) por elemento ou superfície IFC.
+- **Vistas** combinam modelos e elementos.
+- **Estilos** controlam cor, opacidade, visibilidade, seleção por mouse
+  e materiais do [pygfx](https://pygfx.org/) por elemento ou superfície
+  IFC.
 - **Consultas vinculadas** aceitam funções que `bim.update(vista)`
   reavalia após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.

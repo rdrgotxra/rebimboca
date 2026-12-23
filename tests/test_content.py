@@ -1,4 +1,4 @@
-"""Verify the View source/exclude content contract."""
+"""Verify the View source content contract."""
 
 import subprocess
 import sys
@@ -14,23 +14,14 @@ def test_membership_is_independent_of_visibility():
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
-    view.exclude = "wall"
-    assert "wall" not in view
-    assert view.resolve("wall") == {"visible": False}
-    del view.exclude
-    assert "wall" in view
 
 
 def test_content_starts_empty_and_deletes_to_empty():
     view = bim.View()
     assert view.source == frozenset()
-    assert view.exclude == frozenset()
     view.source = {"w1"}
-    view.exclude = {"w2"}
     del view.source
-    del view.exclude
     assert view.source == frozenset()
-    assert view.exclude == frozenset()
 
 
 def test_content_normalizes_like_the_scope_operator():
@@ -41,8 +32,8 @@ def test_content_normalizes_like_the_scope_operator():
     assert view.source == frozenset({"w1", "w2"})
     view.source = None
     assert view.source == frozenset()
-    view.exclude = 7
-    assert view.exclude == frozenset({7})
+    view.source = 7
+    assert view.source == frozenset({7})
 
 
 def test_content_snapshots_the_selection():
@@ -51,14 +42,13 @@ def test_content_snapshots_the_selection():
     view.source = source
     source.append("w2")
     assert view.source == frozenset({"w1"})
-    view.exclude = (key for key in ["w1", "w2"])
-    assert view.exclude == frozenset({"w1", "w2"})
+    view.source = (key for key in ["w1", "w2"])
+    assert view.source == frozenset({"w1", "w2"})
 
 
-@pytest.mark.parametrize("attribute", ["source", "exclude"])
-def test_content_rejects_styles_and_keeps_previous_value(attribute):
-    view = bim.View(source={"w1", "w2"}, exclude="w2")
-    previous = getattr(view, attribute)
+def test_content_rejects_styles_and_keeps_previous_value():
+    view = bim.View(source={"w1", "w2"})
+    previous = view.source
     mixed = ["w3", bim.presets.ghost]
     generated = (item for item in mixed)
     for value in (
@@ -69,8 +59,16 @@ def test_content_rejects_styles_and_keeps_previous_value(attribute):
         generated,
     ):
         with pytest.raises(TypeError, match="not Styles"):
-            setattr(view, attribute, value)
-        assert getattr(view, attribute) == previous
+            view.source = value
+        assert view.source == previous
+
+
+def test_exclude_is_not_part_of_the_view_api():
+    with pytest.raises(TypeError):
+        bim.View(exclude="wall")
+    view = bim.View(source="wall")
+    with pytest.raises(AttributeError):
+        view.exclude = "wall"
 
 
 def test_python_selections_do_not_import_ifcopenshell():
@@ -81,7 +79,6 @@ def test_python_selections_do_not_import_ifcopenshell():
         view = bim.View()
         assert "ifcopenshell" not in sys.modules
         view.source = ["w1", "w2"]
-        view.exclude = {"w2"}
         view.overlay = bim.presets.ghost @ (key for key in view.source)
         assert view.resolve("w1") == {"opacity": 0.3}
         assert "ifcopenshell" not in sys.modules
@@ -101,16 +98,6 @@ def test_source_limits_the_universe():
     assert bim.View(source={"w1"}).resolve("w1") == {}
 
 
-def test_exclude_is_absolute_over_styles():
-    view = bim.View(
-        source={"w1", "w2"},
-        exclude={"w1"},
-        overlay=bim.Style(bim.presets.visible, bim.presets.ghost),
-    )
-    assert view.resolve("w1") == {"visible": False}
-    assert view.resolve("w2") == {"visible": True, "opacity": 0.3}
-
-
 def test_content_does_not_affect_view_wide_resolution():
     view = bim.View(
         source={"w1"},
@@ -124,9 +111,8 @@ def test_ifc_entity_is_a_single_source_element():
 
     model = ifc.file(schema="IFC4")
     wall = model.create_entity("IfcWall", Name="Z")
-    view = bim.View(source=wall, exclude=None)
+    view = bim.View(source=wall)
     assert view.source == frozenset({wall})
-    assert view.exclude == frozenset()
 
 
 def test_content_unites_mixed_selections_and_freezes_the_result():
@@ -134,12 +120,9 @@ def test_content_unites_mixed_selections_and_freezes_the_result():
     doors = ("d1", "d2")
     view = bim.View()
     view.source = walls, doors
-    view.exclude = ["w1"], ("d2",)
     walls.clear()
     assert view.source == frozenset({"w1", "w2", "d1", "d2"})
-    assert view.exclude == frozenset({"w1", "d2"})
     assert "w2" in view and "d1" in view
-    assert "w1" not in view and "d2" not in view
     assert doors not in view
 
 
@@ -150,13 +133,12 @@ def test_nested_generators_and_repeated_collections():
     assert view.source == frozenset({"w1", "w2", b"d1", 7})
 
 
-@pytest.mark.parametrize("attribute", ["source", "exclude"])
-def test_invalid_nested_selection_preserves_previous_value(attribute):
-    view = bim.View(source="wall", exclude="door")
-    before = getattr(view, attribute)
+def test_invalid_nested_selection_preserves_previous_value():
+    view = bim.View(source="wall")
+    before = view.source
     with pytest.raises(TypeError, match="not Styles"):
-        setattr(view, attribute, (["w1"], [("d1", bim.presets.hidden)]))
-    assert getattr(view, attribute) == before
+        view.source = (["w1"], [("d1", bim.presets.hidden)])
+    assert view.source == before
 
 
 def test_cyclic_selection_is_rejected():
@@ -164,20 +146,6 @@ def test_cyclic_selection_is_rejected():
     selection.append(selection)
     with pytest.raises(ValueError, match="cyclic"):
         bim.View(source=selection)
-
-
-def test_exclusion_survives_source_replacement():
-    view = bim.View(exclude="wall", overlay=bim.presets.visible)
-    assert "wall" not in view
-    view.source = "wall"
-    assert "wall" not in view
-    del view.source
-    assert view.exclude == frozenset({"wall"})
-    view.source = "wall", "door"
-    assert "door" in view
-    assert "wall" not in view
-    del view.exclude
-    assert "wall" in view
 
 
 def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
@@ -188,10 +156,8 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     wall = arch.create_entity("IfcWall")
     column = struct.create_entity("IfcColumn")
     assert wall.id() == column.id()
-    view = bim.View(source=([wall], column), exclude=wall)
-    assert wall not in view
-    assert column in view
-    del view.exclude
+    view = bim.View(source=([wall], column))
+    assert wall in view and column in view
     view.overlay = bim.presets.ghost @ wall
     assert view.resolve(wall) == {"opacity": 0.3}
     assert view.resolve(column) == {}

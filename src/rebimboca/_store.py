@@ -47,12 +47,9 @@ class GeometrySource:
                 _stores[model] = store
             self.files[model] = store, elements
 
-    def all_included_in(self, models, exclude):
-        """Return whether every included element is from models."""
-        return all(
-            file in models or elements <= exclude
-            for file, (_, elements) in self.files.items()
-        )
+    def all_included_in(self, models):
+        """Return whether every source element is from models."""
+        return all(file in models for file in self.files)
 
     def shapes(self, requested=None):
         """Return requested shapes, preparing only missing elements."""

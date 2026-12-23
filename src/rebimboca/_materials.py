@@ -33,9 +33,9 @@ def _material_options(material_type):
     return tuple(sorted(names))
 
 
-def _variant(base, color, opacity):
+def _variant(base, color, opacity, selectable=True):
     """Rebuild from current properties to avoid sharing uniforms."""
-    if base.pick_write and color is None and opacity is None:
+    if base.pick_write == selectable and color is None and opacity is None:
         return base
     options = {}
     for name in _material_options(type(base)):
@@ -43,7 +43,7 @@ def _variant(base, color, opacity):
             continue
         if hasattr(base, name):
             options[name] = getattr(base, name)
-    options["pick_write"] = True
+    options["pick_write"] = selectable
     if color is not None:
         options.update(color=color, color_mode="uniform")
     if opacity is not None:
@@ -54,7 +54,8 @@ def _variant(base, color, opacity):
         raise TypeError(
             f"Cannot reconstruct {type(base).__name__} for picking or "
             "local effects. Expose constructor options as attributes, "
-            "or use pick_write=True without color or opacity overrides."
+            "or use pick_write=True without color, opacity or selectable "
+            "overrides."
         ) from error
 
 
@@ -77,6 +78,7 @@ class Palette:
             props = visible[element]
             color = props.get("color")
             opacity = props.get("opacity")
+            selectable = props.get("selectable", True)
             if color is not None:
                 color = tuple(gfx.Color(color))
 
@@ -85,7 +87,7 @@ class Palette:
                 base = _interpret(declaration, surface, interpreted)
                 if base is None:
                     key = _base_appearance(
-                        surface, color, opacity, appearances
+                        surface, color, opacity, selectable, appearances
                     )
                     if key not in base_materials:
                         material = self._base_materials.get(key)
@@ -94,7 +96,7 @@ class Palette:
                         base_materials[key] = material
                     material = base_materials[key]
                 else:
-                    key = base, color, opacity
+                    key = base, color, opacity, selectable
                     if key not in variants:
                         variants[key] = _variant(*key)
                     material = variants[key]
@@ -103,13 +105,14 @@ class Palette:
         return parts
 
 
-def _base_appearance(surface, color, opacity, appearances):
+def _base_appearance(surface, color, opacity, selectable, appearances):
     if surface not in appearances:
         appearances[surface] = surface_appearance(surface)
     original, alpha = appearances[surface]
     return (
         original if color is None else color,
         alpha if opacity is None else opacity,
+        selectable,
     )
 
 
@@ -130,11 +133,14 @@ def _interpret(declaration, surface, interpreted):
     return material
 
 
-def _make(color, opacity):
+def _make(color, opacity, selectable=True):
+    # Weighted blending keeps translucent batches independent of order.
+    alpha_mode = "weighted_blend" if opacity < 1 else "auto"
     return gfx.MeshPhongMaterial(
         color=color,
         opacity=opacity,
+        alpha_mode=alpha_mode,
         flat_shading=True,
         side="both",
-        pick_write=True,
+        pick_write=selectable,
     )

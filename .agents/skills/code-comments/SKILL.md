@@ -16,7 +16,7 @@ Escreva comentários e docstrings em inglês, como os identificadores.
 - Prefira comentário acima do bloco que ele introduz. Use comentário na
   mesma linha apenas para diretivas curtas ou esclarecimento local.
 - Quebre o texto para caber em 72 colunas. Mantenha o código em até 79.
-- Use o vocabulário do projeto: view, source, exclude, style, overlay,
+- Use o vocabulário do projeto: view, source, style, overlay,
   restriction, cursor, presentation, viewport, host, geometry store e
   framing.
 - Preserve o motivo histórico quando evita regressões. Remova comentários

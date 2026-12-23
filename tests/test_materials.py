@@ -3,7 +3,7 @@
 import numpy as np
 import pygfx as gfx
 import pytest
-from ifcopenshell.api import style
+from ifcopenshell.api import geometry, style
 from ifcopenshell.util.element import copy_deep
 from rendercanvas.offscreen import RenderCanvas
 
@@ -160,6 +160,60 @@ def test_bad_result_fails_at_presentation_and_can_be_corrected():
     assert view.resolve(wall)["material"] is paper.material
     paper.material = gfx.MeshPhongMaterial()
     assert view.render((80, 60)).shape == (60, 80, 4)
+
+
+def test_selectable_style_controls_picking_and_material_batches():
+    model, wall = _wall(0)
+    other = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    view = bim.View(source=model, overlay=bim.Style(selectable=False) @ wall)
+    shapes = view._geometry.shapes()
+    parts = Palette().resolve(view._visible(), shapes)
+    first, second = parts[wall, None], parts[other, None]
+    assert first.material.pick_write is False
+    assert second.material.pick_write is True
+    assert first.material is not second.material
+    view.overlay = bim.Style(selectable=True)
+    parts = Palette().resolve(view._visible(), shapes)
+    assert all(part.material.pick_write for part in parts.values())
+    assert len({part.material for part in parts.values()}) == 1
+
+
+def test_selectability_rebuilds_custom_material_without_mutating_it():
+    base = gfx.MeshPhongMaterial(color="lime", pick_write=True)
+    hidden = _variant(base, None, None, False)
+    assert hidden.pick_write is False and base.pick_write is True
+    assert hidden.opacity == base.opacity and hidden.color == base.color
+    assert _variant(base, None, None) is base
+    plain = gfx.MeshPhongMaterial(color="lime")
+    assert _variant(plain, None, None, False) is plain
+
+
+def test_translucent_materials_use_order_independent_blending():
+    model, wall = _wall(0)
+    view = bim.View(source=model, overlay=bim.Style(opacity=0.4))
+    palette = Palette()
+    shapes = view._geometry.shapes()
+    material = next(iter(palette.resolve(view._visible(), shapes).values()))
+    assert material.material.alpha_mode == "weighted_blend"
+    view.overlay = bim.Style(opacity=1)
+    material = next(iter(palette.resolve(view._visible(), shapes).values()))
+    assert material.material.alpha_mode == "auto"
+
+    other = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    matrix = np.eye(4)
+    matrix[:3, 3] = (0.4, -2, 1)
+    geometry.edit_object_placement(model, product=other, matrix=matrix)
+    red = bim.Style(color="red", opacity=0.5) @ wall
+    blue = bim.Style(color="blue", opacity=0.5) @ other
+    first = bim.View(source=(wall, other), overlay=bim.Style(red, blue))
+    second = bim.View(source=(other, wall), overlay=bim.Style(red, blue))
+    np.testing.assert_array_equal(
+        first.render((128, 96)), second.render((128, 96))
+    )
 
 
 def test_incompatible_material_explains_variant_failure():

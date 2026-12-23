@@ -69,6 +69,7 @@ class Style:
 
     __slots__ = (
         "__weakref__",
+        "_description",
         "_element",
         "_name",
         "_sources",
@@ -77,6 +78,7 @@ class Style:
     )
 
     visible = Setting(bool, "element")
+    selectable = Setting(bool, "element")
     opacity = Setting(_validate.opacity, "element")
     color = Setting(_validate.color, "element")
     background = Setting(_validate.color, "view")
@@ -86,13 +88,16 @@ class Style:
         self,
         *sources,
         name=None,
+        description=None,
         visible=None,
+        selectable=None,
         opacity=None,
         color=None,
         background=None,
         material=None,
     ):
         self._name = _validate.name(name)
+        self._description = _validate.description(description)
         self._sources = tuple(
             _validate.contribution(source) for source in sources
         )
@@ -103,6 +108,7 @@ class Style:
         # read-only property.
         for key, value in (
             ("visible", visible),
+            ("selectable", selectable),
             ("opacity", opacity),
             ("color", color),
             ("background", background),
@@ -114,8 +120,17 @@ class Style:
 
     @property
     def name(self):
-        """The optional description of this definition alone."""
+        """The optional label of this definition."""
         return self._name
+
+    @property
+    def description(self):
+        """The optional free-form description of this definition."""
+        return self._description
+
+    @description.setter
+    def description(self, value):
+        self._description = _validate.description(value)
 
     def __repr__(self):
         from ._inspect import describe_style

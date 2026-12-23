@@ -136,6 +136,24 @@ def test_name_is_local_metadata_and_cannot_be_reassigned():
             obj.name = "Other"
 
 
+def test_description_is_optional_free_form_text():
+    text = "Forros em vermelho.\nDemais elementos em branco, 20%."
+    paper = bim.Style(description=text)
+    view = bim.View(description="")
+    assert paper.description == text
+    assert view.description == ""
+    assert text not in repr(paper)
+    assert paper.declared == {} and paper.resolve() == {}
+    assert view.resolve() == bim.presets.default.resolve()
+    paper.description = "Outra descrição."
+    view.description = None
+    assert paper.description == "Outra descrição."
+    assert view.description is None
+    for create in (bim.Style, bim.View):
+        with pytest.raises(TypeError, match="description"):
+            create(description=True)
+
+
 def test_deleted_query_leaves_the_global_update_cycle():
     query = Mock(return_value=["wall"])
     study = bim.Style(name="Study") @ query

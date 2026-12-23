@@ -33,7 +33,6 @@ def describe_view(view, *, names=None):
     name = f"name={view.name!r}, " if view.name is not None else ""
     return (
         f"View({name}source={len(view._source._result)}, "
-        f"exclude={len(view._exclude._result)}, "
         f"style={describe_style(view.style, names=names)}, "
         f"overlay={describe_style(view.overlay, names=names)}, "
         f"open={bool(view._presentations)})"
@@ -77,9 +76,8 @@ def explain(view, element):
     """Trace declarations by priority without invoking materials."""
 
     if element is not None and element not in view:
-        reason = "excluded" if element in view.source else "outside"
         return {
-            "content": reason,
+            "content": "outside",
             "resolved": {"visible": False},
             "presented": {},
             "decisions": {},
