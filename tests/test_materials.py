@@ -190,6 +190,24 @@ def test_selectability_rebuilds_custom_material_without_mutating_it():
     assert _variant(plain, None, None, False) is plain
 
 
+def test_custom_material_variants_are_cached_and_follow_mutations():
+    model, wall = _wall(0)
+    base = gfx.MeshPhongMaterial(color="lime", pick_write=True)
+    view = bim.View(
+        source=model,
+        overlay=bim.Style(material=base, selectable=False),
+    )
+    shapes = view._geometry.shapes()
+    palette = Palette()
+    first = palette.resolve(view._visible(), shapes)[wall, None].material
+    second = palette.resolve(view._visible(), shapes)[wall, None].material
+    assert first is second
+    base.color = "blue"
+    third = palette.resolve(view._visible(), shapes)[wall, None].material
+    assert third is not first
+    assert third.color == gfx.Color("blue")
+
+
 def test_translucent_materials_use_order_independent_blending():
     model, wall = _wall(0)
     view = bim.View(source=model, overlay=bim.Style(opacity=0.4))

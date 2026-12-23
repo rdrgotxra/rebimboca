@@ -1,6 +1,6 @@
 """Translate IFC surface styles into view-local mesh materials."""
 
-from functools import lru_cache
+from functools import lru_cache, partial
 from inspect import Parameter, signature
 from typing import NamedTuple
 
@@ -60,18 +60,29 @@ def _variant(base, color, opacity, selectable=True):
         ) from error
 
 
+_CACHE_LIMIT = 1024
+
+
 class Palette:
     """Reuse IFC materials and interpret user declarations per cycle."""
 
     def __init__(self):
-        self._base_materials = {}
+        self._materials = {}
+
+    def _cached(self, key, factory):
+        material = self._materials.get(key)
+        if material is None:
+            material = factory()
+            self._materials[key] = material
+            if len(self._materials) > _CACHE_LIMIT:
+                self._materials.pop(next(iter(self._materials)))
+        return material
 
     def resolve(self, visible, shapes):
         """Return triangle parts and finishes for one presentation."""
         interpreted = {}
-        base_materials = {}
         appearances = {}
-        variants = {}
+        signatures = {}
         parts = {}
         for element, shape in shapes.items():
             if shape is None:
@@ -90,20 +101,54 @@ class Palette:
                     key = _base_appearance(
                         surface, color, opacity, selectable, appearances
                     )
-                    if key not in base_materials:
-                        material = self._base_materials.get(key)
-                        if material is None:
-                            material = _make(*key)
-                        base_materials[key] = material
-                    material = base_materials[key]
+                    material = self._cached(
+                        ("base", *key), lambda key=key: _make(*key)
+                    )
                 else:
-                    key = base, color, opacity, selectable
-                    if key not in variants:
-                        variants[key] = _variant(*key)
-                    material = variants[key]
+                    signature = signatures.get(base)
+                    if signature is None:
+                        signature = signatures[base] = _signature(base)
+                    key = (
+                        "variant",
+                        base,
+                        signature,
+                        color,
+                        opacity,
+                        selectable,
+                    )
+                    material = self._cached(
+                        key,
+                        partial(_variant, base, color, opacity, selectable),
+                    )
                 parts[element, surface] = Part(occurrence, material)
-        self._base_materials = base_materials
         return parts
+
+
+def _signature(base):
+    """Snapshot the live material options used to rebuild a variant."""
+    values = []
+    for name in _material_options(type(base)):
+        if name == "alpha_config" and base.alpha_mode != "custom":
+            continue
+        if hasattr(base, name):
+            values.append((name, _freeze(getattr(base, name))))
+    return tuple(values)
+
+
+def _freeze(value):
+    if isinstance(value, (str, bytes, int, float, bool, type(None))):
+        return value
+    if isinstance(value, (tuple, list)):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, dict):
+        return tuple(
+            sorted((_freeze(k), _freeze(v)) for k, v in value.items())
+        )
+    try:
+        hash(value)
+    except TypeError:
+        return repr(value)
+    return value
 
 
 def _base_appearance(surface, color, opacity, selectable, appearances):
