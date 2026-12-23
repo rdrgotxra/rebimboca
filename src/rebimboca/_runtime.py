@@ -73,7 +73,12 @@ def update(*targets):
 def _refresh_affected(
     changed, *, views=(), models=None, delta=frozenset(), cursor=None
 ):
-    """Rebind all sources before the first presentation redraws."""
+    """Rebind all sources before the first presentation redraws.
+
+    Consumers include affected views beyond explicit targets. When no
+    model list is supplied, invalidate files referenced after rebinding
+    so a query that moves to another file cannot reuse stale geometry.
+    """
     consumers = set(views)
     for group in changed:
         if group._users:
@@ -81,9 +86,12 @@ def _refresh_affected(
     for view in consumers:
         if view._source in changed:
             view._rebind()
-    # A query may move a view to a different IFC file.
     if models is None:
-        models = {file for view in views for file in view._geometry.files}
+        models = (
+            {file for view in consumers for file in view._geometry.files}
+            if views
+            else set()
+        )
     else:
         models = set(models)
     if models:

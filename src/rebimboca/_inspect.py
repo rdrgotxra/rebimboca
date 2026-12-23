@@ -12,7 +12,7 @@ def describe_style(item, depth=4, *, names=None, expand=False):
     if names and not expand and id(item) in names:
         return names[id(item)][0]
     if isinstance(item, Restriction):
-        count = len(item.selection._result)
+        count = len(item.selection._snapshot())
         noun = "element" if count == 1 else "elements"
         label = describe_style(item.style, depth - 1, names=names)
         return f"{label} @ {count} {noun}"
@@ -32,7 +32,7 @@ def describe_view(view, *, names=None):
     """Summarize the definition without evaluating user queries."""
     name = f"name={view.name!r}, " if view.name is not None else ""
     return (
-        f"View({name}source={len(view._source._result)}, "
+        f"View({name}source={len(view._source._snapshot())}, "
         f"style={describe_style(view.style, names=names)}, "
         f"overlay={describe_style(view.overlay, names=names)}, "
         f"open={bool(view._presentations)})"
@@ -60,9 +60,8 @@ def listing(items, namespace):
                 text += f" [{', '.join(models)}]"
             count = len(item._presentations)
             noun = "presentation" if count == 1 else "presentations"
-            text += (
-                f" [{count} {noun}, {len(item.selection._result)} selected]"
-            )
+            selected = len(item.selection._snapshot())
+            text += f" [{count} {noun}, {selected} selected]"
         else:
             # Anonymous blank layers appear in their view's summary.
             if not label and not item.name and item._is_empty():

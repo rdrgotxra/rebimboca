@@ -6,7 +6,9 @@ import weakref
 from collections import Counter
 from unittest.mock import Mock
 
+import numpy as np
 import pytest
+from ifcopenshell.api import geometry
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
@@ -427,6 +429,26 @@ def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
     finally:
         view.close()
         both.close()
+
+
+def test_targeted_update_invalidates_consumer_files():
+    model_a, wall_a = _wall(0)
+    model_b, wall_b = _wall(4)
+    items = [wall_a]
+    shared = bim.presets.ghost @ (lambda: items)
+    target = bim.View(source=model_a, overlay=shared)
+    consumer = bim.View(source=shared.selection)
+    prepared = bim.View(source=model_b)
+    old = prepared._geometry.shapes()[wall_b]
+    matrix = np.eye(4)
+    matrix[:3, 3] = (100, -2, 1)
+    geometry.edit_object_placement(model_b, product=wall_b, matrix=matrix)
+    items[:] = [wall_b]
+    bim.update(target)
+    assert consumer.source == {wall_b}
+    new = consumer._geometry.shapes()[wall_b]
+    assert new is not old
+    assert new[None].positions()[:, 0].min() == pytest.approx(100)
 
 
 def test_invalid_argument_rejected_before_queries():

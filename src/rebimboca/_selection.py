@@ -64,7 +64,12 @@ def query_groups(function):
 
 
 class _Cycle:
-    """Share query results across all definitions in one update."""
+    """Share query results across all definitions in one update.
+
+    Each query and file expands once per cycle. Pending snapshots stay
+    private until ``_publish`` commits them; only published results are
+    visible outside the active cycle.
+    """
 
     def __init__(self):
         self.recompute = None
@@ -186,6 +191,13 @@ class _ElementSet:
             return cycle.resolve(self)
         return self._result
 
+    def _snapshot(self):
+        """Return the current snapshot without running queries."""
+        cycle = getattr(_current, "cycle", None)
+        if cycle is not None and self in cycle.pending:
+            return cycle.pending[self]
+        return self._result
+
     def __contains__(self, element):
         return element in self()
 
@@ -210,6 +222,9 @@ class _Intersection(_ElementSet):
 
     def __init__(self, left, right):
         self._links = (left, right)
+        self._queries = ()
+        self._files = frozenset()
+        self._own_result = frozenset()
         self._result = left() & right()
         self._connect()
 
@@ -224,6 +239,9 @@ class Selection(_ElementSet):
     def __init__(self, *, on_change=None):
         self._on_change = _validate.callback(on_change)
         self._links = ()
+        self._queries = ()
+        self._files = frozenset()
+        self._own_result = frozenset()
         self._result = frozenset()
         self._dependents = WeakSet()
 
