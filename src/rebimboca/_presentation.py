@@ -178,7 +178,11 @@ class Presentation:
             group.local.position = (0, 0, 0)
 
     def update(self, view, *, view_only=False):
-        """Reconcile meshes and schedule a redraw."""
+        """Reconcile meshes and schedule a redraw.
+
+        ``view_only`` refreshes only the background and defers
+        mesh work.
+        """
         color = _background_color(view)
         material = self._background.material
         changed = gfx.Color(color) != material.color_bottom_left

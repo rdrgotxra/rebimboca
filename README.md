@@ -311,8 +311,9 @@ funções de material nem calcula a cor final dos pixels.
 ## Geometria e materiais
 
 A vista só solicita a geometria dos elementos visíveis. Um elemento
-oculto ou com opacidade zero continua na vista e pode ser selecionado.
-Ao revelá-lo pela primeira vez, a Rebimboca pode precisar triangulá-lo.
+oculto ou com opacidade zero continua na vista e pode ser selecionado
+programaticamente. Ao revelá-lo pela primeira vez, a Rebimboca pode
+precisar triangulá-lo.
 As vistas de um mesmo arquivo compartilham as geometrias já preparadas.
 
 Para aplicar cor, opacidade, selecionabilidade ou seleção sem alterar o
@@ -358,10 +359,10 @@ estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
 ```
 
 Um `Setting` customizado só muda algo quando existe um consumidor que
-leia `view.resolve(elemento)`. A `Presentation` padrão interpreta apenas
-os settings nativos (`visible`, `selectable`, `opacity`, `color`,
-`background` e `material`); um host customizado pode interpretar `hatch`,
-por exemplo.
+leia `view.resolve(elemento)` ou `view.resolve()` para settings de vista.
+A `Presentation` padrão interpreta apenas os settings nativos (`visible`,
+`selectable`, `opacity`, `color`, `background` e `material`); um host
+customizado pode interpretar `hatch`, por exemplo.
 
 `Setting` guarda o tipo ou validador, o escopo e metadados opcionais
 `default` e `doc`, somente leitura. `default` é metadado para o consumidor:

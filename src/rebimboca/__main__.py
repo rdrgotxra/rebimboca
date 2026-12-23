@@ -18,17 +18,11 @@ def main():
 if __name__ == "__main__":
     if __spec__ is None:  # PYTHONSTARTUP runs this file inside the console.
         import rebimboca as bim
-        from rebimboca import (  # noqa: F401
-            Selection,
-            Setting,
-            Style,
-            View,
-            presets,
-            selection,
-            update,
-            users,
-        )
 
+        for _name in bim.__all__:
+            if _name not in ("views", "styles"):
+                globals()[_name] = getattr(bim, _name)
+        del _name
         views = bim.views._in_console(globals())
         styles = bim.styles._in_console(globals())
     else:

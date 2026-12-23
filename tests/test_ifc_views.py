@@ -10,6 +10,7 @@ import rebimboca as bim
 from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
+from .helpers import click
 from .test_ifc import _wall
 
 
@@ -175,21 +176,10 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         before = np.asarray(b._canvas.draw()).copy()
         x, y = (v / 2 for v in a._canvas.get_logical_size())
 
-        def click(modifiers=()):
-            for kind in ("pointer_down", "pointer_up"):
-                a._renderer.convert_event(
-                    {
-                        "event_type": kind,
-                        "x": x,
-                        "y": y,
-                        "button": 1,
-                        "buttons": (),
-                        "modifiers": modifiers,
-                        "time_stamp": 0,
-                    }
-                )
+        def click_at(modifiers=()):
+            click(a._renderer, x, y, modifiers=modifiers)
 
-        click()
+        click_at()
         assert bim.selection() == {wall}
         after = np.asarray(b._canvas.draw()).copy()
         assert not np.array_equal(before, after)
@@ -211,7 +201,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
         finally:
             bim.presets.selected.color = original
-        click(("Shift",))
+        click_at(("Shift",))
         assert not bim.selection()
         (mesh,) = b._layout.group.children
         assert tuple(mesh.material.color) == (1, 0, 0, 1)

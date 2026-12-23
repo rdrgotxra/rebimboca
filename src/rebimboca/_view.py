@@ -16,54 +16,6 @@ def _is_visible(props):
     )
 
 
-class _Slot:
-    """Descriptor backed by a private slot within a View."""
-
-    def __init__(self, changed, doc):
-        self.changed = changed
-        self.__doc__ = doc
-
-    def __set_name__(self, owner, name):
-        self.storage = f"_{name}"
-
-    def __get__(self, view, owner=None):
-        if view is None:
-            return self
-        return self._read(view)
-
-    def __set__(self, view, value):
-        previous = self._read(view)
-        current = self._convert(value)
-        setattr(view, self.storage, current)
-        getattr(view, self.changed)(previous, current)
-
-    def __delete__(self, view):
-        self.__set__(view, None)
-
-
-class _Layer(_Slot):
-    """Manage a style layer slot and its replacement."""
-
-    def __init__(self, doc):
-        super().__init__("_layer_changed", doc)
-
-    def _read(self, view):
-        return getattr(view, self.storage)
-
-    def _convert(self, value):
-        return _validate.layer(value)
-
-
-class _Elements(_Slot):
-    """Bind an element set slot and report changes to the view."""
-
-    def _read(self, view):
-        return getattr(view, self.storage)()
-
-    def _convert(self, value):
-        return _ElementSet._bind(value)
-
-
 class View:
     """Compose a working style and a temporary overlay.
 
@@ -85,13 +37,6 @@ class View:
         "_source_seen",
         "_style",
         "_subscriptions",
-    )
-
-    style = _Layer("The working representation, below the temporary overlay.")
-    overlay = _Layer("The temporary intervention above the working style.")
-    source = _Elements(
-        "_source_changed",
-        "The frozen union of explicit elements and file products.",
     )
 
     def __init__(
@@ -116,6 +61,59 @@ class View:
         self._subscriptions = set()
         self._bind_layers()
         views._add(self)
+
+    def _set_layer(self, attribute, value):
+        previous = getattr(self, attribute)
+        current = _validate.layer(value)
+        if previous is current:
+            return
+        setattr(self, attribute, current)
+        self._layer_changed(previous, current)
+
+    def _set_source(self, value):
+        previous = self._source()
+        current = _ElementSet._bind(value)
+        self._source = current
+        self._source_changed(previous, current)
+
+    @property
+    def style(self):
+        """The working representation, below the temporary overlay."""
+        return self._style
+
+    @style.setter
+    def style(self, value):
+        self._set_layer("_style", value)
+
+    @style.deleter
+    def style(self):
+        self._set_layer("_style", None)
+
+    @property
+    def overlay(self):
+        """The temporary intervention above the working style."""
+        return self._overlay
+
+    @overlay.setter
+    def overlay(self, value):
+        self._set_layer("_overlay", value)
+
+    @overlay.deleter
+    def overlay(self):
+        self._set_layer("_overlay", None)
+
+    @property
+    def source(self):
+        """The current source snapshot; assignment binds a new set."""
+        return self._source()
+
+    @source.setter
+    def source(self, value):
+        self._set_source(value)
+
+    @source.deleter
+    def source(self):
+        self._set_source(None)
 
     @property
     def name(self):

@@ -14,6 +14,7 @@ from rendercanvas.offscreen import RenderCanvas
 import rebimboca as bim
 from rebimboca import _viewport
 
+from .helpers import click
 from .test_ifc import _wall
 
 
@@ -144,18 +145,7 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
         a._camera.zoom = 1.3
         assert b._camera.zoom != 1.3
         mesh = b._layout.group.children[0]
-        for kind in ("pointer_down", "pointer_up"):
-            a._renderer.convert_event(
-                {
-                    "event_type": kind,
-                    "x": 48,
-                    "y": 48,
-                    "button": 1,
-                    "buttons": (),
-                    "modifiers": (),
-                    "time_stamp": 0,
-                }
-            )
+        click(a._renderer, 48, 48)
         assert cursor() == {wall}
         assert not bim.selection()
         assert not np.array_equal(initial, b.canvas.draw())
@@ -224,29 +214,18 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
         )
         x, y = (v / 2 for v in port._canvas.get_logical_size())
 
-        def click():
+        def click_at():
             port._canvas.draw()
-            for kind in ("pointer_down", "pointer_up"):
-                port._renderer.convert_event(
-                    {
-                        "event_type": kind,
-                        "x": x,
-                        "y": y,
-                        "button": 1,
-                        "buttons": (),
-                        "modifiers": (),
-                        "time_stamp": 0,
-                    }
-                )
+            click(port._renderer, x, y)
 
-        click()
+        click_at()
         assert bim.selection() == {front}
         view.overlay = bim.Style(selectable=False) @ front
         bim.selection.set()
-        click()
+        click_at()
         assert bim.selection() == {back}
         view.overlay = bim.Style(selectable=False)
-        click()
+        click_at()
         assert not bim.selection()
         bim.selection.set(front)
         assert bim.selection() == {front}
