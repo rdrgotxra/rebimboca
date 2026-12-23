@@ -16,6 +16,9 @@ class _Dependencies(NamedTuple):
 
 
 _MISSING = object()
+_FALLBACK_VISIBLE = True
+_FALLBACK_SELECTABLE = True
+_FALLBACK_BACKGROUND = "white"
 
 
 def _same_value(left, right):
@@ -182,13 +185,13 @@ class Style:
     visible = Setting(
         bool,
         "element",
-        default=True,
+        default=_FALLBACK_VISIBLE,
         doc="Whether the element is drawn.",
     )
     selectable = Setting(
         bool,
         "element",
-        default=True,
+        default=_FALLBACK_SELECTABLE,
         doc="Whether the pointer may select the element.",
     )
     opacity = Setting(
@@ -204,7 +207,7 @@ class Style:
     background = Setting(
         _validate.color,
         "view",
-        default="white",
+        default=_FALLBACK_BACKGROUND,
         doc="Background color for the view.",
     )
     material = Setting(
@@ -366,15 +369,34 @@ def dependencies(sources):
     return _Dependencies(styles, selections)
 
 
-def _applicable(sources, element=None):
-    """Yield declared styles and paths, highest priority first."""
-    pending = [(source, ()) for source in sources]
+def _applicable(sources, element=None, *, paths=False, snapshots=None):
+    """Yield declared styles highest priority first.
+
+    With ``paths=True``, yield ``(style, path)`` pairs for inspection.
+    ``snapshots`` optionally caches selection snapshots for one batch.
+    """
+    if paths:
+        pending = [(source, ()) for source in sources]
+    else:
+        pending = list(sources)
     visited = set()
     while pending:
-        item, parent = pending.pop()
-        path = parent + (item,)
+        if paths:
+            item, parent = pending.pop()
+            path = parent + (item,)
+        else:
+            item = pending.pop()
+            path = None
         if isinstance(item, Restriction):
-            if element is None or element not in item.selection():
+            if element is None:
+                continue
+            if snapshots is None:
+                selected = item.selection()
+            else:
+                selected = snapshots.get(item.selection)
+                if selected is None:
+                    selected = snapshots[item.selection] = item.selection()
+            if element not in selected:
                 continue
             style = item.style
         else:
@@ -383,14 +405,20 @@ def _applicable(sources, element=None):
             continue
         visited.add(style)
         if style._element or style._view:
-            yield style, path
-        pending.extend((source, path) for source in style._sources)
+            if paths:
+                yield style, path
+            else:
+                yield style
+        if paths:
+            pending.extend((source, path) for source in style._sources)
+        else:
+            pending.extend(style._sources)
 
 
-def resolve(sources, element=None):
+def resolve(sources, element=None, *, snapshots=None):
     """Resolve view-wide declarations or those for one element."""
     result = {}
-    for style, _ in _applicable(sources, element):
+    for style in _applicable(sources, element, snapshots=snapshots):
         for name, value in style._declarations(element).items():
             result.setdefault(name, value)
     return result

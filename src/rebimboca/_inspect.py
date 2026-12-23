@@ -88,7 +88,7 @@ def explain(view, element):
     def collect(layer, root):
         if root is None:
             return
-        for style, path in _applicable((root,), element):
+        for style, path in _applicable((root,), element, paths=True):
             for key, value in style._declarations(element).items():
                 decisions.setdefault(key, []).append(
                     {
@@ -99,12 +99,9 @@ def explain(view, element):
                     }
                 )
 
-    resolved = view.resolve(element)
-    feedback = view._feedback(element, resolved)
-    for layer, style in reversed(feedback):
-        collect(layer, style)
-    for layer, style in reversed(view._named_layers()):
-        collect(layer, style)
+    resolved, layers = view._decision_layers(element)
+    for layer, root in layers:
+        collect(layer, root)
     presented = {
         key: choices[0]["value"] for key, choices in decisions.items()
     }

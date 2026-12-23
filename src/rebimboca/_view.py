@@ -10,7 +10,10 @@ from ._store import GeometrySource
 
 
 def _is_visible(props):
-    return props.get("visible", True) and props.get("opacity") != 0
+    return (
+        props.get("visible", _style._FALLBACK_VISIBLE)
+        and props.get("opacity") != 0
+    )
 
 
 class _Slot:
@@ -161,11 +164,19 @@ class View:
             model for group in inputs(self._source) for model in group._files
         }
 
-    def _feedback(self, element, resolved):
+    def _feedback(self, element, resolved, selected=None):
         """Return feedback layers that apply above content, in order."""
-        if not _is_visible(resolved) or element not in self.selection:
+        if selected is None:
+            selected = self.selection()
+        if not _is_visible(resolved) or element not in selected:
             return ()
         return (("selection", presets.selected),)
+
+    def _decision_layers(self, element):
+        """Return base props and priority-ordered layer roots."""
+        resolved = _style.resolve(self._layers(), element)
+        feedback = self._feedback(element, resolved)
+        return resolved, (*reversed(feedback), *reversed(self._named_layers()))
 
     def _layer_changed(self, previous, value):
         if previous is value:
@@ -237,12 +248,16 @@ class View:
         """Resolve visibility before requesting triangles."""
         visible = {}
         layers = self._layers()
+        snapshots = {}
+        selected = self.selection()
         for element in self.source:
-            props = _style.resolve(layers, element)
+            props = _style.resolve(layers, element, snapshots=snapshots)
             if not _is_visible(props):
                 continue
-            for _, feedback in self._feedback(element, props):
-                props.update(feedback.resolve(element))
+            for _, feedback in self._feedback(element, props, selected):
+                props.update(
+                    _style.resolve((feedback,), element, snapshots=snapshots)
+                )
             if _is_visible(props):
                 visible[element] = props
         return visible
