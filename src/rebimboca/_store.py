@@ -47,8 +47,8 @@ class GeometrySource:
                 _stores[model] = store
             self.files[model] = store, elements
 
-    def fully_covered_by(self, models, exclude):
-        """Check if the invalidation covers all included products."""
+    def all_included_in(self, models, exclude):
+        """Return whether every included element is from models."""
         return all(
             file in models or elements <= exclude
             for file, (_, elements) in self.files.items()

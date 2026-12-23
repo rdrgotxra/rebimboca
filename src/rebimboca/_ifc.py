@@ -3,7 +3,8 @@
 import sys
 
 
-def _parts(model, geometry, positions, indices):
+def _surface_parts(model, geometry, positions, indices):
+    """Split one triangulation by IFC surface style."""
     import numpy as np
 
     # Indices into materials are local to this triangulation.
@@ -66,13 +67,13 @@ def products(model):
     for product in model.by_type("IfcProduct"):
         if product.is_a("IfcSpace") or product.is_a("IfcOpeningElement"):
             continue
-        shape = product.Representation
-        if shape is None:
+        representation = product.Representation
+        if representation is None:
             continue
         # Grids and annotations may also carry a three-dimensional body.
         if any(
             rep.RepresentationType not in ("GeometricCurveSet", "Annotation2D")
-            for rep in shape.Representations or ()
+            for rep in representation.Representations or ()
         ):
             yield product
 
@@ -87,8 +88,12 @@ def triangulate(model, elements, *, pool=None):
         if element.file != model:
             raise ValueError("Expected products from one IFC model")
         # IfcOpenShell 0.9 workers may stall reading a null GlobalId.
-        shape = element.Representation
-        if element.GlobalId and shape is not None and shape.Representations:
+        representation = element.Representation
+        if (
+            element.GlobalId
+            and representation is not None
+            and representation.Representations
+        ):
             selected[element.id()] = element
     if not selected:
         return {}
@@ -105,29 +110,29 @@ def triangulate(model, elements, *, pool=None):
     settings.set("use-world-coords", False)
     # Keep sharp edges when the renderer derives normals from vertices.
     settings.set("weld-vertices", False)
-    meshes = {}
-    shapes = geom.iterator(
+    shapes = {}
+    items = geom.iterator(
         settings, model, num_threads=2, include=list(selected.values())
     )
-    for shape in shapes:
-        geometry = shape.geometry
+    for item in items:
+        geometry = item.geometry
         faces = np.frombuffer(geometry.faces_buffer, np.int32)
         if not faces.size:
             continue
         vertices = np.frombuffer(geometry.verts_buffer, np.float64)
         points = vertices.reshape(-1, 3)
-        matrix = get_shape_matrix(shape).copy()
+        matrix = get_shape_matrix(item).copy()
         # Some exporters bake large offsets into local vertices.
         center = (points.min(axis=0) + points.max(axis=0)) / 2
         matrix[:3, 3] += matrix[:3, :3] @ center
-        parts = _parts(
+        parts = _surface_parts(
             model,
             geometry,
             (points - center).astype(np.float32),
             faces.reshape(-1, 3).astype(np.uint32),
         )
-        meshes[selected[shape.id]] = {
+        shapes[selected[item.id]] = {
             surface: Occurrence(share(pool, *buffers), matrix)
             for surface, buffers in parts.items()
         }
-    return meshes
+    return shapes

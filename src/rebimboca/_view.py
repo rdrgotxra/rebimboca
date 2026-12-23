@@ -198,7 +198,7 @@ class View:
             return True
 
         if not models.isdisjoint(self._geometry.files):
-            if self._geometry.fully_covered_by(models, self.exclude):
+            if self._geometry.all_included_in(models, self.exclude):
                 self._reset_framing()
             return True
 
