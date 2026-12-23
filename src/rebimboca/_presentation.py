@@ -99,7 +99,8 @@ class Presentation:
             return
         start, self._down = self._down, None
         if (
-            not start
+            event.button != 1
+            or not start
             or (start[0] - event.x) ** 2 + (start[1] - event.y) ** 2 > 16
         ):
             return

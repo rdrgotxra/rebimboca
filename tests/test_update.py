@@ -541,6 +541,15 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
     assert bim.users(query) == {a, b}
 
 
+def test_builtin_bound_method_is_recognized_as_query():
+    items = ["a"]
+    view = bim.View(source=items.copy)
+    assert bim.users(items.copy) == {view}
+    items.append("b")
+    bim.update(items.copy)
+    assert view.source == {"a", "b"}
+
+
 def test_bound_method_targets_distinguish_instances():
     class Model:
         elements = ("wall",)

@@ -378,9 +378,9 @@ Funções armazenadas em settings customizados são dados: `resolve`,
 `explain` e `repr` não as executam. A apresentação padrão interpreta
 apenas o setting `material` durante o redesenho, inclusive em
 `bim.update(view)`. Um `Setting(..., volatile=True)` volta a notificar
-quando o mesmo callable é reatribuído. Para aceitar funções como dados,
-declare o tipo como `object` ou `collections.abc.Callable`; `callable`
-como `rule` é rejeitado.
+quando o mesmo valor ou callable é reatribuído. Para aceitar funções como
+dados, declare o tipo como `object` ou `collections.abc.Callable`;
+`callable` como `rule` é rejeitado.
 
 ## Recursos
 

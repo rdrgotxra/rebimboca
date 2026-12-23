@@ -18,6 +18,20 @@ class _Dependencies(NamedTuple):
 _MISSING = object()
 
 
+def _same_value(left, right):
+    """Compare safely, treating ambiguous equality as different."""
+    if left is right:
+        return True
+    try:
+        result = left == right
+        if result is NotImplemented:
+            return False
+        return bool(result)
+    except Exception:  # noqa: BLE001
+        # Equality may be undefined or ambiguous for array-like values.
+        return False
+
+
 class Setting:
     """Describe one typed declaration with an element or view scope.
 
@@ -26,7 +40,7 @@ class Setting:
     them without invoking them. ``default`` and ``doc`` are optional
     read-only metadata for consumers; an absent declaration is never
     filled with ``default`` by resolve(). Set ``volatile`` when
-    assigning the same callable must invalidate external readers.
+    reassigning the same value must invalidate external readers.
     """
 
     def __init__(
@@ -115,11 +129,12 @@ class Setting:
         else:
             value = self.rule(value)
         values = getattr(instance, self.storage)
+        had_value = self.name in values
         previous = values.get(self.name)
         values[self.name] = value
-        # A volatile interpreter may read an edited external palette.
-        changed = previous is None or previous != value
-        if changed or (self.volatile and callable(value)):
+        # A volatile interpreter may read edited external state.
+        changed = not had_value or not _same_value(previous, value)
+        if changed or self.volatile:
             instance._notify(self)
 
     def __delete__(self, instance):

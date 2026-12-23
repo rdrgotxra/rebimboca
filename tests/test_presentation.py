@@ -177,6 +177,34 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
         peer.close()
 
 
+def test_pointer_up_requires_primary_button(monkeypatch):
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, _ = _wall(0)
+    view = bim.View(source=model)
+    try:
+        view.show()
+        port = _viewport._windows[view]
+        port._canvas.draw()
+        x, y = (v / 2 for v in port._canvas.get_logical_size())
+        for kind, button in (("pointer_down", 1), ("pointer_up", 3)):
+            port._renderer.convert_event(
+                {
+                    "event_type": kind,
+                    "x": x,
+                    "y": y,
+                    "button": button,
+                    "buttons": (1,) if kind == "pointer_down" else (),
+                    "modifiers": (),
+                    "time_stamp": 0,
+                }
+            )
+        assert not bim.selection()
+    finally:
+        view.close()
+        bim.selection.set()
+
+
 def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)

@@ -4,6 +4,7 @@ import gc
 import typing
 import weakref
 
+import numpy as np
 import pytest
 
 import rebimboca as bim
@@ -195,7 +196,40 @@ def test_volatile_setting_notifies_on_same_callable(monkeypatch):
     style.live = compute
     style.live = compute
     assert len(calls) == 2
+    calls.clear()
+    marker = object()
+    style.live = marker
+    style.live = marker
+    assert len(calls) == 2
     assert view.overlay is style
+
+
+def test_setting_handles_array_values_and_ambiguous_equality():
+    class Values(bim.Style):
+        value = bim.Setting(np.ndarray, "element")
+
+    style = Values()
+    first = np.array([1, 2])
+    style.value = first
+    style.value = np.array([1, 3])
+    assert np.array_equal(style.value, [1, 3])
+
+    class Ambiguous:
+        def __eq__(self, other):
+            raise ValueError("ambiguous")
+
+    class Other(bim.Style):
+        value = bim.Setting(object, "element")
+
+    other = Other()
+    other.value = Ambiguous()
+    other.value = Ambiguous()
+    assert isinstance(other.value, Ambiguous)
+
+
+def test_opacity_accepts_numpy_scalars():
+    assert bim.Style(opacity=np.float32(0.5)).opacity == pytest.approx(0.5)
+    assert bim.Style(opacity=np.int64(1)).opacity == 1
 
 
 def test_third_party_style_declares_and_accepts_custom_settings():

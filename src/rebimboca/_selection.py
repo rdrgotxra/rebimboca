@@ -1,7 +1,7 @@
 """Capture explicit elements and refresh linked selections together."""
 
 import threading
-from types import MethodType
+from types import BuiltinMethodType, MethodType
 from weakref import WeakSet
 
 from . import _ifc, _validate
@@ -48,6 +48,8 @@ def _query_key(function):
     # Each lookup of a bound method creates a distinct object.
     if isinstance(function, MethodType):
         return id(function.__self__), function.__func__
+    if isinstance(function, BuiltinMethodType):
+        return id(function.__self__), function.__name__
     return id(function)
 
 

@@ -1,12 +1,13 @@
 """Validate accepted inputs and return them unchanged."""
 
+from numbers import Real
 from re import fullmatch
 
 
 def opacity(value):
-    """Accept numbers in the unit interval, excluding booleans."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TypeError("opacity expects int or float, excluding bool")
+    """Accept real numbers in the unit interval, excluding booleans."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise TypeError("opacity expects a real number, excluding bool")
     if not 0 <= value <= 1:
         raise ValueError("opacity must be between 0 and 1")
     return value
