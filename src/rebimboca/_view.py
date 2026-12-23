@@ -10,7 +10,8 @@ from ._store import GeometrySource
 
 
 def _is_visible(props):
-    return props.get("visible", True) and props.get("opacity") != 0
+    visible = props.get("visible", _style.Style.visible.default)
+    return visible and props.get("opacity") != 0
 
 
 class _Slot:

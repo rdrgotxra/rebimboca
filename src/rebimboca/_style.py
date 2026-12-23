@@ -16,17 +16,24 @@ class _Dependencies(NamedTuple):
 
 
 class Setting:
-    """Read and edit one local declaration.
+    """Describe one typed declaration with an element or view scope.
 
-    ``scope`` selects where the declaration applies: ``"element"`` for
-    per-element settings or ``"view"`` for view-wide ones.
+    ``rule`` is a type checked with isinstance, or a validator returning
+    the accepted value. Stored callables are data: resolution returns
+    them without invoking them. ``default`` and ``doc`` are optional
+    metadata for consumers; an absent declaration is never filled with
+    ``default`` by resolve().
     """
 
-    def __init__(self, rule, scope):
+    def __init__(self, rule, scope, *, default=None, doc=None):
         if scope not in ("element", "view"):
             raise ValueError(f"Expected 'element' or 'view', got {scope!r}")
+        if doc is not None and not isinstance(doc, str):
+            raise TypeError("Expected a string doc")
         self.rule = rule
         self.scope = scope
+        self.default = default
+        self.doc = doc
         self.storage = f"_{scope}"
 
     def __set_name__(self, owner, name):
@@ -60,11 +67,22 @@ class Setting:
             instance._notify(self)
 
 
+def _class_setting(cls, name):
+    """Return the Setting visible on cls, honoring shadowing."""
+    for base in cls.__mro__:
+        if name in vars(base):
+            value = vars(base)[name]
+            return value if isinstance(value, Setting) else None
+    return None
+
+
 class Style:
-    """Compose live styles in order, then apply local declarations.
+    """Compose declaration layers in order, then apply local values.
 
     None leaves a setting undeclared. Assigning None is equivalent
-    to deleting it. Use resolve() to include inherited values.
+    to deleting it. Use resolve() to include inherited values. A
+    subclass may add domain settings with Setting descriptors and
+    accept them as constructor keywords.
     """
 
     __slots__ = (
@@ -77,12 +95,39 @@ class Style:
         "_view",
     )
 
-    visible = Setting(bool, "element")
-    selectable = Setting(bool, "element")
-    opacity = Setting(_validate.opacity, "element")
-    color = Setting(_validate.color, "element")
-    background = Setting(_validate.color, "view")
-    material = Setting(_validate.material, "element")
+    visible = Setting(
+        bool,
+        "element",
+        default=True,
+        doc="Whether the element is drawn.",
+    )
+    selectable = Setting(
+        bool,
+        "element",
+        default=True,
+        doc="Whether the pointer may select the element.",
+    )
+    opacity = Setting(
+        _validate.opacity,
+        "element",
+        doc="Alpha multiplier for the element.",
+    )
+    color = Setting(
+        _validate.color,
+        "element",
+        doc="Uniform color replacing the IFC appearance.",
+    )
+    background = Setting(
+        _validate.color,
+        "view",
+        default="white",
+        doc="Background color for the view.",
+    )
+    material = Setting(
+        _validate.material,
+        "element",
+        doc="Mesh material or surface interpreter.",
+    )
 
     def __init__(
         self,
@@ -95,6 +140,7 @@ class Style:
         color=None,
         background=None,
         material=None,
+        **extra,
     ):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
@@ -114,6 +160,14 @@ class Style:
             ("background", background),
             ("material", material),
         ):
+            if value is not None:
+                setattr(self, key, value)
+        for key, value in extra.items():
+            if _class_setting(type(self), key) is None:
+                raise TypeError(
+                    f"{type(self).__name__}() got an unexpected keyword "
+                    f"argument {key!r}"
+                )
             if value is not None:
                 setattr(self, key, value)
         styles._add(self)

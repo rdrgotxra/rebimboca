@@ -125,6 +125,28 @@ Em células reativas, componha sempre a partir de uma base estável.
 Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
 do estilo de trabalho e do estudo, sem o realce do cursor.
 
+## Estender o esquema
+
+`Style` é um esquema declarativo de atributos de apresentação. Subclasses
+podem declarar novos `Setting`s tipados, com escopo por elemento ou por
+vista, e recebê-los como palavras-chave no construtor:
+
+```python
+class Revisao(bim.Style):
+    largura = bim.Setting(int, "element", default=2, doc="Largura em mm.")
+    prancha = bim.Setting(str, "view")
+
+
+estudo = Revisao(largura=3, prancha="A3")
+estudo.resolve("parede")  # {"largura": 3}
+```
+
+`Setting` guarda o tipo ou validador, o escopo e metadados opcionais
+`default` e `doc`. `default` é metadado para o consumidor: `resolve` não
+injeta valores ausentes. Funções armazenadas são dados — `resolve`,
+`explain` e `bim.update` não as executam; o consumidor do host decide como
+interpretá-las.
+
 ## Seleção
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
@@ -327,7 +349,7 @@ personalizados controlam seu próprio modo de transparência.
 - **Vistas** combinam modelos e elementos.
 - **Estilos** controlam cor, opacidade, visibilidade, seleção por mouse
   e materiais do [pygfx](https://pygfx.org/) por elemento ou superfície
-  IFC.
+  IFC. Subclasses de `Style` podem declarar novos `Setting`s.
 - **Consultas vinculadas** aceitam funções que `bim.update(vista)`
   reavalia após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.

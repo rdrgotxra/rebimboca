@@ -122,6 +122,61 @@ def test_selectable_composes_by_scope_and_priority():
     assert study.resolve("door") == {"selectable": True}
 
 
+def test_settings_expose_scope_defaults_and_documentation():
+    assert bim.Setting is Setting
+    custom = Setting(int, "element", default=2, doc="Width in mm.")
+    assert custom.default == 2 and custom.doc == "Width in mm."
+    assert bim.Style.visible.name == "visible"
+    assert bim.Style.visible.default is True
+    assert bim.Style.selectable.default is True
+    assert bim.Style.background.default == "white"
+    assert bim.Style.opacity.default is None
+    assert "drawn" in bim.Style.visible.doc
+    with pytest.raises(TypeError, match="doc"):
+        Setting(bool, "element", doc=1)
+
+
+def test_third_party_style_declares_and_accepts_custom_settings():
+    class Review(bim.Style):
+        width = bim.Setting(int, "element", default=2, doc="Width in mm.")
+        page = bim.Setting(str, "view")
+
+    review = Review(width=3, page="A3")
+    assert Review.width.name == "width"
+    assert Review.width.scope == "element"
+    assert Review.width.default == 2
+    assert review.width == 3 and review.page == "A3"
+    assert review.resolve() == {"page": "A3"}
+    assert review.resolve("wall") == {"width": 3}
+    assert Review().resolve("wall") == {}
+    with pytest.raises(TypeError, match="expects int"):
+        review.width = "wide"
+    with pytest.raises(TypeError, match="bogus"):
+        Review(bogus=1)
+
+
+def test_custom_callable_setting_is_data_not_evaluation():
+    calls = []
+
+    def compute(view, element):
+        calls.append((view, element))
+        return True
+
+    class Dynamic(bim.Style):
+        computed = bim.Setting(object, "element", doc="Consumer evaluates.")
+
+    dynamic = Dynamic(computed=compute)
+    view = bim.View(source="wall", overlay=dynamic)
+    assert view.resolve("wall") == {"computed": compute}
+    report = view.explain("wall")
+    assert report["presented"]["computed"] is compute
+    repr(dynamic)
+    repr(view)
+    bim.update(view)
+    assert calls == []
+    assert dynamic.computed is compute
+
+
 def test_unknown_public_attributes_and_foreign_operands_are_rejected():
     style = bim.Style()
     with pytest.raises(AttributeError):

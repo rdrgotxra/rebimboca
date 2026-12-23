@@ -20,6 +20,7 @@ if __name__ == "__main__":
         import rebimboca as bim
         from rebimboca import (  # noqa: F401
             Selection,
+            Setting,
             Style,
             View,
             presets,

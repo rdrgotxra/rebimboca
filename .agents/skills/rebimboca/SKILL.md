@@ -43,7 +43,7 @@ description: >-
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com `bim`, `View`, `Style`, `Selection`,
+  console com `bim`, `View`, `Style`, `Setting`, `Selection`,
   `views`, `styles`, `presets`, `selection`, `update` e `users`.
   Mantenha o terminal aberto e envie
   os próximos comandos a ele. `vista.show()` abre ou reutiliza a janela.
@@ -244,6 +244,10 @@ inclusive alterações posteriores no objeto compartilhado.
   `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
+- Para esquemas próprios, subclasses de `Style` podem declarar
+  `bim.Setting(tipo, "element" | "view", default=..., doc=...)` e receber os
+  valores como palavras-chave. `resolve` devolve somente declarações e nunca
+  executa callables armazenados; o consumidor interpreta o valor.
 - Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Restrições sucessivas fazem interseção. `background` vale para a vista
