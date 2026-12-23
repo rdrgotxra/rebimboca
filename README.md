@@ -12,7 +12,8 @@ Para uma visão ampla das possibilidades, veja o [tutorial](TUTORIAL.md).
 Use `import rebimboca as bim` nos três ambientes. `vista.show()` usa
 o backend escolhido pelo rendercanvas. No desktop abre uma janela.
 No Marimo devolve um widget. Para fornecer seu próprio canvas use
-`vista.present(canvas)`. Para obter pixels use `vista.render()`.
+`vista.present(canvas)`. Para obter pixels use `vista.render()`; para
+gravar um PNG use `vista.save("vista.png", size=(1200, 800))`.
 
 ## Primeira vista no console
 

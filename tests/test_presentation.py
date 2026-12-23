@@ -1,9 +1,11 @@
 """Exercise multi-canvas hosts without opening a native window."""
 
 import gc
+import struct
 import subprocess
 import sys
 import weakref
+import zlib
 from unittest.mock import Mock
 
 import numpy as np
@@ -232,6 +234,25 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
     finally:
         view.close()
         bim.selection.set()
+
+
+def test_save_writes_rgba_png(tmp_path):
+    view = bim.View(style=bim.Style(background="#112233"))
+    path = tmp_path / "view.png"
+    view.save(path, size=(8, 6))
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", data[16:24]) == (8, 6)
+    chunks = []
+    offset = 8
+    while offset < len(data):
+        length = struct.unpack(">I", data[offset : offset + 4])[0]
+        tag = data[offset + 4 : offset + 8]
+        if tag == b"IDAT":
+            chunks.append(data[offset + 8 : offset + 8 + length])
+        offset += 12 + length
+    rows = zlib.decompress(b"".join(chunks))
+    assert rows[: 1 + 8 * 4] == b"\x00" + bytes([17, 34, 51, 255]) * 8
 
 
 def test_offscreen_does_not_select_a_window_backend():

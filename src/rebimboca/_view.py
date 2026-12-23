@@ -272,6 +272,12 @@ class View:
 
         return render(self, size)
 
+    def save(self, path, *, size=(800, 600)):
+        """Render the view and write an RGBA PNG file."""
+        from ._presentation import save
+
+        save(self, path, size)
+
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
         self._dependencies = _style.dependencies(self._layers())

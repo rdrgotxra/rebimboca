@@ -1,5 +1,8 @@
 """Render a view on a supplied canvas without starting an event loop."""
 
+import struct
+import zlib
+
 import numpy as np
 import pygfx as gfx
 
@@ -24,6 +27,30 @@ def render(view, size):
         return np.asarray(presentation.canvas.draw()).copy()
     finally:
         presentation.close()
+
+
+def save(view, path, size):
+    """Render a view and write it as an RGBA PNG using the stdlib."""
+    rgba = render(view, size)
+    height, width, _ = rgba.shape
+    rows = b"".join(b"\x00" + row.tobytes() for row in rgba)
+
+    def chunk(tag, data):
+        checksum = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return (
+            struct.pack(">I", len(data))
+            + tag
+            + data
+            + struct.pack(">I", checksum)
+        )
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", header)
+    png += chunk(b"IDAT", zlib.compress(rows, 6))
+    png += chunk(b"IEND", b"")
+    with open(path, "wb") as file:
+        file.write(png)
 
 
 class Presentation:

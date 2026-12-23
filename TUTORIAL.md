@@ -323,17 +323,22 @@ rgba = vista.render(size=(1200, 800))
 ```
 
 O resultado é um array NumPy RGBA enquadrado automaticamente no conteúdo
-visível. É útil para relatórios, documentação, miniaturas e comparação de
-opções. A Rebimboca não impõe uma biblioteca de imagem; salve os pixels
-com o formato que o seu ambiente já usa.
+visível. Para gravar um PNG sem dependências externas:
+
+```python
+vista.save("estudo.png", size=(1200, 800))
+```
+
+`render()` é útil quando você quer processar os pixels; `save()` é o
+caminho curto para relatórios, documentação, miniaturas e comparação de
+opções.
 
 ```python
 # Exemplo de fluxo para um relatório
 vista.overlay = bim.Style(color="#ff9e64", opacity=0.9) @ modelo.by_type(
     "IfcWindow"
 )
-imagem = vista.render(size=(1600, 1000))
-# salvar imagem...
+vista.save("relatorio.png", size=(1600, 1000))
 del vista.overlay
 ```
 

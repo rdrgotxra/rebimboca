@@ -56,10 +56,10 @@ description: >-
   para inspecioná-la. `vista.close()` fecha todas as apresentações e
   conserva a definição da vista.
 - **Gerar uma imagem** — `rgba = vista.render(size=(1200, 800))` devolve um
-  array NumPy RGBA com enquadramento próprio. Não captura o enquadramento da
-  janela nem grava um arquivo. Para um script avulso use `poetry run python`.
-  Não pressuponha Pillow ou imageio no ambiente; salve com `struct` e `zlib`
-  (veja abaixo) ou com a ferramenta de imagem do host.
+  array NumPy RGBA com enquadramento próprio. `vista.save("saida.png",
+  size=...)` grava o mesmo quadro em PNG usando a biblioteca padrão. Nenhum
+  dos dois captura o enquadramento da janela. Para um script avulso use
+  `poetry run python`. Não pressuponha Pillow ou imageio no ambiente.
 
 ### Esqueleto Marimo
 
