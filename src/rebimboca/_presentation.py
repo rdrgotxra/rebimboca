@@ -8,7 +8,13 @@ import pygfx as gfx
 
 from . import _validate
 from ._materials import Palette
-from ._meshes import CELL_SIZE, Layout, bounds, by_surface
+from ._meshes import (
+    CELL_SIZE,
+    Layout,
+    _needs_depth_order,
+    bounds,
+    by_surface,
+)
 from ._style import _FALLBACK_BACKGROUND
 
 
@@ -298,10 +304,22 @@ class Presentation:
                 self._pointer, "pointer_down", "pointer_up"
             )
 
+    def _order_weighted_picks(self, camera):
+        """Draw selectable weighted meshes far to near for picking."""
+        matrix = np.asarray(camera.view_matrix)
+        linear, offset = matrix[:3, :3], matrix[:3, 3]
+        for mesh in self._layout.group.children:
+            if not _needs_depth_order(mesh.material):
+                continue
+            center = self._layout.center(mesh)
+            if center is not None:
+                mesh.render_order = float((linear @ center + offset)[2])
+
     def _draw(self):
         # Shift the model and camera together before GPU conversion.
         # Keep the controller and picking in the original scene frame.
         camera = self._camera
+        self._order_weighted_picks(camera)
         offset = camera.local.position.copy()
         if max(abs(offset)) < CELL_SIZE / 2:
             self._renderer.render(self._scene, camera)

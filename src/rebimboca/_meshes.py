@@ -104,16 +104,26 @@ def _instanced_geometries(parts, region):
     return instances
 
 
+def _needs_depth_order(material):
+    """Return whether a material writes picks without depth writes."""
+    return bool(material.pick_write and not material.depth_write)
+
+
 def _batches(parts, region, key):
     """Balance extra draw calls against repeated vertex storage."""
     instances = _instanced_geometries(parts, region)
     batches = {}
     for part in region:
         item = parts[part].occurrence
-        repeated = item.geometry if item.geometry in instances else None
-        group = key(part, parts[part].material), repeated
+        material = parts[part].material
+        if _needs_depth_order(material):
+            # Separate each element so depth can order its picking draw.
+            group = (key(part, material), part[0]), None
+        else:
+            repeated = item.geometry if item.geometry in instances else None
+            group = key(part, material), repeated
         if group not in batches:
-            batches[group] = _Group(parts[part].material, {})
+            batches[group] = _Group(material, {})
         batches[group].members[part] = item
     for (_, repeated), batch in batches.items():
         yield repeated, batch
@@ -156,6 +166,7 @@ class Layout:
         self._batches = {}
         self._ranges = {}
         self._shared = {}
+        self._centers = {}
 
     def update(self, parts, *, reframe=False):
         """Reconcile the plan with the meshes already on screen."""
@@ -170,6 +181,7 @@ class Layout:
             mesh = self._batches.pop(key).mesh
             self.group.remove(mesh)
             del self._ranges[mesh]
+            self._centers.pop(mesh, None)
 
         for key, (material, members) in groups.items():
             batch = self._batches.get(key)
@@ -177,6 +189,7 @@ class Layout:
             if batch and not moved and batch.members == members:
                 if mesh.material is not material:
                     mesh.material = material
+                self._sync_center(mesh, material)
                 continue
 
             repeated = key.geometry
@@ -194,14 +207,32 @@ class Layout:
                     repeated, material, members, mesh, anchor
                 )
                 ends = None
+            self._centers.pop(mesh, None)
             mesh.local.position = offset
             self._batches[key] = _Batch(mesh, members)
             if mesh.parent is None:
                 self.group.add(mesh)
             self._ranges[mesh] = tuple(members), ends
+            self._sync_center(mesh, material)
         used = {key.geometry for key in groups}
         for data in self._shared.keys() - used:
             del self._shared[data]
+
+    def _sync_center(self, mesh, material):
+        """Cache the mesh center when picking needs depth ordering."""
+        if not _needs_depth_order(material):
+            self._centers.pop(mesh, None)
+            return
+        points = mesh.geometry.positions.data
+        if len(points):
+            center = (points.min(axis=0) + points.max(axis=0)) / 2
+            self._centers[mesh] = center + mesh.local.position
+        else:
+            self._centers.pop(mesh, None)
+
+    def center(self, mesh):
+        """Return the mesh center in layout coordinates, if tracked."""
+        return self._centers.get(mesh)
 
     def _instances(self, data, material, members, mesh, anchor):
         """Reuse one GPU geometry even across different finishes."""
@@ -244,3 +275,4 @@ class Layout:
         self._batches.clear()
         self._ranges.clear()
         self._shared.clear()
+        self._centers.clear()

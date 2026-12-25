@@ -96,6 +96,38 @@ def test_instance_pick_rejects_invalid_face_or_occurrence(shapes):
     assert layout.pick(mesh, 0, 2) is None
 
 
+def test_selectable_translucent_parts_split_for_depth_ordering(shapes):
+    faint = gfx.MeshPhongMaterial(
+        opacity=0.25, alpha_mode="weighted_blend", pick_write=True
+    )
+    transform = np.eye(4)
+    transform[1, 3] = 1
+    parts = {
+        "a": Part(shapes["roof"], faint),
+        "b": Part(Occurrence(shapes["roof"].geometry, transform), faint),
+    }
+    layout = Layout(by_material)
+    layout.update(parts)
+    first, second = layout.group.children
+    assert not isinstance(first, gfx.InstancedMesh)
+    assert not isinstance(second, gfx.InstancedMesh)
+    assert layout.pick(first, 0) == "a"
+    assert layout.pick(second, 0) == "b"
+    assert layout.center(first) is not None
+    assert layout.center(second) is not None
+    np.testing.assert_allclose(
+        layout.center(second) - layout.center(first), (0, 1, 0)
+    )
+
+    faint_no_pick = gfx.MeshPhongMaterial(
+        opacity=0.25, alpha_mode="weighted_blend"
+    )
+    layout.update(dict.fromkeys("ab", Part(shapes["roof"], faint_no_pick)))
+    (mesh,) = layout.group.children
+    assert isinstance(mesh, gfx.InstancedMesh)
+    assert layout.center(mesh) is None
+
+
 def test_mixed_small_pairs_batch_but_frequent_shape_is_instanced(shapes):
     layout = Layout(by_material)
     parts = dict.fromkeys("ab", shapes["roof"]) | dict.fromkeys(

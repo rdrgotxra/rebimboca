@@ -8,6 +8,7 @@ poetry run python benchmarks/materials.py <ifc> Batched
 poetry run python benchmarks/materials.py <ifc> BySurface
 poetry run python benchmarks/interactive.py <ifc> <report.json>
 poetry run python benchmarks/lifetime.py --walls 400
+poetry run python benchmarks/picking.py --walls 256
 ```
 
 `compare.py` usa `resource` e foi escrito para Linux. `summary.py`
