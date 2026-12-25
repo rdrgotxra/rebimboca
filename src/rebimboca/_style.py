@@ -301,6 +301,12 @@ class Style:
             return NotImplemented
         return _compose(self, other)
 
+    def __ror__(self, other):
+        """Treat None as an empty base for augmented composition."""
+        if other is None:
+            return self
+        return NotImplemented
+
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
 
@@ -339,6 +345,12 @@ class Restriction:
         if not isinstance(other, Contribution):
             return NotImplemented
         return _compose(self, other)
+
+    def __ror__(self, other):
+        """Treat None as an empty base for augmented composition."""
+        if other is None:
+            return self
+        return NotImplemented
 
     def resolve(self, element=None):
         """Contribute element properties only inside the selection."""

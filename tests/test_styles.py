@@ -346,6 +346,22 @@ def test_composition_operator_augmented_assignment_does_not_mutate():
     assert current.resolve("wall") == {"color": "red", "opacity": 0.5}
 
 
+def test_none_is_an_empty_base_for_augmented_composition():
+    style = bim.Style(color="red")
+    rule = style @ "wall"
+    assert None | style is style
+    assert None | rule is rule
+    view = bim.View()
+    view.style |= bim.presets.ghost
+    assert view.style is bim.presets.ghost
+    local = bim.Style(background="white")
+    view.style = None
+    view.style |= local
+    assert view.style is local
+    view.style.background = "blue"
+    assert local.background == "blue"
+
+
 def test_composition_operator_precedence_binds_restrictions_first():
     base = bim.Style(color="red")
     top = bim.Style(color="blue")
