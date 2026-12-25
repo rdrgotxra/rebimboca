@@ -172,6 +172,13 @@ class View:
         """The cursor shared by all presentations of this view."""
         return self._selection
 
+    @selection.setter
+    def selection(self, value):
+        if value is not self._selection:
+            raise AttributeError(
+                "selection is a shared cursor and cannot be replaced"
+            )
+
     def _reset_framing(self):
         for port in tuple(self._presentations):
             port.reset_framing()

@@ -112,6 +112,13 @@ class Project:
         """The cursor shared by views created in this project."""
         return self._selection
 
+    @selection.setter
+    def selection(self, value):
+        if value is not self._selection:
+            raise AttributeError(
+                "selection is shared by the project and cannot be replaced"
+            )
+
     @property
     def views(self):
         """Weak inventory of views registered in this project."""

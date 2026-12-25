@@ -72,3 +72,44 @@ def test_selection_algebra_rejects_styles_and_unknown_operands():
         cursor | bim.Style()
     with pytest.raises(TypeError):
         bim.Style() @ (cursor | bim.Style())
+
+
+def test_augmented_assignment_mutates_the_selection_cursor():
+    cursor = bim.Selection()
+    original = id(cursor)
+    cursor |= ["wall", "door"]
+    assert id(cursor) == original
+    assert cursor() == {"wall", "door"}
+    cursor &= ["door", "roof"]
+    assert id(cursor) == original
+    assert cursor() == {"door"}
+    cursor -= ["door"]
+    assert id(cursor) == original
+    assert cursor() == set()
+
+
+def test_augmented_assignment_updates_project_and_view_cursors():
+    project = bim.Project()
+    view = bim.View(project=project, source=["wall"])
+    view.style = bim.Style(color="red") @ project.selection
+    project.selection |= ["wall"]
+    assert project.selection() == {"wall"}
+    assert view.resolve("wall") == {"color": "red"}
+    with pytest.raises(AttributeError, match="cannot be replaced"):
+        project.selection = bim.Selection()
+
+    cursor = bim.Selection()
+    local = bim.View(
+        source=["wall", "door"],
+        selection=cursor,
+        style=bim.Style(color="blue") @ cursor,
+    )
+    local.selection |= ["wall"]
+    assert local.selection is cursor
+    assert cursor() == {"wall"}
+    assert local.resolve("wall") == {"color": "blue"}
+    assert local.resolve("door") == {}
+    with pytest.raises(AttributeError, match="cannot be replaced"):
+        local.selection = bim.Selection()
+    with pytest.raises(AttributeError, match="cannot be replaced"):
+        view.selection = bim.Selection()

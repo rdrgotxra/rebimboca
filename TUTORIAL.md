@@ -193,12 +193,16 @@ projeto.selection.set()  # limpa
 ```
 
 Seleções e conjuntos de elementos podem ser combinados com operadores de
-conjunto, mantendo o vínculo vivo:
+conjunto. O vínculo vivo fica no operando à esquerda:
 
 ```python
-vista.style = bim.presets.alert @ (projeto.selection & paredes)
-visiveis = paredes - portas
-todos = paredes | pilares
+paredes_selecionadas = projeto.selection & paredes
+selecionados_sem_portas = projeto.selection - portas
+todos = projeto.selection | paredes
+vista.style = bim.presets.alert @ paredes_selecionadas
+
+# Listas comuns usam os operadores de conjunto do Python (snapshot):
+visiveis = set(paredes) - set(portas)
 ```
 
 Vincular um estilo à seleção cria uma regra viva:

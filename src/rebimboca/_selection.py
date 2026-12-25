@@ -307,6 +307,24 @@ class Selection(_ElementSet):
 
         select(self, elements)
 
+    def __ior__(self, other):
+        """Add the current elements of another set to this cursor."""
+        target = _ElementSet._bind(other)
+        self.set(*(self() | target()))
+        return self
+
+    def __iand__(self, other):
+        """Keep only elements shared with another set on this cursor."""
+        target = _ElementSet._bind(other)
+        self.set(*(self() & target()))
+        return self
+
+    def __isub__(self, other):
+        """Remove another set's current elements from this cursor."""
+        target = _ElementSet._bind(other)
+        self.set(*(self() - target()))
+        return self
+
     def _evaluate(self, cycle):
         return self._result
 
