@@ -325,10 +325,13 @@ Views são registradas diretamente com
    renderizador.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
-4. Confira os materiais. `material` aceita uma instância de material de malha
-   pygfx ou uma função que recebe um `IfcSurfaceStyle` ou `None`. Se ela
-   devolver `None`, vale a aparência IFC original, sem retomar o material
-   anterior. `color` e `opacity` declaradas prevalecem sobre o material.
+4. Confira os materiais. `material` aceita `bim.Material`, uma instância de
+   material de malha pygfx ou uma função que recebe um `IfcSurfaceStyle` ou
+   `None`. Se ela devolver `None`, vale a aparência IFC original, sem retomar
+   o material anterior. `color` e `opacity` declaradas prevalecem sobre o
+   material. Materiais padrão usam sombreamento `smooth`; `bim.Material` tem
+   `shading` (`"smooth"` ou `"flat"`) editável e expõe o material pygfx em
+   `.pygfx`.
 5. Verifique a janela desktop quando usou `show()` — confirme processo e
    título ou captura; não deduza a janela a partir de `render()`. Informe
    separadamente o que conferiu por declarações, por imagem renderizada e

@@ -399,6 +399,18 @@ compatíveis. Um material com `pick_write=True` pode ser usado diretamente
 enquanto não houver alterações de cor, opacidade ou `selectable`,
 inclusive as de realce da seleção.
 
+Os materiais padrão usam sombreamento suave (`smooth`). Para escolher o
+modo de iluminação ou declarar um material reutilizável, use
+`bim.Material`; ele embrulha um material pygfx e mantém as vistas ligadas
+atualizadas quando `shading` muda:
+
+```python
+material = bim.Material("smooth")  # ou "flat"
+vista.style = bim.Style(color="#9ecbff", material=material) @ paredes
+material.shading = "flat"
+material.pygfx  # material pygfx subjacente, para acesso avançado
+```
+
 Materiais padrão com opacidade menor que 1 usam composição independente
 da ordem. A opacidade continua por elemento e não há teto acumulado:
 várias superfícies translúcidas sobrepostas podem ficar opacas. Materiais

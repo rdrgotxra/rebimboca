@@ -28,13 +28,19 @@ def color(value):
 
 
 def material(value):
-    """Accept a mesh material or a surface interpreter."""
+    """Accept a Material, mesh material or surface interpreter."""
+    from ._material import Material
+
+    if isinstance(value, Material):
+        return value
     if callable(value):
         return value
     from pygfx import MeshAbstractMaterial
 
     if not isinstance(value, MeshAbstractMaterial):
-        raise TypeError("Expected a mesh material or surface interpreter")
+        raise TypeError(
+            "Expected a Material, mesh material or surface interpreter"
+        )
     return value
 
 

@@ -8,6 +8,7 @@ import pygfx as gfx
 
 from ._geometry import Occurrence
 from ._ifc import surface_appearance
+from ._material import DEFAULT_SHADING, Material
 from ._style import _FALLBACK_SELECTABLE
 
 
@@ -68,6 +69,7 @@ class Palette:
 
     def __init__(self):
         self._materials = {}
+        self.materials = set()
 
     def _cached(self, key, factory):
         material = self._materials.get(key)
@@ -84,6 +86,7 @@ class Palette:
         appearances = {}
         signatures = {}
         parts = {}
+        self.materials = set()
         for element, shape in shapes.items():
             if shape is None:
                 continue
@@ -97,6 +100,9 @@ class Palette:
             declaration = props.get("material")
             for surface, occurrence in shape.items():
                 base = _interpret(declaration, surface, interpreted)
+                if isinstance(base, Material):
+                    self.materials.add(base)
+                    base = base.pygfx
                 if base is None:
                     key = _base_appearance(
                         surface, color, opacity, selectable, appearances
@@ -170,11 +176,9 @@ def _interpret(declaration, surface, interpreted):
         return interpreted[token]
     material = declaration(surface)
     if material is not None and not isinstance(
-        material, gfx.MeshAbstractMaterial
+        material, (Material, gfx.MeshAbstractMaterial)
     ):
-        raise TypeError(
-            "Expected interpreter to return a mesh material or None"
-        )
+        raise TypeError("Expected interpreter to return a material or None")
     interpreted[token] = material
     return material
 
@@ -186,7 +190,7 @@ def _make(color, opacity, selectable=True):
         color=color,
         opacity=opacity,
         alpha_mode=alpha_mode,
-        flat_shading=True,
+        flat_shading=DEFAULT_SHADING == "flat",
         side="both",
         pick_write=selectable,
     )

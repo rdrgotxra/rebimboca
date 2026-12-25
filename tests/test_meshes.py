@@ -153,6 +153,29 @@ def test_instance_pick_rejects_invalid_face_or_occurrence(shapes):
     assert layout.pick(mesh, 0, 2) is None
 
 
+def test_normals_are_transformed_and_shared_with_instances(shapes):
+    base = shapes["roof"]
+    normals = np.array(
+        [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+        dtype=np.float32,
+    )
+    geometry = Triangulation(
+        base.geometry.positions, base.geometry.indices, normals
+    )
+    rotated = np.eye(4)
+    rotated[:3, :3] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+    transformed = Occurrence(geometry, rotated).normals()
+    np.testing.assert_allclose(transformed, [[0, 1, 0]] * 3)
+    layout = Layout(by_material)
+    layout.update(
+        dict.fromkeys("ab", Part(Occurrence(geometry, np.eye(4)), WHITE))
+    )
+    (mesh,) = layout.group.children
+    assert isinstance(mesh, gfx.InstancedMesh)
+    assert mesh.geometry.normals is not None
+    np.testing.assert_array_equal(mesh.geometry.normals.data, normals)
+
+
 def test_mixed_small_pairs_batch_but_frequent_shape_is_instanced(shapes):
     layout = Layout(by_material)
     parts = dict.fromkeys("ab", shapes["roof"]) | dict.fromkeys(

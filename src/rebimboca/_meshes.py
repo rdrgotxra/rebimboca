@@ -46,6 +46,10 @@ def _combine(members, origin):
     """Pack triangles and record the exclusive face end per element."""
     size = sum(len(o.geometry.positions) for o in members.values())
     positions = np.empty((size, 3), dtype=np.float32)
+    has_normals = all(
+        item.geometry.normals is not None for item in members.values()
+    )
+    normals = np.empty((size, 3), dtype=np.float32) if has_normals else None
     count = sum(len(o.geometry.indices) for o in members.values())
     indices = np.empty((count, 3), dtype=np.uint32)
     ends = []
@@ -54,12 +58,17 @@ def _combine(members, origin):
         points = occurrence.geometry.positions
         faces = occurrence.geometry.indices
         positions[vertex : vertex + len(points)] = occurrence.positions(origin)
+        if normals is not None:
+            normals[vertex : vertex + len(points)] = occurrence.normals()
         end = face + len(faces)
         np.add(faces, vertex, out=indices[face:end])
         ends.append(end)
         vertex += len(points)
         face = end
-    return gfx.Geometry(positions=positions, indices=indices), ends
+    buffers = {"positions": positions, "indices": indices}
+    if normals is not None:
+        buffers["normals"] = normals
+    return gfx.Geometry(**buffers), ends
 
 
 def by_material(part, material):
@@ -96,9 +105,12 @@ def _instanced_geometries(parts, region):
     counts = Counter(parts[p].occurrence.geometry for p in region)
     instances = set()
     for data, count in counts.items():
-        saved = (count - 1) * (data.positions.nbytes + data.indices.nbytes)
+        size = data.positions.nbytes + data.indices.nbytes
+        if data.normals is not None:
+            size += data.normals.nbytes
         # A homogeneous region needs no extra draws. For mixed regions
         # keep small runs together unless they save substantial storage.
+        saved = (count - 1) * size
         if count > 1 and (len(counts) == 1 or count >= 32 or saved >= 65536):
             instances.add(data)
     return instances
@@ -212,9 +224,13 @@ class Layout:
     def _instances(self, data, material, members, mesh, anchor):
         """Reuse one GPU geometry even across different finishes."""
         if data not in self._shared:
-            self._shared[data] = gfx.Geometry(
-                positions=data.positions, indices=data.indices
-            )
+            buffers = {
+                "positions": data.positions,
+                "indices": data.indices,
+            }
+            if data.normals is not None:
+                buffers["normals"] = data.normals
+            self._shared[data] = gfx.Geometry(**buffers)
         if mesh is None:
             mesh = gfx.InstancedMesh(
                 self._shared[data], material, len(members)

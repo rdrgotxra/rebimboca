@@ -3,7 +3,7 @@
 import sys
 
 
-def _surface_parts(model, geometry, positions, indices):
+def _surface_parts(model, geometry, positions, indices, normals):
     """Split one triangulation by IFC surface style."""
     import numpy as np
 
@@ -17,13 +17,13 @@ def _surface_parts(model, geometry, positions, indices):
         surfaces.append(surface)
     ids = np.asarray(geometry.material_ids)
     if not ids.size:
-        return {None: (positions, indices)}
+        return {None: (positions, indices, normals)}
     groups = {}
     for i in np.unique(ids):
         surface = surfaces[i] if 0 <= i < len(surfaces) else None
         groups.setdefault(surface, []).append(i)
     if len(groups) == 1:
-        parts = {next(iter(groups)): (positions, indices)}
+        parts = {next(iter(groups)): (positions, indices, normals)}
     else:
         parts = {}
         for surface, slots in groups.items():
@@ -32,6 +32,7 @@ def _surface_parts(model, geometry, positions, indices):
             parts[surface] = (
                 positions[used],
                 local.reshape(-1, 3).astype(np.uint32),
+                None if normals is None else normals[used],
             )
     return parts
 
@@ -121,6 +122,11 @@ def triangulate(model, elements, *, pool=None):
             continue
         vertices = np.frombuffer(geometry.verts_buffer, np.float64)
         points = vertices.reshape(-1, 3)
+        buffer = getattr(geometry, "normals_buffer", b"") or b""
+        normal_values = np.frombuffer(buffer, np.float64)
+        normals = None
+        if len(normal_values) == len(vertices):
+            normals = normal_values.reshape(-1, 3).astype(np.float32)
         matrix = get_shape_matrix(item).copy()
         # Some exporters bake large offsets into local vertices.
         # Recenter so float32 coordinates stay precise.
@@ -131,6 +137,7 @@ def triangulate(model, elements, *, pool=None):
             geometry,
             (points - center).astype(np.float32),
             faces.reshape(-1, 3).astype(np.uint32),
+            normals,
         )
         shapes[selected[item.id]] = {
             surface: Occurrence(share(pool, *buffers), matrix)

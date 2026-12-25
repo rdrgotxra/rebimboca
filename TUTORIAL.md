@@ -113,7 +113,8 @@ Os settings nativos hoje incluem:
 - `opacity`: multiplicador de transparência;
 - `color`: cor uniforme sobre a aparência IFC;
 - `background`: cor de fundo da vista inteira;
-- `material`: material pygfx ou função que interpreta superfícies IFC.
+- `material`: `bim.Material`, material pygfx ou função que interpreta
+  superfícies IFC. Os materiais padrão usam sombreamento `smooth`.
 
 Também existem presets compartilhados e editáveis:
 
@@ -490,6 +491,19 @@ vista.style = bim.presets.ghost @ paredes | bim.Style(
 ### Usar materiais do pygfx ou um intérprete de superfícies
 
 ```python
+vista.style = bim.Style(
+    color="#9ecbff",
+    material=bim.Material("flat"),  # ou "smooth"
+)
+```
+
+`bim.Material` é uma declaração de alto nível para os materiais do pygfx.
+Editar `material.shading` atualiza as vistas ligadas; `material.pygfx`
+expõe o material pygfx subjacente para quem precisa de opções avançadas.
+Também é possível usar diretamente um material do pygfx ou um intérprete
+por superfície:
+
+```python
 import pygfx as gfx
 
 vista.style = bim.Style(
@@ -500,9 +514,9 @@ vista.style = bim.Style(
 )
 ```
 
-Materiais padrão com `opacity < 1` usam composição translúcida
-independente da ordem. Materiais personalizados controlam o próprio modo
-de transparência.
+Materiais padrão usam sombreamento suave (`smooth`) e, com
+`opacity < 1`, composição translúcida independente da ordem. Materiais
+personalizados controlam o próprio modo de transparência.
 
 ### Comparar duas opções
 
