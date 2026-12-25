@@ -15,6 +15,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _viewport
+from rebimboca._meshes import by_material, by_surface
 
 from .helpers import click
 from .test_ifc import _wall
@@ -233,6 +234,52 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
         assert not bim.selection()
         bim.selection.set(front)
         assert bim.selection() == {front}
+    finally:
+        view.close()
+        bim.selection.set()
+
+
+@pytest.mark.parametrize("layout", [by_material, by_surface])
+def test_translucent_selectable_surfaces_pick_nearest_element(
+    monkeypatch, layout
+):
+    monkeypatch.setattr(_viewport, "by_surface", layout)
+    monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, front = _wall(0)
+    back = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=front.Representation
+    )
+    matrix = np.eye(4)
+    matrix[:3, 3] = (0, -1.5, 1)
+    geometry.edit_object_placement(model, product=back, matrix=matrix)
+    view = bim.View(source=model, style=bim.Style(opacity=0.4))
+    try:
+        view.show()
+        port = _viewport._windows[view]
+        assert port._layout.pick_group.children
+        port._camera.show_object(
+            port._layout.group, view_dir=(0, 1, 0), up=(0, 0, 1)
+        )
+        x, y = (v / 2 for v in port._canvas.get_logical_size())
+        port._canvas.draw()
+        with_proxy = np.asarray(port._canvas.draw()).copy()
+        port._layout.pick_group.visible = False
+        without_proxy = np.asarray(port._canvas.draw()).copy()
+        port._layout.pick_group.visible = True
+        np.testing.assert_array_equal(with_proxy, without_proxy)
+        port._canvas.draw()
+
+        click(port._renderer, x, y)
+        assert bim.selection() == {front}
+        bim.selection.set()
+        view.style = (
+            bim.Style(opacity=0.4, selectable=False) @ front
+            | bim.Style(opacity=0.4) @ back
+        )
+        port._canvas.draw()
+        click(port._renderer, x, y)
+        assert bim.selection() == {back}
     finally:
         view.close()
         bim.selection.set()

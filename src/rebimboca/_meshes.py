@@ -153,9 +153,12 @@ class Layout:
         self.key = key
         self.origin = None
         self.group = gfx.Group()
+        self.pick_group = gfx.Group()
         self._batches = {}
         self._ranges = {}
         self._shared = {}
+        self._proxies = {}
+        self._pick_materials = {}
 
     def update(self, parts, *, reframe=False):
         """Reconcile the plan with the meshes already on screen."""
@@ -168,6 +171,7 @@ class Layout:
         groups = plan(parts, self.origin, self.key)
         for key in self._batches.keys() - groups.keys():
             mesh = self._batches.pop(key).mesh
+            self._drop_proxy(mesh)
             self.group.remove(mesh)
             del self._ranges[mesh]
 
@@ -177,6 +181,7 @@ class Layout:
             if batch and not moved and batch.members == members:
                 if mesh.material is not material:
                     mesh.material = material
+                self._sync_proxy(mesh, material)
                 continue
 
             repeated = key.geometry
@@ -199,6 +204,7 @@ class Layout:
             if mesh.parent is None:
                 self.group.add(mesh)
             self._ranges[mesh] = tuple(members), ends
+            self._sync_proxy(mesh, material)
         used = {key.geometry for key in groups}
         for data in self._shared.keys() - used:
             del self._shared[data]
@@ -221,6 +227,78 @@ class Layout:
             mesh.set_matrix_at(index, matrix)
         return mesh
 
+    def _proxy_material(self, material):
+        """Return an invisible depth-writing material for picking."""
+        side = getattr(material, "side", "both")
+        planes = tuple(getattr(material, "clipping_planes", ()))
+        mode = getattr(material, "clipping_mode", "ANY")
+        key = (side, planes, mode)
+        proxy = self._pick_materials.get(key)
+        if proxy is None:
+            # Zero-opacity blending leaves color unchanged while depth
+            # and pick buffers resolve the nearest selectable surface.
+            proxy = gfx.MeshBasicMaterial(
+                color="black",
+                opacity=0,
+                alpha_mode="blend",
+                depth_write=True,
+                pick_write=True,
+                side=side,
+                clipping_planes=planes,
+                clipping_mode=mode,
+            )
+            self._pick_materials[key] = proxy
+        return proxy
+
+    def _drop_proxy(self, mesh):
+        proxy = self._proxies.pop(mesh, None)
+        if proxy is not None:
+            self.pick_group.remove(proxy)
+            self._ranges.pop(proxy, None)
+
+    def _sync_proxy(self, mesh, material):
+        """Mirror selectable geometry that lacks depth writes."""
+        if not (material.pick_write and not material.depth_write):
+            self._drop_proxy(mesh)
+            return
+        proxy_material = self._proxy_material(material)
+        ranges = self._ranges[mesh]
+        proxy = self._proxies.get(mesh)
+        if isinstance(mesh, gfx.InstancedMesh):
+            count = len(mesh.instance_buffer.data)
+            if (
+                proxy is None
+                or not isinstance(proxy, gfx.InstancedMesh)
+                or proxy.geometry is not mesh.geometry
+                or len(proxy.instance_buffer.data) != count
+            ):
+                self._drop_proxy(mesh)
+                proxy = gfx.InstancedMesh(mesh.geometry, proxy_material, count)
+                self._proxies[mesh] = proxy
+                self.pick_group.add(proxy)
+            elif proxy.material is not proxy_material:
+                proxy.material = proxy_material
+            proxy.local.position = mesh.local.position
+            source = mesh.instance_buffer.data["matrix"]
+            target = proxy.instance_buffer.data["matrix"]
+            if not np.array_equal(target, source):
+                target[:] = source
+                proxy.instance_buffer.update_full()
+        else:
+            if (
+                proxy is None
+                or isinstance(proxy, gfx.InstancedMesh)
+                or proxy.geometry is not mesh.geometry
+            ):
+                self._drop_proxy(mesh)
+                proxy = gfx.Mesh(mesh.geometry, proxy_material)
+                self._proxies[mesh] = proxy
+                self.pick_group.add(proxy)
+            elif proxy.material is not proxy_material:
+                proxy.material = proxy_material
+            proxy.local.position = mesh.local.position
+        self._ranges[proxy] = ranges
+
     def pick(self, mesh, face_index, instance_index=None):
         """Resolve an instance or a contiguous batch of faces."""
         if mesh not in self._ranges or face_index is None:
@@ -241,6 +319,9 @@ class Layout:
         """Detach meshes and release their resources and face ranges."""
         self.origin = None
         self.group.clear()
+        self.pick_group.clear()
         self._batches.clear()
         self._ranges.clear()
         self._shared.clear()
+        self._proxies.clear()
+        self._pick_materials.clear()

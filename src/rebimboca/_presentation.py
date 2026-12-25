@@ -87,6 +87,7 @@ class Presentation:
         self._scene.add(
             self._background,
             self._layout.group,
+            self._layout.pick_group,
             gfx.AmbientLight(intensity=1.4),
             sun,
         )
@@ -280,6 +281,10 @@ class Presentation:
         # surface.
         for mesh in self._layout.group.children:
             mesh.render_order = 0 if mesh.material.pick_write else 1
+        # Weighted materials skip depth writes; proxies resolve
+        # picks last.
+        for proxy in self._layout.pick_group.children:
+            proxy.render_order = 2
         if not parts:
             return
         if fit and self._external_camera is None:
@@ -307,13 +312,16 @@ class Presentation:
             self._renderer.render(self._scene, camera)
             return
         group = self._layout.group
+        pick_group = self._layout.pick_group
         try:
             group.local.position = -offset
+            pick_group.local.position = -offset
             camera.local.position = (0, 0, 0)
             self._renderer.render(self._scene, camera)
         finally:
             camera.local.position = offset
             group.local.position = (0, 0, 0)
+            pick_group.local.position = (0, 0, 0)
 
     def update(self, view, *, view_only=False):
         """Reconcile meshes and schedule a redraw.

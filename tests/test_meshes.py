@@ -85,6 +85,63 @@ def test_updates_preserve_group_and_release_obsolete_meshes(shapes):
     assert meshes.pick(roof, 0) is None
 
 
+def test_selectable_translucent_meshes_get_depth_writing_pick_proxies(shapes):
+    faint = gfx.MeshPhongMaterial(
+        opacity=0.25, alpha_mode="weighted_blend", pick_write=True
+    )
+    layout = Layout(by_material)
+    layout.update(_parts({"wall": shapes["wall"]}, {"wall": faint}))
+    (mesh,) = layout.group.children
+    (proxy,) = layout.pick_group.children
+    assert isinstance(mesh, gfx.Mesh) and isinstance(proxy, gfx.Mesh)
+    assert proxy.geometry is mesh.geometry
+    assert layout.pick(proxy, 0) == "wall"
+    assert layout.pick(proxy, 2) is None
+    assert proxy.material.opacity == 0
+    assert proxy.material.pick_write is True
+    assert proxy.material.depth_write is True
+
+    layout.update(
+        _parts(
+            {"wall": shapes["wall"]},
+            {"wall": gfx.MeshPhongMaterial(pick_write=True)},
+        )
+    )
+    assert not layout.pick_group.children
+    assert layout.pick(proxy, 0) is None
+    layout.clear()
+    assert not layout.pick_group.children
+
+
+def test_instanced_pick_proxy_preserves_matrices_and_clears(shapes):
+    faint = gfx.MeshPhongMaterial(
+        opacity=0.25, alpha_mode="weighted_blend", pick_write=True
+    )
+    matrix = np.eye(4)
+    matrix[0, 3] = 2
+    parts = {
+        "a": Part(shapes["roof"], faint),
+        "b": Part(Occurrence(shapes["roof"].geometry, matrix), faint),
+    }
+    layout = Layout(by_material)
+    layout.update(parts)
+    (mesh,) = layout.group.children
+    (proxy,) = layout.pick_group.children
+    assert isinstance(mesh, gfx.InstancedMesh)
+    assert isinstance(proxy, gfx.InstancedMesh)
+    assert proxy.geometry is mesh.geometry
+    np.testing.assert_array_equal(
+        proxy.instance_buffer.data["matrix"],
+        mesh.instance_buffer.data["matrix"],
+    )
+    assert layout.pick(proxy, 0, 1) == "b"
+    assert layout.pick(proxy, 0, 2) is None
+
+    layout.update({})
+    assert not layout.pick_group.children
+    assert layout.pick(proxy, 0, 0) is None
+
+
 def test_instance_pick_rejects_invalid_face_or_occurrence(shapes):
     layout = Layout(by_material)
     layout.update(dict.fromkeys("ab", Part(shapes["roof"], WHITE)))
