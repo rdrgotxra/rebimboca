@@ -14,7 +14,7 @@ from .helpers import click
 from .test_ifc import _wall
 
 
-@pytest.mark.parametrize("mode", ["overlay", "hide_all"])
+@pytest.mark.parametrize("mode", ["style", "hide_all"])
 def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
     monkeypatch, mode
 ):
@@ -49,9 +49,9 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
         info = port._renderer.get_pick_info((w / 2, h / 2))
         assert info["world_object"] is remote
         if mode == "hide_all":
-            view.overlay = bim.presets.hidden
+            view.style = bim.presets.hidden
             port._canvas.draw()
-        view.overlay = bim.presets.hidden @ wall
+        view.style = bim.presets.hidden @ wall
         isolated = np.asarray(port._canvas.draw())
         np.testing.assert_allclose(camera.local.rotation, rotation)
         assert camera.zoom == 1.25
@@ -148,10 +148,10 @@ def test_mixed_sources_and_updated_membership():
 
 def test_membership_is_independent_of_visual_properties():
     paper = bim.Style(color="blue")
-    plan = bim.View(source="w", overlay=bim.Style(paper) @ "w")
+    plan = bim.View(source="w", style=bim.Style(paper) @ "w")
     assert "w" in plan
     assert plan.resolve("w") == {"color": "blue"}
-    plan.overlay = bim.presets.hidden
+    plan.style = bim.presets.hidden
     assert "w" in plan
     assert "d" not in plan.source
     assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
@@ -190,12 +190,12 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
             for viewport in (a, b):
                 (mesh,) = viewport._layout.group.children
                 assert tuple(mesh.material.color) == (0, 1, 1, 1)
-            right.overlay = bim.Style(color="red", opacity=0.4)
+            right.style = bim.Style(color="red", opacity=0.4)
             assert right.resolve(wall) == {"color": "red", "opacity": 0.4}
             (mesh,) = b._layout.group.children
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
             assert mesh.material.opacity == 1
-            left.overlay = bim.Style(color="red") @ bim.selection
+            left.style = bim.Style(color="red") @ bim.selection
             assert left.resolve(wall) == {"color": "red"}
             (mesh,) = a._layout.group.children
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
@@ -207,12 +207,12 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         assert tuple(mesh.material.color) == (1, 0, 0, 1)
         assert mesh.material.opacity == pytest.approx(0.4)
         assert left.resolve(wall) == {}
-        right.overlay = bim.presets.ghost
+        right.style = bim.presets.ghost
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.3)
-        right.overlay = bim.presets.hidden
+        right.style = bim.presets.hidden
         assert not b._layout.group.children
-        del right.overlay
+        del right.style
         matrix = np.eye(4)
         matrix[0, 3] = 100
         geometry.edit_object_placement(model, product=wall, matrix=matrix)
@@ -252,10 +252,11 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         finally:
             view.close()
     image = view.render((160, 120))
-    view.overlay = bim.Style(color="blue") @ wall
+    base = view.style
+    view.style = base | (bim.Style(color="blue") @ wall)
     study = view.render((160, 120))
     assert study[60, 80, 2] > study[60, 80, 0]
-    del view.overlay
+    view.style = base
     np.testing.assert_array_equal(image, view.render((160, 120)))
     assert image.shape == (120, 160, 4)
     assert image[60, 80, 0] > image[60, 80, 1]
@@ -354,7 +355,7 @@ def test_resolution_visits_shared_sources_once():
     parent = bim.Style(visible=False, opacity=0)
     parent._element = Traced(parent._element)
     child = bim.Style(parent, opacity=0.7) @ "wall"
-    view = bim.View(source="wall", overlay=bim.Style(parent, child))
+    view = bim.View(source="wall", style=parent | child)
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.style.opacity
     calls.clear()

@@ -52,16 +52,16 @@ def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
     other = model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
-    view = bim.View(source=model, overlay=mask)
+    view = bim.View(source=model, style=mask)
     try:
         bim.selection.set(wall)
         view.render((64, 64))
         assert wall in view and wall in bim.selection()
         assert calls == []
-        view.overlay = mask @ wall
+        view.style = mask @ wall
         view.render((64, 64))
         assert calls == [{other}]
-        del view.overlay
+        del view.style
         view.render((64, 64))
         assert calls == [{other}, {wall}]
         view.render((64, 64))

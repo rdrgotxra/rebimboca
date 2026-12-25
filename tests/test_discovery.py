@@ -72,15 +72,16 @@ def test_views_keep_styles_alive_and_users_observe_exact_bindings():
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
-    a = bim.View(project=project, style=ink, overlay=bim.Style(rule))
-    b = bim.View(project=project, overlay=ink @ walls)
+    a = bim.View(project=project, style=ink | bim.Style(rule))
+    b = bim.View(project=project, style=ink @ walls)
     assert project.users(rule) == {a}
-    assert project.users(b.overlay) == {b}
+    assert project.users(b.style) == {b}
     assert project.users(ink) == project.users(walls) == {a, b}
-    assert a.overlay.name is None
+    assert a.style.name is None
+    assert a.style.sources[0].name == "Ink"
     assert "name='Ink'" in repr(a)
     del ink
-    assert a.style.name == "Ink"
+    assert a.style.sources[0].name == "Ink"
     ref = weakref.ref(a)
     del a
     gc.collect()
@@ -94,7 +95,7 @@ def test_discovery_does_not_rerun_queries():
     floor = bim.Selection()
     floor.set("w")
     paper = bim.Style(name="Paper", color="gray")
-    a = bim.View(project=project, name="Plan", overlay=paper @ walls @ floor)
+    a = bim.View(project=project, name="Plan", style=paper @ walls @ floor)
     assert "Plan" in repr(project.views)
     assert project.users(paper) == project.users(walls) == {a}
     assert project.users(floor) == {a}

@@ -33,9 +33,9 @@ description: >-
   resolução nem do inventário.
 - **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
   estável e exiba `vista.show()` noutra célula que dependa só dela.
-  Alterações em `style` e `overlay` atualizam a apresentação aberta sem
-  reexecutar `show()`. A célula que lê o slider deve substituir o overlay a
-  partir de uma base fixa, sem acumular `vista.overlay`. Para compartilhar
+  Alterações em `style` atualizam a apresentação aberta sem reexecutar
+  `show()`. A célula que lê o slider deve recompor `vista.style` a partir de
+  uma base fixa, sem acumular composições. Para compartilhar
   cliques entre vistas e alimentar células, passe o mesmo
   `bim.Selection(on_change=set_picked)` usando um setter de
   `mo.state`. Feche as vistas ao descartar os widgets. `vista.show()` só
@@ -103,9 +103,7 @@ def _(mo):
 @app.cell
 def _(bim, model, opacity, vista):
     windows = model.by_type("IfcWindow")
-    vista.overlay = bim.Style(
-        bim.Style(color="#ffd489", opacity=opacity.value) @ windows
-    )
+    vista.style = bim.Style(color="#ffd489", opacity=opacity.value) @ windows
 
 
 if __name__ == "__main__":
@@ -180,7 +178,7 @@ do OrbitController sincronizam todas as apresentações ligadas. `vista.camera
 expõe o objeto pygfx para uso avançado, mas mutações diretas nele não
 notificam as apresentações.
 
-## Distinguir seleção, estudo e representação de trabalho
+## Distinguir seleção, estilo e representação de trabalho
 
 Confira `vista.selection` antes de agir. Vistas criadas pelo mesmo `Project`
 compartilham `projeto.selection`; vistas avulsas usam `bim.selection` como
@@ -194,59 +192,54 @@ abaixo usam o cursor da vista.
 - **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
 - **Editar um estilo** — `papel.background = "ivory"` altera o objeto
   `Style` e todas as vistas que o referenciam.
-- **Variar um estilo de trabalho existente** —
+- **Variar um estilo existente** —
   `vista.style = bim.Style(vista.style, background="ivory")` preserva as
-  demais contribuições.
-- **Acrescentar a um overlay existente** —
-  `vista.overlay = bim.Style(vista.overlay, regra)` mantém os estudos
-  anteriores.
-- **Substituir os estudos** — `vista.overlay = regra` troca a camada
-  inteira.
-- **Limpar os estudos** — `del vista.overlay` conserva a representação
-  de trabalho.
-- **Limpar a base local** — `del vista.style` conserva os estudos e
-  revela o padrão global.
+  demais contribuições da fonte.
+- **Compor um estudo** — guarde uma base estável e use
+  `vista.style = base | regra`; o estilo à direita vence por propriedade.
+- **Substituir o estilo inteiro** — `vista.style = regra`.
+- **Limpar o estilo local** — `del vista.style` revela o padrão global.
 
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
-`bim.presets.selected` vence a cor e a opacidade do estudo enquanto o elemento
+`bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 Para impedir que o mouse selecione alguns elementos sem escondê-los, use
-`bim.Style(selectable=False) @ elementos` numa camada `style` ou `overlay`.
-O clique atravessa para o que estiver atrás, e a seleção programática com
-`cursor.set(...)` continua válida. Camadas superiores podem restaurar
-`selectable=True`.
+`bim.Style(selectable=False) @ elementos` num estilo. O clique atravessa
+para o que estiver atrás, e a seleção programática com `cursor.set(...)`
+continua válida. Estilos superiores podem restaurar `selectable=True`.
 
 Para manter uma intervenção depois que a seleção mudar, capture o conjunto
 atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 
 ```python
 alvos = vista.selection()
-anterior = vista.overlay
+anterior = vista.style
+base = anterior if anterior is not None else bim.Style()
 amarelo = bim.Style(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
-vista.overlay = regra if anterior is None else bim.Style(anterior, regra)
+vista.style = base | regra
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
 `vista.selection.set()`. Se o usuário quiser manter a seleção, explique
-o realce. Para voltar ao estudo anterior, use
-`vista.overlay = anterior`. Isso recupera a referência guardada,
-inclusive alterações posteriores no objeto compartilhado.
+o realce. Para voltar ao estilo anterior, use `vista.style = anterior`.
+Isso recupera a referência guardada, inclusive alterações posteriores no
+objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- A prioridade cresce de `bim.presets.default` para `vista.style` e depois
-  `vista.overlay`. Cada camada começa em `None`. Atribua um estilo ou uma
-  restrição antes de compor com ela. A View aceita estilos; os settings
-  pertencem ao `Style`. Atribuir preserva identidade: editar
-  `vista.style.background` edita o `Style` atribuído e pode afetar outras
-  vistas. Para uma mudança local, crie um `Style` local ou atribua uma
-  variação. `None` ou `del` removem a contribuição; o objeto anterior não é
-  modificado. Em `bim.Style(a, b, opacity=0.5)`, a última fonte aplicável
-  vence **por propriedade** e a declaração local tem prioridade sobre as
-  fontes. `del estilo.opacity` remove só a declaração local.
-  A leitura de `estilo.opacity` também é local. Para incluir herança use
-  `estilo.resolve(elemento)` ou `estilo.resolve()` para o fundo.
+- A prioridade cresce de `bim.presets.default` para `vista.style`. Dentro de
+  `vista.style`, `a | b` aplica `b` depois de `a`. A camada `style` começa em
+  `None`. Atribua um estilo ou uma restrição antes de compor com ela. A
+  View aceita estilos; os settings pertencem ao `Style`. Atribuir preserva
+  identidade: editar `vista.style.background` edita o `Style` atribuído e
+  pode afetar outras vistas. Para uma mudança local, crie um `Style` local
+  ou atribua uma variação. `None` ou `del` removem a contribuição; o objeto
+  anterior não é modificado. Em `a | b`, a última fonte aplicável vence
+  **por propriedade**; em `bim.Style(a | b, opacity=0.5)`, a declaração
+  local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
+  declaração local. A leitura de `estilo.opacity` também é local. Para incluir herança
+  use `estilo.resolve(elemento)` ou `estilo.resolve()` para o fundo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os
   usos, inclusive outras vistas. Isso também vale para
@@ -269,10 +262,12 @@ inclusive alterações posteriores no objeto compartilhado.
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Restrições sucessivas fazem interseção. `background` vale para a vista
   inteira e não atravessa `@`.
-- Em Python, regras posicionais vêm antes das palavras-chave:
-  `bim.Style(regra1, regra2, background="#070c18")`. Escrever
-  `bim.Style(background="#070c18", regra)` é erro de sintaxe; monte
-  `rules = [...]` e use `bim.Style(*rules, background=...)` se precisar.
+- O construtor aceita uma única fonte posicional: `bim.Style(regra,
+  background="#070c18")`. Para compor, use `regra1 | regra2 | ...`; para
+  declarar valores locais sobre uma composição, passe-a como fonte:
+  `bim.Style(regra1 | regra2, background="#070c18")`. Escrever
+  `bim.Style(background="#070c18", regra)` é erro de sintaxe; compor
+  `regra1, regra2` como dois argumentos posicionais também é erro.
 - `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `projeto.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
@@ -312,8 +307,8 @@ arquivo em disco.
 
 Não há `projeto.styles` nem `projeto.register`: estilos são valores
 declarativos associados às vistas e composições. `projeto.users(estilo)`
-encontra as vistas do projeto que os usam, inclusive estilos aninhados ou de
-overlay. Views são registradas diretamente com
+encontra as vistas do projeto que os usam, inclusive estilos aninhados.
+Views são registradas diretamente com
 `bim.View(project=projeto, ...)`; não há `projeto.view()`.
 
 ## Investigar o resultado

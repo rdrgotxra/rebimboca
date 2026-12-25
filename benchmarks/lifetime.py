@@ -110,12 +110,13 @@ def measure(model):
             timed("second", lambda: draw(b))
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
-            def overlay():
-                a.overlay = bim.presets.ghost @ subset
-                return np.asarray(_viewport._windows[a]._canvas.draw())
+            def ghost():
+                a.style = base | (bim.presets.ghost @ subset)
+                image = np.asarray(_viewport._windows[a]._canvas.draw())
+                a.style = base
+                return image
 
-            timed("overlay", overlay)
-            del a.overlay
+            timed("ghost", ghost)
             del port
             a.close()
             b.close()

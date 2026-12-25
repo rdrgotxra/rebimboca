@@ -1,8 +1,36 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import presets
-from ._style import Restriction, _applicable
+from ._style import Restriction, Style, _applicable
 from ._view import View
+
+
+def _is_composition(item):
+    """Return whether item is an anonymous composition node."""
+    return (
+        type(item) is Style
+        and len(item.sources) == 2
+        and item.name is None
+        and item.description is None
+        and not item.declared
+    )
+
+
+def _composition_parts(item, names, expand):
+    """Flatten anonymous composition nodes into ordered operands."""
+    parts = []
+    pending = [item]
+    while pending:
+        current = pending.pop()
+        if _is_composition(current) and not (
+            names and not expand and id(current) in names
+        ):
+            left, right = current.sources
+            pending.append(right)
+            pending.append(left)
+        else:
+            parts.append(current)
+    return parts
 
 
 def describe_style(item, depth=4, *, names=None, expand=False):
@@ -18,6 +46,16 @@ def describe_style(item, depth=4, *, names=None, expand=False):
         return f"{label} @ {count} {noun}"
     if depth <= 0:
         return "..."
+    if _is_composition(item):
+        parts = _composition_parts(item, names, expand)
+        shown = parts[:depth]
+        rendered = [
+            describe_style(part, depth - 1, names=names, expand=expand)
+            for part in shown
+        ]
+        if len(parts) > len(shown):
+            rendered.append("...")
+        return " | ".join(rendered)
     values = [
         describe_style(source, depth - 1, names=names)
         for source in item.sources
@@ -34,7 +72,6 @@ def describe_view(view, *, names=None):
     return (
         f"View({name}source={len(view._source._snapshot())}, "
         f"style={describe_style(view.style, names=names)}, "
-        f"overlay={describe_style(view.overlay, names=names)}, "
         f"open={bool(view._presentations)})"
     )
 

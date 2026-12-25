@@ -36,7 +36,7 @@ vista = bim.View(project=projeto, name="Arquitetura")
 vista.show()
 
 paredes = modelo.by_type("IfcWall")
-vista.overlay = bim.presets.ghost @ paredes
+vista.style = bim.presets.ghost @ paredes
 ```
 
 Em um script comum, importe a biblioteca do mesmo jeito:
@@ -55,20 +55,19 @@ As paredes ficam translúcidas. Experimente trocar o destaque com a
 janela aberta.
 
 ```python
-vista.overlay = bim.Style(color="tomato") @ paredes
-del vista.overlay
+vista.style = bim.Style(color="tomato") @ paredes
+del vista.style
 ```
 
 Pense em `Style` como uma ficha de apresentação reutilizável. A `View` é a
-prancha: escolhe quais elementos entram (`source`), qual ficha é a
-representação de trabalho (`style`) e qual é o papel-manteiga de estudo
-(`overlay`).
+prancha: escolhe quais elementos entram (`source`) e qual ficha é a
+representação (`style`). Combine fichas com `|`.
 
 ## Aparência inicial
 
 As vistas usam `bim.presets.default` como base, com fundo cinza-azulado
 claro e as aparências do IFC. Use `vista.style` para a representação de
-trabalho e `vista.overlay` para estudos temporários.
+trabalho e para estudos temporários.
 
 ```python
 papel = bim.Style(name="Papel", background="ivory")
@@ -77,26 +76,24 @@ outra = bim.View(project=projeto, name="Outra", style=papel)
 
 vista.style = bim.Style(papel, background="white")  # Variação local
 papel.background = "gray"  # Muda o fundo de quem ainda o herda
-vista.overlay = bim.Style(color="tomato") @ paredes
-del vista.overlay  # Preserva o fundo branco
+vista.style = papel | (bim.Style(color="tomato") @ paredes)
 vista.style = papel  # Volta a acompanhar o fundo compartilhado
 del vista.style  # Volta ao padrão da Rebimboca
 ```
 
-Sem atribuição, `vista.style` e `vista.overlay` valem `None`. A vista usa
+Sem atribuição, `vista.style` vale `None`. A vista usa
 `bim.presets.default` como base. Para iniciar um estudo, atribua por exemplo
-`vista.overlay = bim.Style(opacity=0.5)`. Para removê-lo, use
-`vista.overlay = None` ou `del vista.overlay`. A mesma regra vale para
-`vista.style`.
+`vista.style = bim.Style(opacity=0.5)`. Para removê-lo, use
+`vista.style = None` ou `del vista.style`.
 
 A View aceita estilos; os settings pertencem ao `Style`. Atribuir um estilo
 preserva sua identidade. Editar `vista.style.background` altera o objeto
 associado e pode afetar outras vistas. Para uma mudança local, crie um
-`Style` local ou atribua uma variação à camada desejada:
+`Style` local:
 
 ```python
 ajustes = bim.Style()
-vista.overlay = ajustes
+vista.style = ajustes
 ajustes.background = "black"  # Local, porque ajustes é seu
 ```
 
@@ -117,55 +114,59 @@ explicitamente.
 ## Composição
 
 Cada camada aceita um `Style` ou uma restrição criada com `@`. Combine
-fontes com `bim.Style(a, b)`. A última fonte vence por propriedade e
-declarações locais têm prioridade. A posição de `@` determina o alcance.
+estilos com `|`: o último vence por propriedade e declarações locais têm
+prioridade. A posição de `@` determina o alcance.
 
 ```python
+maquette = bim.Style(name="Maquette", background="ivory")
+estudo = maquette | bim.presets.ghost | bim.presets.highlight @ clash_elements
+vista.style = estudo
+
 azul = bim.Style(color="blue")
 geral = bim.Style(azul @ paredes, opacity=0.5)  # Opacidade geral
 local = bim.Style(azul, opacity=0.5) @ paredes  # Só nas paredes
-vista.overlay = local
+vista.style = local
 ```
 
-`@` cria uma restrição imutável. Em `regra = azul @ paredes`, `regra.style`
-aponta para o próprio `azul`.
+Cada `|` devolve um `Style` novo; editar qualquer estilo de origem continua
+afetando a composição. `@` cria uma restrição imutável. Em
+`regra = azul @ paredes`, `regra.style` aponta para o próprio `azul`.
 
 Consulte `local.selection()` para ver os elementos atuais. Para mudar a
 opacidade só nesta vista e manter a seleção vinculada, use
 
 ```python
-vista.overlay = bim.Style(azul, opacity=0.3) @ local.selection
+vista.style = bim.Style(azul, opacity=0.3) @ local.selection
 ```
 
-Se já houver um overlay, acrescente uma intervenção com
-`vista.overlay = bim.Style(vista.overlay, estudo)`.
-Em células reativas, componha sempre a partir de uma base estável.
-Use `vista.resolve(elemento)` para consultar as propriedades do padrão,
-do estilo de trabalho e do estudo, sem o realce do cursor.
+Para acrescentar uma intervenção a uma composição existente, use
+`vista.style = base | estudo`. Em células reativas, componha sempre a partir
+de uma base estável. Use `vista.resolve(elemento)` para consultar as
+propriedades do padrão e do estilo, sem o realce do cursor.
 
 ## Seleção
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
 elementos e clique no fundo para limpar. As vistas de um mesmo `Project`
 compartilham `projeto.selection`; vistas avulsas usam `bim.selection` como
-cursor padrão. A cor do realce prevalece sobre a do overlay.
+cursor padrão. A cor do realce prevalece sobre a do estilo.
 
 ```python
 bim.presets.selected.color = "cyan"
-vista.overlay = bim.Style(color="tomato") @ projeto.selection()
-projeto.selection.set()  # Limpa a seleção e revela a cor do estudo
+vista.style = bim.Style(color="tomato") @ projeto.selection()
+projeto.selection.set()  # Limpa a seleção e revela a cor do estilo
 ```
 
 Use `selectable=False` num `Style` para impedir que o clique do mouse
 atinja esses elementos. O clique atravessa e pode selecionar o que
 estiver atrás. A seleção programática continua funcionando e recebe o
-realce normal. Por padrão, os elementos são selecionáveis, e camadas
+realce normal. Por padrão, os elementos são selecionáveis, e estilos
 superiores podem restaurar `selectable=True`.
 
 ```python
 estudo = bim.Style(selectable=False) @ paredes
-vista.overlay = estudo
-vista.overlay = bim.Style(estudo, bim.Style(selectable=True) @ portas)
+vista.style = estudo
+vista.style = estudo | (bim.Style(selectable=True) @ portas)
 projeto.selection.set(paredes)  # Seleção programática continua válida
 ```
 
@@ -259,8 +260,8 @@ ou pelo OrbitController. Remover a câmera (`vista.camera = None` ou
 No [exemplo Marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
 e execute `poetry run marimo edit examples/ifc_marimo.py`. As células
 que criam as apresentações independem do slider. A célula de efeito
-substitui o overlay inteiro sem acumular estudos. Feche as apresentações
-antes de substituir a célula que as criou.
+recompõe `vista.style` a partir da base sem acumular estudos. Feche as
+apresentações antes de substituir a célula que as criou.
 
 ## Compartilhar uma consulta
 
@@ -274,7 +275,7 @@ def paredes_atuais():
 
 detalhe = bim.View(project=projeto, name="Detalhe", source=paredes_atuais)
 regra = bim.Style(bim.presets.ghost @ paredes_atuais)
-geral = bim.View(project=projeto, name="Geral", overlay=regra)
+geral = bim.View(project=projeto, name="Geral", style=regra)
 fixa = bim.View(project=projeto, name="Fixa", source=paredes_atuais())
 
 projeto.users(paredes_atuais)  # Encontra detalhe e geral sem executar a função
@@ -310,7 +311,7 @@ papel = bim.Style(
     description="Fundo marfim para a prancha",
     background="ivory",
 )
-estudo = bim.Style(papel, bim.presets.ghost @ paredes)
+estudo = papel | (bim.presets.ghost @ paredes)
 planta = bim.View(
     project=projeto,
     name="Planta",
@@ -326,7 +327,7 @@ assert planta.style is estudo
 
 O `Project` é o registro formal do trabalho aberto: ele possui os modelos
 IFC e a seleção padrão, e expõe o inventário de leitura das vistas. Estilos
-vivem nas camadas das próprias vistas e composições; não há um catálogo
+vivem nas próprias vistas e composições; não há um catálogo
 separado de estilos no projeto.
 `View(project=projeto, ...)` usa `projeto.models` como matéria-prima
 padrão quando `source` é omitido; `source` continua aceitando um modelo, uma
@@ -368,7 +369,7 @@ vínculos.
 Não há `projeto.styles` nem `register`: estilos são valores declarativos
 associados às vistas e composições. `projeto.users(estilo)` encontra as vistas
 do projeto que usam um estilo, mesmo que ele esteja aninhado em outra
-composição ou usado apenas como overlay. Views são registradas ao nascer com
+composição. Views são registradas ao nascer com
 `bim.View(project=projeto, ...)`.
 
 `projeto.update(vista)` atualiza explicitamente a vista e suas dependências;

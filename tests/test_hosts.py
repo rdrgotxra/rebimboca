@@ -74,14 +74,14 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
 def test_detached_study_participates_in_general_update_only():
     query = Mock(return_value=["w"])
     study = core.presets.hidden @ query
-    view = core.View(overlay=study)
-    del view.overlay
+    view = core.View(style=study)
+    del view.style
     query.return_value = ["door"]
     core.update(view)
     assert study.selection() == {"w"}
     core.update()
-    view.overlay = study
-    assert view.overlay.selection() == {"door"}
+    view.style = study
+    assert view.style.selection() == {"door"}
     assert query.call_count == 2
 
 

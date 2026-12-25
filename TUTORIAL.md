@@ -45,46 +45,42 @@ frase sobre o que aquela vista ou projeto representa.
 A mesma vista pode rodar em três ambientes:
 
 - **Desktop**: `vista.show()` abre uma janela.
-- **Marimo**: `vista.show()` devolve um widget; alterações de `style` e
-  `overlay` atualizam a apresentação aberta.
+- **Marimo**: `vista.show()` devolve um widget; alterações de `style`
+  atualizam a apresentação aberta.
 - **Script/headless**: `vista.render()` ou `vista.save()` produzem uma
   imagem sem abrir janela.
 
-## 2. O modelo mental: prancha, ficha e papel-manteiga
+## 2. O modelo mental: prancha e ficha
 
-Para usar bem a Rebimboca, vale separar cinco conceitos:
+Para usar bem a Rebimboca, vale separar quatro conceitos:
 
 | Conceito | Metáfora | O que faz |
 |---|---|---|
-| `Project` | mesa de trabalho | registra os modelos abertos, as vistas, os estilos e a seleção padrão |
-| `View` | prancha | escolhe quais elementos entram e quais camadas de apresentação valem |
+| `Project` | mesa de trabalho | registra os modelos abertos, as vistas e a seleção padrão |
+| `View` | prancha | escolhe quais elementos entram e qual estilo aplica |
 | `Style` | ficha de apresentação | reúne declarações sobre aparência e comportamento do ponteiro |
-| `overlay` | papel-manteiga | intervenção temporária sobre a representação de trabalho |
 | `Selection` | cursor de seleção | guarda os elementos clicados e pode ser compartilhado entre vistas |
 
-Uma vista tem duas camadas de estilo:
-
-- `vista.style`: a representação de trabalho;
-- `vista.overlay`: um estudo temporário acima dela.
-
-Por baixo de tudo está `bim.presets.default`, que dá o fundo inicial e
-mantém as aparências originais do IFC quando nada foi declarado.
+Uma vista tem um único estilo opcional, `vista.style`, acima de
+`bim.presets.default`, que dá o fundo inicial e mantém as aparências
+originais do IFC quando nada foi declarado.
 
 ```python
 paredes = modelo.by_type("IfcWall")
+maquette = bim.Style(background="#f5f2ec")
 
 # Estudo temporário: paredes translúcidas
-vista.overlay = bim.presets.ghost @ paredes
+vista.style = maquette | (bim.presets.ghost @ paredes)
 
 # Trocar por outro destaque
-vista.overlay = bim.Style(color="tomato") @ paredes
+vista.style = maquette | (bim.Style(color="tomato") @ paredes)
 
 # Remover o estudo, preservando a representação de trabalho
-del vista.overlay
+vista.style = maquette
 ```
 
-**Dica:** use `overlay` quando quiser experimentar sem estragar a base.
-Use `style` para a aparência que deve permanecer na vista.
+**Dica:** componha com `|` para experimentar sem estragar a base. Guarde
+`maquette` numa variável e reatribua `vista.style` a partir dela.
 
 ## 3. A ficha de apresentação (`Style`)
 
@@ -95,18 +91,20 @@ e combiná-las:
 azul = bim.Style(color="blue")
 geral = bim.Style(azul @ paredes, opacity=0.5)  # opacidade geral
 local = bim.Style(azul, opacity=0.5) @ paredes  # só nas paredes
-vista.overlay = local
+vista.style = local
 ```
 
 As regras de composição são simples:
 
 1. **A regra da direita vence** por propriedade:
-   `bim.Style(base, ajuste)` aplica `ajuste` depois de `base`.
-2. **A declaração local vence suas fontes**:
+   `base | ajuste` aplica `ajuste` depois de `base`.
+2. **A declaração local vence sua fonte**:
    `bim.Style(azul, color="red")` declara vermelho localmente.
 3. **`@` restringe a aplicação**:
    `estilo @ elementos` só vale para aquele conjunto.
-4. **`style` é a base e `overlay` tem prioridade** quando os dois existem.
+4. **Cada `|` cria um `Style` novo**. Para declarar valores locais sobre
+   uma composição, passe-a como fonte: `bim.Style(maquette | ghost,
+   opacity=0.5)`.
 
 Os settings nativos hoje incluem:
 
@@ -132,7 +130,7 @@ Como os presets são objetos compartilhados, editar `bim.presets.ghost`
 altera todos os usos ainda vivos. Para uma variação local:
 
 ```python
-vista.overlay = bim.Style(bim.presets.ghost, opacity=0.6) @ paredes
+vista.style = bim.Style(bim.presets.ghost, opacity=0.6) @ paredes
 ```
 
 ## 4. Explorando o IFC
@@ -145,9 +143,8 @@ paredes = modelo.by_type("IfcWall")
 portas = modelo.by_type("IfcDoor")
 janelas = modelo.by_type("IfcWindow")
 
-vista.overlay = bim.Style(
-    bim.presets.ghost @ paredes,
-    bim.Style(color="#ff9e64", opacity=0.8) @ janelas,
+vista.style = (bim.presets.ghost @ paredes) | (
+    bim.Style(color="#ff9e64", opacity=0.8) @ janelas
 )
 ```
 
@@ -155,14 +152,14 @@ Também é possível buscar um elemento específico pelo IFC:
 
 ```python
 elemento = modelo.by_guid("25BYCZtVr0381o19W$b0n3")
-vista.overlay = bim.presets.alert @ elemento
+vista.style = bim.presets.alert @ elemento
 ```
 
 **Dica:** ao receber um arquivo, a vista filtra produtos sem representação
 gráfica e exclui espaços e volumes de abertura. Uma consulta direta ao
 modelo pode encontrar mais entidades do que a vista contém; isso é normal.
 
-### Quando usar `source` em vez de `overlay`
+### Quando usar `source` em vez de esconder
 
 - `bim.View(project=projeto, ...)` sem `source` usa todos os `projeto.models`.
 - `source` é um override opcional de matéria-prima: pode ser um modelo,
@@ -170,7 +167,7 @@ modelo pode encontrar mais entidades do que a vista contém; isso é normal.
 - Usar elementos em `source` é útil para uma vista focada: reduz o
   universo percorrido, a memória e o trabalho de triângulo, além de deixar
   o enquadramento restrito àqueles elementos.
-- Use `overlay` ou `Style(visible=False)` para manter o conteúdo na vista
+- Use `Style(visible=False)` ou `ghost` para manter o conteúdo na vista
   e apenas mudar a aparência ou a visibilidade visual.
 
 ```python
@@ -198,7 +195,7 @@ projeto.selection.set()  # limpa
 Vincular um estilo à seleção cria uma regra viva:
 
 ```python
-vista.overlay = bim.Style(color="tomato", opacity=0.5) @ projeto.selection
+vista.style = bim.Style(color="tomato", opacity=0.5) @ projeto.selection
 ```
 
 Agora, cada novo clique atualiza a regra. Para uma regra fixa, parando no
@@ -206,10 +203,11 @@ conjunto atual:
 
 ```python
 alvos = vista.selection()
-anterior = vista.overlay
-vista.overlay = bim.Style(color="yellow", opacity=0.5) @ alvos
+anterior = vista.style
+base = anterior if anterior is not None else bim.Style()
+vista.style = base | (bim.Style(color="yellow", opacity=0.5) @ alvos)
 # depois, para voltar:
-vista.overlay = anterior
+vista.style = anterior
 ```
 
 ### Vistas com seleção compartilhada
@@ -261,11 +259,11 @@ cursor = bim.Selection(on_change=mostrar_selecao)
 ### Impedir o clique sem esconder
 
 ```python
-vista.overlay = bim.Style(selectable=False) @ paredes
+vista.style = bim.Style(selectable=False) @ paredes
 ```
 
 O clique atravessa essas paredes e pode selecionar o que está atrás. A
-seleção programática continua funcionando normalmente. Camadas superiores
+seleção programática continua funcionando normalmente. Estilos superiores
 podem restaurar `selectable=True` para exceções.
 
 **Dica:** use `selectable=False` para fundos, entorno ou contexto que você
@@ -290,8 +288,8 @@ mantém a definição viva, mas só dar um nome não salva nada em disco.
 
 Estilos são valores associados às vistas e composições; não há
 `projeto.styles` nem registro separado. `projeto.users(estilo)` encontra as
-vistas do projeto que usam um estilo, inclusive estilos aninhados ou usados
-apenas como overlay. Views nascem registradas quando criadas com
+vistas do projeto que usam um estilo, inclusive estilos aninhados. Views
+nascem registradas quando criadas com
 `bim.View(project=projeto, ...)`. Fontes de views que usam modelos fora de
 `projeto.models` são rejeitadas na criação, na atribuição de `source` e em
 `projeto.update()`.
@@ -318,7 +316,7 @@ def paredes_atuais():
     return modelo.by_type("IfcWall")
 
 
-vista.overlay = bim.presets.ghost @ paredes_atuais
+vista.style = bim.presets.ghost @ paredes_atuais
 projeto.update(vista)  # reavalia a consulta
 projeto.users(paredes_atuais)  # encontra quem depende dela
 ```
@@ -335,9 +333,8 @@ função é executada uma única vez, mesmo que várias vistas dependam dela.
 - Nenhuma dessas operações relê o arquivo do disco.
 
 **Dica:** para respostas reativas, componha sempre a partir de uma base
-estável. Não faça `vista.overlay = ...` a partir de `vista.overlay` em
-célula que reexecuta, pois os estudos se acumulam; guarde as partes em
-variáveis.
+estável. Não faça `vista.style = vista.style | ...` em célula que
+reexecuta, pois os estudos se acumulam; guarde as partes em variáveis.
 
 ## 8. Imagens, relatórios e renderização headless
 
@@ -360,11 +357,11 @@ opções.
 
 ```python
 # Exemplo de fluxo para um relatório
-vista.overlay = bim.Style(color="#ff9e64", opacity=0.9) @ modelo.by_type(
+vista.style = bim.Style(color="#ff9e64", opacity=0.9) @ modelo.by_type(
     "IfcWindow"
 )
 vista.save("relatorio.png", size=(1600, 1000))
-del vista.overlay
+vista.style = None
 ```
 
 **Dica:** `render()` usa uma apresentação temporária; ele não altera a
@@ -396,12 +393,10 @@ opacidade
 
 ```python
 paredes = modelo.by_type("IfcWall")
-vista.overlay = bim.Style(
-    bim.Style(color="#ffd489", opacity=opacidade.value) @ paredes
-)
+vista.style = bim.Style(color="#ffd489", opacity=opacidade.value) @ paredes
 ```
 
-Alterações de `style` e `overlay` atualizam o widget aberto sem chamar
+Alterações de `style` atualizam o widget aberto sem chamar
 `show()` novamente.
 
 Para uma aplicação própria:
@@ -454,7 +449,7 @@ vista_3d.camera = None
 
 ```python
 forros = modelo.by_type("IfcCovering")
-vista.overlay = bim.Style(color="red", opacity=1) @ forros
+vista.style = bim.Style(color="red", opacity=1) @ forros
 ```
 
 ### Transformar o modelo em um estudo noturno ou temático
@@ -465,16 +460,16 @@ paleta = [
     bim.Style(color="#ff9e64") @ modelo.by_type("IfcWindow"),
     bim.Style(color="#1a2036") @ modelo.by_type("IfcSlab"),
 ]
-vista.style = bim.Style(*paleta, background="#0b1020")
+estudo = paleta[0] | paleta[1] | paleta[2]
+vista.style = bim.Style(estudo, background="#0b1020")
 ```
 
 ### Deixar o contexto translúcido
 
 ```python
-vista.overlay = bim.Style(
-    bim.presets.ghost @ paredes,
-    bim.Style(visible=False) @ modelo.by_type("IfcSite"),
-)
+vista.style = bim.presets.ghost @ paredes | bim.Style(
+    visible=False
+) @ modelo.by_type("IfcSite")
 ```
 
 ### Usar materiais do pygfx ou um intérprete de superfícies
@@ -482,7 +477,7 @@ vista.overlay = bim.Style(
 ```python
 import pygfx as gfx
 
-vista.overlay = bim.Style(
+vista.style = bim.Style(
     material=lambda surface: gfx.MeshPhongMaterial(
         color="#9ecbff",
         flat_shading=True,
@@ -610,9 +605,9 @@ esses recursos sejam construídos em cima da mesma composição de `View`,
   rápida a geometria e mais claro o enquadramento.
 - **Use o `Project` como mesa de trabalho**: registre modelos, crie views
   e estilos por ele e use `projeto.selection` como cursor padrão.
-- **Prefira `overlay` para experimentar** e `style` para a base.
-- **Use `@` para recortar uma regra**; use `Style(a, b)` para compor
-  fichas.
+- **Use `|` para experimentar** e guarde a base numa variável para
+  restaurar depois.
+- **Use `@` para recortar uma regra**; use `|` para compor fichas.
 - **`None` e `del` limpam declarações**; uma declaração local vence a
   herança.
 - **Guarde as referências que você quer manter.** Os inventários de

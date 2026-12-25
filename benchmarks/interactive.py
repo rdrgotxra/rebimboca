@@ -1,4 +1,4 @@
-"""Measure selection and overlays through the public API, offscreen."""
+"""Measure selection and style changes offscreen."""
 
 import argparse
 import json
@@ -25,15 +25,16 @@ def measure(model, layout):
         canvas = _viewport._windows[view]._canvas
         canvas.draw()
         for n in (1, 10):
-            base = bim.Style(
-                *(
-                    bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
-                    for i in range(n)
-                )
-            )
+            rules = [
+                bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
+                for i in range(n)
+            ]
+            base = rules[0]
+            for rule in rules[1:]:
+                base = base | rule
             view.style = base
             canvas.draw()
-            hits, overlays = [], []
+            hits, ghosts = [], []
             for i in range(5):
                 start = perf_counter()
                 bim.selection.set(members[i])
@@ -42,12 +43,12 @@ def measure(model, layout):
                 bim.selection.set()
                 canvas.draw()
                 start = perf_counter()
-                view.overlay = presets.ghost @ members[i::10]
+                view.style = base | (presets.ghost @ members[i::10])
                 canvas.draw()
-                overlays.append(round(1000 * (perf_counter() - start), 2))
-                del view.overlay
+                ghosts.append(round(1000 * (perf_counter() - start), 2))
+                view.style = base
                 canvas.draw()
-            results[n] = {"selection_ms": hits, "ghost_ms": overlays}
+            results[n] = {"selection_ms": hits, "ghost_ms": ghosts}
     finally:
         view.close()
         bim.selection.set()

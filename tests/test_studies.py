@@ -34,13 +34,13 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     red = bim.Style(color="red")
     existing = red @ walls
     supports = red @ column
-    study = bim.Style(existing, supports)
+    study = existing | supports
     paper = bim.Style(background="ivory")
-    left = bim.View(source=(model, other), style=paper, overlay=study)
-    right = bim.View(source=(model, other), style=paper, overlay=study)
+    left = bim.View(source=(model, other), style=paper | study)
+    right = bim.View(source=(model, other), style=paper | study)
 
     translucent = bim.Style(red, opacity=0.5) @ existing.selection
-    left.overlay = bim.Style(translucent, supports)
+    left.style = paper | translucent | supports
     assert left.resolve(wall) == {"color": "red", "opacity": 0.5}
     assert right.resolve(wall) == {"color": "red"}
     assert left.resolve(column) == right.resolve(column) == {"color": "red"}
@@ -52,15 +52,15 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     assert right.resolve(extra) == {"color": "orange"}
     assert left.resolve(column) == right.resolve(column) == {"color": "orange"}
 
-    left.overlay = supports
+    left.style = paper | supports
     assert left.resolve(wall) == {}
     assert left.resolve(column) == {"color": "orange"}
-    left.overlay = study
+    left.style = paper | study
     assert left.resolve(extra) == right.resolve(extra)
-    del left.overlay
+    left.style = paper
     assert left.resolve(column) == {}
     assert left.resolve() == {"background": "ivory"}
-    assert right.overlay is study
+    assert right.resolve(column) == {"color": "orange"}
 
 
 def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():

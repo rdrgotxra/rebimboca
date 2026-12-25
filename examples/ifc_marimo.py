@@ -31,12 +31,11 @@ def _(bim, mo, model):
     walls = model.by_type("IfcWall")
     left = bim.View(
         source=model,
-        style=paper,
+        style=paper | (bim.presets.alert @ walls),
         selection=cursor,
-        overlay=bim.presets.alert @ walls,
     )
     right = bim.View(source=model, style=paper, selection=cursor)
-    return cursor, left, picked, right, walls
+    return cursor, left, paper, picked, right, walls
 
 
 @app.cell
@@ -58,8 +57,8 @@ def _(mo):
 
 
 @app.cell
-def _(bim, opacity, right, walls):
-    right.overlay = bim.Style(opacity=opacity.value) @ walls
+def _(bim, opacity, paper, right, walls):
+    right.style = paper | (bim.Style(opacity=opacity.value) @ walls)
 
 
 @app.cell

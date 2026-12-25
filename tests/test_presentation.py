@@ -57,14 +57,14 @@ def test_replacing_a_layer_after_host_collection_releases_old_selection():
     group = bim.Selection()
     group.set("w")
     ref = weakref.ref(group)
-    view = bim.View(project=project, overlay=bim.presets.ghost @ group)
+    view = bim.View(project=project, style=bim.presets.ghost @ group)
     port = Mock()
     view._presentations.add(port)
     del port, group
     gc.collect()
     assert not view._presentations
     assert project.users(ref()) == {view}
-    del view.overlay
+    del view.style
     gc.collect()
     assert ref() is None
 
@@ -119,7 +119,7 @@ def test_independent_cursors_and_cross_cursor_intersection():
     rule = bim.presets.ghost @ first @ second @ query
     a = bim.View(project=project, source="w", selection=first)
     b = bim.View(project=project, source="w", selection=second)
-    c = bim.View(project=project, source="w", overlay=rule)
+    c = bim.View(project=project, source="w", style=rule)
     first.set("w")
     first.set("w")
     changed.assert_called_once_with(frozenset({"w"}))
@@ -224,11 +224,11 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
 
         click_at()
         assert bim.selection() == {front}
-        view.overlay = bim.Style(selectable=False) @ front
+        view.style = bim.Style(selectable=False) @ front
         bim.selection.set()
         click_at()
         assert bim.selection() == {back}
-        view.overlay = bim.Style(selectable=False)
+        view.style = bim.Style(selectable=False)
         click_at()
         assert not bim.selection()
         bim.selection.set(front)

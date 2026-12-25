@@ -17,11 +17,11 @@ def _is_visible(props):
 
 
 class View:
-    """Compose a working style and a temporary overlay.
+    """Compose one optional style over the shared default.
 
-    Both layers start at None. Assigning None or deleting a layer
-    restores the contributions below it. Selection feedback applies
-    last, only during presentation.
+    The style starts at None. Assigning None or deleting it restores
+    the contributions below it. Selection feedback applies last,
+    only during presentation.
     """
 
     __slots__ = (
@@ -32,7 +32,6 @@ class View:
         "_geometry",
         "_inherited",
         "_name",
-        "_overlay",
         "_presentations",
         "_project_ref",
         "_selection",
@@ -51,7 +50,6 @@ class View:
         selection=None,
         source=None,
         style=None,
-        overlay=None,
         camera=None,
     ):
         if project is not None:
@@ -78,20 +76,11 @@ class View:
         if project is not None:
             project._validate_files(self)
         self._style = _validate.layer(style)
-        self._overlay = _validate.layer(overlay)
         self._subscriptions = set()
         self._bind_layers()
         _live_views.add(self)
         if project is not None:
             project.views._add(self)
-
-    def _set_layer(self, attribute, value):
-        previous = getattr(self, attribute)
-        current = _validate.layer(value)
-        if previous is current:
-            return
-        setattr(self, attribute, current)
-        self._layer_changed(previous, current)
 
     def _set_source(self, value):
         previous = self._source()
@@ -112,29 +101,21 @@ class View:
 
     @property
     def style(self):
-        """The working representation, below the temporary overlay."""
+        """The working representation."""
         return self._style
 
     @style.setter
     def style(self, value):
-        self._set_layer("_style", value)
+        previous = self._style
+        current = _validate.layer(value)
+        if previous is current:
+            return
+        self._style = current
+        self._style_changed(previous, current)
 
     @style.deleter
     def style(self):
-        self._set_layer("_style", None)
-
-    @property
-    def overlay(self):
-        """The temporary intervention above the working style."""
-        return self._overlay
-
-    @overlay.setter
-    def overlay(self, value):
-        self._set_layer("_overlay", value)
-
-    @overlay.deleter
-    def overlay(self):
-        self._set_layer("_overlay", None)
+        self.style = None
 
     @property
     def project(self):
@@ -200,7 +181,6 @@ class View:
         layers = (
             ("default", presets.default),
             ("style", self._style),
-            ("overlay", self._overlay),
         )
         return tuple(pair for pair in layers if pair[1] is not None)
 
@@ -241,9 +221,7 @@ class View:
         feedback = self._feedback(element, resolved)
         return resolved, (*reversed(feedback), *reversed(self._named_layers()))
 
-    def _layer_changed(self, previous, value):
-        if previous is value:
-            return
+    def _style_changed(self, previous, value):
         self._bind_layers()
         layers = (previous, value)
         if any(not layer._is_empty() for layer in layers if layer is not None):

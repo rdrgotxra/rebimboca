@@ -60,7 +60,7 @@ def test_project_selection_and_users():
     assert other_cursor() == frozenset()
 
     external = bim.Style(color="green")
-    view.overlay = external @ ["w"]
+    view.style = external @ ["w"]
     assert project.users(external) == {view}
     assert project.users(bim.Style()) == set()
 
@@ -132,7 +132,7 @@ def test_query_only_update_preserves_cached_geometry():
     model, wall = _wall(0)
     project = bim.Project(models=[model])
     query = Mock(return_value=[wall])
-    view = bim.View(project=project, overlay=bim.presets.ghost @ query)
+    view = bim.View(project=project, style=bim.presets.ghost @ query)
     old = view._geometry.shapes()[wall]
     query.return_value = []
     project.update(query)

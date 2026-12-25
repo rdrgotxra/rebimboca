@@ -60,9 +60,7 @@ def contribution(value):
     from ._style import Contribution
 
     if not isinstance(value, Contribution):
-        raise TypeError(
-            "Expected a Style or restriction. Compose with Style(a, b)."
-        )
+        raise TypeError("Expected a Style or restriction. Compose with a | b.")
     return value
 
 

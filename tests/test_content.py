@@ -10,7 +10,7 @@ import rebimboca as bim
 
 
 def test_membership_is_independent_of_visibility():
-    view = bim.View(source="wall", overlay=bim.presets.hidden)
+    view = bim.View(source="wall", style=bim.presets.hidden)
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
@@ -79,7 +79,7 @@ def test_python_selections_do_not_import_ifcopenshell():
         view = bim.View()
         assert "ifcopenshell" not in sys.modules
         view.source = ["w1", "w2"]
-        view.overlay = bim.presets.ghost @ (key for key in view.source)
+        view.style = bim.presets.ghost @ (key for key in view.source)
         assert view.resolve("w1") == {"opacity": 0.3}
         assert "ifcopenshell" not in sys.modules
     """)
@@ -87,12 +87,12 @@ def test_python_selections_do_not_import_ifcopenshell():
 
 
 def test_empty_source_represents_nothing():
-    view = bim.View(overlay=bim.presets.visible)
+    view = bim.View(style=bim.presets.visible)
     assert view.resolve("w1") == {"visible": False}
 
 
 def test_source_limits_the_universe():
-    view = bim.View(source={"w1"}, overlay=bim.presets.ghost)
+    view = bim.View(source={"w1"}, style=bim.presets.ghost)
     assert view.resolve("w1") == {"opacity": 0.3}
     assert view.resolve("w2") == {"visible": False}
     assert bim.View(source={"w1"}).resolve("w1") == {}
@@ -101,7 +101,7 @@ def test_source_limits_the_universe():
 def test_content_does_not_affect_view_wide_resolution():
     view = bim.View(
         source={"w1"},
-        overlay=bim.Style(background="ivory"),
+        style=bim.Style(background="ivory"),
     )
     assert view.resolve() == {"background": "ivory"}
 
@@ -158,6 +158,6 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     assert wall.id() == column.id()
     view = bim.View(source=([wall], column))
     assert wall in view and column in view
-    view.overlay = bim.presets.ghost @ wall
+    view.style = bim.presets.ghost @ wall
     assert view.resolve(wall) == {"opacity": 0.3}
     assert view.resolve(column) == {}

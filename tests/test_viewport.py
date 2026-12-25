@@ -19,7 +19,7 @@ def test_view_construction_does_not_choose_a_backend():
 
         bim.View().close()
         assert "pygfx" not in sys.modules
-        bim.View(overlay=bim.Style(background="red"))
+        bim.View(style=bim.Style(background="red"))
         assert "rendercanvas.auto" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
@@ -37,7 +37,7 @@ def test_desktop_loop_and_native_close(monkeypatch):
         _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
     )
     paper = bim.Style()
-    view = bim.View(overlay=paper)
+    view = bim.View(style=paper)
     view.show()
     viewport = _viewport._windows[view]
     assert runs == [1]
@@ -76,8 +76,8 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
     paper = bim.Style(background="blue")
     review = bim.Style(paper)
-    overlay = bim.Style(background="red")
-    view = bim.View(overlay=bim.Style(review, overlay))
+    top = bim.Style(background="red")
+    view = bim.View(style=review | top)
     failed = []
 
     def fail(canvas, draw):
@@ -93,13 +93,13 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert not _viewport._windows
     assert not view._presentations
     assert paper in view._dependencies.styles
-    assert view.overlay.sources == (review, overlay)
+    assert view.style.sources == (review, top)
     view.show()
     assert (
         _viewport._windows[view]._background.material.color_bottom_left
         == "red"
     )
-    view.overlay = review
+    view.style = review
     assert (
         _viewport._windows[view]._background.material.color_bottom_left
         == "blue"
@@ -153,7 +153,7 @@ def test_notebook_returns_widget_without_running_another_loop():
 
         async def main():
             paper = bim.Style()
-            view = bim.View(overlay=paper)
+            view = bim.View(style=paper)
             canvas = view.show()
             assert isinstance(canvas, AnywidgetRenderCanvas)
             assert view.show() is canvas
