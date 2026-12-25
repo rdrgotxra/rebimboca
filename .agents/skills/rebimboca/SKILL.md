@@ -55,16 +55,6 @@ description: >-
   `Rebimboca - <name>` e pelo processo; fechar a janela encerra `show()` com
   código 0. `vista.close()` fecha todas as apresentações e conserva a
   definição da vista.
-  Num shell de agente, não use um script avulso em segundo plano para cada
-  pedido: ele perde o namespace entre chamadas e obriga a fechar a janela
-  para trocar câmera, estilo ou fonte. Use o console controlável:
-  `poetry run python .agents/skills/rebimboca/scripts/agent_console.py --port 8765`
-  em segundo plano; ele mantém um único console Python com janela e expõe
-  `POST http://127.0.0.1:8765/exec` com o código no corpo (UTF-8). Envie os
-  comandos em sequência, inclusive `vista.camera = ...`, `vista.style = ...`
-  e `vista.close()`, e leia a saída devolvida. O processo morre ao encerrar a
-  janela; reinicie o console se isso acontecer. Como o inventário é por
-  processo, reconstrua a vista no processo de auditoria para inspecioná-la.
 - **Gerar uma imagem** — `rgba = vista.render(size=(1200, 800))` devolve um
   array NumPy RGBA com enquadramento próprio. `vista.save("saida.png",
   size=...)` grava o mesmo quadro em PNG usando a biblioteca padrão. Nenhum
