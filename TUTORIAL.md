@@ -192,6 +192,15 @@ print(projeto.selection())  # conjunto atual
 projeto.selection.set()  # limpa
 ```
 
+Seleções e conjuntos de elementos podem ser combinados com operadores de
+conjunto, mantendo o vínculo vivo:
+
+```python
+vista.style = bim.presets.alert @ (projeto.selection & paredes)
+visiveis = paredes - portas
+todos = paredes | pilares
+```
+
 Vincular um estilo à seleção cria uma regra viva:
 
 ```python
