@@ -1,6 +1,7 @@
 """Test how the interactive shell starts the asyncio console."""
 
 import os
+import runpy
 import sys
 
 import pytest
@@ -40,3 +41,9 @@ def test_windows_main_waits_for_shell(monkeypatch):
 
     assert exit_info.value.code == 7
     assert calls == [[sys.executable, "-q", "-m", "asyncio"]]
+
+
+def test_console_startup_exposes_both_modules():
+    namespace = runpy.run_path(entry.__file__, run_name="__main__")
+    assert namespace["ifc"] is sys.modules["ifcopenshell"]
+    assert namespace["bim"] is sys.modules["rebimboca"]

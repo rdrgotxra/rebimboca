@@ -17,6 +17,8 @@ def main():
 
 if __name__ == "__main__":
     if __spec__ is None:  # PYTHONSTARTUP runs this file inside the console.
+        import ifcopenshell as ifc  # noqa: F401
+
         import rebimboca as bim  # noqa: F401
     else:
         main()

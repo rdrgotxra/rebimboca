@@ -25,12 +25,10 @@ poetry install
 poetry run rebimboca
 ```
 
-No console, substitua o caminho pelo do seu arquivo IFC. O comando já
-importa a biblioteca como `bim`:
+No console, substitua o caminho pelo do seu arquivo IFC. O console já
+importa a Rebimboca como `bim` e o IfcOpenShell como `ifc`.
 
 ```python
-import ifcopenshell as ifc
-
 modelo = ifc.open("projeto.ifc")
 vista = bim.View(source=modelo, name="Arquitetura")
 vista.show()
@@ -39,7 +37,7 @@ paredes = modelo.by_type("IfcWall")
 vista.style = bim.presets.ghost @ paredes
 ```
 
-Em um script comum, importe a biblioteca do mesmo jeito:
+Em um script comum, importe as duas bibliotecas explicitamente.
 
 ```python
 import ifcopenshell as ifc

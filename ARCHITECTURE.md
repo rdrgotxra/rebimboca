@@ -793,7 +793,7 @@ uma célula estável e mostre o widget em outra. Reexecutar Python pode
 substituir a variável por um objeto novo. As vistas que guardavam o objeto
 anterior continuam apontando para ele. No console,
 [__main__.py](src/rebimboca/__main__.py) inicia o REPL asyncio e expõe
-`bim` pelo mecanismo PYTHONSTARTUP.
+`bim` e `ifc` pelo mecanismo PYTHONSTARTUP.
 
 ## 9. Do clique ao próximo quadro
 

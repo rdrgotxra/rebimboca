@@ -22,8 +22,8 @@ poetry install
 poetry run rebimboca
 ```
 
-No console da Rebimboca a biblioteca já está disponível como `bim`. Em
-qualquer script Python, importe-a do mesmo jeito:
+O console já disponibiliza a Rebimboca como `bim` e o IfcOpenShell como
+`ifc`. Comece em `modelo = ifc.open(...)`. Em scripts, inclua os imports.
 
 ```python
 import ifcopenshell as ifc
