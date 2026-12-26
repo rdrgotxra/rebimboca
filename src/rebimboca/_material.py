@@ -6,7 +6,6 @@ from ._definition import (
     Setting,
     _Definition,
     resolve,
-    source_of,
 )
 
 DEFAULT_SHADING = "smooth"
@@ -81,9 +80,7 @@ class Material(_Definition):
             if shading is not None:
                 raise TypeError("Duplicate shading")
             shading, sources = sources[0], ()
-        for item in sources:
-            if not isinstance(source_of(item), Material):
-                raise TypeError("Expected a Material or material restriction")
+        Material._validate_sources(sources)
         self._contextual = any(
             isinstance(s, Restriction) or s._contextual for s in sources
         )

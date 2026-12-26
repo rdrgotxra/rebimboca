@@ -4,7 +4,7 @@ import threading
 from types import BuiltinMethodType, MethodType
 from weakref import WeakSet
 
-from . import _ifc, _validate
+from . import _ifc
 
 # Updates are synchronous. A task created by a query must never
 # inherit the pending snapshot through its copied asyncio context.
@@ -292,7 +292,9 @@ class Selection(_ElementSet):
     """Share an interactive selection. Call it to read its elements."""
 
     def __init__(self, *, on_change=None):
-        self._on_change = _validate.callback(on_change)
+        if on_change is not None and not callable(on_change):
+            raise TypeError("Expected a callable on_change")
+        self._on_change = on_change
         self._links = ()
         self._queries = ()
         self._files = frozenset()

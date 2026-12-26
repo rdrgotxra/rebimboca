@@ -6,10 +6,11 @@ import zlib
 import numpy as np
 import pygfx as gfx
 
-from . import _runtime, _validate
+from . import _runtime
 from ._materials import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
 from ._style import _FALLBACK_BACKGROUND
+from ._view import View
 
 
 def _background_color(view):
@@ -121,7 +122,8 @@ class Presentation:
         previous = self._view
         if previous is None:
             raise RuntimeError("Presentation is closed")
-        value = _validate.view(value)
+        if not isinstance(value, View):
+            raise TypeError("Expected a View")
         if value is previous:
             return
         previous_external = self._external_camera

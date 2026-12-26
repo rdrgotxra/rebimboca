@@ -147,8 +147,13 @@ Comece por [_definition.py](src/rebimboca/_definition.py). `_Definition`
 conserva as referências e as declarações. `Setting` valida e `Restriction`
 restringe uma contribuição sem modificar o objeto. Compare as subclasses
 [_style.py](src/rebimboca/_style.py) e [_material.py](src/rebimboca/_material.py)
-com as regras de entrada em
-[_validate.py](src/rebimboca/_validate.py).
+com as regras de valores compartilhados em
+[_validate.py](src/rebimboca/_validate.py). Esse módulo valida nome,
+descrição, cor e opacidade. Cada classe verifica seus parâmetros
+específicos. O método de classe `_Definition._validate_sources` aceita
+a família indicada por quem o chama. Assim, `View.style` usa a mesma
+regra de `Style(*sources)` e `Style.material` usa a de `Material(*sources)`.
+A validação conserva as tuplas e olha a origem das restrições.
 
 ```python
 study = bim.Style(base, walls, name="Study", background="ivory")
@@ -747,16 +752,16 @@ em execução pode ser inverso.
 ```text
 __init__ → _definition, _view, _style, _selection, _runtime, _camera, _material, presets
 presets → _style, _material, _definition
-_style → _definition, _selection, _validate
+_style → _definition, _selection, _material, _validate
 _material → _definition, _ifc, _validate, _materials (sob demanda)
 _definition → _selection, _validate, _runtime e _inspect (sob demanda)
-_view → _definition, _style, _selection, _ifc, _runtime, _validate, presets
+_view → _definition, _style, _selection, _camera, _ifc, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)
 _runtime → _definition, _selection, _style, _ifc, _view
-_selection → _ifc, _definition, _runtime, _validate
+_selection → _ifc, _definition, _runtime
 _inspect → _definition, _material
 _ifc → _geometry
-_viewport → _presentation → _materials, _meshes, _style, _validate
+_viewport → _presentation → _materials, _meshes, _style, _view
 _materials → _definition, _material, _ifc, _geometry, _style
 _meshes → _geometry
 ```

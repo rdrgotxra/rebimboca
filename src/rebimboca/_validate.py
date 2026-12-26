@@ -1,4 +1,4 @@
-"""Validate accepted inputs and return them unchanged."""
+"""Validate values shared by several public classes."""
 
 from numbers import Real
 from re import fullmatch
@@ -27,16 +27,6 @@ def color(value):
     return value
 
 
-def material(value):
-    """Accept only declarative finishes and flat tuples of rules."""
-    from ._definition import as_tuple, source_of
-    from ._material import Material
-
-    if not all(isinstance(source_of(v), Material) for v in as_tuple(value)):
-        raise TypeError("Expected a Material, material restriction or tuple")
-    return value
-
-
 def name(value):
     """Accept an optional nonblank string name."""
     if value is not None:
@@ -51,50 +41,4 @@ def description(value):
     """Accept optional free-form text."""
     if value is not None and not isinstance(value, str):
         raise TypeError("Expected a string description")
-    return value
-
-
-def contribution(value):
-    """Accept a Style or restriction without copying it."""
-    from ._definition import source_of
-    from ._style import Style
-
-    if not isinstance(source_of(value), Style):
-        raise TypeError("Expected a Style or restriction.")
-    return value
-
-
-def selection(value):
-    """Accept an interactive Selection cursor."""
-    from ._selection import Selection
-
-    if not isinstance(value, Selection):
-        raise TypeError("Expected a Selection")
-    return value
-
-
-def view(value):
-    """Accept a live View."""
-    from ._view import View
-
-    if not isinstance(value, View):
-        raise TypeError("Expected a View")
-    return value
-
-
-def camera(value):
-    """Accept a Camera or None."""
-    if value is None:
-        return None
-    from ._camera import Camera
-
-    if not isinstance(value, Camera):
-        raise TypeError("Expected a Camera")
-    return value
-
-
-def callback(value):
-    """Accept an optional callable callback."""
-    if value is not None and not callable(value):
-        raise TypeError("Expected a callable on_change")
     return value

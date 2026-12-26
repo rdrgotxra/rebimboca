@@ -3,9 +3,10 @@
 from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
+from ._camera import Camera
 from ._definition import as_tuple, resolve
 from ._ifc import GeometrySource
-from ._selection import _ElementSet
+from ._selection import Selection, _ElementSet
 from ._selection import selection as default_selection
 
 
@@ -16,9 +17,9 @@ def _is_visible(props):
     )
 
 
-def _validate_style(value):
-    for item in as_tuple(value):
-        _validate.contribution(item)
+def _validate_camera(value):
+    if value is not None and not isinstance(value, Camera):
+        raise TypeError("Expected a Camera")
     return value
 
 
@@ -60,15 +61,17 @@ class View:
         self._state = {}
         self._name = _validate.name(name)
         self._description = _validate.description(description)
-        self._camera = _validate.camera(camera)
+        self._camera = _validate_camera(camera)
         if selection is None:
             selection = default_selection
-        self._selection = _validate.selection(selection)
+        if not isinstance(selection, Selection):
+            raise TypeError("Expected a Selection")
+        self._selection = selection
         self._presentations = WeakSet()
         self._source = _ElementSet._bind(source)
         self._source_seen = self._source()
         self._rebind()
-        self._style = _validate_style(style)
+        self._style = _style.Style._validate_sources(style)
         self._bind_layers()
         _runtime._live_views.add(self)
 
@@ -80,7 +83,7 @@ class View:
     @style.setter
     def style(self, value):
         previous = self._style
-        current = _validate_style(value)
+        current = _style.Style._validate_sources(value)
         if previous is current:
             return
         self._style = current
@@ -97,7 +100,7 @@ class View:
 
     @camera.setter
     def camera(self, value):
-        value = _validate.camera(value)
+        value = _validate_camera(value)
         if value is self._camera:
             return
         self._camera = value

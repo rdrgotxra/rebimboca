@@ -172,6 +172,16 @@ class _Definition:
         "_view",
     )
 
+    @classmethod
+    def _validate_sources(cls, value):
+        """Accept this family of definitions and preserve tuples."""
+        for item in as_tuple(value):
+            if not isinstance(source_of(item), cls):
+                raise TypeError(
+                    f"Expected a {cls.__name__} or its restriction"
+                )
+        return value
+
     def __init__(self, sources, name, description, **settings):
         self._name = _validate.name(name)
         self._description = _validate.description(description)

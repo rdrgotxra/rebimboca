@@ -13,6 +13,29 @@ O cache GeometryStore fica junto da tesselação em _ifc.py. Setting
 perdeu a opção volatile, sem uso na biblioteca após a retirada dos
 intérpretes. Atribuições iguais preservam o valor sem novo aviso.
 
+## Revisão do experimento frente a codex (ef87197)
+
+A pergunta central é o que precisa existir antes de abrir um canvas.
+Uma vista consegue descobrir suas dependências pela composição, inclusive
+as de materiais. Retirar os intérpretes e materiais pygfx de Style.material
+eliminou os vínculos descobertos durante o desenho. Essa simplificação
+custou extensibilidade. Consultas vinculadas com @ continuam válidas.
+
+O cache por vista é uma decisão separada. Dois canvases podem compartilhar
+a preparação do quadro. Porém até uma consulta isolada por resolve()
+preenche _state. Em Python 3.15.2, uma View sem canvas com source=range(20000)
+e Style(visible=True, opacity=0.4) reteve 20 mil entradas. Iniciando
+tracemalloc após criar a vista, chamando resolve(e) para cada e em
+view.source e executando gc.collect(), a memória Python ainda rastreada
+foi 4.269.848 bytes contra zero em codex. Isso exclui o custo inicial da
+vista e não mede RSS. Vale comparar uma variante em que apenas preparar
+o quadro popula o cache e a inspeção pode consultar valores já preparados.
+
+Outra fronteira aberta é a explicação da aparência. A resolução registra
+a origem das declarações. A cor IFC herdada e a composição final com
+a sobrescrita do Style ainda são decididas na paleta. Uma explicação
+de declarações não reproduz sozinha o acabamento exibido.
+
 # Rebimboca — contexto para revisão do núcleo declarativo
 
 A branch `codex` parte de `e2b9b02`. Consulte `git status -sb` e
@@ -136,7 +159,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    resolução, inclusive os que perderam precedência. Verifique
    o alcance antes de marcar uma definição compartilhada como visitada.
    _style.py combina distribuições e coleta dependências em um percurso.
-   _validate.py mantém as duas famílias separadas. __init__.py reexporta
+   _Definition._validate_sources separa as famílias. __init__.py reexporta
    Setting do novo módulo, sem expor a classe base.
 2. Em _view.py, View combina presets.default e as contribuições atribuídas.
    _bind_layers registra as dependências na própria vista, inclusive

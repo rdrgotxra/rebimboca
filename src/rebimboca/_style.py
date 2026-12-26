@@ -9,6 +9,7 @@ from ._definition import (
     _Definition,
     as_tuple,
 )
+from ._material import Material
 from ._selection import _ElementSet
 
 _FALLBACK_VISIBLE = True
@@ -50,7 +51,7 @@ class Style(_Definition):
         doc="Background color for the view.",
     )
     material = Setting(
-        _validate.material,
+        Material._validate_sources,
         "element",
         doc="Surface finishes in application order.",
     )
@@ -68,8 +69,7 @@ class Style(_Definition):
         material=None,
         **extra,
     ):
-        for item in sources:
-            _validate.contribution(item)
+        Style._validate_sources(sources)
         super().__init__(
             sources,
             name,
