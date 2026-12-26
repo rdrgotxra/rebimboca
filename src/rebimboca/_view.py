@@ -43,7 +43,6 @@ class View:
         "_selection",
         "_source",
         "_source_seen",
-        "_state",
         "_style",
     )
 
@@ -58,7 +57,6 @@ class View:
         camera=None,
     ):
         self._frame = None
-        self._state = {}
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._camera = _validate_camera(camera)
@@ -156,12 +154,6 @@ class View:
         for port in tuple(self._presentations):
             port.reset_framing()
 
-    def _named_layers(self):
-        """Return labeled content layers, lowest priority first."""
-        return (("default", presets.default),) + tuple(
-            ("style", item) for item in as_tuple(self._style)
-        )
-
     def _layers(self):
         return (presets.default, *as_tuple(self._style))
 
@@ -180,12 +172,6 @@ class View:
         if not _is_visible(resolved) or element not in selected:
             return ()
         return (("selection", presets.selected),)
-
-    def _decision_layers(self, element):
-        """Return base props and priority-ordered layer roots."""
-        resolved = self.resolve(element)
-        feedback = self._feedback(element, resolved)
-        return resolved, (*self._named_layers(), *feedback)
 
     def _style_changed(self, previous, value):
         self._bind_layers()
@@ -243,18 +229,7 @@ class View:
         """Resolve the composition without cursor feedback."""
         if element is not None and element not in self:
             return {"visible": False}
-        return self._resolved(element).copy()
-
-    def _resolved(self, element, snapshots=None):
-        """Share resolved declarations internally."""
-        if element not in self._state:
-            self._state[element] = resolve(
-                self._layers(),
-                element,
-                snapshots=snapshots,
-                view_only=element is None,
-            )
-        return self._state[element]
+        return resolve(self._layers(), element, view_only=element is None)
 
     def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""
@@ -268,10 +243,7 @@ class View:
             self._invalidate()
 
     def _invalidate(self, view_only=False):
-        if view_only:
-            self._state.pop(None, None)
-        else:
-            self._state.clear()
+        if not view_only:
             self._frame = None
 
     def _representation(self):
@@ -289,7 +261,7 @@ class View:
         snapshots = {}
         selected = self.selection()
         for element in self.source:
-            props = self._resolved(element, snapshots)
+            props = resolve(layers, element, snapshots=snapshots)
             if not _is_visible(props):
                 continue
             for _, feedback in self._feedback(element, props, selected):

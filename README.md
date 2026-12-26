@@ -401,6 +401,12 @@ o mesmo desenho e permite editar o composto. `papel.material = regra`,
 sem outra base, mantém o IFC onde a regra não se aplica. Editar
 `vidro.opacity` atualiza todas as vistas ligadas. Para uma leitura por
 superfície, consulte `vista.explain(janela, surface=superficie)["appearance"]`.
+Com uma entidade IfcSurfaceStyle, `original` mostra cor e opacidade de
+origem, `resolved` mostra as declarações materiais aplicáveis e `effective`
+inclui as intervenções da vista e o realce da seleção. A consulta aceita
+o par informado sem triangular para verificar se a superfície pertence
+ao elemento. O resultado descreve as propriedades enviadas ao renderer,
+antes de iluminação e sobreposição de pixels.
 
 `Material` aceita `color`, `opacity`, `shading` (`smooth` ou `flat`),
 `side` (`front`, `back` ou `both`) e `blend` (`auto`, `solid`, `blend`,

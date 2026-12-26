@@ -1,7 +1,9 @@
 """Describe definitions and trace individual display decisions."""
 
+from . import _ifc
 from ._definition import Restriction, as_tuple, resolve, source_of
 from ._material import Material
+from ._style import appearance
 
 
 def describe_style(item, depth=4):
@@ -60,7 +62,16 @@ def _trace(layers, element, surface=None, *, view_only=False):
 
 def _appearance(props, element, surface):
     rules = as_tuple(props.get("material"))
-    return _trace([("material", rule) for rule in rules], element, surface)
+    report = _trace([("material", rule) for rule in rules], element, surface)
+    if _ifc.is_entity(surface) and surface.is_a("IfcSurfaceStyle"):
+        original = _ifc.surface_appearance(surface)
+        report["original"] = dict(
+            zip(("color", "opacity"), original, strict=True)
+        )
+        report["effective"] = appearance(
+            report["resolved"], props, original
+        )._asdict()
+    return report
 
 
 def explain_definition(item, element, surface):
@@ -85,7 +96,12 @@ def explain(view, element, surface):
             "decisions": {},
         }
 
-    resolved, layers = view._decision_layers(element)
+    resolved = view.resolve(element)
+    layers = [
+        ("default" if i == 0 else "style", item)
+        for i, item in enumerate(view._layers())
+    ]
+    layers.extend(view._feedback(element, resolved))
     report = _trace(layers, element, view_only=element is None)
     presented = report["resolved"]
     return {

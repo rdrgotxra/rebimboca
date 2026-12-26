@@ -368,3 +368,26 @@ def test_surface_names_are_exact_and_can_be_narrowed_by_element():
     assert view.explain(wall, surface=red)["appearance"]["resolved"] == (
         finish.declared
     )
+
+
+def test_explain_uses_the_same_finish_as_the_palette():
+    model, wall, red, _ = _two_parts()
+    glass = bim.Material(color="blue", opacity=0.3, blend="blend")
+    paper = bim.Style(material=glass @ red, color="orange")
+    view = bim.View(source=model, style=paper)
+    report = view.explain(wall, surface=red)["appearance"]
+    assert report["original"]["opacity"] == pytest.approx(0.8)
+    assert report["resolved"]["color"] == "blue"
+    effective = report["effective"]
+    assert effective["color"] == "orange"
+    assert view._frame is None
+    parts = Palette().resolve(*view._representation())
+    mesh = parts[wall, red].material
+    assert gfx.Color(effective["color"]) == mesh.color
+    assert effective["opacity"] == pytest.approx(mesh.opacity)
+    assert effective["blend"] == mesh.alpha_mode
+    view.style = bim.presets.ghost
+    ghost = view.explain(wall, surface=red)["appearance"]["effective"]
+    assert ghost["shading"] == "unlit"
+    assert ghost["blend"] == "screen_bayer"
+    assert not ghost["selectable"]

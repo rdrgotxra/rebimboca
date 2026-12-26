@@ -1,8 +1,8 @@
 # Experimento de estado da View
 
 A branch `experiment/view-state` deriva de `codex`.
-Na experiência, `View._resolved` e `_representation`
-centralizam decisões por elemento e conteúdo para todos os canvases.
+O método `View._representation` prepara o quadro compartilhado entre
+canvases. Consultas individuais são independentes desse quadro.
 As declarações continuam autoritativas. Veja [o guia](ARCHITECTURE.md)
 e o teste `test_two_canvases_share_one_resolution_per_edit_burst`.
 Mantivemos `selectable` em Style e a distribuição livre por elemento.
@@ -22,19 +22,22 @@ eliminou os vínculos descobertos durante o desenho. Essa simplificação
 custou extensibilidade. Consultas vinculadas com @ continuam válidas.
 
 O cache por vista é uma decisão separada. Dois canvases podem compartilhar
-a preparação do quadro. Porém até uma consulta isolada por resolve()
-preenche _state. Em Python 3.15.2, uma View sem canvas com source=range(20000)
+a preparação do quadro. Na revisão c3cb213, até uma consulta por resolve()
+preenchia _state. Em Python 3.15.2, uma View sem canvas com source=range(20000)
 e Style(visible=True, opacity=0.4) reteve 20 mil entradas. Iniciando
 tracemalloc após criar a vista, chamando resolve(e) para cada e em
 view.source e executando gc.collect(), a memória Python ainda rastreada
 foi 4.269.848 bytes contra zero em codex. Isso exclui o custo inicial da
-vista e não mede RSS. Vale comparar uma variante em que apenas preparar
-o quadro popula o cache e a inspeção pode consultar valores já preparados.
+vista e não mede RSS. Removemos _state. No mesmo
+ensaio, restaram zero bytes rastreados e _frame continuou vazio.
+Consultas repetidas pagam o custo de resolver novamente. O ganho de
+compartilhamento entre canvases permanece na preparação do quadro.
 
-Outra fronteira aberta é a explicação da aparência. A resolução registra
-a origem das declarações. A cor IFC herdada e a composição final com
-a sobrescrita do Style ainda são decididas na paleta. Uma explicação
-de declarações não reproduz sozinha o acabamento exibido.
+A função _style.appearance combina acabamento IFC, Material e Style.
+A paleta e a explicação por IfcSurfaceStyle usam esse mesmo resultado.
+Em benchmarks/coverage.py, inverter a ordem de desenho de duas paredes
+mudou o resultado de blend e preservou o de weighted_blend. Isso não
+demonstra ordenação espacial correta. Mantivemos a política padrão.
 
 # Rebimboca — contexto para revisão do núcleo declarativo
 

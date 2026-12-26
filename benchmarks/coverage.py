@@ -101,6 +101,28 @@ def run():
                     axis=(0, 1)
                 ).tolist()
             results[f"shared_depth_{depth}"] = samples
+        # Keep geometry fixed and reverse only the mesh draw order.
+        for mode in ("blend", "weighted_blend"):
+            paper = bim.Style(
+                background="black",
+                material=bim.Material(opacity=0.4, blend=mode),
+            )
+            sample(
+                bim.presets.hidden @ others[1:],
+                bim.Style(color="red") @ first,
+                bim.Style(color="blue") @ others[0],
+            )
+            meshes = panel._layout.group.children
+            assert len(meshes) == 2
+            samples = {}
+            for color in ("red", "blue"):
+                for mesh in meshes:
+                    mesh.render_order = int(
+                        mesh.material.color != gfx.Color(color)
+                    )
+                pixels = np.asarray(panel.canvas.draw())[80:120, 80:120, :3]
+                samples[color + "_first"] = pixels.mean(axis=(0, 1)).tolist()
+            results["order_" + mode] = samples
         return {"pygfx": gfx.__version__, "results": results}
     finally:
         panel.close()

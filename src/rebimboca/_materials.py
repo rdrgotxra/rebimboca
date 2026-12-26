@@ -7,8 +7,7 @@ import pygfx as gfx
 from ._definition import as_tuple, resolve
 from ._geometry import Occurrence
 from ._ifc import surface_appearance
-from ._material import DEFAULT_SHADING
-from ._style import _FALLBACK_SELECTABLE, dependencies
+from ._style import appearance, dependencies
 
 
 class Part(NamedTuple):
@@ -41,7 +40,7 @@ class Palette:
                 if surface not in originals:
                     originals[surface] = surface_appearance(surface)
                 finish = finishes(rules, element, surface)
-                key = _finish_key(finish, props, originals[surface])
+                key = appearance(finish, props, originals[surface])
                 if key not in self._materials:
                     self._materials[key] = _make(*key)
                     if len(self._materials) > _CACHE_LIMIT:
@@ -80,30 +79,13 @@ def _finishes(elements):
     return lookup
 
 
-def _finish_key(finish, props, original):
-    """Apply finishes over IFC and style overrides last."""
-    color, opacity = original
-    color = props.get("color", finish.get("color", color))
-    if not isinstance(color, (str, tuple)):
-        color = tuple(gfx.Color(color))
-    return (
-        color,
-        props.get("opacity", finish.get("opacity", opacity)),
-        props.get("selectable", _FALLBACK_SELECTABLE),
-        finish.get("shading", DEFAULT_SHADING),
-        finish.get("blend"),
-        finish.get("side", "both"),
-        finish.get("screen_mask", False),
-    )
-
-
 def native(finish):
     """Create an independent preview without an IFC surface."""
-    return _make(*_finish_key(finish, {"selectable": False}, ("white", 1)))
+    return _make(*appearance(finish, {"selectable": False}, ("white", 1)))
 
 
-def _make(color, opacity, selectable, shading, blend, side, screen_mask):
-    if screen_mask:
+def _make(color, opacity, selectable, shading, blend, side):
+    if blend == "screen_bayer":
         # Shared screen samples keep overlapping context layers light.
         return gfx.MeshBasicMaterial(
             color=color,
@@ -118,11 +100,10 @@ def _make(color, opacity, selectable, shading, blend, side, screen_mask):
             depth_write=False,
             pick_write=selectable,
         )
-    alpha_mode = "weighted_blend" if opacity < 1 else "auto"
     return gfx.MeshPhongMaterial(
         color=color,
         opacity=opacity,
-        alpha_mode=blend or alpha_mode,
+        alpha_mode=blend,
         flat_shading=shading == "flat",
         side=side,
         pick_write=selectable,

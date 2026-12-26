@@ -9,7 +9,7 @@ from ._definition import (
     _Definition,
     as_tuple,
 )
-from ._material import Material
+from ._material import DEFAULT_SHADING, Material
 from ._selection import _ElementSet
 
 _FALLBACK_VISIBLE = True
@@ -89,6 +89,34 @@ class Style(_Definition):
                 result[name] = (*as_tuple(value), *as_tuple(result[name]))
             else:
                 result.setdefault(name, value)
+
+
+class _Appearance(NamedTuple):
+    color: str | tuple
+    opacity: float
+    selectable: bool
+    shading: str
+    blend: str
+    side: str
+
+
+def appearance(finish, props, original):
+    """Apply material properties over IFC, then style overrides."""
+    color, opacity = original
+    color = props.get("color", finish.get("color", color))
+    if not isinstance(color, (str, tuple)):
+        color = tuple(color)
+    opacity = props.get("opacity", finish.get("opacity", opacity))
+    blend = "weighted_blend" if opacity < 1 else "auto"
+    masked = finish.get("screen_mask", False)
+    return _Appearance(
+        color,
+        opacity,
+        props.get("selectable", _FALLBACK_SELECTABLE),
+        "unlit" if masked else finish.get("shading", DEFAULT_SHADING),
+        "screen_bayer" if masked else finish.get("blend", blend),
+        finish.get("side", "both"),
+    )
 
 
 class _Dependencies(NamedTuple):

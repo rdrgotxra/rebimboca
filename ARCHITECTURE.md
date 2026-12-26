@@ -49,11 +49,11 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
 
 O diagrama mostra relações de uso. `resolve()` e `explain()` são vias de
 inspeção. A renderização obtém o conteúdo por `View._representation()`.
-Cada vista mantém em `_state` as declarações resolvidas sob demanda por
-elemento e em `None` as globais. A consulta pública devolve uma cópia rasa.
-`_frame` reúne os elementos visíveis com realce e as formas sob demanda.
-As apresentações compartilham esse resultado até a invalidação.
-Ao fechar a última, a vista descarta esses dois estados derivados.
+Cada consulta a `View.resolve` produz um dicionário novo. Somente a
+preparação do desenho cria `_frame`, com os elementos visíveis após o
+realce e as formas solicitadas. As apresentações compartilham esse
+resultado até a invalidação ou o fechamento da última apresentação.
+Alterações de fundo preservam o quadro.
 
 ### A superfície pública inteira
 
@@ -308,7 +308,9 @@ focus.set()
 assert changes[-1] == frozenset()
 ```
 
-`|`, `&` e `-` criam união, interseção e diferença vinculadas. As versões
+`|`, `&` e `-` criam união, interseção e diferença vinculadas.
+A classe privada `_Operation` aplica a mesma função de `operator` na
+criação e nas recomposições, preservando a ordem dos operandos. As versões
 `|=`, `&=` e `-=` alteram o cursor com os membros atuais e devolvem o
 mesmo objeto. Por isso o setter de `view.selection` aceita a reatribuição
 da própria referência que Python executa ao fim de `view.selection |= ...`.
@@ -590,7 +592,7 @@ View._visible()             Style por elemento, inclusive seleção
 GeometrySource.shapes()     elemento → superfície → ocorrência
   └─ Palette.resolve()
        ├─ _finishes         Material por par ou por superfície
-       ├─ _finish_key       cor e opacidade do estudo sobre o acabamento
+       ├─ _style.appearance       cor e opacidade do estudo sobre o acabamento
        ├─ _make             variante pygfx
        └─ Part              ocorrência + material para Layout
 ```
@@ -612,9 +614,13 @@ variantes gráficas da apresentação sobrevive entre ciclos, com limite de
 1.024 entradas. Uma alteração visual reutiliza os triângulos de `GeometryStore`.
 
 `Palette.resolve` consulta `surface_appearance` uma vez por superfície.
-`_finish_key` parte da cor e de `1 - Transparency` do IFC ou cinza
+`_style.appearance` parte da cor e de `1 - Transparency` do IFC ou cinza
 opaco na ausência de dados. Sobrepõe as propriedades do material e
-por último as do estilo. A chave inclui também a participação no picking.
+por último as do estilo. O resultado é uma tupla nomeada que também indica
+a participação no picking. Ela serve de chave para a paleta e fornece
+o campo `appearance.effective` de uma explicação com IfcSurfaceStyle.
+Para ghost, `unlit` e `screen_bayer` descrevem a política efetiva
+e não são opções de entrada do construtor Material.
 `_make` constrói o material nativo somente se a variante faltar no cache.
 
 O preset `ghost` declara uma especialização privada de `Material` com
@@ -759,10 +765,10 @@ _view → _definition, _style, _selection, _camera, _ifc, _runtime, _validate, p
       → _inspect, _viewport, _presentation  (sob demanda)
 _runtime → _definition, _selection, _style, _ifc, _view
 _selection → _ifc, _definition, _runtime
-_inspect → _definition, _material
+_inspect → _definition, _material, _style, _ifc
 _ifc → _geometry
 _viewport → _presentation → _materials, _meshes, _style, _view
-_materials → _definition, _material, _ifc, _geometry, _style
+_materials → _definition, _ifc, _geometry, _style
 _meshes → _geometry
 ```
 

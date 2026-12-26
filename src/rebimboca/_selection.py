@@ -1,5 +1,6 @@
 """Capture explicit elements and refresh linked selections together."""
 
+import operator
 import threading
 from types import BuiltinMethodType, MethodType
 from weakref import WeakSet
@@ -208,84 +209,47 @@ class _ElementSet:
             cycle.own_results[self] = local
         return self._combine(local, (cycle.pending[s] for s in self._links))
 
-    def _intersect(self, target):
-        """Keep both definitions live as their membership changes."""
-        return _Intersection(self, _ElementSet._bind(target))
-
     def __or__(self, other):
         """Select elements present in either current result."""
-        return _Union(self, _ElementSet._bind(other))
+        return _Operation(operator.or_, self, _ElementSet._bind(other))
 
     def __ror__(self, other):
         """Select elements present in either current result."""
-        return _Union(_ElementSet._bind(other), self)
+        return _Operation(operator.or_, _ElementSet._bind(other), self)
 
     def __and__(self, other):
         """Select elements present in both current results."""
-        return _Intersection(self, _ElementSet._bind(other))
+        return _Operation(operator.and_, self, _ElementSet._bind(other))
 
     def __rand__(self, other):
         """Select elements present in both current results."""
-        return _Intersection(_ElementSet._bind(other), self)
+        return _Operation(operator.and_, _ElementSet._bind(other), self)
 
     def __sub__(self, other):
         """Select elements in this result but not the other."""
-        return _Difference(self, _ElementSet._bind(other))
+        return _Operation(operator.sub, self, _ElementSet._bind(other))
 
     def __rsub__(self, other):
         """Select elements in the other result but not this one."""
-        return _Difference(_ElementSet._bind(other), self)
+        return _Operation(operator.sub, _ElementSet._bind(other), self)
 
     def _combine(self, local, linked):
         return local.union(*linked) if self._links else local
 
 
-class _Intersection(_ElementSet):
-    """Select the elements common to two current results."""
+class _Operation(_ElementSet):
+    """Apply the same set operation at creation and on each update."""
 
-    def __init__(self, left, right):
+    def __init__(self, operation, left, right):
+        self._operation = operation
         self._links = (left, right)
-        self._queries = ()
-        self._files = frozenset()
         self._own_result = frozenset()
-        self._result = left() & right()
+        self._result = operation(left(), right())
         self._connect()
 
     def _evaluate(self, cycle):
         left, right = self._links
-        return cycle.pending[left] & cycle.pending[right]
-
-
-class _Union(_ElementSet):
-    """Select the elements present in either current result."""
-
-    def __init__(self, left, right):
-        self._links = (left, right)
-        self._queries = ()
-        self._files = frozenset()
-        self._own_result = frozenset()
-        self._result = left() | right()
-        self._connect()
-
-    def _evaluate(self, cycle):
-        left, right = self._links
-        return cycle.pending[left] | cycle.pending[right]
-
-
-class _Difference(_ElementSet):
-    """Select the elements in the left result but not the right one."""
-
-    def __init__(self, left, right):
-        self._links = (left, right)
-        self._queries = ()
-        self._files = frozenset()
-        self._own_result = frozenset()
-        self._result = left() - right()
-        self._connect()
-
-    def _evaluate(self, cycle):
-        left, right = self._links
-        return cycle.pending[left] - cycle.pending[right]
+        return self._operation(cycle.pending[left], cycle.pending[right])
 
 
 class Selection(_ElementSet):
