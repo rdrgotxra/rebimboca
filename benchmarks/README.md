@@ -147,3 +147,43 @@ rápido o mesmo quadro. O ensaio mede CPU e pedidos de atualização, sem
 tesselação, canvas real ou tempo de GPU. A suíte exercita separadamente
 dois canvases offscreen com IFC em
 `test_two_canvases_share_one_resolution_per_edit_burst`.
+
+## Seleções sob demanda
+
+[Dados brutos](results/selections.json). Linux, Python 3.15.2, CPU 2
+fixada com taskset para os dois processos. Para reproduzir na raiz:
+
+```bash
+base=$(mktemp -d)
+git archive de835cc src | tar -x -C "$base"
+py=$(poetry env info -p)/bin/python
+PYTHONPATH="$base/src" taskset -c 2 "$py" benchmarks/selections.py
+PYTHONPATH=src taskset -c 2 "$py" benchmarks/selections.py
+```
+
+O cursor alterna entre 4.999 e 5.000 membros. O ensaio usa uma ou 24
+interseções com o mesmo conjunto permitido, para manter os resultados
+grandes. Dois ciclos de aquecimento, oito medidos. Cada ciclo mede a
+edição e a primeira leitura, depois cinco leituras diretas de grupo()
+sem nova edição. São tempos de CPU sem IFC, GPU ou evento de janela.
+
+Medianas em ms para 24 interseções. O total por ciclo soma edição e
+primeira leitura antes de calcular a mediana. A última coluna mostra
+a leitura direta adicional, inclusive quando existe uma vista.
+
+| Uso | de835cc | Nova branch | Leitura extra antes → depois |
+|---|---:|---:|---:|
+| Expressão isolada | 9,77 | 10,79 | 0,0006 → 4,70 |
+| Fonte + preparação do quadro | 14,51 | 11,97 | 0,0017 → 2,30 |
+| Restrição + preparação do quadro | 15,29 | 16,22 | 0,0009 → 5,19 |
+
+A construção da cadeia isolada reteve 12.619.968 bytes antes e 6.464
+depois. O pico adicional na primeira leitura, medido separadamente, passou
+de 249 para 12.722.048 bytes. O tracemalloc começa depois de preparar o
+cursor e o conjunto permitido. Os números de construção excluem as vistas.
+Não medem RSS nem permitem afirmar redução do pico global do processo.
+
+As operações deixam de guardar resultados entre leituras. O custo migra
+para quem lê e varia entre execuções. Para processamento repetitivo,
+capture o frozenset uma vez. Uma execução por revisão é insuficiente
+para atribuir vantagem geral de velocidade a qualquer estratégia.

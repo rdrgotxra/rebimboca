@@ -6,7 +6,7 @@ from . import _runtime, _style, _validate, presets
 from ._camera import Camera
 from ._definition import as_tuple, resolve
 from ._ifc import GeometrySource
-from ._selection import Selection, _ElementSet
+from ._selection import Selection, _ElementSet, evaluating_queries, inputs
 from ._selection import selection as default_selection
 
 
@@ -34,6 +34,7 @@ class View:
     __slots__ = (
         "__weakref__",
         "_camera",
+        "_content",
         "_dependencies",
         "_description",
         "_frame",
@@ -42,7 +43,7 @@ class View:
         "_presentations",
         "_selection",
         "_source",
-        "_source_seen",
+        "_source_inputs",
         "_style",
     )
 
@@ -67,8 +68,9 @@ class View:
         self._selection = selection
         self._presentations = WeakSet()
         self._source = _ElementSet._bind(source)
-        self._source_seen = self._source()
-        self._rebind()
+        self._source_inputs = inputs((self._source,))
+        self._content = self._source._snapshot()
+        self._geometry = GeometrySource(self._content)
         self._style = _style.Style._validate_sources(style)
         self._bind_layers()
         _runtime._live_views.add(self)
@@ -112,13 +114,19 @@ class View:
     @property
     def source(self):
         """The current source snapshot; assignment binds a new set."""
-        return self._source()
+        # A query can read pending inputs before publication.
+        if evaluating_queries():
+            return self._source()
+        return self._content
 
     @source.setter
     def source(self, value):
-        previous = self.source
-        self._source = _ElementSet._bind(value)
-        self._source_changed(previous, self._source)
+        source = _ElementSet._bind(value)
+        current = source._snapshot()
+        self._source = source
+        self._source_inputs = inputs((source,))
+        if self._rebind(current):
+            _runtime.refresh((self,))
 
     @source.deleter
     def source(self):
@@ -160,7 +168,7 @@ class View:
     def _groups(self):
         """Return the element groups this view observes."""
         return (
-            self._source,
+            *self._source_inputs,
             self.selection,
             *self._dependencies.selections,
         )
@@ -179,33 +187,19 @@ class View:
         if any(not layer._is_empty() for layer in layers):
             _runtime.refresh((self,))
 
-    def _source_changed(self, previous, source):
-        current = source()
+    def _rebind(self, current, *, external=False):
+        """Commit source membership and geometry as a pair."""
+        previous = self._content
+        self._content = current
         if current == previous:
-            return
-        self._source_seen = current
-        self._rebind()
-        if (
-            self._presentations
-            and self._geometry.files
-            and current.isdisjoint(previous)
-        ):
+            return False
+        self._geometry = GeometrySource(current)
+        if (external or self._geometry.files) and current.isdisjoint(previous):
             self._reset_framing()
-        _runtime.refresh((self,))
-
-    def _rebind(self):
-        """Bind the current source to stores without triangulating."""
-        self._geometry = GeometrySource(self.source)
+        return True
 
     def _apply_update(self, models, changed, delta=frozenset()):
         """Decide whether to redraw and whether to reset framing."""
-        if self._source in changed:
-            current = self._source()
-            if current.isdisjoint(self._source_seen):
-                self._reset_framing()
-            self._source_seen = current
-            return True
-
         if not models.isdisjoint(self._geometry.files):
             if self._geometry.all_included_in(models):
                 self._reset_framing()
@@ -287,7 +281,8 @@ class View:
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
         roots = [*self._layers(), presets.selected]
-        self._dependencies = _style.dependencies(roots)
+        definitions, scopes = _style.dependencies(roots)
+        self._dependencies = _style._Dependencies(definitions, inputs(scopes))
 
     def show(self, *, size=(720, 540)):
         """Show a widget in Marimo or open a desktop window."""

@@ -284,11 +284,19 @@ coleções. Isso evita decompor uma parede em seus atributos IFC.
 | Lista, conjunto ou gerador de elementos | Membros capturados em `_fixed` | Nova atribuição |
 | Arquivo aberto | Arquivo em `_files` | Atualização explícita dos produtos |
 | Função sem argumentos | Referência em `_queries` | Avaliação inicial e ciclos de atualização |
-| Cursor ou conjunto derivado | Reutilização ou ligação por `_links` | Propagação das alterações |
+| Cursor ou conjunto derivado | Reutilização ou ligação por `_links` | Leitura da expressão com os membros atuais |
 | `cursor()` ou `query()` produzindo elementos | Resultado fixo | Nova captura |
 
-`_own_result` guarda a contribuição própria. `_result` inclui as ligações.
-A chamada `group()` devolve o conjunto imutável atual. Uma função que lê
+O cursor guarda seus membros em `_local`. Nas entradas que misturam
+elementos, arquivos, consultas e grupos vinculados, `_local` reúne apenas
+a parte capturada ou confirmada. As ligações de `_links` entram na leitura.
+Uma operação binária guarda só a função e as duas referências.
+
+`group()` devolve um frozenset. A pilha de `_read` visita os operandos
+antes da operação. Um dicionário temporário de resultados evita repetir
+subexpressões compartilhadas. Ele dura uma leitura ou uma passagem de
+resolução. Dois usos independentes de `group()` podem refazer as contas.
+ Uma função que lê
 o cursor por dentro depende da próxima avaliação da função. Para reagir
 imediatamente ao clique, forneça o próprio cursor ou componha conjuntos.
 
@@ -309,8 +317,8 @@ assert changes[-1] == frozenset()
 ```
 
 `|`, `&` e `-` criam união, interseção e diferença vinculadas.
-A classe privada `_Operation` aplica a mesma função de `operator` na
-criação e nas recomposições, preservando a ordem dos operandos. As versões
+A classe privada `_Operation` aplica a função de `operator` sob demanda,
+preservando a ordem dos operandos. As versões
 `|=`, `&=` e `-=` alteram o cursor com os membros atuais e devolvem o
 mesmo objeto. Por isso o setter de `view.selection` aceita a reatribuição
 da própria referência que Python executa ao fim de `view.selection |= ...`.
@@ -324,8 +332,8 @@ Há três caminhos. Observe **quem é notificado** em cada caso.
 Setting.__set__ / __delete__
     └─ _runtime.notify ─► _runtime.refresh ─► Presentation.update
 
-Selection.set / bim.update
-    └─ _Cycle ─► _publish ─► _affected_views ─► _runtime.refresh
+Selection.set ─► cursor._local ─────┐
+bim.update ────► renew_models ──────┴─► _affected_views ─► refresh
 
 Camera._notify
     └─ apresentações inscritas ─► câmera local
@@ -360,8 +368,21 @@ Ela dispensa um percurso pelos elementos do modelo.
 Ao trocar ou remover `style.material`, as vistas interessadas executam
 `_bind_layers` antes do primeiro redesenho. Isso substitui os conjuntos
 de definições e seleções. Editar apenas a cor preserva os conjuntos.
-Para uma consulta ou seleção alterada, `_affected_views` compara os
-grupos modificados com `view._groups()`, que também inclui fonte e cursor.
+Para uma consulta ou seleção alterada, `_affected_views` compara as
+entradas modificadas com `view._groups()`. A distinção importante é
+entre **quem pode mudar** e **qual conjunto se aplica**. Considere
+`regra = bim.presets.hidden @ (cursor & paredes)`.
+
+- `inputs` descobre o cursor ao vincular a vista. Uma mudança nele
+  invalida o quadro mesmo se a interseção acabar igual.
+- A representação resolve o alcance completo. `_visible` compartilha
+  resultados entre elementos. A paleta faz o mesmo em sua passagem,
+  inclusive ao decidir se pode reutilizar acabamentos por superfície.
+- Se a expressão for a fonte de uma vista, seus membros precisam estar
+  disponíveis antes do desenho. `_affected_views` compartilha uma leitura
+  entre vistas. `_rebind` mantém `_content` e a ligação geométrica em
+  acordo antes de notificar os canvases. Se os membros permanecerem
+  iguais, a fonte por si só não invalida o quadro.
 
 ### Uma edição no modelo ou na consulta
 
@@ -372,7 +393,7 @@ arquivos dos demais alvos. A escolha tem dois efeitos independentes.
 |---|---|---|
 | `bim.update()` | Todas as vistas e definições dinâmicas vivas | Arquivos das vistas atingidas |
 | `bim.update(model)` | Todas as consultas vivas, pois podem cruzar arquivos | Só o arquivo indicado |
-| `bim.update(view)` | Fonte, cursor e dependências da vista | Arquivos das vistas consumidoras após revinculação |
+| `bim.update(view)` | Fonte, cursor e dependências da vista | Arquivos das vistas explícitas e das fontes cujos membros mudaram |
 | `bim.update(query)` | Entradas que usam a função e seus dependentes | Sem limpeza explícita do cache |
 | `bim.update(style)`, `bim.update(material)`, `bim.update(rule)` | Seleções ligadas às contribuições | Sem limpeza explícita do cache |
 | `bim.update(view, model)` | Entradas da vista | Só o arquivo indicado |
@@ -385,10 +406,14 @@ tupla guardada em `view.style` pode ser desempacotada com
 1. `renew_models` cria um `_Cycle`. Ele compartilha o resultado de uma
    função dentro do ciclo e detecta dependências cíclicas. As criações
    iniciais de vínculos independentes podem executar a função separadamente.
-2. `_propagate` recompõe dependentes. `_publish` publica os resultados
-   somente depois que as avaliações tiveram sucesso.
+2. Uma consulta pode ler outra fonte durante o ciclo. `pending` contém
+   os valores locais provisórios e `snapshots` as expressões já lidas.
+   Só após todas as avaliações terem sucesso, `renew_models` publica
+   os novos valores locais e devolve as entradas que mudaram.
 3. `_affected_views` revincula fontes alteradas, inclui consumidores dos
-   arquivos invalidados e limpa os respectivos stores.
+   arquivos invalidados e limpa os respectivos stores. Uma vista que
+   compartilha apenas uma regra pode precisar redesenhar sem invalidar
+   os arquivos dela. Se o IFC dessa vista mudou, inclua-o explicitamente.
 4. `View._apply_update` decide redesenho e reenquadramento. Uma mudança de
    aparência preserva a câmera. Uma fonte disjunta pode pedir novo ajuste.
 5. `refresh` tenta atualizar todas as apresentações atingidas. Erros de
@@ -401,7 +426,7 @@ tupla guardada em `view.style` pode ser desempacotada com
 |---|---|
 | View → fonte, estilo, cursor, câmera e `_dependencies` | `_live_views` mantém apenas referências fracas às vistas |
 | Style → fontes. Restriction → estilo e seleção | O vínculo continua enquanto a composição existir |
-| Grupo derivado → entradas | `_dependents` e registro `_derived` fracos |
+| Expressão → operandos | Só as entradas com arquivos ou consultas entram no registro fraco `_external` |
 | GeometrySource → stores dos arquivos | `_stores` mantém valores fracos |
 | Presentation → View, materiais utilizados e layout | `View._presentations` e ouvintes de Camera são fracos |
 | `_windows` → janelas desktop | Fechar a janela remove a entrada. `_panels` usa chaves e referências fracas |
@@ -734,8 +759,9 @@ anterior continuam apontando para ele. No console,
 3. O resultado é `(elemento, superfície)`. A interação atual usa o elemento.
    Clique simples substitui o cursor. Shift alterna o membro. Fundo limpa.
 4. `Selection.set` calcula a diferença simétrica em `_runtime.select`.
-   Sem mudança, não há callback. Com mudança, `renew_selection` recompõe
-   vínculos sem reexecutar consultas arbitrárias.
+   Sem mudança, não há callback. Com mudança, o cursor publica o novo
+   conjunto e o runtime procura vistas que observam essa entrada.
+   O clique preserva o último resultado das consultas externas.
 5. As vistas interessadas atualizam a aparência ou o próprio conteúdo.
    O callback `on_change` recebe o frozenset publicado, inclusive quando
    uma apresentação falha durante a atualização.

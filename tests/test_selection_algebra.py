@@ -102,3 +102,96 @@ def test_augmented_assignment_updates_view_cursor():
     assert local.resolve("door") == {}
     with pytest.raises(AttributeError, match="cannot be replaced"):
         local.selection = bim.Selection()
+
+
+def test_unused_expressions_are_lazy_and_diamonds_share_one_evaluation(
+    monkeypatch,
+):
+    cursor = bim.Selection()
+    shared = cursor & {"wall", "door"}
+    calls = []
+    operation = shared._operation
+
+    def counted(left, right):
+        calls.append(left)
+        return operation(left, right)
+
+    monkeypatch.setattr(shared, "_operation", counted)
+    diamond = (shared - {"door"}) | shared
+    cursor.set("wall")
+    assert not calls
+
+    study = bim.View(
+        source=["wall", "door"],
+        style=(bim.presets.hidden @ diamond, bim.presets.alert @ shared),
+        selection=bim.Selection(),
+    )
+    cursor.set("door")
+    assert not calls
+    visible, _ = study._representation()
+    assert set(visible) == {"wall"}
+    assert calls == [{"door"}]
+    assert diamond() == {"door"}
+    assert len(calls) == 2
+
+
+def test_equivalent_source_replacement_tracks_only_new_inputs():
+    left, right = bim.Selection(), bim.Selection()
+    left.set("wall")
+    right.set("wall")
+    source = right & {"wall", "door"}
+    view = bim.View(source=left & {"wall"}, selection=bim.Selection())
+    frame = view._representation()
+    view.source = source
+    left.set()
+    assert view._representation() is frame
+    right.set("wall", "beam")
+    assert view._representation() is frame
+    right.set("door")
+    assert view.source == {"door"}
+    assert view._representation() is not frame
+
+
+def test_source_and_callback_observe_published_expression_once(monkeypatch):
+    observations = []
+    cursor = bim.Selection(on_change=lambda _: observations.append(a.source))
+    expr = cursor - {"roof"}
+    a = bim.View(source=expr)
+    b = bim.View(source=expr)
+    calls = []
+    operation = expr._operation
+
+    def counted(left, right):
+        calls.append(left)
+        return operation(left, right)
+
+    monkeypatch.setattr(expr, "_operation", counted)
+    cursor.set("door", "roof")
+    assert observations == [{"door"}]
+    assert a.source == b.source == {"door"}
+    assert calls == [{"door", "roof"}]
+
+
+def test_replacing_nested_scope_detaches_its_cursor():
+    cursor = bim.Selection()
+    rule = bim.presets.hidden @ (cursor & {"wall"})
+    study = bim.View(source="wall", style=rule, selection=bim.Selection())
+    assert set(study._representation()[0]) == {"wall"}
+    cursor.set("wall")
+    assert not study._representation()[0]
+    del study.style
+    frame = study._representation()
+    cursor.set()
+    assert study._representation() is frame
+
+
+def test_background_reads_skip_element_operations(monkeypatch):
+    focus = bim.Selection()
+    scope = focus & {"wall"}
+    view = bim.View(source="wall", style=bim.presets.hidden @ scope)
+
+    def unexpected(*args):
+        pytest.fail("A global decision should skip restricted rules")
+
+    monkeypatch.setattr(scope, "_operation", unexpected)
+    assert view.resolve() == view.explain()["resolved"]

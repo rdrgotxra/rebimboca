@@ -309,11 +309,7 @@ def source_of(item):
 
 
 def _matches(group, targets, snapshots):
-    selected = None if snapshots is None else snapshots.get(group)
-    if selected is None:
-        selected = group()
-        if snapshots is not None:
-            snapshots[group] = selected
+    selected = group() if snapshots is None else group._snapshot(snapshots)
     return not selected.isdisjoint(targets)
 
 
@@ -341,6 +337,8 @@ def resolve(
         else:
             item = pending.pop()
         if isinstance(item, Restriction):
+            if view_only:
+                continue
             if targets is None:
                 targets = item.source._targets(element, surface)
             if not all(

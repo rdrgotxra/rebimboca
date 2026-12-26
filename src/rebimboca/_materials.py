@@ -62,7 +62,8 @@ def _finishes(elements):
         if rules not in tables:
             scopes = dependencies(rules).selections
             by_element = any(
-                not elements.isdisjoint(scope()) for scope in scopes
+                not elements.isdisjoint(scope._snapshot(snapshots))
+                for scope in scopes
             )
             tables[rules] = None if by_element else {}
         table = tables[rules]

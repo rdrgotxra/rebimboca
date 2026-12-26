@@ -6,12 +6,11 @@ from weakref import WeakSet
 from ._definition import Contribution
 from ._ifc import invalidate, is_model
 from ._selection import (
-    _derived,
     _ElementSet,
+    _external,
     element_set,
     query_groups,
     renew_models,
-    renew_selection,
 )
 from ._style import Style, dependencies
 
@@ -45,8 +44,8 @@ def select(selection, elements):
     current = element_set(elements)
     delta = selection() ^ current
     if delta:
-        changed = renew_selection(selection, current)
-        refresh(_affected_views(changed, delta=delta), cursor=selection)
+        selection._local = current
+        refresh(_affected_views({selection}, delta=delta), cursor=selection)
 
 
 def update(*targets):
@@ -69,7 +68,7 @@ def update(*targets):
         else:
             selected.append(target)
     if not selected:
-        selected = [*_live_views, *_derived]
+        selected = [*_live_views, *_external]
     views, groups = set(), set()
     for target in selected:
         if isinstance(target, View):
@@ -103,7 +102,7 @@ def _affected_views(
 
     Consumers include affected views beyond explicit targets. When no
     model list is supplied, invalidate files referenced by explicit
-    views after rebinding; views sharing an invalidated model refresh
+    views and rebound sources. All consumers of these files refresh
     together to keep the shared store consistent.
     """
     consumers = set(views)
@@ -113,15 +112,18 @@ def _affected_views(
             for view in _live_views
             if not changed.isdisjoint(view._groups())
         )
+    snapshots = {}
+    rebound = set()
     for view in consumers:
-        if view._source in changed:
-            view._rebind()
+        if not changed.isdisjoint(view._source_inputs):
+            current = view._source._snapshot(snapshots)
+            if view._rebind(current, external=True):
+                rebound.add(view)
     if models is None:
-        models = (
-            {file for view in consumers for file in view._geometry.files}
-            if views
-            else set()
-        )
+        # A shared style input can require a redraw without changing
+        # the model or the elements bound to a consumer.
+        targets = views | rebound if views else ()
+        models = {file for view in targets for file in view._geometry.files}
     else:
         models = set(models)
     if models:
@@ -129,7 +131,11 @@ def _affected_views(
             if not models.isdisjoint(view._geometry.files):
                 consumers.add(view)
         invalidate(models)
-    return [v for v in consumers if v._apply_update(models, changed, delta)]
+    return [
+        v
+        for v in consumers
+        if v in rebound or v._apply_update(models, changed, delta)
+    ]
 
 
 def refresh(affected, *, view_only=False, cursor=None):

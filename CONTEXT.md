@@ -1,3 +1,42 @@
+# Experimento de reatividade unificada
+
+`experiment/unified-reactivity` parte de `experiment/view-state` em
+`de835cc`. A API pública continua a mesma. Vistas descobrem entradas
+mutáveis percorrendo as fontes. Expressões intermediárias de seleção
+perderam os resultados permanentes e os vínculos reversos. A seleção
+interativa publica imediatamente. Arquivos e funções ainda exigem
+`bim.update` e publicação coordenada, inclusive sem uma vista aberta.
+
+Uma fonte precisa estar coerente com a geometria antes dos callbacks.
+Um alcance de estilo pode esperar a resolução. As entradas mutáveis
+servem para invalidar, enquanto a paleta precisa da expressão completa,
+inclusive membros fixos. Veja `tests/test_selection_algebra.py` e
+`test_mixed_material_scope_keeps_fixed_elements_when_cursor_is_empty`.
+
+O benefício medido é menor retenção entre leituras. O custo é recalcular
+expressões consultadas diretamente várias vezes e eventualmente invalidar
+um quadro quando uma entrada muda sem alterar o alcance final. Veja
+[as medições](benchmarks/README.md#seleções-sob-demanda). A câmera
+continua com ouvintes próprios das apresentações.
+
+## Revisão independente
+
+Euclides e Faraday identificaram leituras de valores provisórios ao
+vincular fontes e trabalho repetido durante o redesenho. A vista agora
+vincula o último conteúdo confirmado, consulta valores provisórios
+apenas durante a avaliação externa e ignora restrições ao resolver o
+fundo. Em bim.update(view), a limpeza geométrica alcança vistas explícitas
+e fontes com membros alterados. Uma ligação por estilo sozinha pede
+redesenho sem limpar arquivos alheios.
+
+Faraday também mediu 17,3 ms em de835cc e 364,1 ms no experimento para
+5 mil chamadas independentes a view.resolve(e) com uma interseção de
+5 mil membros. Sonda de CPU anterior aos ajustes, sem GPU. A consulta
+individual continua sem cache entre chamadas. Investigar o custo antes
+de recomendar essa estratégia para inspeções em massa.
+
+## Histórico da branch de origem
+
 # Experimento de estado da View
 
 A branch `experiment/view-state` deriva de `codex`.

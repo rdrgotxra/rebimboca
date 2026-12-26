@@ -291,6 +291,24 @@ que criam as apresentações independem do slider. A célula de efeito
 recompõe `vista.style` a partir da base sem acumular estudos. Feche as
 apresentações antes de substituir a célula que as criou.
 
+## Compor seleções
+
+```python
+foco = bim.Selection()
+recorte = foco & paredes
+detalhe = bim.View(source=recorte)
+geral = bim.View(source=modelo, style=bim.presets.highlight @ recorte)
+foco.set(paredes)
+```
+
+A expressão acompanha o cursor. Como fonte, ela atualiza o conteúdo de
+`detalhe` imediatamente. Como restrição, ela é avaliada ao resolver o estilo.
+Se for consultar muitos elementos em um laço, capture `atuais = recorte()`
+uma vez antes do laço. Cada chamada independente pode recalcular o conjunto.
+O frozenset capturado preserva aquele instante. Uma sequência de
+`vista.resolve(elemento)` também pode recalcular os alcances a cada
+chamada. O desenho compartilha as avaliações durante a passagem.
+
 ## Compartilhar uma consulta
 
 Passe uma função sem argumentos a `source` ou `@` para manter

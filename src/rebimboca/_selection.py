@@ -10,7 +10,12 @@ from . import _ifc
 # Updates are synchronous. A task created by a query must never
 # inherit the pending snapshot through its copied asyncio context.
 _current = threading.local()
-_derived = WeakSet()
+_external = WeakSet()
+
+
+def evaluating_queries():
+    """Expose pending reads only while the queries are running."""
+    return getattr(_current, "cycle", None) is not None
 
 
 def _elements(selection, active):
@@ -59,7 +64,7 @@ def query_groups(function):
     key = _query_key(function)
     return {
         group
-        for group in _derived
+        for group in _external
         if any(_query_key(fn) == key for fn in group._queries)
     }
 
@@ -68,17 +73,16 @@ class _Cycle:
     """Share query results across all definitions in one update.
 
     Each query and file expands once per cycle. Pending snapshots stay
-    private until ``_publish`` commits them; only published results are
+    private until every query succeeds. Only published results are
     visible outside the active cycle.
     """
 
     def __init__(self):
-        self.recompute = None
         self.products = {}
         self.queries = {}
         self.running = set()
         self.pending = {}
-        self.own_results = {}
+        self.snapshots = {}
 
     def expand(self, fixed, files, queries=()):
         """Combine fixed elements with the results of this cycle."""
@@ -108,21 +112,30 @@ class _Cycle:
 
     def resolve(self, selection):
         """Evaluate links before consumers, once per cycle."""
-        if selection in self.pending:
-            return self.pending[selection]
-        stack = [(selection, False)]
-        while stack:
-            group, ready = stack.pop()
-            if group in self.pending:
-                continue
-            if self.recompute is not None and group not in self.recompute:
-                self.pending[group] = group._result
-            elif group._links and not ready:
-                stack.append((group, True))
-                stack.extend((link, False) for link in group._links)
-            else:
-                self.pending[group] = group._evaluate(self)
-        return self.pending[selection]
+        return selection._read(self.snapshots, self)
+
+    def refresh(self, group):
+        if group not in self.pending:
+            self.pending[group] = self.expand(
+                group._fixed, group._files, group._queries
+            )
+        return self.pending[group]
+
+
+def inputs(groups):
+    """Find inputs, including local data in mixed selections."""
+    found = set()
+    seen = set()
+    pending = list(groups)
+    while pending:
+        group = pending.pop()
+        if group in seen:
+            continue
+        seen.add(group)
+        if isinstance(group, Selection) or group._files or group._queries:
+            found.add(group)
+        pending.extend(group._links)
+    return found
 
 
 def _split(value):
@@ -156,7 +169,7 @@ class _ElementSet:
 
     _queries = ()
     _files = frozenset()
-    _dependents = None
+    _links = ()
 
     @classmethod
     def _bind(cls, value):
@@ -165,49 +178,51 @@ class _ElementSet:
 
     def __init__(self, value):
         self._fixed, self._files, self._queries, self._links = _split(value)
-        self._own_result = _Cycle().expand(
-            self._fixed, self._files, self._queries
-        )
-        self._result = self._combine(
-            self._own_result, (s() for s in self._links)
-        )
-        self._connect(bool(self._files or self._queries))
-
-    def _connect(self, own_dynamic=False):
-        """Track derived groups only when membership can change."""
-        dynamic = own_dynamic
-        for group in self._links:
-            if group._dependents is not None:
-                group._dependents.add(self)
-                dynamic = True
-        if dynamic:
-            _derived.add(self)
-            self._dependents = WeakSet()
+        self._local = _Cycle().expand(self._fixed, self._files, self._queries)
+        if self._files or self._queries:
+            _external.add(self)
 
     def __call__(self) -> frozenset:
-        """Read the snapshot for the current update, if any."""
+        """Evaluate the expression using the current input snapshots."""
         cycle = getattr(_current, "cycle", None)
         if cycle is not None:
             return cycle.resolve(self)
-        return self._result
+        return self._snapshot()
 
-    def _snapshot(self):
-        """Return the current snapshot without running queries."""
-        cycle = getattr(_current, "cycle", None)
-        if cycle is not None and self in cycle.pending:
-            return cycle.pending[self]
-        return self._result
+    def _snapshot(self, snapshots=None):
+        """Read committed inputs without executing external queries."""
+        if not self._links:
+            return self._local
+        if snapshots is None:
+            snapshots = {}
+        if self not in snapshots:
+            self._read(snapshots)
+        return snapshots[self]
+
+    def _read(self, snapshots, cycle=None):
+        """Evaluate shared operands once, without recursive calls."""
+        stack = [(self, False)]
+        while stack:
+            group, ready = stack.pop()
+            if group in snapshots:
+                continue
+            if group._links and not ready:
+                stack.append((group, True))
+                stack.extend((link, False) for link in group._links)
+            else:
+                snapshots[group] = group._evaluate(snapshots, cycle)
+        return snapshots[self]
 
     def __contains__(self, element):
         return element in self()
 
-    def _evaluate(self, cycle):
-        """Reevaluate queries only on model updates."""
-        local = self._own_result
-        if cycle.recompute is None:
-            local = cycle.expand(self._fixed, self._files, self._queries)
-            cycle.own_results[self] = local
-        return self._combine(local, (cycle.pending[s] for s in self._links))
+    def _evaluate(self, snapshots, cycle):
+        local = self._local
+        if cycle is not None and (self._files or self._queries):
+            local = cycle.refresh(self)
+        if self._links:
+            return local.union(*(snapshots[s] for s in self._links))
+        return local
 
     def __or__(self, other):
         """Select elements present in either current result."""
@@ -233,23 +248,17 @@ class _ElementSet:
         """Select elements in the other result but not this one."""
         return _Operation(operator.sub, _ElementSet._bind(other), self)
 
-    def _combine(self, local, linked):
-        return local.union(*linked) if self._links else local
-
 
 class _Operation(_ElementSet):
-    """Apply the same set operation at creation and on each update."""
+    """Keep only the operation and its two operands."""
 
     def __init__(self, operation, left, right):
         self._operation = operation
         self._links = (left, right)
-        self._own_result = frozenset()
-        self._result = operation(left(), right())
-        self._connect()
 
-    def _evaluate(self, cycle):
+    def _evaluate(self, snapshots, cycle):
         left, right = self._links
-        return self._operation(cycle.pending[left], cycle.pending[right])
+        return self._operation(snapshots[left], snapshots[right])
 
 
 class Selection(_ElementSet):
@@ -259,12 +268,7 @@ class Selection(_ElementSet):
         if on_change is not None and not callable(on_change):
             raise TypeError("Expected a callable on_change")
         self._on_change = on_change
-        self._links = ()
-        self._queries = ()
-        self._files = frozenset()
-        self._own_result = frozenset()
-        self._result = frozenset()
-        self._dependents = WeakSet()
+        self._local = frozenset()
 
     def set(self, *elements):
         """Replace the selection; with no elements, clear it."""
@@ -290,55 +294,23 @@ class Selection(_ElementSet):
         self.set(*(self() - target()))
         return self
 
-    def _evaluate(self, cycle):
-        return self._result
-
 
 def renew_models(groups):
-    """Reevaluate linked selections using one query snapshot."""
+    """Publish external inputs only after every query succeeds."""
     cycle = _Cycle()
-    # A query may read another selection before its own turn.
     _current.cycle = cycle
     try:
-        for group in groups:
-            cycle.resolve(group)
+        for group in inputs(groups):
+            if group._files or group._queries:
+                cycle.refresh(group)
     finally:
         del _current.cycle
-    return _propagate(cycle)
 
-
-def renew_selection(selection, active):
-    """Recombine cursor-dependent selections without running queries."""
-    cycle = _Cycle()
-    cycle.pending[selection] = active
-    return _propagate(cycle)
-
-
-def _propagate(cycle):
-    """Recombine dependents without rerunning unrelated queries."""
-    affected = set(cycle.pending)
-    stack = list(affected)
-    while stack:
-        group = stack.pop()
-        for dependent in group._dependents or ():
-            if dependent not in affected:
-                affected.add(dependent)
-                stack.append(dependent)
-    cycle.recompute = affected
-    for group in affected:
-        cycle.resolve(group)
-    return _publish(cycle)
-
-
-def _publish(cycle):
-    """Publish new snapshots only after every evaluation succeeds."""
     changed = set()
-    for group, local in cycle.own_results.items():
-        group._own_result = local
     for group, elements in cycle.pending.items():
-        if elements != group._result:
+        if elements != group._local:
+            group._local = elements
             changed.add(group)
-            group._result = elements
     return changed
 
 

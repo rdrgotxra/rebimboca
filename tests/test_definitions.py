@@ -391,3 +391,13 @@ def test_explain_uses_the_same_finish_as_the_palette():
     assert ghost["shading"] == "unlit"
     assert ghost["blend"] == "screen_bayer"
     assert not ghost["selectable"]
+
+
+def test_mixed_material_scope_keeps_fixed_elements_when_cursor_is_empty():
+    model, wall, red, _ = _two_parts()
+    focus = bim.Selection()
+    finish = bim.Material(color="lime")
+    paper = bim.Style(material=finish @ (wall, focus))
+    view = bim.View(source=model, style=paper)
+    parts = Palette().resolve(*view._representation())
+    assert parts[wall, red].material.color == gfx.Color("lime")

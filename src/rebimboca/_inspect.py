@@ -28,7 +28,7 @@ def describe_view(view):
     """Summarize the definition without evaluating user queries."""
     name = f"name={view.name!r}, " if view.name is not None else ""
     return (
-        f"View({name}source={len(view._source._snapshot())}, "
+        f"View({name}source={len(view._content)}, "
         f"style={view.style!r}, "
         f"open={bool(view._presentations)})"
     )

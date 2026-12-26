@@ -644,3 +644,88 @@ def test_shared_model_update_refreshes_all_live_views():
     finally:
         first._presentations.clear()
         second._presentations.clear()
+
+
+def test_query_reading_composed_view_source_sees_staged_inputs():
+    items = ["wall"]
+    group = _ElementSet(items.copy)
+    view = bim.View(source=group - {"roof"})
+    derived = _ElementSet(lambda: view.source)
+    items[:] = ["door", "roof"]
+    bim.update(derived)
+    assert view.source == derived() == {"door"}
+
+
+def test_unchanged_scope_preserves_unrelated_geometry_and_framing():
+    model, wall = _wall(0)
+    items = ["outside"]
+    group = _ElementSet(items.copy)
+    target = bim.View(source=group)
+    consumer = bim.View(
+        source=(wall, group & {wall}),
+        style=bim.presets.hidden @ (group & {wall}),
+    )
+    peer = bim.View(source=model)
+    port = Mock()
+    peer._presentations.add(port)
+    shape = peer._geometry.shapes()[wall]
+    items[:] = ["elsewhere"]
+    bim.update(target)
+    assert consumer.source == {wall}
+    assert peer._geometry.shapes()[wall] is shape
+    port.reset_framing.assert_not_called()
+    port.update.assert_not_called()
+
+
+def test_failed_query_cannot_bind_pending_members_to_a_view():
+    items = ["old"]
+    group = _ElementSet(items.copy)
+    dest = bim.View()
+    created = []
+
+    def query():
+        if items == ["new"]:
+            assert group() == {"new"}
+            dest.source = group
+            created.append(bim.View(source=group))
+            raise ValueError("cancel")
+        return []
+
+    rule = bim.presets.hidden @ query
+    items[:] = ["new"]
+    with pytest.raises(ValueError, match="cancel"):
+        bim.update(rule)
+    assert dest.source == created[0].source == group() == {"old"}
+
+
+def test_explicit_update_shares_source_result_through_draw(monkeypatch):
+    items = ["a"]
+    source = _ElementSet(items.copy) - {"x"}
+    views = [bim.View(source=source) for _ in range(2)]
+    ports = [Mock(), Mock()]
+    for view, port in zip(views, ports, strict=True):
+        view._presentations.add(port)
+        port.update.side_effect = lambda v, **kw: v._representation()
+    operation = Mock(wraps=source._operation)
+    monkeypatch.setattr(source, "_operation", operation)
+    items[:] = ["b"]
+    bim.update(items.copy)
+    operation.assert_called_once()
+    assert all(v.source == {"b"} for v in views)
+
+
+def test_style_change_on_peer_redraws_without_clearing_its_model():
+    model, wall = _wall(0)
+    items = []
+    rule = bim.presets.hidden @ items.copy
+    target = bim.View(style=rule)
+    peer = bim.View(source=model, style=rule)
+    port = Mock()
+    peer._presentations.add(port)
+    shape = peer._geometry.shapes()[wall]
+    items.append(wall)
+    bim.update(target)
+    assert peer.resolve(wall)["visible"] is False
+    port.update.assert_called_once()
+    port.reset_framing.assert_not_called()
+    assert peer._geometry.shapes()[wall] is shape
