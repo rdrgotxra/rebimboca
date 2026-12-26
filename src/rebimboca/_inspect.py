@@ -1,6 +1,6 @@
 """Describe definitions and trace individual display decisions."""
 
-from ._definition import Restriction, applicable, as_tuple, resolve, source_of
+from ._definition import Restriction, as_tuple, resolve, source_of
 from ._material import Material
 
 
@@ -32,52 +32,46 @@ def describe_view(view):
     )
 
 
-def _trace(layers, element, surface=None, *, view=False):
-    """Keep competing paths in descending priority order."""
+def _trace(layers, element, surface=None, *, view_only=False):
+    """Resolve in application order and record paths by priority."""
     decisions = {}
-    for layer, root in layers:
-        for node, path in applicable((root,), element, surface, paths=True):
-            if view and element is None:
-                values = node._view
-            elif element is None and surface is None:
-                values = node.declared
-            else:
-                values = node._element
-            for key, value in values.items():
-                decisions.setdefault(key, []).append(
-                    {
-                        "layer": layer,
-                        "definition": node,
-                        "style": node,
-                        "path": path,
-                        "value": value,
-                    }
-                )
-    return decisions
+
+    def record(index, path, node, values):
+        for key, value in values.items():
+            decisions.setdefault(key, []).append(
+                {
+                    "layer": layers[index][0],
+                    "definition": node,
+                    "style": node,
+                    "path": path,
+                    "value": value,
+                }
+            )
+
+    resolved = resolve(
+        [root for _, root in layers],
+        element,
+        surface=surface,
+        view_only=view_only,
+        trace=record,
+    )
+    return {"resolved": resolved, "decisions": decisions}
 
 
 def _appearance(props, element, surface):
-    """Trace surface properties separately from style overrides."""
     rules = as_tuple(props.get("material"))
-    return {
-        "resolved": resolve(rules, element, surface=surface),
-        "decisions": _trace(
-            (("material", rule) for rule in reversed(rules)), element, surface
-        ),
-    }
+    return _trace([("material", rule) for rule in rules], element, surface)
 
 
 def explain_definition(item, element, surface):
     material = isinstance(source_of(item), Material)
     layer = "material" if material else "style"
     target = surface if material else None
-    props = resolve((item,), element, surface=target)
-    report = {
-        "resolved": props,
-        "decisions": _trace(((layer, item),), element, target),
-    }
+    report = _trace(((layer, item),), element, target)
     if not material:
-        report["appearance"] = _appearance(props, element, surface)
+        report["appearance"] = _appearance(
+            report["resolved"], element, surface
+        )
     return report
 
 
@@ -92,15 +86,12 @@ def explain(view, element, surface):
         }
 
     resolved, layers = view._decision_layers(element)
-    presented = resolve(
-        [root for _, root in reversed(layers)],
-        element,
-        view_only=element is None,
-    )
+    report = _trace(layers, element, view_only=element is None)
+    presented = report["resolved"]
     return {
         "content": "view" if element is None else "included",
         "resolved": resolved,
         "presented": presented,
-        "decisions": _trace(layers, element, view=True),
+        "decisions": report["decisions"],
         "appearance": _appearance(presented, element, surface),
     }

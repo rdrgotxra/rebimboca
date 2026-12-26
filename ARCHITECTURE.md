@@ -216,18 +216,24 @@ O exemplo acima, por si só, não desenha linhas.
 
 ### A ordem de leitura do resolvedor
 
-`applicable` usa uma pilha. Começa pela última contribuição, testa o
+`resolve` usa uma pilha. Começa pela última contribuição, testa o
 alcance, visita as declarações locais antes das fontes e só então desce
 para elas. `resolve` usa `setdefault` para guardar o primeiro valor
 encontrado de cada propriedade. Portanto a última intervenção aplicável
 vence **por propriedade**. Editar uma fonte antiga preserva sua posição.
+
+Para explicar o resultado, `_inspect._trace` passa a função local
+`record` ao mesmo resolvedor. Ela recebe o índice da camada, o caminho,
+a definição e os valores aplicáveis. Assim, uma fonte usada duas vezes
+pode aparecer em dois caminhos sem duplicar a contribuição material.
+O desenho comum dispensa o registro dos caminhos.
 
 Há duas caminhadas com finalidades distintas.
 
 - `_style.dependencies` segue fontes e materiais, inclusive os que ainda
   não contribuem. Devolve dois conjuntos, definições e seleções. Um
   diamante inclui cada objeto uma única vez por vista.
-- `applicable` calcula o que vale agora. A verificação de pertencimento
+- `resolve` calcula o que vale agora. A verificação de pertencimento
   vem antes da deduplicação. Em `Style(red, red @ doors)`, uma parede
   pode receber a primeira contribuição mesmo quando falha na segunda.
 
@@ -309,15 +315,20 @@ Há três caminhos. Observe **quem é notificado** em cada caso.
 
 ```text
 Setting.__set__ / __delete__
-    └─ _Definition._notify ─► _runtime.notify ─► _runtime.refresh
-                                              └─ Presentation.update
+    └─ _runtime.notify ─► _runtime.refresh ─► Presentation.update
 
 Selection.set / bim.update
-    └─ _Cycle ─► _publish ─► _refresh_affected ─► _runtime.refresh
+    └─ _Cycle ─► _publish ─► _affected_views ─► _runtime.refresh
 
 Camera._notify
     └─ apresentações inscritas ─► câmera local
 ```
+
+O construtor usa `Setting._store` para validar e gravar sem procurar
+consumidores. Depois da construção, o descriptor também chama
+`notify` se algo mudou. Apagar equivale a atribuir `None`.
+`refresh` invalida todas as vistas afetadas antes de avisar o primeiro
+canvas, tanto para edições visuais quanto para atualizações explícitas.
 
 ### Uma alteração visual
 
@@ -342,7 +353,7 @@ Ela dispensa um percurso pelos elementos do modelo.
 Ao trocar ou remover `style.material`, as vistas interessadas executam
 `_bind_layers` antes do primeiro redesenho. Isso substitui os conjuntos
 de definições e seleções. Editar apenas a cor preserva os conjuntos.
-Para uma consulta ou seleção alterada, `_refresh_affected` compara os
+Para uma consulta ou seleção alterada, `_affected_views` compara os
 grupos modificados com `view._groups()`, que também inclui fonte e cursor.
 
 ### Uma edição no modelo ou na consulta
@@ -369,7 +380,7 @@ tupla guardada em `view.style` pode ser desempacotada com
    iniciais de vínculos independentes podem executar a função separadamente.
 2. `_propagate` recompõe dependentes. `_publish` publica os resultados
    somente depois que as avaliações tiveram sucesso.
-3. `_refresh_affected` revincula fontes alteradas, inclui consumidores dos
+3. `_affected_views` revincula fontes alteradas, inclui consumidores dos
    arquivos invalidados e limpa os respectivos stores.
 4. `View._apply_update` decide redesenho e reenquadramento. Uma mudança de
    aparência preserva a câmera. Uma fonte disjunta pode pedir novo ajuste.

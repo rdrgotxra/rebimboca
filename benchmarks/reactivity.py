@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 import rebimboca as bim
 from rebimboca import _runtime
-from rebimboca._definition import _Definition
 
 
 class Port:
@@ -35,12 +34,12 @@ def measure(count, width, sharing, strategy):
         view._presentations.add(port)
         view._representation()
 
-    def notify_all(self, setting):
+    def notify_all(definition, setting):
         _runtime.refresh(_runtime._live_views)
 
     notification = nullcontext()
     if strategy == "global":
-        notification = patch.object(_Definition, "_notify", notify_all)
+        notification = patch.object(_runtime, "notify", notify_all)
     edits, frames = [], []
     with notification:
         for cycle in range(6):

@@ -83,8 +83,8 @@ class Style(_Definition):
             **extra,
         )
 
-    def _collect(self, result):
-        for name, value in self._element.items():
+    def _collect(self, result, values):
+        for name, value in values.items():
             if name == "material" and name in result:
                 result[name] = (*as_tuple(value), *as_tuple(result[name]))
             else:

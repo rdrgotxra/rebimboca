@@ -130,8 +130,10 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
 
 1. Em _definition.py, Setting valida as declarações de Style e Material.
    Ler um atributo ausente devolve None. Atribuir None ou usar del
-   remove a declaração. applicable percorre primeiro as contribuições
-   de maior prioridade. resolve usa setdefault por propriedade. Verifique
+   remove a declaração. Setting._store também serve ao construtor, sem
+   emitir avisos na criação. resolve percorre primeiro as contribuições
+   de maior prioridade. explain registra os caminhos durante a própria
+   resolução, inclusive os que perderam precedência. Verifique
    o alcance antes de marcar uma definição compartilhada como visitada.
    _style.py combina distribuições e coleta dependências em um percurso.
    _validate.py mantém as duas famílias separadas. __init__.py reexporta

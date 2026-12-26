@@ -106,26 +106,31 @@ class Setting:
             return self
         return getattr(instance, self.storage).get(self.name)
 
-    def __set__(self, instance, value):
-        if value is None:
-            self.__delete__(instance)
-            return
-        if isinstance(self.rule, type):
-            if not isinstance(value, self.rule):
-                raise TypeError(f"{self.name} expects {self.rule.__name__}")
-        else:
-            value = self.rule(value)
+    def _validate(self, value):
+        if not isinstance(self.rule, type):
+            return self.rule(value)
+        if not isinstance(value, self.rule):
+            raise TypeError(f"{self.name} expects {self.rule.__name__}")
+        return value
+
+    def _store(self, instance, value):
+        """Store a valid declaration and report changes."""
         values = getattr(instance, self.storage)
+        if value is None:
+            return values.pop(self.name, _MISSING) is not _MISSING
+        value = self._validate(value)
         previous = values.get(self.name, _MISSING)
         values[self.name] = value
-        if previous is _MISSING or not _same_value(previous, value):
-            instance._notify(self)
+        return previous is _MISSING or not _same_value(previous, value)
+
+    def __set__(self, instance, value):
+        if self._store(instance, value):
+            from ._runtime import notify
+
+            notify(instance, self)
 
     def __delete__(self, instance):
-        values = getattr(instance, self.storage)
-        if self.name in values:
-            del values[self.name]
-            instance._notify(self)
+        self.__set__(instance, None)
 
 
 def _class_setting(cls, name):
@@ -174,7 +179,8 @@ class _Definition:
         self._element = {}
         self._view = {}
         for key, value in settings.items():
-            if _class_setting(type(self), key) is None:
+            setting = _class_setting(type(self), key)
+            if setting is None:
                 if value is None and _declares_setting(type(self), key):
                     continue
                 raise TypeError(
@@ -182,7 +188,8 @@ class _Definition:
                     f"argument {key!r}"
                 )
             if value is not None:
-                setattr(self, key, value)
+                # A new definition cannot have consumers yet.
+                setting._store(self, value)
 
     @property
     def name(self):
@@ -220,14 +227,9 @@ class _Definition:
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
 
-    def _collect(self, result):
-        for name, value in self._element.items():
+    def _collect(self, result, values):
+        for name, value in values.items():
             result.setdefault(name, value)
-
-    def _notify(self, setting):
-        from ._runtime import notify
-
-        notify(self, setting)
 
     def resolve(self, element=None):
         """Return applicable declarations without graphical defaults."""
@@ -305,16 +307,26 @@ def _matches(group, targets, snapshots):
     return not selected.isdisjoint(targets)
 
 
-def applicable(
-    sources, element=None, surface=None, *, paths=False, snapshots=None
+def resolve(
+    sources,
+    element=None,
+    *,
+    surface=None,
+    snapshots=None,
+    view_only=False,
+    trace=None,
 ):
-    """Walk highest priority first, retaining paths for inspection."""
-    pending = [(s, ()) for s in sources] if paths else list(sources)
+    """Collect each node once, optionally recording every path."""
+    result = {}
+    paths = trace is not None
+    pending = (
+        [(s, i, ()) for i, s in enumerate(sources)] if paths else list(sources)
+    )
     visited = set()
     targets = None
     while pending:
         if paths:
-            item, parent = pending.pop()
+            item, index, parent = pending.pop()
             path = parent + (item,)
         else:
             item = pending.pop()
@@ -329,29 +341,27 @@ def applicable(
             node = item.source
         else:
             node = item
-        # The highest applicable occurrence already settled every
-        # property of this node. Inspection keeps the losing paths.
-        if not paths:
-            if node in visited:
-                continue
-            visited.add(node)
-        if node._element or node._view:
-            yield (node, path) if paths else node
+
+        # Inspection visits every path, even after a shared definition
+        # has contributed its values through a higher-priority path.
         if paths:
-            pending.extend((s, path) for s in node._sources)
+            pending.extend((s, index, path) for s in node._sources)
+        elif node in visited:
+            continue
         else:
             pending.extend(node._sources)
 
-
-def resolve(
-    sources, element=None, *, surface=None, snapshots=None, view_only=False
-):
-    """Keep the first value seen for each property in priority order."""
-    result = {}
-    for node in applicable(sources, element, surface, snapshots=snapshots):
-        if element is None and surface is None:
-            for name, value in node._view.items():
-                result.setdefault(name, value)
-        if not view_only:
-            node._collect(result)
+        if view_only:
+            values = node._view
+        elif element is None and surface is None:
+            values = node.declared
+        else:
+            values = node._element
+        if paths:
+            trace(index, path, node, values)
+            if node in visited:
+                continue
+        visited.add(node)
+        if values:
+            node._collect(result, values)
     return result

@@ -772,3 +772,15 @@ def test_resolution_releases_dynamic_subclasses():
     del Temporary
     gc.collect()
     assert ref() is None
+
+
+def test_constructor_validates_without_scanning_views(monkeypatch):
+    calls = []
+    monkeypatch.setattr(_runtime, "notify", lambda *args: calls.append(args))
+    paper = bim.Style(visible=True, material=bim.Material(opacity=0.4))
+    with pytest.raises(ValueError):
+        bim.Material(opacity=2)
+    assert not calls
+    del paper.visible
+    paper.visible = None
+    assert calls == [(paper, bim.Style.visible)]

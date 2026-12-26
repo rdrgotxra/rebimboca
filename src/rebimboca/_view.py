@@ -182,13 +182,13 @@ class View:
         """Return base props and priority-ordered layer roots."""
         resolved = self.resolve(element)
         feedback = self._feedback(element, resolved)
-        return resolved, (*reversed(feedback), *reversed(self._named_layers()))
+        return resolved, (*self._named_layers(), *feedback)
 
     def _style_changed(self, previous, value):
         self._bind_layers()
         layers = (*as_tuple(previous), *as_tuple(value))
         if any(not layer._is_empty() for layer in layers):
-            self._refresh()
+            _runtime.refresh((self,))
 
     def _source_changed(self, previous, source):
         current = source()
@@ -202,7 +202,7 @@ class View:
             and current.isdisjoint(previous)
         ):
             self._reset_framing()
-        self._refresh()
+        _runtime.refresh((self,))
 
     def _rebind(self):
         """Bind the current source to stores without triangulating."""
@@ -313,9 +313,6 @@ class View:
         """Collect composition dependencies, even when closed."""
         roots = [*self._layers(), presets.selected]
         self._dependencies = _style.dependencies(roots)
-
-    def _refresh(self):
-        _runtime.refresh((self,))
 
     def show(self, *, size=(720, 540)):
         """Show a widget in Marimo or open a desktop window."""

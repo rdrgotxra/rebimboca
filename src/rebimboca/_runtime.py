@@ -46,7 +46,7 @@ def select(selection, elements):
     delta = selection() ^ current
     if delta:
         changed = renew_selection(selection, current)
-        _refresh_affected(changed, models=set(), delta=delta, cursor=selection)
+        refresh(_affected_views(changed, delta=delta), cursor=selection)
 
 
 def update(*targets):
@@ -87,18 +87,17 @@ def update(*targets):
     _current.updating = True
     try:
         changed = renew_models(groups)
-        _refresh_affected(changed, views=views, models=models)
+        refresh(_affected_views(changed, views=views, models=models))
     finally:
         _current.updating = False
 
 
-def _refresh_affected(
+def _affected_views(
     changed,
     *,
     views=(),
     models=None,
     delta=frozenset(),
-    cursor=None,
 ):
     """Rebind all sources before the first presentation redraws.
 
@@ -130,10 +129,7 @@ def _refresh_affected(
             if not models.isdisjoint(view._geometry.files):
                 consumers.add(view)
         invalidate(models)
-    affected = [
-        v for v in consumers if v._apply_update(models, changed, delta)
-    ]
-    refresh(affected, cursor=cursor)
+    return [v for v in consumers if v._apply_update(models, changed, delta)]
 
 
 def refresh(affected, *, view_only=False, cursor=None):

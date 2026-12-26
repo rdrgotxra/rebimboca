@@ -38,3 +38,20 @@ def test_explain_reports_selectable_declarations():
     report = view.explain("wall")
     assert report["presented"]["selectable"] is False
     assert report["decisions"]["selectable"][0]["layer"] == "style"
+
+
+def test_shared_material_layer_has_two_paths_but_one_contribution():
+    clay = bim.Material(color="ivory")
+    glass = bim.Material(opacity=0.3)
+    paper = bim.Style(material=clay)
+    study = bim.Style(paper, bim.Style(material=glass), paper @ "wall")
+    report = study.explain("wall")
+    assert report["resolved"] == study.resolve("wall")
+    assert report["resolved"]["material"] == (glass, clay)
+    assert report["appearance"]["resolved"] == {
+        "color": "ivory",
+        "opacity": 0.3,
+    }
+    paths = report["decisions"]["material"]
+    assert [choice["value"] for choice in paths] == [clay, glass, clay]
+    assert paths[0]["path"] != paths[2]["path"]
