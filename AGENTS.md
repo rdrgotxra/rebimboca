@@ -5,8 +5,12 @@ skill in `.agents/skills/rebimboca/SKILL.md`. Read it directly if your
 client has no skill tool.
 
 For development, keep the public API small. Separate declarations
-(`Style`), composition (`View`) and presentation (`Presentation`/`Viewport`).
-Preserve explicit selections and reevaluate linked queries on update.
+(`Style`, `Material`), composition (`View`) and presentation
+(`Presentation`/`Viewport`). Keep shared declaration logic in
+`_definition.py`; `Style` organizes interventions and `Material`
+describes surface properties. Keep native material construction in
+`_materials.py`. Preserve explicit selections, live restrictions and
+reevaluate linked queries on update.
 
 Use Python 3.15 and Poetry. Write identifiers and docstrings in English,
 and follow `.agents/skills/code-comments/SKILL.md` for code prose. Add

@@ -6,6 +6,8 @@ Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
 Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
 destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
 Para uma visão ampla das possibilidades, veja o [tutorial](TUTORIAL.md).
+Para acompanhar a API até os módulos, veja o
+[mapa da arquitetura](ARCHITECTURE.md).
 
 ## Uma API para scripts, console e Marimo
 
@@ -139,6 +141,9 @@ As fontes continuam compartilhadas em ambos os casos.
 
 `@` cria uma restrição imutável. Em
 `regra = azul @ paredes`, `regra.style` aponta para o próprio `azul`.
+O mesmo operador restringe um `Material` a elementos ou superfícies IFC;
+restrições sucessivas, como `vidro @ janelas @ vidros`, mantêm todos os
+alcances vivos.
 
 Consulte `local.selection()` para ver os elementos atuais. Para mudar a
 opacidade só nesta vista e manter a seleção vinculada, use
@@ -353,8 +358,10 @@ Para inspecionar o estudo no console, use `print(planta)`,
 
 `vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
 as declarações sem realce e `presented` inclui a seleção. Em `decisions`,
-a primeira declaração de cada propriedade vence. A consulta não executa
-funções de material nem calcula a cor final dos pixels.
+a primeira declaração de cada propriedade vence. Para investigar o
+acabamento de uma superfície, use
+`vista.explain(elemento, surface=superficie)["appearance"]`. A consulta
+não executa funções de material nem calcula a cor final dos pixels.
 
 ## Geometria e materiais
 
@@ -371,22 +378,60 @@ compatíveis. Um material com `pick_write=True` pode ser usado diretamente
 enquanto não houver alterações de cor, opacidade ou `selectable`,
 inclusive as de realce da seleção.
 
-Os materiais padrão usam sombreamento suave (`smooth`). Para escolher o
-modo de iluminação ou declarar um material reutilizável, use
-`bim.Material`; ele embrulha um material pygfx e mantém as vistas ligadas
-atualizadas quando `shading` muda:
+Os materiais padrão usam sombreamento suave (`smooth`). Para descrever
+acabamentos reutilizáveis e combiná-los, use `bim.Material`; ele é uma
+definição declarativa com `color`, `opacity`, `shading` (`"smooth"` ou
+`"flat"`), `blend` (`"auto"`, `"solid"`, `"blend"`, `"weighted_blend"`,
+`"dither"` ou `"bayer"`) e `side` (`"front"`, `"back"` ou `"both"`)
+editáveis. As vistas ligadas são atualizadas quando um valor muda.
+`bim.Material("flat")` continua aceito como atalho para `shading`.
+
+`Material` compõe fontes e aceita restrições por elemento ou por
+superfície IFC. `Style.material` aceita um `Material`, uma restrição, uma
+tupla desses objetos, um material pygfx ou um intérprete de superfícies.
+A tupla é preservada; `bim.Material(*regras)` compila as mesmas regras
+numa definição editável.
 
 ```python
-material = bim.Material("smooth")  # ou "flat"
-vista.style = bim.Style(color="#9ecbff", material=material) @ paredes
-material.shading = "flat"
-material.pygfx  # material pygfx subjacente, para acesso avançado
+janelas = modelo.by_type("IfcWindow")
+vidros = [
+    s
+    for s in modelo.by_type("IfcSurfaceStyle")
+    if "vidro" in (s.Name or "").lower()
+]
+argila = bim.Material(color="ivory", shading="flat")
+vidro = bim.Material(color="lightblue", opacity=0.3, blend="weighted_blend")
+regra = vidro @ janelas @ vidros
+papel = bim.Style(background="white")
+papel.material = argila, regra
+vista = bim.View(source=modelo, style=papel)
+vidro.opacity = 0.5  # Atualiza as vistas ligadas
 ```
 
-Materiais padrão com opacidade menor que 1 usam composição independente
-da ordem. A opacidade continua por elemento e não há teto acumulado:
-várias superfícies translúcidas sobrepostas podem ficar opacas. Materiais
-personalizados controlam seu próprio modo de transparência.
+O vidro herda `flat` de `argila`; onde `regra` não se aplica, vale
+`argila`. `papel.material = bim.Material(argila, regra)` produz o mesmo
+desenho. Camadas de `Style` preservam decisões materiais anteriores quando
+uma regra posterior não é aplicável. Um material pygfx ou um intérprete
+é uma decisão nativa para a superfície e substitui as camadas inferiores:
+um intérprete recebe a superfície IFC (ou `None`) e pode devolver `None`,
+um `Material`, uma restrição, uma tupla ou um material pygfx. Se devolver
+`None`, vale a aparência IFC; se devolver um `Material`, suas regras voltam
+a compor com as declarações aplicáveis. Use
+`vista.explain(janela, surface=superficie)["appearance"]` para inspecionar
+a resolução sem executar o intérprete.
+
+`Style.color` e `Style.opacity` pertencem ao estudo e prevalecem sobre
+`Material.color` e `Material.opacity` independentemente da ordem entre as
+camadas. Materiais padrão com opacidade efetiva menor que 1 usam
+`weighted_blend`. A opacidade continua por elemento e não há teto
+acumulado: várias superfícies translúcidas sobrepostas podem ficar
+opacas. Materiais personalizados controlam seu próprio modo de
+transparência.
+
+`argila.pygfx` cria uma cópia pygfx independente para acesso avançado a
+cada leitura. Um `Material` com restrições ou fontes contextuais exige um
+contexto e rejeita `.pygfx`. Para controlar um material nativo diretamente,
+atribua a instância a `Style.material`.
 
 ## Extensões para hosts e plugins
 

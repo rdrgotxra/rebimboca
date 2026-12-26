@@ -224,9 +224,11 @@ objeto compartilhado.
   local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
   declaração local. A leitura de `estilo.opacity` também é local. Para incluir herança
   use `estilo.resolve(elemento)` ou `estilo.resolve()` para o fundo.
-- `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
-  `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os
-  usos, inclusive outras vistas. Isso também vale para
+- `regra = estilo @ grupo` vincula a definição à seleção. A restrição é
+  imutável e `regra.style is estilo` continua verdadeiro. O mesmo vale
+  para `bim.Material`: `vidro @ janelas @ vidros` restringe por elemento
+  ou superfície IFC, mantendo cada alcance vivo. Editar `estilo` ou
+  `Material` afeta todos os usos, inclusive outras vistas. Isso também vale para
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
 - Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
@@ -299,13 +301,23 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
    renderizador.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
-4. Confira os materiais. `material` aceita `bim.Material`, uma instância de
-   material de malha pygfx ou uma função que recebe um `IfcSurfaceStyle` ou
-   `None`. Se ela devolver `None`, vale a aparência IFC original, sem retomar
-   o material anterior. `color` e `opacity` declaradas prevalecem sobre o
-   material. Materiais padrão usam sombreamento `smooth`; `bim.Material` tem
-   `shading` (`"smooth"` ou `"flat"`) editável e expõe o material pygfx em
-   `.pygfx`.
+4. Confira os materiais. `material` aceita `bim.Material` (uma definição
+   parcial composta por fontes), uma restrição ou tupla de `Material`, uma
+   instância de material de malha pygfx ou uma função que recebe um
+   `IfcSurfaceStyle` ou `None`. Em `bim.Material`, `@` restringe a
+   elementos ou superfícies IFC e cadeias como `vidro @ janelas @ vidros`
+   funcionam; `a @ b` não exige interseção entre elemento e superfície.
+   Cada propriedade é resolvida separadamente e uma regra de `Material`
+   que não se aplica preserva a camada anterior. `color`, `opacity`,
+   `shading` (`"smooth"` ou `"flat"`), `blend` e `side` são editáveis e
+   atualizam vistas ligadas. Use
+   `vista.explain(elemento, surface=superficie)["appearance"]` para ver
+   decisões e `fallback` sem executar intérpretes. Um intérprete que
+   devolve `None` cai na aparência IFC, sem retomar o material anterior;
+   ele pode devolver `Material`, restrição, tupla ou material pygfx.
+   `Style.color` e `Style.opacity` prevalecem sobre os valores do
+   `Material`. `material.pygfx` cria uma cópia para um `Material`
+   incondicional e rejeita compostos contextuais (com restrições).
 5. Verifique a janela desktop quando usou `show()` — confirme processo e
    título ou captura; não deduza a janela a partir de `render()`. Informe
    separadamente o que conferiu por declarações, por imagem renderizada e

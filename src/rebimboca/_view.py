@@ -27,6 +27,16 @@ def _validate_style(value):
     return value
 
 
+class _Visible(dict):
+    """Resolved properties carrying their effective style sources."""
+
+    def __init__(self, layers, view):
+        super().__init__()
+        self.layers = layers
+        self.sources = {}
+        self.view = view
+
+
 class View:
     """Compose styles in order over the shared default.
 
@@ -40,6 +50,8 @@ class View:
         "_camera",
         "_dependencies",
         "_description",
+        "_dynamic_selections",
+        "_dynamic_styles",
         "_geometry",
         "_name",
         "_presentations",
@@ -71,6 +83,8 @@ class View:
         self._source_seen = self._source()
         self._rebind()
         self._style = _validate_style(style)
+        self._dynamic_styles = set()
+        self._dynamic_selections = set()
         self._subscriptions = set()
         self._bind_layers()
         _runtime._live_views.add(self)
@@ -171,6 +185,7 @@ class View:
             self._source,
             self.selection,
             *self._dependencies.selections,
+            *self._dynamic_selections,
         )
 
     def _feedback(self, element, resolved, selected=None):
@@ -230,7 +245,8 @@ class View:
             return True
 
         # Appearance and incremental changes preserve the camera.
-        return not changed.isdisjoint(self._dependencies.selections) or (
+        selections = self._dependencies.selections | self._dynamic_selections
+        return not changed.isdisjoint(selections) or (
             self.selection in changed and not delta.isdisjoint(self.source)
         )
 
@@ -249,28 +265,45 @@ class View:
             return {"visible": False}
         return _style.resolve(self._layers(), element)
 
-    def explain(self, element=None):
+    def explain(self, element=None, surface=None):
         """Trace applicable declarations, including cursor feedback."""
         from ._inspect import explain
 
-        return explain(self, element)
+        report = explain(self, element)
+        if element is not None and element in self:
+            from ._materials import explain_appearance_layers
+
+            report["appearance"] = explain_appearance_layers(
+                self._element_layers(element), element, surface
+            )
+        return report
+
+    def _element_layers(self, element):
+        layers = self._layers()
+        resolved = _style.resolve(layers, element)
+        for _, feedback in self._feedback(element, resolved, self.selection()):
+            layers = (*layers, feedback)
+        return layers
 
     def _visible(self):
         """Resolve visibility before requesting triangles."""
-        visible = {}
         layers = self._layers()
+        visible = _Visible(layers, self)
         snapshots = {}
         selected = self.selection()
         for element in self.source:
             props = _style.resolve(layers, element, snapshots=snapshots)
             if not _is_visible(props):
                 continue
+            sources = layers
             for _, feedback in self._feedback(element, props, selected):
                 props.update(
                     _style.resolve((feedback,), element, snapshots=snapshots)
                 )
+                sources = (*sources, feedback)
             if _is_visible(props):
                 visible[element] = props
+                visible.sources[element] = sources
         return visible
 
     def render(self, size=(800, 600)):
@@ -287,6 +320,8 @@ class View:
 
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
+        self._dynamic_styles = set()
+        self._dynamic_selections = set()
         self._dependencies = _style.dependencies(self._layers())
         self._dependencies.styles.add(presets.selected)
         self._subscribe()
@@ -296,14 +331,29 @@ class View:
         current = {
             *self._groups(),
             *self._dependencies.styles,
+            *self._dynamic_styles,
         }
         for item in self._subscriptions - current:
-            item._users.discard(self)
+            if item._users is not None:
+                item._users.discard(self)
         for item in current - self._subscriptions:
             if item._users is None:
                 item._users = WeakSet()
             item._users.add(self)
         self._subscriptions = current
+
+    def _bind_dynamic(self, styles=(), selections=()):
+        """Track definitions discovered while interpreting surfaces."""
+        styles = set(styles)
+        selections = set(selections)
+        if (
+            styles == self._dynamic_styles
+            and selections == self._dynamic_selections
+        ):
+            return
+        self._dynamic_styles = styles
+        self._dynamic_selections = selections
+        self._subscribe()
 
     def _refresh(self):
         _runtime.refresh((self,))

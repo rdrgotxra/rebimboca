@@ -1,6 +1,7 @@
 """Describe definitions and trace individual display decisions."""
 
-from ._style import Restriction, _applicable
+from ._definition import Restriction
+from ._style import _applicable
 
 
 def describe_style(item, depth=4):
@@ -8,7 +9,7 @@ def describe_style(item, depth=4):
     if isinstance(item, Restriction):
         count = len(item.selection._snapshot())
         noun = "element" if count == 1 else "elements"
-        label = describe_style(item.style, depth - 1)
+        label = describe_style(item.source, depth - 1)
         return f"{label} @ {count} {noun}"
     if depth <= 0:
         return "..."

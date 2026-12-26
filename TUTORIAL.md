@@ -107,8 +107,9 @@ Os settings nativos hoje incluem:
 - `opacity`: opacidade que substitui a original;
 - `color`: cor uniforme sobre a aparência IFC;
 - `background`: cor de fundo da vista inteira;
-- `material`: `bim.Material`, material pygfx ou função que interpreta
-  superfícies IFC. Os materiais padrão usam sombreamento `smooth`.
+- `material`: `bim.Material`, uma restrição ou tupla de `Material`,
+  um material pygfx ou uma função que interpreta superfícies IFC.
+  Os materiais padrão usam sombreamento `smooth`.
 
 Também existem presets compartilhados e editáveis:
 
@@ -471,20 +472,42 @@ vista.style = (
 )
 ```
 
-### Usar materiais do pygfx ou um intérprete de superfícies
+### Declarar acabamentos por elemento ou superfície
+
+`bim.Material` é uma declaração de acabamento reutilizável. Seus settings
+são `color`, `opacity`, `shading` (`"smooth"` ou `"flat"`), `blend`
+(`"auto"`, `"solid"`, `"blend"`, `"weighted_blend"`, `"dither"` ou
+`"bayer"`) e `side` (`"front"`, `"back"` ou `"both"`). Uma declaração
+parcial herda o que não declara; editar um valor atualiza as vistas
+ligadas.
 
 ```python
-vista.style = bim.Style(
-    color="#9ecbff",
-    material=bim.Material("flat"),  # ou "smooth"
-)
+janelas = modelo.by_type("IfcWindow")
+vidros = [
+    s
+    for s in modelo.by_type("IfcSurfaceStyle")
+    if "vidro" in (s.Name or "").lower()
+]
+argila = bim.Material(color="ivory", shading="flat")
+vidro = bim.Material(color="lightblue", opacity=0.3, blend="blend")
+regra = vidro @ janelas @ vidros
+papel = bim.Style(background="white", material=(argila, regra))
+vista = bim.View(source=modelo, style=papel)
+vidro.color = "lightgreen"  # Atualiza a vista ligada
 ```
 
-`bim.Material` é uma declaração de alto nível para os materiais do pygfx.
-Editar `material.shading` atualiza as vistas ligadas; `material.pygfx`
-expõe o material pygfx subjacente para quem precisa de opções avançadas.
-Também é possível usar diretamente um material do pygfx ou um intérprete
-por superfície:
+`vidro @ janelas @ vidros` restringe o material a uma janela e a uma
+superfície de vidro. Cada alcance é testado pelo elemento ou pela
+superfície; o vínculo continua vivo quando listas, cursores ou consultas
+mudam. `papel.material = bim.Material(argila, regra)` compila as mesmas
+regras numa definição editável. Em camadas de `Style`, uma regra de
+`Material` que não se aplica preserva a decisão anterior.
+
+`Style.material` também aceita diretamente um material pygfx ou um
+intérprete de superfícies, que substituem as camadas materiais inferiores.
+Um intérprete recebe a superfície IFC ou `None` e pode devolver `None`
+(aparência IFC), um `Material` (que retoma a composição das regras
+aplicáveis), uma restrição, uma tupla ou um material pygfx:
 
 ```python
 import pygfx as gfx
@@ -497,9 +520,17 @@ vista.style = bim.Style(
 )
 ```
 
-Materiais padrão usam sombreamento suave (`smooth`) e, com
-`opacity < 1`, composição translúcida independente da ordem. Materiais
-personalizados controlam o próprio modo de transparência.
+`Style.color` e `Style.opacity` pertencem ao estudo e prevalecem sobre
+`Material.color` e `Material.opacity` independentemente da ordem das
+camadas. Para investigar um acabamento sem executar intérpretes, use
+`vista.explain(elemento, surface=superficie)["appearance"]`.
+
+`material.pygfx` cria uma cópia pygfx independente quando o `Material` é
+incondicional. Um composto com restrições ou fontes contextuais rejeita
+`.pygfx`, porque depende do elemento e da superfície. Materiais padrão
+usam sombreamento suave (`smooth`) e, com opacidade efetiva menor que 1,
+composição translúcida independente da ordem. Materiais personalizados
+controlam o próprio modo de transparência.
 
 ### Comparar duas opções
 
@@ -618,6 +649,7 @@ esses recursos sejam construídos em cima da mesma composição de `View`,
 - **Use tuplas para experimentar** e guarde a base numa variável para
   restaurar depois.
 - **Use `@` para recortar uma regra**; use `Style(*fontes)` para compor fichas.
+  Em `Material`, `@` aceita elementos ou superfícies IFC e pode ser encadeado.
 - **`None` e `del` limpam declarações**; uma declaração local vence a
   herança.
 - **Guarde vistas e estilos em variáveis.** O nome é apenas um rótulo.

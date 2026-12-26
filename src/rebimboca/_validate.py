@@ -28,10 +28,24 @@ def color(value):
 
 
 def material(value):
-    """Accept a Material, mesh material or surface interpreter."""
+    """Accept Material declarations, mesh materials or interpreters."""
+    from ._definition import Restriction
     from ._material import Material
 
-    if isinstance(value, Material):
+    def accepted(item):
+        if isinstance(item, tuple):
+            return all(accepted(part) for part in item)
+        return isinstance(item, Material) or (
+            isinstance(item, Restriction) and isinstance(item.source, Material)
+        )
+
+    if isinstance(value, tuple):
+        if not accepted(value):
+            raise TypeError(
+                "Expected a Material, mesh material or surface interpreter"
+            )
+        return value
+    if accepted(value):
         return value
     if callable(value):
         return value
@@ -63,11 +77,14 @@ def description(value):
 
 def contribution(value):
     """Accept a Style or restriction without copying it."""
-    from ._style import Contribution
+    from ._definition import Restriction
+    from ._style import Style
 
-    if not isinstance(value, Contribution):
-        raise TypeError("Expected a Style or restriction.")
-    return value
+    if isinstance(value, Style) or (
+        isinstance(value, Restriction) and isinstance(value.source, Style)
+    ):
+        return value
+    raise TypeError("Expected a Style or restriction.")
 
 
 def selection(value):

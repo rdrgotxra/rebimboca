@@ -3,6 +3,7 @@
 from threading import local
 from weakref import WeakSet
 
+from ._definition import Restriction, _Definition, dependencies
 from ._ifc import is_model
 from ._selection import (
     _derived,
@@ -13,7 +14,6 @@ from ._selection import (
     renew_selection,
 )
 from ._store import invalidate
-from ._style import Contribution, dependencies
 
 _current = local()
 _live_views = WeakSet()
@@ -58,13 +58,14 @@ def update(*targets):
             groups.update(target._groups())
         elif isinstance(target, _ElementSet):
             groups.add(target)
-        elif isinstance(target, Contribution):
+        elif isinstance(target, (_Definition, Restriction)):
             groups.update(dependencies((target,)).selections)
         elif callable(target):
             groups.update(query_groups(target))
         else:
             raise TypeError(
-                "Expected a View, Selection, query, Style or restriction"
+                "Expected a View, Selection, query, Style, Material "
+                "or restriction"
             )
 
     _current.updating = True
