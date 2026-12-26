@@ -729,3 +729,33 @@ def test_style_change_on_peer_redraws_without_clearing_its_model():
     port.update.assert_called_once()
     port.reset_framing.assert_not_called()
     assert peer._geometry.shapes()[wall] is shape
+
+
+def test_cancelled_query_keeps_new_views_bound_to_confirmed_geometry():
+    model, old = _wall(0)
+    new = model.create_entity("IfcWall")
+    items = [old]
+    group = (bim.presets.hidden @ items.copy).selection
+    created = []
+
+    def query():
+        if items == [new]:
+            assert group() == {new}
+            created.append(bim.View(source=group))
+            created.append(bim.View(source=group - {"excluded"}))
+            raise ValueError("cancel")
+        return []
+
+    rule = bim.presets.hidden @ query
+    items[:] = [new]
+    with pytest.raises(ValueError, match="cancel"):
+        bim.update(rule)
+
+    for view in created:
+        assert view.source == {old}
+        assert view._geometry.files[model][1] == {old}
+
+    bim.update(group)
+    for view in created:
+        assert view.source == {new}
+        assert view._geometry.files[model][1] == {new}
