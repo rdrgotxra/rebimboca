@@ -19,6 +19,11 @@ um quadro quando uma entrada muda sem alterar o alcance final. Veja
 [as medições](benchmarks/README.md#seleções-sob-demanda). A câmera
 continua com ouvintes próprios das apresentações.
 
+Para comparar as duas arquiteturas após a revisão de paridade, leia
+[COMPARISON.md](COMPARISON.md). A referência `experiment/view-state`
+recebeu em `7667093` a mesma correção de enquadramento de vistas ligadas
+apenas por estilo.
+
 ## Revisão independente
 
 Euclides e Faraday identificaram leituras de valores provisórios ao
@@ -32,8 +37,10 @@ redesenho sem limpar arquivos alheios.
 Faraday também mediu 17,3 ms em de835cc e 364,1 ms no experimento para
 5 mil chamadas independentes a view.resolve(e) com uma interseção de
 5 mil membros. Sonda de CPU anterior aos ajustes, sem GPU. A consulta
-individual continua sem cache entre chamadas. Investigar o custo antes
-de recomendar essa estratégia para inspeções em massa.
+individual agora limita as entradas da expressão aos candidatos daquela
+leitura. Não há cache entre chamadas. O ensaio reproduzível em
+`benchmarks/point_reads.py` mede o efeito dessa mudança separadamente
+da leitura integral com `grupo()`.
 
 ## Histórico da branch de origem
 

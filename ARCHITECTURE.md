@@ -296,8 +296,17 @@ Uma operação binária guarda só a função e as duas referências.
 antes da operação. Um dicionário temporário de resultados evita repetir
 subexpressões compartilhadas. Ele dura uma leitura ou uma passagem de
 resolução. Dois usos independentes de `group()` podem refazer as contas.
- Uma função que lê
-o cursor por dentro depende da próxima avaliação da função. Para reagir
+
+Para `element in group` e consultas pontuais de `resolve` ou `explain`,
+`_matches` limita cada entrada aos candidatos da consulta antes de
+executar as operações. A interseção com o mesmo conjunto de candidatos
+distribui-se sobre união, interseção e diferença. É preciso preservar
+a identidade de cada candidato. Se um lado contém só a janela e o outro
+só o vidro, ambos têm uma correspondência, mas sua interseção é vazia.
+Durante a avaliação de consultas externas ou o desenho, o resolvedor
+usa os conjuntos completos do ciclo ou da passagem.
+
+Uma função que lê o cursor só verá mudanças na próxima avaliação. Para reagir
 imediatamente ao clique, forneça o próprio cursor ou componha conjuntos.
 
 ```python

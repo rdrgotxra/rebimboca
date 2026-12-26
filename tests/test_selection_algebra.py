@@ -195,3 +195,30 @@ def test_background_reads_skip_element_operations(monkeypatch):
 
     monkeypatch.setattr(scope, "_operation", unexpected)
     assert view.resolve() == view.explain()["resolved"]
+
+
+def test_point_reads_agree_with_full_algebra_and_style_resolution():
+    cursor = bim.Selection()
+    mixed = (bim.presets.alert @ (cursor, "fixed")).selection
+    source = ("fixed", "wall", "door", "beam")
+    group = ((mixed | {"door"}) & source) - (cursor & {"beam"})
+    study = bim.View(source=source, style=bim.presets.hidden @ group)
+    for members in ((), ("beam", "wall"), ("door",), ("outside",)):
+        cursor.set(members)
+        expected = group()
+        for item in source:
+            assert (item in group) == (item in expected)
+            assert study.resolve(item).get("visible", True) == (
+                item not in expected
+            )
+
+
+def test_material_scope_checks_each_target_before_combining_matches():
+    cursor = bim.Selection()
+    cursor.set("window", "glass")
+    glass = bim.Material(color="blue")
+    # Matching one different candidate on each side is insufficient.
+    empty = (cursor & {"window"}) & (cursor & {"glass"})
+    assert (glass @ empty).resolve("window", surface="glass") == {}
+    rule = glass @ (cursor - {"window"})
+    assert rule.resolve("window", surface="glass") == glass.declared

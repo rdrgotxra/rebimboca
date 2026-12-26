@@ -199,7 +199,7 @@ class _ElementSet:
             self._read(snapshots)
         return snapshots[self]
 
-    def _read(self, snapshots, cycle=None):
+    def _read(self, snapshots, cycle=None, targets=None):
         """Evaluate shared operands once, without recursive calls."""
         stack = [(self, False)]
         while stack:
@@ -210,16 +210,29 @@ class _ElementSet:
                 stack.append((group, True))
                 stack.extend((link, False) for link in group._links)
             else:
-                snapshots[group] = group._evaluate(snapshots, cycle)
+                snapshots[group] = group._evaluate(snapshots, cycle, targets)
         return snapshots[self]
 
     def __contains__(self, element):
-        return element in self()
+        if isinstance(element, set):
+            element = frozenset(element)
+        return self._matches((element,))
 
-    def _evaluate(self, snapshots, cycle):
+    def _matches(self, targets, snapshots=None):
+        """Limit point queries to the candidates at each input."""
+        if snapshots is not None:
+            return not self._snapshot(snapshots).isdisjoint(targets)
+        if not self._links or evaluating_queries():
+            return not self().isdisjoint(targets)
+        return bool(self._read({}, targets=targets))
+
+    def _evaluate(self, snapshots, cycle, targets):
         local = self._local
         if cycle is not None and (self._files or self._queries):
             local = cycle.refresh(self)
+        # Intersection with a fixed set distributes over |, & and -.
+        if targets is not None:
+            local = local.intersection(targets)
         if self._links:
             return local.union(*(snapshots[s] for s in self._links))
         return local
@@ -256,7 +269,7 @@ class _Operation(_ElementSet):
         self._operation = operation
         self._links = (left, right)
 
-    def _evaluate(self, snapshots, cycle):
+    def _evaluate(self, snapshots, cycle, targets):
         left, right = self._links
         return self._operation(snapshots[left], snapshots[right])
 

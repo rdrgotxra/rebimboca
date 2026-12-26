@@ -308,11 +308,6 @@ def source_of(item):
     return item.source if isinstance(item, Restriction) else item
 
 
-def _matches(group, targets, snapshots):
-    selected = group() if snapshots is None else group._snapshot(snapshots)
-    return not selected.isdisjoint(targets)
-
-
 def resolve(
     sources,
     element=None,
@@ -342,8 +337,7 @@ def resolve(
             if targets is None:
                 targets = item.source._targets(element, surface)
             if not all(
-                _matches(group, targets, snapshots)
-                for group in item.selections
+                group._matches(targets, snapshots) for group in item.selections
             ):
                 continue
             node = item.source

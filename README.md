@@ -305,9 +305,10 @@ A expressão acompanha o cursor. Como fonte, ela atualiza o conteúdo de
 `detalhe` imediatamente. Como restrição, ela é avaliada ao resolver o estilo.
 Se for consultar muitos elementos em um laço, capture `atuais = recorte()`
 uma vez antes do laço. Cada chamada independente pode recalcular o conjunto.
-O frozenset capturado preserva aquele instante. Uma sequência de
-`vista.resolve(elemento)` também pode recalcular os alcances a cada
-chamada. O desenho compartilha as avaliações durante a passagem.
+O frozenset capturado preserva aquele instante. Durante uma consulta isolada,
+`vista.resolve(elemento)` testa apenas os candidatos relevantes nas
+expressões de seleção. O desenho compartilha a avaliação dos conjuntos
+completos durante a passagem.
 
 ## Compartilhar uma consulta
 
