@@ -1,0 +1,770 @@
+{
+  "command": "poetry run python benchmarks/session_ifc.py 'ISSUE_021_Mini Project.ifc' --offscreen",
+  "views": 4,
+  "size": [
+    320,
+    240
+  ],
+  "warmups": 2,
+  "samples_per_case": 8,
+  "before_revision": "3887282",
+  "after_revision": "8452982",
+  "before": {
+    "file": "ISSUE_021_Mini Project.ifc",
+    "bytes": 3355844,
+    "open_ms": 72.55392,
+    "python": "3.15.2",
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "pygfx": "0.18.0",
+      "rendercanvas": "3.1.0",
+      "wgpu": "0.33.0"
+    },
+    "cold_geometry_ms": 8305.74577,
+    "products": 2636,
+    "represented": 2636,
+    "adapter": {
+      "vendor": "llvmpipe",
+      "architecture": "",
+      "device": "llvmpipe (LLVM 23.1.5, 256 bits)",
+      "description": "Mesa 26.2.8 (LLVM 23.1.5)",
+      "stackgroup_min_size": 4,
+      "stackgroup_max_size": 128,
+      "vendor_id": 65541,
+      "device_id": 0,
+      "adapter_type": "CPU",
+      "backend_type": "Vulkan"
+    },
+    "unchanged": {
+      "ids": [
+        80,
+        123
+      ],
+      "median": {
+        "selection_ms": 0.4145155000401246,
+        "prepare_ms": 37.32447249996085,
+        "draw_ms": 257.818525,
+        "total_ms": 296.86099,
+        "rebuilt": 4.0,
+        "drawn": 4.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.5493469999464651,
+          "prepare_ms": 36.44501400003719,
+          "draw_ms": 252.92714,
+          "total_ms": 289.92687,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.40320900006918237,
+          "prepare_ms": 39.44899600003282,
+          "draw_ms": 268.81583,
+          "total_ms": 308.67422,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.422560000060912,
+          "prepare_ms": 42.31068100000357,
+          "draw_ms": 268.49746,
+          "total_ms": 311.236,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.39652899999964575,
+          "prepare_ms": 37.58891199993286,
+          "draw_ms": 259.49836,
+          "total_ms": 297.4899,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4152870000098119,
+          "prepare_ms": 36.688521999963086,
+          "draw_ms": 270.39319,
+          "total_ms": 307.50329,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.6551279999484905,
+          "prepare_ms": 39.43321500003094,
+          "draw_ms": 256.13869,
+          "total_ms": 296.23208,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4023420000294209,
+          "prepare_ms": 37.060032999988834,
+          "draw_ms": 250.39314,
+          "total_ms": 287.86031,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4137440000704373,
+          "prepare_ms": 36.33730900003229,
+          "draw_ms": 241.98183,
+          "total_ms": 278.73791,
+          "rebuilt": 4,
+          "drawn": 4
+        }
+      ]
+    },
+    "changed": {
+      "ids": [
+        524,
+        734
+      ],
+      "median": {
+        "selection_ms": 0.4337135000014314,
+        "prepare_ms": 37.513511000042854,
+        "draw_ms": 263.100065,
+        "total_ms": 301.172935,
+        "rebuilt": 4.0,
+        "drawn": 4.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.43623499993827863,
+          "prepare_ms": 37.862109999991844,
+          "draw_ms": 261.99466,
+          "total_ms": 300.29836,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.39865199994437717,
+          "prepare_ms": 37.632415000075525,
+          "draw_ms": 289.14987,
+          "total_ms": 327.18919,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.8092280000937535,
+          "prepare_ms": 40.834552999967855,
+          "draw_ms": 295.48206,
+          "total_ms": 337.13161,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.43841999990945624,
+          "prepare_ms": 39.44922300001963,
+          "draw_ms": 271.00412,
+          "total_ms": 310.89778,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.44210700002622616,
+          "prepare_ms": 37.39460700001018,
+          "draw_ms": 264.20547,
+          "total_ms": 302.04751,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.43119200006458414,
+          "prepare_ms": 36.03799699999399,
+          "draw_ms": 252.94452,
+          "total_ms": 289.41914,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.40370099998199294,
+          "prepare_ms": 36.20143599994208,
+          "draw_ms": 254.20229,
+          "total_ms": 290.81245,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4188219999150533,
+          "prepare_ms": 36.41992100006064,
+          "draw_ms": 260.63145,
+          "total_ms": 297.47556,
+          "rebuilt": 4,
+          "drawn": 4
+        }
+      ]
+    }
+  },
+  "after": {
+    "file": "ISSUE_021_Mini Project.ifc",
+    "bytes": 3355844,
+    "open_ms": 69.9631,
+    "python": "3.15.2",
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "pygfx": "0.18.0",
+      "rendercanvas": "3.1.0",
+      "wgpu": "0.33.0"
+    },
+    "cold_geometry_ms": 9039.36725,
+    "products": 2636,
+    "represented": 2636,
+    "adapter": {
+      "vendor": "llvmpipe",
+      "architecture": "",
+      "device": "llvmpipe (LLVM 23.1.5, 256 bits)",
+      "description": "Mesa 26.2.8 (LLVM 23.1.5)",
+      "stackgroup_min_size": 4,
+      "stackgroup_max_size": 128,
+      "vendor_id": 65541,
+      "device_id": 0,
+      "adapter_type": "CPU",
+      "backend_type": "Vulkan"
+    },
+    "unchanged": {
+      "ids": [
+        80,
+        123
+      ],
+      "median": {
+        "selection_ms": 0.028169999950478086,
+        "prepare_ms": 0.001271500025268324,
+        "draw_ms": 0.0003,
+        "total_ms": 0.030525,
+        "rebuilt": 0.0,
+        "drawn": 0.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.03440099999352242,
+          "prepare_ms": 0.0016220000134126167,
+          "draw_ms": 0.00042,
+          "total_ms": 0.03764,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.030884000011610624,
+          "prepare_ms": 0.0013349999790079892,
+          "draw_ms": 0.00036,
+          "total_ms": 0.0334,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.028969000027245784,
+          "prepare_ms": 0.0012760000345224398,
+          "draw_ms": 0.0003,
+          "total_ms": 0.03144,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.028423999992810423,
+          "prepare_ms": 0.0012809999816454365,
+          "draw_ms": 0.0003,
+          "total_ms": 0.03082,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.027715999976862804,
+          "prepare_ms": 0.001267000016014208,
+          "draw_ms": 0.0003,
+          "total_ms": 0.0301,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.02791599990814575,
+          "prepare_ms": 0.0011230000609430135,
+          "draw_ms": 0.0003,
+          "total_ms": 0.03023,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.027197999997952138,
+          "prepare_ms": 0.0011610000001383014,
+          "draw_ms": 0.00028,
+          "total_ms": 0.02945,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.02706899999793677,
+          "prepare_ms": 0.0010750000001280569,
+          "draw_ms": 0.00027,
+          "total_ms": 0.0292,
+          "rebuilt": 0,
+          "drawn": 0
+        }
+      ]
+    },
+    "changed": {
+      "ids": [
+        524,
+        734
+      ],
+      "median": {
+        "selection_ms": 0.47588399991127517,
+        "prepare_ms": 41.1322840000139,
+        "draw_ms": 364.02675,
+        "total_ms": 407.257795,
+        "rebuilt": 4.0,
+        "drawn": 4.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.4002869999339964,
+          "prepare_ms": 35.77840000002652,
+          "draw_ms": 264.99384,
+          "total_ms": 301.17767,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.43031900008827506,
+          "prepare_ms": 35.84859199997936,
+          "draw_ms": 265.38797,
+          "total_ms": 301.6718,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.43064399994818814,
+          "prepare_ms": 37.76752700002817,
+          "draw_ms": 282.70504,
+          "total_ms": 320.90793,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.45287999989795935,
+          "prepare_ms": 37.42530400006672,
+          "draw_ms": 355.8303,
+          "total_ms": 393.71424,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.498887999924591,
+          "prepare_ms": 44.497040999999626,
+          "draw_ms": 396.26307,
+          "total_ms": 441.26691,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.8133480000651616,
+          "prepare_ms": 57.6307019999831,
+          "draw_ms": 396.54928,
+          "total_ms": 455.00207,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.9185069999375628,
+          "prepare_ms": 51.89613500010637,
+          "draw_ms": 373.84032,
+          "total_ms": 426.66418,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.684843000044566,
+          "prepare_ms": 47.88542899996173,
+          "draw_ms": 372.2232,
+          "total_ms": 420.80135,
+          "rebuilt": 4,
+          "drawn": 4
+        }
+      ]
+    }
+  },
+  "order": [
+    "before",
+    "after",
+    "after2",
+    "before2"
+  ],
+  "before2": {
+    "file": "ISSUE_021_Mini Project.ifc",
+    "bytes": 3355844,
+    "open_ms": 73.64758,
+    "python": "3.15.2",
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "pygfx": "0.18.0",
+      "rendercanvas": "3.1.0",
+      "wgpu": "0.33.0"
+    },
+    "cold_geometry_ms": 8518.65268,
+    "products": 2636,
+    "represented": 2636,
+    "adapter": {
+      "vendor": "llvmpipe",
+      "architecture": "",
+      "device": "llvmpipe (LLVM 23.1.5, 256 bits)",
+      "description": "Mesa 26.2.8 (LLVM 23.1.5)",
+      "stackgroup_min_size": 4,
+      "stackgroup_max_size": 128,
+      "vendor_id": 65541,
+      "device_id": 0,
+      "adapter_type": "CPU",
+      "backend_type": "Vulkan"
+    },
+    "unchanged": {
+      "ids": [
+        80,
+        123
+      ],
+      "median": {
+        "selection_ms": 0.39403099998480684,
+        "prepare_ms": 36.372955999979695,
+        "draw_ms": 252.320135,
+        "total_ms": 288.480415,
+        "rebuilt": 4.0,
+        "drawn": 4.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.3517110000075263,
+          "prepare_ms": 34.2868019999969,
+          "draw_ms": 237.80547,
+          "total_ms": 272.44892,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.3687949999857665,
+          "prepare_ms": 35.82281299998158,
+          "draw_ms": 249.81819,
+          "total_ms": 286.01658,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.6010759999526272,
+          "prepare_ms": 39.34588600009192,
+          "draw_ms": 243.65166,
+          "total_ms": 283.60336,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.3687949999857665,
+          "prepare_ms": 36.46451299994169,
+          "draw_ms": 246.80569,
+          "total_ms": 283.64454,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.3773119999550545,
+          "prepare_ms": 35.73843600008786,
+          "draw_ms": 254.82208,
+          "total_ms": 290.94425,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.6272829999716123,
+          "prepare_ms": 36.88086599993312,
+          "draw_ms": 259.86682,
+          "total_ms": 297.38061,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.6327429999828382,
+          "prepare_ms": 39.992583000071136,
+          "draw_ms": 256.36287,
+          "total_ms": 296.99336,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4107500000145592,
+          "prepare_ms": 36.2813990000177,
+          "draw_ms": 258.36658,
+          "total_ms": 295.06392,
+          "rebuilt": 4,
+          "drawn": 4
+        }
+      ]
+    },
+    "changed": {
+      "ids": [
+        524,
+        734
+      ],
+      "median": {
+        "selection_ms": 0.4177515000378662,
+        "prepare_ms": 36.26979699998856,
+        "draw_ms": 259.49797,
+        "total_ms": 296.23811,
+        "rebuilt": 4.0,
+        "drawn": 4.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.4122859999142747,
+          "prepare_ms": 35.96356500008824,
+          "draw_ms": 263.09822,
+          "total_ms": 299.47907,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.38474600000881765,
+          "prepare_ms": 36.648810999963644,
+          "draw_ms": 258.46807,
+          "total_ms": 295.50685,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.39050999998835323,
+          "prepare_ms": 35.99590999999691,
+          "draw_ms": 268.45606,
+          "total_ms": 304.84771,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.41306399998575216,
+          "prepare_ms": 36.93506600006913,
+          "draw_ms": 255.37024,
+          "total_ms": 292.72352,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4226549999657436,
+          "prepare_ms": 36.19109099997786,
+          "draw_ms": 270.53009,
+          "total_ms": 307.14901,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4670549999445939,
+          "prepare_ms": 35.969343000033405,
+          "draw_ms": 260.52787,
+          "total_ms": 296.96937,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.42243900008998025,
+          "prepare_ms": 36.348502999999255,
+          "draw_ms": 254.37374,
+          "total_ms": 291.14984,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4287579999981972,
+          "prepare_ms": 36.38917199998559,
+          "draw_ms": 252.11627,
+          "total_ms": 288.93907,
+          "rebuilt": 4,
+          "drawn": 4
+        }
+      ]
+    }
+  },
+  "after2": {
+    "file": "ISSUE_021_Mini Project.ifc",
+    "bytes": 3355844,
+    "open_ms": 81.9514,
+    "python": "3.15.2",
+    "os": "Linux-7.3.8-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "versions": {
+      "ifcopenshell": "0.9.0.post1",
+      "pygfx": "0.18.0",
+      "rendercanvas": "3.1.0",
+      "wgpu": "0.33.0"
+    },
+    "cold_geometry_ms": 8706.82588,
+    "products": 2636,
+    "represented": 2636,
+    "adapter": {
+      "vendor": "llvmpipe",
+      "architecture": "",
+      "device": "llvmpipe (LLVM 23.1.5, 256 bits)",
+      "description": "Mesa 26.2.8 (LLVM 23.1.5)",
+      "stackgroup_min_size": 4,
+      "stackgroup_max_size": 128,
+      "vendor_id": 65541,
+      "device_id": 0,
+      "adapter_type": "CPU",
+      "backend_type": "Vulkan"
+    },
+    "unchanged": {
+      "ids": [
+        80,
+        123
+      ],
+      "median": {
+        "selection_ms": 0.01671149999538102,
+        "prepare_ms": 0.0006930000040483719,
+        "draw_ms": 0.00019,
+        "total_ms": 0.018000000000000002,
+        "rebuilt": 0.0,
+        "drawn": 0.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.02066499996544735,
+          "prepare_ms": 0.0010569999631115934,
+          "draw_ms": 0.00034,
+          "total_ms": 0.02257,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.017651000007390394,
+          "prepare_ms": 0.0009080000609174022,
+          "draw_ms": 0.00022,
+          "total_ms": 0.01915,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.01675400005751726,
+          "prepare_ms": 0.0007080000159476185,
+          "draw_ms": 0.0002,
+          "total_ms": 0.0181,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.016773999959696084,
+          "prepare_ms": 0.0007339999683608767,
+          "draw_ms": 0.00019,
+          "total_ms": 0.01814,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.015689000065322034,
+          "prepare_ms": 0.0006779999921491253,
+          "draw_ms": 0.00019,
+          "total_ms": 0.01696,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.016668999933244777,
+          "prepare_ms": 0.0005890000238650828,
+          "draw_ms": 0.00017,
+          "total_ms": 0.0179,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.015544999996564002,
+          "prepare_ms": 0.0004989999524696032,
+          "draw_ms": 0.00016,
+          "total_ms": 0.01669,
+          "rebuilt": 0,
+          "drawn": 0
+        },
+        {
+          "selection_ms": 0.015815999972801364,
+          "prepare_ms": 0.0006180000582389766,
+          "draw_ms": 0.00016,
+          "total_ms": 0.01712,
+          "rebuilt": 0,
+          "drawn": 0
+        }
+      ]
+    },
+    "changed": {
+      "ids": [
+        524,
+        734
+      ],
+      "median": {
+        "selection_ms": 0.5217910000396841,
+        "prepare_ms": 37.5610334999692,
+        "draw_ms": 254.545025,
+        "total_ms": 294.9162,
+        "rebuilt": 4.0,
+        "drawn": 4.0
+      },
+      "samples": [
+        {
+          "selection_ms": 0.6055990000959355,
+          "prepare_ms": 42.047240999977475,
+          "draw_ms": 258.77839,
+          "total_ms": 301.43611,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.3903959999433937,
+          "prepare_ms": 35.6525250000459,
+          "draw_ms": 267.60386,
+          "total_ms": 303.65165,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.41407399999116024,
+          "prepare_ms": 35.836052000036034,
+          "draw_ms": 252.60909,
+          "total_ms": 288.86478,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4273619999821676,
+          "prepare_ms": 36.22327499999756,
+          "draw_ms": 265.4656,
+          "total_ms": 302.12289,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.7413150000274982,
+          "prepare_ms": 38.17342699994697,
+          "draw_ms": 253.75622,
+          "total_ms": 292.67714,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.7140250000929882,
+          "prepare_ms": 40.89640799998051,
+          "draw_ms": 255.33383,
+          "total_ms": 296.95175,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.6546739999748752,
+          "prepare_ms": 38.87395399999605,
+          "draw_ms": 253.34767,
+          "total_ms": 292.88065,
+          "rebuilt": 4,
+          "drawn": 4
+        },
+        {
+          "selection_ms": 0.4379829999834328,
+          "prepare_ms": 36.94863999999143,
+          "draw_ms": 253.27828,
+          "total_ms": 290.66952,
+          "rebuilt": 4,
+          "drawn": 4
+        }
+      ]
+    }
+  }
+}

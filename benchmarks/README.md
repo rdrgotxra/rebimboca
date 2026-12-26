@@ -187,3 +187,48 @@ As operações deixam de guardar resultados entre leituras. O custo migra
 para quem lê e varia entre execuções. Para processamento repetitivo,
 capture o frozenset uma vez. Uma execução por revisão é insuficiente
 para atribuir vantagem geral de velocidade a qualquer estratégia.
+
+## Quatro vistas IFC
+
+Comparamos `3887282` e `8452982` no ISSUE_021_Mini Project, arquivo local
+de 3.355.844 bytes e 2.636 produtos representados. Quatro vistas do mesmo
+modelo compartilham a regra `hidden @ (cursor & beams)`. Cada vista tem
+seu próprio cursor de realce para isolar o custo da restrição. Alternar
+entre duas entidades que não são vigas mantém a imagem. Alternar entre
+duas vigas troca qual delas fica oculta.
+
+Use o mesmo script em processos separados para cada revisão, primeiro
+na ordem indicada e depois na inversa. O IFC não integra o repositório.
+
+```bash
+py=$(poetry env info -p)/bin/python
+model="$HOME/Documents/examples_ifc/ISSUE_021_Mini Project.ifc"
+for rev in 3887282 8452982 8452982 3887282; do
+    dst=$(mktemp -d)
+    git archive "$rev" src | tar -x -C "$dst"
+    PYTHONPATH="$dst/src" "$py" benchmarks/session_ifc.py "$model" --offscreen
+done
+```
+
+Dois aquecimentos e oito edições por caso em cada processo. As medianas
+abaixo reúnem 16 edições por versão. Cada edição pode desenhar até quatro
+quadros. Os [dados brutos](results/session_ifc.json) incluem abertura,
+preparação geométrica inicial, edição do cursor, preparação das vistas e
+desenho com leitura dos pixels. Verificamos a identidade das geometrias
+compartilhadas e quais elementos ficaram visíveis.
+
+| Restrição | Total anterior (ms) | Total atual (ms) | Desenhos antes → depois |
+|---|---:|---:|---:|
+| Mesmos membros | 293,004 | 0,026 | 64 → 0 |
+| Troca de viga | 298,477 | 301,897 | 64 → 64 |
+
+Ao trocar a viga, a mediana de `cursor.set` passou de 0,423 para 0,476 ms.
+Na primeira rodada, a mediana total passou de 301 para 407 ms, com possível
+concorrência da suíte de testes. Na segunda, passou de 296 para 295 ms.
+Não há evidência de ganho ou perda consistente no tempo total desse caso.
+
+O desenho usa llvmpipe via Vulkan em CPU, offscreen, 320 × 240 por vista.
+O tempo inclui a organização gráfica e a leitura dos pixels. Não mede
+apresentação em monitor, GPU física ou latência de clique. A redução em
+edições sem efeito depende de não haver outro motivo de redesenho, como
+o realce do próprio cursor. Não extrapole para seleções em massa.
