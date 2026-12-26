@@ -644,3 +644,20 @@ def test_shared_model_update_refreshes_all_live_views():
     finally:
         first._presentations.clear()
         second._presentations.clear()
+
+
+def test_style_change_on_peer_redraws_without_clearing_its_model():
+    model, wall = _wall(0)
+    items = []
+    rule = bim.presets.hidden @ items.copy
+    target = bim.View(style=rule)
+    peer = bim.View(source=model, style=rule)
+    port = Mock()
+    peer._presentations.add(port)
+    shape = peer._geometry.shapes()[wall]
+    items.append(wall)
+    bim.update(target)
+    assert peer.resolve(wall)["visible"] is False
+    port.update.assert_called_once()
+    port.reset_framing.assert_not_called()
+    assert peer._geometry.shapes()[wall] is shape

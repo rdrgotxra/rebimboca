@@ -103,7 +103,7 @@ def _affected_views(
 
     Consumers include affected views beyond explicit targets. When no
     model list is supplied, invalidate files referenced by explicit
-    views after rebinding; views sharing an invalidated model refresh
+    views and rebound sources. All consumers of these files refresh
     together to keep the shared store consistent.
     """
     consumers = set(views)
@@ -113,15 +113,14 @@ def _affected_views(
             for view in _live_views
             if not changed.isdisjoint(view._groups())
         )
-    for view in consumers:
-        if view._source in changed:
-            view._rebind()
+    rebound = {view for view in consumers if view._source in changed}
+    for view in rebound:
+        view._rebind()
     if models is None:
-        models = (
-            {file for view in consumers for file in view._geometry.files}
-            if views
-            else set()
-        )
+        # A shared style input can require a redraw without changing
+        # the model or the elements bound to a consumer.
+        targets = views | rebound if views else ()
+        models = {file for view in targets for file in view._geometry.files}
     else:
         models = set(models)
     if models:

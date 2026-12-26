@@ -372,7 +372,7 @@ arquivos dos demais alvos. A escolha tem dois efeitos independentes.
 |---|---|---|
 | `bim.update()` | Todas as vistas e definições dinâmicas vivas | Arquivos das vistas atingidas |
 | `bim.update(model)` | Todas as consultas vivas, pois podem cruzar arquivos | Só o arquivo indicado |
-| `bim.update(view)` | Fonte, cursor e dependências da vista | Arquivos das vistas consumidoras após revinculação |
+| `bim.update(view)` | Fonte, cursor e dependências da vista | Arquivos das vistas explícitas e das fontes cujos membros mudaram |
 | `bim.update(query)` | Entradas que usam a função e seus dependentes | Sem limpeza explícita do cache |
 | `bim.update(style)`, `bim.update(material)`, `bim.update(rule)` | Seleções ligadas às contribuições | Sem limpeza explícita do cache |
 | `bim.update(view, model)` | Entradas da vista | Só o arquivo indicado |
