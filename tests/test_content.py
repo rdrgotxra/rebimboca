@@ -18,22 +18,22 @@ def test_membership_is_independent_of_visibility():
 
 def test_content_starts_empty_and_deletes_to_empty():
     view = bim.View()
-    assert view.source == frozenset()
+    assert view.source() == frozenset()
     view.source = {"w1"}
     del view.source
-    assert view.source == frozenset()
+    assert view.source() == frozenset()
 
 
 def test_content_normalizes_like_the_scope_operator():
     view = bim.View()
     view.source = "w1"
-    assert view.source == frozenset({"w1"})
+    assert view.source() == frozenset({"w1"})
     view.source = ["w1", "w2"]
-    assert view.source == frozenset({"w1", "w2"})
+    assert view.source() == frozenset({"w1", "w2"})
     view.source = None
-    assert view.source == frozenset()
+    assert view.source() == frozenset()
     view.source = 7
-    assert view.source == frozenset({7})
+    assert view.source() == frozenset({7})
 
 
 def test_content_snapshots_the_selection():
@@ -41,14 +41,14 @@ def test_content_snapshots_the_selection():
     source = ["w1"]
     view.source = source
     source.append("w2")
-    assert view.source == frozenset({"w1"})
+    assert view.source() == frozenset({"w1"})
     view.source = (key for key in ["w1", "w2"])
-    assert view.source == frozenset({"w1", "w2"})
+    assert view.source() == frozenset({"w1", "w2"})
 
 
 def test_content_rejects_styles_and_keeps_previous_value():
     view = bim.View(source={"w1", "w2"})
-    previous = view.source
+    previous = view.source()
     mixed = ["w3", bim.presets.ghost]
     generated = (item for item in mixed)
     for value in (
@@ -60,7 +60,7 @@ def test_content_rejects_styles_and_keeps_previous_value():
     ):
         with pytest.raises(TypeError, match="not Styles"):
             view.source = value
-        assert view.source == previous
+        assert view.source() == previous
 
 
 def test_exclude_is_not_part_of_the_view_api():
@@ -112,7 +112,7 @@ def test_ifc_entity_is_a_single_source_element():
     model = ifc.file(schema="IFC4")
     wall = model.create_entity("IfcWall", Name="Z")
     view = bim.View(source=wall)
-    assert view.source == frozenset({wall})
+    assert view.source() == frozenset({wall})
 
 
 def test_content_unites_mixed_selections_and_freezes_the_result():
@@ -121,7 +121,7 @@ def test_content_unites_mixed_selections_and_freezes_the_result():
     view = bim.View()
     view.source = walls, doors
     walls.clear()
-    assert view.source == frozenset({"w1", "w2", "d1", "d2"})
+    assert view.source() == frozenset({"w1", "w2", "d1", "d2"})
     assert "w2" in view and "d1" in view
     assert doors not in view
 
@@ -130,15 +130,15 @@ def test_nested_generators_and_repeated_collections():
     walls = {"w1", "w2"}
     groups = (group for group in [walls, [None, (b"d1", 7)]])
     view = bim.View(source=("w1", groups, walls, []))
-    assert view.source == frozenset({"w1", "w2", b"d1", 7})
+    assert view.source() == frozenset({"w1", "w2", b"d1", 7})
 
 
 def test_invalid_nested_selection_preserves_previous_value():
     view = bim.View(source="wall")
-    before = view.source
+    before = view.source()
     with pytest.raises(TypeError, match="not Styles"):
         view.source = (["w1"], [("d1", bim.presets.hidden)])
-    assert view.source == before
+    assert view.source() == before
 
 
 def test_cyclic_selection_is_rejected():
@@ -161,3 +161,71 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     view.style = bim.presets.ghost @ wall
     assert view.resolve(wall) == bim.presets.ghost.declared
     assert view.resolve(column) == {}
+
+
+def test_source_edits_leave_the_shared_cursor_and_peer_untouched():
+    cursor = bim.Selection()
+    a = bim.View(source=cursor)
+    b = bim.View(source=cursor)
+    assert not a.source and not cursor
+    cursor.set("wall", "terrain")
+    assert len(cursor) == len(a.source) == 2
+    assert set(a.source) == set(cursor)
+    assert a.source() is b.source() is cursor()
+    a.source -= ("terrain",)
+    a.source |= ["roof"]
+    a.source &= (item for item in ["wall", "roof", "door"])
+    assert a.source() == {"wall", "roof"}
+    assert b.source() == cursor() == {"wall", "terrain"}
+    cursor.set("door", "terrain")
+    assert a.source() == {"door", "roof"}
+    assert b.source() == {"door", "terrain"}
+
+
+def test_source_composition_follows_inputs_until_explicitly_captured():
+    items = ["wall", "terrain"]
+    general = bim.View(source=items.copy)
+    building = general.source - ("terrain",)
+    live = bim.View(source=building)
+    fixed = bim.View(source=building())
+    general.source = "replacement"
+    items.append("roof")
+    bim.update(live)
+    assert general.source() == {"replacement"}
+    assert live.source() == {"wall", "roof"}
+    assert fixed.source() == {"wall"}
+    assert (["wall", "door"] - live.source)() == {"door"}
+    assert (("roof",) & live.source)() == {"roof"}
+    assert ("door" | live.source)() == {"wall", "roof", "door"}
+
+
+def test_material_can_exclude_ifc_terrain_from_view_source():
+    import ifcopenshell as ifc
+
+    model = ifc.file()
+    site = model.create_entity("IfcSite")
+    wall = model.create_entity("IfcWall")
+    terrain = tuple(model.by_type("IfcSite"))
+    view = bim.View(source=[wall, site])
+    white = bim.Material(color="white")
+    maquette = bim.Style()
+    maquette.material = white @ (view.source - terrain)
+    assert maquette.material.resolve(wall) == {"color": "white"}
+    assert maquette.material.resolve(site) == {}
+    assert (view.source - site)() == {wall}
+    assert (view.source - model.by_type("IfcSite"))() == {wall}
+
+
+def test_retained_source_outlives_its_view_without_retaining_it():
+    import gc
+    import weakref
+
+    cursor = bim.Selection()
+    view = bim.View(source=cursor - "terrain")
+    source = view.source
+    owner = weakref.ref(view)
+    del view
+    gc.collect()
+    assert owner() is None
+    cursor.set("wall", "terrain")
+    assert source() == {"wall"}

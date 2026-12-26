@@ -75,7 +75,7 @@ def run():
             )
 
         paper = bim.Style(background="black", selectable=False)
-        first = next(iter(view.source.difference(others)))
+        first = next(iter(view.source - others))
         for depth in (False, True):
             red = masked("red", 0.1, depth)
             blue = masked("blue", 0.6, depth)

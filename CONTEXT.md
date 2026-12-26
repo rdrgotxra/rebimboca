@@ -1,3 +1,17 @@
+# Composição de conteúdo na dev
+
+`view.source` passou de conjunto confirmado a expressão vinculada.
+Para obter o conjunto anterior use `view.source()`. As expressões
+aceitam iteração, tamanho e pertencimento. A igualdade continua por
+identidade. A atribuição de outra fonte não redireciona estudos já
+compostos. Veja [o tutorial](TUTORIAL.md) e
+[as regressões](tests/test_content.py).
+
+A raiz privada `_ViewSource` separa a edição da vista da mutação do
+cursor e reutiliza o conteúdo confirmado sem manter a vista viva.
+Apenas envolver a fonte em `_Source` repetia o cálculo da expressão a
+cada leitura, inclusive no callback do cursor.
+
 # Rebimboca — contexto de desenvolvimento
 
 Para conhecer a API, leia o [tutorial](TUTORIAL.md). Para seguir uma

@@ -173,6 +173,28 @@ detalhe = bim.View(name="Paredes", source=paredes)
 estrutura = bim.View(name="Estrutura", source=[modelo_estrutural])
 ```
 
+### Uma fonte ligada ao cursor
+
+```python
+cursor = bim.Selection()
+detalhe = bim.View(source=cursor)
+cursor.set("parede", "terreno")
+detalhe.source -= ("terreno",)
+assert cursor() == {"parede", "terreno"}
+assert detalhe.source() == {"parede"}
+
+fixa = bim.View(source=detalhe.source())
+viva = bim.View(source=detalhe.source)
+cursor.set("porta")
+assert fixa.source() == {"parede"}
+assert viva.source() == {"porta"}
+```
+
+As operações `-=`, `&=` e `|=` em `source` recompõem só aquela vista.
+Em `selection` elas editam o cursor compartilhado. Trocar a fonte de
+`detalhe` depois da composição preserva o vínculo de `viva` com o cursor
+original. Para congelar a própria vista, use `detalhe.source = detalhe.source()`.
+
 ## 5. Seleção como linguagem compartilhada
 
 Clique seleciona; Shift + clique adiciona ou retira um elemento; clicar no

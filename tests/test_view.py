@@ -136,7 +136,7 @@ def test_view_keeps_its_definition_without_a_viewport():
     assert view.style is paper
     empty = bim.View()
     assert empty.style is None
-    assert empty.source == frozenset()
+    assert empty.source() == frozenset()
     assert not consumers(paper)
     with pytest.raises(AttributeError):
         view.background = "red"

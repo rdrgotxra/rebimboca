@@ -206,6 +206,12 @@ class _Expression:
                 snapshots[group] = group._evaluate(snapshots, cycle, targets)
         return snapshots[self]
 
+    def __iter__(self):
+        return iter(self())
+
+    def __len__(self):
+        return len(self())
+
     def __contains__(self, element):
         if isinstance(element, set):
             element = frozenset(element)
@@ -261,6 +267,8 @@ class _Source(_Expression):
         # Intersection with a fixed set distributes over |, & and -.
         if targets is not None:
             local = local.intersection(targets)
+        if not local and len(self._links) == 1:
+            return snapshots[next(iter(self._links))]
         if self._links:
             return local.union(*(snapshots[s] for s in self._links))
         return local

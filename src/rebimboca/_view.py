@@ -1,12 +1,12 @@
 """Keep an architectural view independent of its presentation."""
 
-from weakref import WeakSet
+from weakref import WeakSet, ref
 
 from . import _runtime, _style, _validate, presets
 from ._camera import Camera
 from ._definition import as_tuple, dependencies, resolve
 from ._ifc import GeometrySource
-from ._selection import Selection, bind, evaluating_queries, inputs
+from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
 
 
@@ -21,6 +21,23 @@ def _validate_camera(value):
     if value is not None and not isinstance(value, Camera):
         raise TypeError("Expected a Camera")
     return value
+
+
+class _ViewSource(_Source):
+    """A source that reuses its view's confirmed content."""
+
+    def __init__(self, view, value):
+        super().__init__(value)
+        self._owner = ref(view)
+
+    def __call__(self):
+        view = self._owner()
+        if view is None or view.source is not self or evaluating_queries():
+            return super().__call__()
+        return view._content
+
+    def __contains__(self, element):
+        return element in self()
 
 
 class View:
@@ -68,7 +85,7 @@ class View:
             raise TypeError("Expected a Selection")
         self._selection = selection
         self._presentations = WeakSet()
-        self._source = bind(source)
+        self._source = _ViewSource(self, source)
         self._source_inputs = inputs((self._source,))
         self._content = self._source._snapshot()
         self._geometry = GeometrySource(self._content)
@@ -114,15 +131,14 @@ class View:
 
     @property
     def source(self):
-        """The current source snapshot; assignment binds a new set."""
-        # A query can read pending inputs before publication.
-        if evaluating_queries():
-            return self._source()
-        return self._content
+        """The live source. Call it for a frozen snapshot."""
+        return self._source
 
     @source.setter
     def source(self, value):
-        source = bind(value)
+        if value is self._source:
+            return
+        source = _ViewSource(self, value)
         current = source._snapshot()
         self._source = source
         self._source_inputs = inputs((source,))
@@ -207,7 +223,7 @@ class View:
             return True
 
         # Appearance and incremental changes preserve the camera.
-        if self.selection in changed and not delta.isdisjoint(self.source):
+        if self.selection in changed and not delta.isdisjoint(self._content):
             return True
         if changed.isdisjoint(self._style_inputs):
             return False
@@ -261,7 +277,7 @@ class View:
         layers = self._layers()
         snapshots = {}
         selected = self.selection()
-        for element in self.source:
+        for element in self._content:
             props = resolve(layers, element, snapshots=snapshots)
             if not _is_visible(props):
                 continue

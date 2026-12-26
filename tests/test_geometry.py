@@ -137,5 +137,5 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
         bim.update(model)
         with pytest.raises(RuntimeError, match="tessellation"):
             view._geometry.shapes()
-        assert view.source == {wall}
+        assert view.source() == {wall}
     assert view._geometry.shapes()[wall] is not old

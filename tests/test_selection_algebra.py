@@ -148,13 +148,13 @@ def test_equivalent_source_replacement_tracks_only_new_inputs():
     right.set("wall", "beam")
     assert view._representation() is frame
     right.set("door")
-    assert view.source == {"door"}
+    assert view.source() == {"door"}
     assert view._representation() is not frame
 
 
 def test_source_and_callback_observe_published_expression_once(monkeypatch):
     observations = []
-    cursor = bim.Selection(on_change=lambda _: observations.append(a.source))
+    cursor = bim.Selection(on_change=lambda _: observations.append(a.source()))
     expr = cursor - {"roof"}
     a = bim.View(source=expr)
     b = bim.View(source=expr)
@@ -168,7 +168,7 @@ def test_source_and_callback_observe_published_expression_once(monkeypatch):
     monkeypatch.setattr(expr, "_operation", counted)
     cursor.set("door", "roof")
     assert observations == [{"door"}]
-    assert a.source == b.source == {"door"}
+    assert a.source() == b.source() == {"door"}
     assert calls == [{"door", "roof"}]
 
 

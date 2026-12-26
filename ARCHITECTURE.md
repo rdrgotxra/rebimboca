@@ -97,10 +97,10 @@ detail = bim.View(source=cursor, style=base, selection=cursor)
 assert plan.style is rules
 assert plan.resolve("wall") == {"color": "red", "opacity": 0.6}
 assert plan.resolve("door") == {"color": "gray", "opacity": 0.6}
-assert detail.source == frozenset()
+assert detail.source() == frozenset()
 
 cursor.set("wall")
-assert detail.source == {"wall"}
+assert detail.source() == {"wall"}
 assert plan.resolve("wall")["color"] == "red"
 report = plan.explain("wall")
 assert report["presented"]["color"] == bim.presets.selected.color
@@ -126,7 +126,7 @@ plan.style ─► (base, walls) ─► walls.style ─► red
 detail.style ───┘
 plan.selection ───┐
 detail.selection ─┼─► cursor ─► frozenset atual
-detail._source ───┘
+_ViewSource ──────┘  (detail.source)
 ```
 
 | Momento | Estado declarado | Estado resolvido para a parede | Estado apresentado |
@@ -259,7 +259,8 @@ source=None, style=None, camera=None)`. Consulte
 | Operação | Consequência |
 |---|---|
 | `view.source = value` | Vincula uma definição e, se o conjunto mudou, refaz a ligação geométrica |
-| `view.source`, `element in view` | Leem o conjunto atual antes da visibilidade. `del view.source` esvazia a vista |
+| `view.source` | Expressão da vista. Os operadores aumentados substituem essa expressão sem editar o cursor |
+| `view.source()`, `element in view` | Leem o conjunto atual antes da visibilidade. `del view.source` esvazia a vista |
 | `view.style = a` | Guarda a referência. Editar `view.style.background` edita o próprio estilo |
 | `view.style = a, b` | Guarda a própria tupla. Ela não recebe settings. Para ajustes locais use `Style(a, b, ...)` |
 | `view.style = None`, `del view.style` | Revelam `presets.default`. A tupla vazia também deixa valer a base |
@@ -277,6 +278,16 @@ Uma consulta a `resolve` não antecipa essa etapa.
 
 ## 4. Conteúdo e consulta
 
+Cada vista cria uma `_ViewSource` mesmo ao receber um cursor. Assim
+`view.source -= terreno` usa a diferença de expressões e o setter da
+vista. O cursor mantém seu próprio `__isub__` para edições compartilhadas.
+
+A raiz usa uma referência fraca à vista para devolver `_content` em
+leituras diretas. Durante consultas provisórias, depois da troca da
+fonte ou quando a vista já foi liberada, a expressão calcula seu resultado
+pelos operandos. O desenho usa `_content` diretamente. A leitura interna
+`_snapshot` continua calculando os novos membros antes da publicação.
+
 Em [_selection.py](src/rebimboca/_selection.py), `bind`
 reutiliza um conjunto vinculado ou cria uma definição. `_elements` trata
 entidades IFC, arquivos, textos e funções como unidades antes de percorrer
@@ -293,6 +304,7 @@ coleções. Isso evita decompor uma parede em seus atributos IFC.
 ```text
 _Expression     leitura, pertencimento e operadores
 ├─ _Source      membros fixos, arquivos, consultas e vínculos
+│  └─ _ViewSource   raiz da vista, com acesso ao conteúdo confirmado
 ├─ Selection    cursor que o usuário modifica
 └─ _Operation   função e dois operandos
 ```
@@ -488,7 +500,7 @@ image = facade.render(size=(640, 480))
 assert image.shape == (480, 640, 4)
 ```
 
-**Ao construir a vista**, `_Source` captura a lista. A vista cria
+**Ao construir a vista**, `_ViewSource` captura a lista. A vista cria
 `GeometrySource`, agrupa entidades por `element.file` e liga cada arquivo
 ao seu `GeometryStore`. Nesse ponto não foi preciso triangular as paredes.
 Se a entrada for o arquivo inteiro, `_ifc.products` busca candidatos

@@ -291,6 +291,27 @@ que criam as apresentações independem do slider. A célula de efeito
 recompõe `vista.style` a partir da base sem acumular estudos. Feche as
 apresentações antes de substituir a célula que as criou.
 
+## Compor o conteúdo da vista
+
+`vista.source` é uma expressão vinculada. Chame `vista.source()` para
+capturar os membros atuais em um `frozenset`. A expressão aceita operações
+com entidades, listas, tuplas, geradores, arquivos, consultas e cursores.
+
+```python
+terreno = modelo.by_type("IfcSite")
+edificio = vista.source - terreno
+argila = bim.Material(color="ivory")
+vista.style = bim.Style(material=argila @ edificio)
+detalhe = bim.View(source=edificio)
+```
+
+A regra deixa o terreno fora da intervenção. Para remover o terreno da
+própria vista, use `vista.source -= terreno`. Essa edição substitui apenas
+a fonte dessa vista. O detalhe continua seguindo as entradas da expressão
+anterior. Use `len(vista.source)`, `elemento in vista.source` ou percorra
+a expressão diretamente. Para comparar conjuntos use `vista.source() == alvos`
+quando `alvos` for um conjunto.
+
 ## Compor seleções
 
 ```python
@@ -331,7 +352,7 @@ bim.update(paredes_atuais)  # Reavalia os vínculos e preserva fixa
 Cada uso direto avalia a função na criação. Em uma mesma atualização,
 a Rebimboca executa a função uma única vez. Para compartilhar também a
 avaliação inicial, use `bim.View(source=regra.selection)`. Leia o resultado
-armazenado com `regra.selection()` ou `detalhe.source`.
+armazenado com `regra.selection()` ou `detalhe.source()`.
 
 Use a mesma função ao consultar ou atualizar seus vínculos. Redefinir uma
 função cria outro objeto. A Rebimboca reconhece os vínculos explícitos,

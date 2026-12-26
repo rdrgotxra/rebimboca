@@ -139,10 +139,10 @@ def test_mixed_sources_and_updated_membership():
     bim.update(a)
     assert extra not in view
     view.source = a, b, "survey"
-    assert view.source == {wall, column, extra, "survey"}
+    assert view.source() == {wall, column, extra, "survey"}
     extra.Representation = None
     bim.update(a)
-    assert view.source == {wall, column, "survey"}
+    assert view.source() == {wall, column, "survey"}
     del view.source
     bim.update(a)
     assert not view.source
@@ -346,7 +346,7 @@ def test_equal_source_can_change_its_origin():
         view.source = (extra, bim.presets.hidden)
     wall.Representation = None
     bim.update(model)
-    assert view.source == {wall, extra}
+    assert view.source() == {wall, extra}
     del view.source
     bim.update(model)
     assert not view.source

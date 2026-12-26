@@ -259,6 +259,14 @@ objeto compartilhado.
   (veja a lista abaixo). Reserve `bim.Selection()` para seleções
   interativas.
 
+## Compor o conteúdo
+
+Use `vista.source - terreno` diretamente, inclusive para uma tupla de
+entidades IFC. Aplique uma regra com `material @ (vista.source - terreno)`
+ou crie outra vista com essa expressão. Use `vista.source()` para capturar
+os membros e comparar conjuntos. `vista.source -= terreno` altera apenas
+a fonte da vista. `vista.selection -= terreno` altera o cursor compartilhado.
+
 ## Escolher quando atualizar
 
 Em `source` e `@`, a forma de passar o alvo determina o vínculo.

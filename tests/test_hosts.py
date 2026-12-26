@@ -61,13 +61,13 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
     other = core.View(source=lambda: ["column"])
     core.update(active)
     core.update(other)
-    assert active.source == {"door"} and other.source == {"column"}
+    assert active.source() == {"door"} and other.source() == {"column"}
     query.assert_called_once_with()
     with pytest.raises(ValueError, match="unavailable"):
         core.update(broken)
     with pytest.raises(ValueError, match="unavailable"):
         core.update()
-    assert broken.source == {"w"}
+    assert broken.source() == {"w"}
     query.side_effect = None
 
 
@@ -116,7 +116,7 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
     query.return_value = ["door"]
     independent.side_effect = ValueError("outside scope")
     core.update(a)
-    assert a.source == {"door"} and b.source == {"door", "floor"}
+    assert a.source() == {"door"} and b.source() == {"door", "floor"}
     assert query.call_count == 2
     independent.assert_called_once_with()
     paper.background = "ivory"
