@@ -132,7 +132,7 @@ def inputs(groups):
         if group in seen:
             continue
         seen.add(group)
-        if isinstance(group, Selection) or group._files or group._queries:
+        if group._mutable:
             found.add(group)
         pending.extend(group._links)
     return found
@@ -144,7 +144,7 @@ def _split(value):
     for item in _elements(value, set()):
         if _ifc.is_model(item):
             files.add(item)
-        elif isinstance(item, _ElementSet):
+        elif isinstance(item, _Expression):
             links.add(item)
         elif callable(item):
             queries.append(item)
@@ -164,23 +164,16 @@ def element_set(selection, cycle=None):
     return cycle.expand(fixed, files)
 
 
-class _ElementSet:
-    """Share a selection across views and styles."""
+def bind(value):
+    """Reuse an expression or capture a new source."""
+    return value if isinstance(value, _Expression) else _Source(value)
 
-    _queries = ()
-    _files = frozenset()
+
+class _Expression:
+    """Read and combine selections without retaining derived results."""
+
     _links = ()
-
-    @classmethod
-    def _bind(cls, value):
-        """Reuse an existing selection or capture a new definition."""
-        return value if isinstance(value, cls) else cls(value)
-
-    def __init__(self, value):
-        self._fixed, self._files, self._queries, self._links = _split(value)
-        self._local = _Cycle().expand(self._fixed, self._files, self._queries)
-        if self._files or self._queries:
-            _external.add(self)
+    _mutable = False
 
     def __call__(self) -> frozenset:
         """Evaluate the expression using the current input snapshots."""
@@ -226,9 +219,44 @@ class _ElementSet:
             return not self().isdisjoint(targets)
         return bool(self._read({}, targets=targets))
 
+    def __or__(self, other):
+        """Select elements present in either current result."""
+        return _Operation(operator.or_, self, bind(other))
+
+    def __ror__(self, other):
+        """Select elements present in either current result."""
+        return _Operation(operator.or_, bind(other), self)
+
+    def __and__(self, other):
+        """Select elements present in both current results."""
+        return _Operation(operator.and_, self, bind(other))
+
+    def __rand__(self, other):
+        """Select elements present in both current results."""
+        return _Operation(operator.and_, bind(other), self)
+
+    def __sub__(self, other):
+        """Select elements in this result but not the other."""
+        return _Operation(operator.sub, self, bind(other))
+
+    def __rsub__(self, other):
+        """Select elements in the other result but not this one."""
+        return _Operation(operator.sub, bind(other), self)
+
+
+class _Source(_Expression):
+    """Fixed members and confirmed external values, plus live links."""
+
+    def __init__(self, value):
+        self._fixed, self._files, self._queries, self._links = _split(value)
+        self._local = _Cycle().expand(self._fixed, self._files, self._queries)
+        self._mutable = bool(self._files or self._queries)
+        if self._mutable:
+            _external.add(self)
+
     def _evaluate(self, snapshots, cycle, targets):
         local = self._local
-        if cycle is not None and (self._files or self._queries):
+        if cycle is not None and self._mutable:
             local = cycle.refresh(self)
         # Intersection with a fixed set distributes over |, & and -.
         if targets is not None:
@@ -237,32 +265,8 @@ class _ElementSet:
             return local.union(*(snapshots[s] for s in self._links))
         return local
 
-    def __or__(self, other):
-        """Select elements present in either current result."""
-        return _Operation(operator.or_, self, _ElementSet._bind(other))
 
-    def __ror__(self, other):
-        """Select elements present in either current result."""
-        return _Operation(operator.or_, _ElementSet._bind(other), self)
-
-    def __and__(self, other):
-        """Select elements present in both current results."""
-        return _Operation(operator.and_, self, _ElementSet._bind(other))
-
-    def __rand__(self, other):
-        """Select elements present in both current results."""
-        return _Operation(operator.and_, _ElementSet._bind(other), self)
-
-    def __sub__(self, other):
-        """Select elements in this result but not the other."""
-        return _Operation(operator.sub, self, _ElementSet._bind(other))
-
-    def __rsub__(self, other):
-        """Select elements in the other result but not this one."""
-        return _Operation(operator.sub, _ElementSet._bind(other), self)
-
-
-class _Operation(_ElementSet):
+class _Operation(_Expression):
     """Keep only the operation and its two operands."""
 
     def __init__(self, operation, left, right):
@@ -274,14 +278,21 @@ class _Operation(_ElementSet):
         return self._operation(snapshots[left], snapshots[right])
 
 
-class Selection(_ElementSet):
+class Selection(_Expression):
     """Share an interactive selection. Call it to read its elements."""
+
+    _mutable = True
 
     def __init__(self, *, on_change=None):
         if on_change is not None and not callable(on_change):
             raise TypeError("Expected a callable on_change")
         self._on_change = on_change
         self._local = frozenset()
+
+    def _evaluate(self, snapshots, cycle, targets):
+        if targets is None:
+            return self._local
+        return self._local.intersection(targets)
 
     def set(self, *elements):
         """Replace the selection; with no elements, clear it."""
@@ -291,19 +302,19 @@ class Selection(_ElementSet):
 
     def __ior__(self, other):
         """Add the current elements of another set to this cursor."""
-        target = _ElementSet._bind(other)
+        target = bind(other)
         self.set(*(self() | target()))
         return self
 
     def __iand__(self, other):
         """Keep only elements shared with another set on this cursor."""
-        target = _ElementSet._bind(other)
+        target = bind(other)
         self.set(*(self() & target()))
         return self
 
     def __isub__(self, other):
         """Remove another set's current elements from this cursor."""
-        target = _ElementSet._bind(other)
+        target = bind(other)
         self.set(*(self() - target()))
         return self
 
@@ -314,7 +325,7 @@ def renew_models(groups):
     _current.cycle = cycle
     try:
         for group in inputs(groups):
-            if group._files or group._queries:
+            if isinstance(group, _Source):
                 cycle.refresh(group)
     finally:
         del _current.cycle

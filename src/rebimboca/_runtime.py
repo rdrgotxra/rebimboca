@@ -6,7 +6,7 @@ from weakref import WeakSet
 from ._definition import Contribution
 from ._ifc import invalidate, is_model
 from ._selection import (
-    _ElementSet,
+    _Expression,
     _external,
     element_set,
     query_groups,
@@ -74,7 +74,7 @@ def update(*targets):
         if isinstance(target, View):
             views.add(target)
             groups.update(target._groups())
-        elif isinstance(target, _ElementSet):
+        elif isinstance(target, _Expression):
             groups.add(target)
         elif isinstance(target, Contribution):
             groups.update(dependencies((target,)).selections)

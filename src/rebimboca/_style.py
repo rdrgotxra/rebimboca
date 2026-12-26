@@ -10,7 +10,7 @@ from ._definition import (
     as_tuple,
 )
 from ._material import DEFAULT_SHADING, Material
-from ._selection import _ElementSet
+from ._selection import _Expression
 
 _FALLBACK_VISIBLE = True
 _FALLBACK_SELECTABLE = True
@@ -121,7 +121,7 @@ def appearance(finish, props, original):
 
 class _Dependencies(NamedTuple):
     definitions: set[_Definition]
-    selections: set[_ElementSet]
+    selections: set[_Expression]
 
 
 def dependencies(sources):

@@ -6,7 +6,7 @@ from . import _runtime, _style, _validate, presets
 from ._camera import Camera
 from ._definition import as_tuple, resolve
 from ._ifc import GeometrySource
-from ._selection import Selection, _ElementSet, evaluating_queries, inputs
+from ._selection import Selection, bind, evaluating_queries, inputs
 from ._selection import selection as default_selection
 
 
@@ -67,7 +67,7 @@ class View:
             raise TypeError("Expected a Selection")
         self._selection = selection
         self._presentations = WeakSet()
-        self._source = _ElementSet._bind(source)
+        self._source = bind(source)
         self._source_inputs = inputs((self._source,))
         self._content = self._source._snapshot()
         self._geometry = GeometrySource(self._content)
@@ -121,7 +121,7 @@ class View:
 
     @source.setter
     def source(self, value):
-        source = _ElementSet._bind(value)
+        source = bind(value)
         current = source._snapshot()
         self._source = source
         self._source_inputs = inputs((source,))

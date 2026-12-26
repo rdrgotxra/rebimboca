@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from . import _validate
-from ._selection import _ElementSet
+from ._selection import _Expression, bind
 
 _MISSING = object()
 
@@ -232,7 +232,7 @@ class _Definition:
 
     def __matmul__(self, target) -> Restriction:
         """Bind a definition to a live set without copying it."""
-        return Restriction(self, (_ElementSet._bind(target),))
+        return Restriction(self, (bind(target),))
 
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
@@ -257,7 +257,7 @@ class Restriction:
     """Require each scope to match the current element or surface."""
 
     source: _Definition
-    selections: tuple[_ElementSet, ...]
+    selections: tuple[_Expression, ...]
 
     @property
     def selection(self):
@@ -275,7 +275,7 @@ class Restriction:
         return False
 
     def __matmul__(self, target):
-        bound = _ElementSet._bind(target)
+        bound = bind(target)
         if self.source._surface_scope:
             # A window and its finish may satisfy separate scopes.
             return Restriction(self.source, (*self.selections, bound))

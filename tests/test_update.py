@@ -13,7 +13,7 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _ifc, _viewport
-from rebimboca._selection import _ElementSet
+from rebimboca._selection import _Source
 
 from .test_ifc import _wall
 
@@ -27,7 +27,7 @@ def test_query_cannot_publish_cursor_selection_during_update():
             bim.selection.set("unexpected")
         return ["wall"]
 
-    walls = _ElementSet(query)
+    walls = _Source(query)
     armed = True
     with pytest.raises(RuntimeError, match="select"):
         bim.update(walls)
@@ -50,7 +50,7 @@ def test_task_spawned_by_query_reads_latest_published_selection():
             return [value]
 
         value = 0
-        group = _ElementSet(query)
+        group = _Source(query)
         value = 1
         bim.update(group)
         value = 2
@@ -62,7 +62,7 @@ def test_task_spawned_by_query_reads_latest_published_selection():
 
 def test_optional_selection_shares_one_initial_query_and_each_update():
     query = Mock(return_value=["wall"])
-    walls = _ElementSet(query)
+    walls = _Source(query)
     rule = bim.presets.ghost @ walls
     a = bim.View(source=walls)
     b = bim.View(
@@ -88,7 +88,7 @@ def test_optional_selection_shares_one_initial_query_and_each_update():
 def test_implicit_selection_can_be_reused_without_another_query():
     query = Mock(return_value=["wall"])
     rule = bim.presets.ghost @ query
-    assert isinstance(rule.selection, _ElementSet)
+    assert isinstance(rule.selection, _Source)
     other = bim.presets.hidden @ rule.selection
     assert other.selection is rule.selection
     assert bim.View(source=rule.selection).source == {"wall"}
@@ -115,8 +115,8 @@ def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
 
 def test_deep_restrictions_keep_shared_results_and_live_cursor():
     query = Mock(return_value=["wall"])
-    shared = _ElementSet(query)
-    allowed = _ElementSet(["wall", "door"])
+    shared = _Source(query)
+    allowed = _Source(["wall", "door"])
     rule = bim.presets.ghost @ shared @ bim.selection
     middle = rule.selection
     for _ in range(1500):
@@ -144,10 +144,10 @@ def test_deep_restrictions_keep_shared_results_and_live_cursor():
 
 def test_indirect_query_reads_this_cycle_without_early_publication():
     query = Mock(return_value=["wall"])
-    group = _ElementSet(query)
+    group = _Source(query)
     direct = bim.View(source=group)
     indirect = bim.View(source=lambda: group())
-    nested = _ElementSet(lambda: [group])
+    nested = _Source(lambda: [group])
     fail = False
 
     def filtered():
@@ -155,7 +155,7 @@ def test_indirect_query_reads_this_cycle_without_early_publication():
             raise ValueError("cancel")
         return [key for key in group() if key == "door"]
 
-    doors = _ElementSet(filtered)
+    doors = _Source(filtered)
     query.assert_called_once_with()
     fail = True
     query.return_value = ["door"]
@@ -172,7 +172,7 @@ def test_indirect_query_reads_this_cycle_without_early_publication():
 
 def test_cyclic_selection_query_fails_without_poisoning_future_updates():
     dependency = ["wall"]
-    group = _ElementSet(lambda: dependency)
+    group = _Source(lambda: dependency)
     dependency = group
     with pytest.raises(ValueError, match="cyclic selection query"):
         bim.update(group)
@@ -648,9 +648,9 @@ def test_shared_model_update_refreshes_all_live_views():
 
 def test_query_reading_composed_view_source_sees_staged_inputs():
     items = ["wall"]
-    group = _ElementSet(items.copy)
+    group = _Source(items.copy)
     view = bim.View(source=group - {"roof"})
-    derived = _ElementSet(lambda: view.source)
+    derived = _Source(lambda: view.source)
     items[:] = ["door", "roof"]
     bim.update(derived)
     assert view.source == derived() == {"door"}
@@ -659,7 +659,7 @@ def test_query_reading_composed_view_source_sees_staged_inputs():
 def test_unchanged_scope_preserves_unrelated_geometry_and_framing():
     model, wall = _wall(0)
     items = ["outside"]
-    group = _ElementSet(items.copy)
+    group = _Source(items.copy)
     target = bim.View(source=group)
     consumer = bim.View(
         source=(wall, group & {wall}),
@@ -679,7 +679,7 @@ def test_unchanged_scope_preserves_unrelated_geometry_and_framing():
 
 def test_failed_query_cannot_bind_pending_members_to_a_view():
     items = ["old"]
-    group = _ElementSet(items.copy)
+    group = _Source(items.copy)
     dest = bim.View()
     created = []
 
@@ -700,7 +700,7 @@ def test_failed_query_cannot_bind_pending_members_to_a_view():
 
 def test_explicit_update_shares_source_result_through_draw(monkeypatch):
     items = ["a"]
-    source = _ElementSet(items.copy) - {"x"}
+    source = _Source(items.copy) - {"x"}
     views = [bim.View(source=source) for _ in range(2)]
     ports = [Mock(), Mock()]
     for view, port in zip(views, ports, strict=True):
