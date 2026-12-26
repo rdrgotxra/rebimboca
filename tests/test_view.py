@@ -611,9 +611,7 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
                 assert view.resolve("wall") == {}
             assert len(port.colors) == 6
 
-        assert view._style_inputs == {
-            s.selection for s in study.sources
-        }
+        assert view._style_inputs == {s.selection for s in study.sources}
         view.style = paint @ first
         assert view._style_inputs == {view.style.selection}
         assert view in consumers(paint)

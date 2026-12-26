@@ -222,3 +222,54 @@ def test_material_scope_checks_each_target_before_combining_matches():
     assert (glass @ empty).resolve("window", surface="glass") == {}
     rule = glass @ (cursor - {"window"})
     assert rule.resolve("window", surface="glass") == glass.declared
+
+
+def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
+    cursor = bim.Selection()
+    scope = (cursor | {"fixed"}) & {"wall", "door", "fixed"}
+    rule = bim.presets.hidden @ (scope - {"fixed"})
+    views = [
+        bim.View(source=["wall", "door", "roof"], style=rule) for _ in range(3)
+    ]
+    frames = [view._representation() for view in views]
+    cursor.set("roof", "outside")
+    for view, frame in zip(views, frames, strict=True):
+        assert view._representation() is frame
+    cursor.set("wall")
+    for view in views:
+        assert set(view._representation()[0]) == {"door", "roof"}
+    cursor.set("door")
+    for view in views:
+        assert set(view._representation()[0]) == {"wall", "roof"}
+
+
+def test_feedback_survives_unchanged_scope():
+    cursor = bim.Selection()
+    rule = bim.presets.hidden @ (cursor & {"wall"})
+    view = bim.View(source="door", selection=cursor, style=rule)
+    frame = view._representation()
+    cursor.set("door")
+    assert view._representation() is not frame
+
+
+def test_surface_change_outside_view_content_invalidates_frame():
+    cursor = bim.Selection()
+    glass = bim.Material(color="blue")
+    rule = bim.Style(material=glass @ (cursor & {"glass"}))
+    view = bim.View(source="window", style=rule)
+    frame = view._representation()
+    cursor.set("glass")
+    assert view._representation() is not frame
+
+
+def test_deep_restriction_matches_full_membership_after_edit():
+    cursor = bim.Selection()
+    scope = cursor
+    for _ in range(1200):
+        scope = scope - {"door"}
+    view = bim.View(source=["wall", "door"], style=bim.presets.hidden @ scope)
+    view._representation()
+    cursor.set("wall", "door")
+    assert scope() == {"wall"}
+    assert view.resolve("wall")["visible"] is False
+    assert set(view._representation()[0]) == {"door"}

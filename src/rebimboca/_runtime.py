@@ -42,10 +42,26 @@ def select(selection, elements):
     if updating():
         raise RuntimeError("Cannot change selection during an update")
     current = element_set(elements)
-    delta = selection() ^ current
-    if delta:
-        selection._local = current
-        refresh(_affected_views({selection}, delta=delta), cursor=selection)
+    previous = selection()
+    delta = previous ^ current
+    if not delta:
+        return
+
+    # Only changed members can enter or leave a scope. Share both
+    # projections across views for the duration of this edit.
+    before = {selection: previous & delta}
+    after = {selection: current & delta}
+
+    def scope_changed(scope):
+        old = scope._read(before, targets=delta)
+        new = scope._read(after, targets=delta)
+        return old != new
+
+    selection._local = current
+    affected = _affected_views(
+        {selection}, delta=delta, scope_changed=scope_changed
+    )
+    refresh(affected, cursor=selection)
 
 
 def update(*targets):
@@ -97,6 +113,7 @@ def _affected_views(
     views=(),
     models=None,
     delta=frozenset(),
+    scope_changed=None,
 ):
     """Rebind all sources before the first presentation redraws.
 
@@ -134,7 +151,8 @@ def _affected_views(
     return [
         v
         for v in consumers
-        if v in rebound or v._apply_update(models, changed, delta)
+        if v in rebound
+        or v._apply_update(models, changed, delta, scope_changed)
     ]
 
 

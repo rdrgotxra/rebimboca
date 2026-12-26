@@ -199,7 +199,7 @@ class View:
             self._reset_framing()
         return True
 
-    def _apply_update(self, models, changed, delta=frozenset()):
+    def _apply_update(self, models, changed, delta, scope_changed):
         """Decide whether to redraw and whether to reset framing."""
         if not models.isdisjoint(self._geometry.files):
             if self._geometry.all_included_in(models):
@@ -207,9 +207,15 @@ class View:
             return True
 
         # Appearance and incremental changes preserve the camera.
-        return not changed.isdisjoint(self._style_inputs) or (
-            self.selection in changed and not delta.isdisjoint(self.source)
-        )
+        if self.selection in changed and not delta.isdisjoint(self.source):
+            return True
+        if changed.isdisjoint(self._style_inputs):
+            return False
+        if self._frame is None and not self._presentations:
+            return False
+        if scope_changed is None:
+            return True
+        return any(scope_changed(scope) for scope in self._dependencies.scopes)
 
     def __repr__(self):
         from ._inspect import describe_view
