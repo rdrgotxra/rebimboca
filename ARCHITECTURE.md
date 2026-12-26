@@ -226,7 +226,7 @@ Há duas caminhadas com finalidades distintas.
 
 - `_style.dependencies` segue fontes e materiais, inclusive os que ainda
   não contribuem. Devolve dois conjuntos, definições e seleções. Um
-  diamante cria uma única assinatura por objeto e por vista.
+  diamante inclui cada objeto uma única vez por vista.
 - `applicable` calcula o que vale agora. A verificação de pertencimento
   vem antes da deduplicação. Em `Style(red, red @ doors)`, uma parede
   pode receber a primeira contribuição mesmo quando falha na segunda.
@@ -244,7 +244,7 @@ source=None, style=None, camera=None)`. Consulte
 
 | Operação | Consequência |
 |---|---|
-| `view.source = value` | Vincula uma definição, renova assinaturas e, se o conjunto mudou, refaz a ligação geométrica |
+| `view.source = value` | Vincula uma definição e, se o conjunto mudou, refaz a ligação geométrica |
 | `view.source`, `element in view` | Leem o conjunto atual antes da visibilidade. `del view.source` esvazia a vista |
 | `view.style = a` | Guarda a referência. Editar `view.style.background` edita o próprio estilo |
 | `view.style = a, b` | Guarda a própria tupla. Ela não recebe settings. Para ajustes locais use `Style(a, b, ...)` |
@@ -309,7 +309,7 @@ Há três caminhos. Observe **quem é notificado** em cada caso.
 
 ```text
 Setting.__set__ / __delete__
-    └─ _Definition._notify ─► vistas usuárias ─► _runtime.refresh
+    └─ _Definition._notify ─► _runtime.notify ─► _runtime.refresh
                                               └─ Presentation.update
 
 Selection.set / bim.update
@@ -321,7 +321,7 @@ Camera._notify
 
 ### Uma alteração visual
 
-Em `base.background = "ivory"`, as vistas inscritas recebem a notificação
+Em `base.background = "ivory"`, as vistas que usam `base` recebem a notificação
 mesmo se outra contribuição vencer. `Presentation.update(view_only=True)`
 compara o fundo efetivo com o já aplicado. Esse caminho dispensa a
 reconstrução de meshes. Uma edição visual invalida a vista e marca as
@@ -333,12 +333,17 @@ erros de extração ao chamador.
 
 Uma atribuição idêntica de material dispensa o redesenho.
 
-Ao substituir `style.material`, `Style._notify` pede a cada vista para
-refazer seus vínculos antes do redesenho. `View._bind_layers` parte dos
-estilos e do realce, incluindo as definições materiais vinculadas.
-`_subscribe` compara conjuntos, remove referências fracas
-obsoletas e cria as que faltam. Editar uma propriedade de um material
-existente usa diretamente `_Definition._notify`. As fontes não mudaram.
+Cada vista mantém dois conjuntos em `_dependencies`. Para descobrir quem
+usa um material, `_runtime.notify` percorre o conjunto fraco `_live_views`
+e verifica se o objeto pertence a `view._dependencies.definitions`.
+A busca cresce com a quantidade de vistas vivas, inclusive fechadas.
+Ela dispensa um percurso pelos elementos do modelo.
+
+Ao trocar ou remover `style.material`, as vistas interessadas executam
+`_bind_layers` antes do primeiro redesenho. Isso substitui os conjuntos
+de definições e seleções. Editar apenas a cor preserva os conjuntos.
+Para uma consulta ou seleção alterada, `_refresh_affected` compara os
+grupos modificados com `view._groups()`, que também inclui fonte e cursor.
 
 ### Uma edição no modelo ou na consulta
 
@@ -376,7 +381,7 @@ tupla guardada em `view.style` pode ser desempacotada com
 
 | Referência forte | Caminho inverso ou tempo de vida |
 |---|---|
-| View → fonte, estilo, cursor, câmera e `_subscriptions` | `_users` fraco em definições e grupos. `_live_views` também é fraco |
+| View → fonte, estilo, cursor, câmera e `_dependencies` | `_live_views` mantém apenas referências fracas às vistas |
 | Style → fontes. Restriction → estilo e seleção | O vínculo continua enquanto a composição existir |
 | Grupo derivado → entradas | `_dependents` e registro `_derived` fracos |
 | GeometrySource → stores dos arquivos | `_stores` mantém valores fracos |

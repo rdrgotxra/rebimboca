@@ -77,7 +77,7 @@ def test_material_is_accepted_by_style_validation_and_palette():
     assert mesh.flat_shading is True
     palette = Palette()
     palette.resolve(view._visible(), view._geometry.shapes())
-    assert view in material._users
+    assert material in view._dependencies.definitions
 
     with pytest.raises(TypeError, match="Material"):
         bim.Style(material=object())

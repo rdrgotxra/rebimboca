@@ -156,7 +156,6 @@ class _ElementSet:
     _queries = ()
     _files = frozenset()
     _dependents = None
-    _users = None
 
     @classmethod
     def _bind(cls, value):

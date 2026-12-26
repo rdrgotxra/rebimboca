@@ -106,3 +106,44 @@ contornos, câmera em movimento, vidro real atrás do contexto ou grupos
 com tetos independentes. Mantenha essa opção experimental até testar uma
 fachada com vidro, um foco opaco atrás e cliques através do contexto.
 Não foi introduzida uma passagem intermediária de composição.
+
+## Descoberta de vistas interessadas
+
+Execute `poetry run python benchmarks/reactivity.py` na raiz. Para
+repetir a linha de base com o mesmo script, use uma cópia temporária
+dos fontes anteriores no caminho de importação.
+
+```bash
+base=$(mktemp -d)
+git archive e0330ec src | tar -x -C "$base"
+PYTHONPATH="$base/src" poetry run python benchmarks/reactivity.py
+```
+
+Em [reactivity.json](results/reactivity.json), `reverse` corresponde
+a e0330ec e `forward` à consulta de dependências por vista. Em cada
+execução, `current` usa a implementação do checkout e `global` substitui
+o aviso por uma chamada direta a refresh para todas as vistas.
+
+Cada vista tem 100 elementos fictícios, uma apresentação contadora e
+5, 30 ou 100 estilos, dos quais apenas o primeiro declara opacidade.
+Uma rodada aquece o processo. Nas cinco seguintes, cada amostra de
+`edits` mede microssegundos por atribuição em uma sequência de 20.
+`frames` mede em ms uma passagem por todas as vistas após a sequência,
+incluindo os acertos de cache. As colunas abaixo usam medianas.
+
+Com 30 vistas, 100 estilos e uma única vista interessada:
+
+| Estratégia | Avisos por edição | Edição (µs) | Preparação CPU (ms) |
+|---|---:|---:|---:|
+| Índice reverso | 1 | 2,36 | 1,37 |
+| Consulta às vistas | 1 | 4,25 | 1,35 |
+| Global na rodada forward | 30 | 16,61 | 39,99 |
+
+O custo adicional de procurar as vistas foi pequeno neste intervalo.
+Preservar os quadros alheios foi mais importante. Quando todas as vistas
+usaram o estilo, as três estratégias precisaram preparar os 30 quadros.
+A variação entre processos impede concluir que uma delas prepare mais
+rápido o mesmo quadro. O ensaio mede CPU e pedidos de atualização, sem
+tesselação, canvas real ou tempo de GPU. A suíte exercita separadamente
+dois canvases offscreen com IFC em
+`test_two_canvases_share_one_resolution_per_edit_burst`.

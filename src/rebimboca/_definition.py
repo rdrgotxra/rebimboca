@@ -164,7 +164,6 @@ class _Definition:
         "_element",
         "_name",
         "_sources",
-        "_users",
         "_view",
     )
 
@@ -172,7 +171,6 @@ class _Definition:
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._sources = sources
-        self._users = None
         self._element = {}
         self._view = {}
         for key, value in settings.items():
@@ -227,10 +225,9 @@ class _Definition:
             result.setdefault(name, value)
 
     def _notify(self, setting):
-        if self._users:
-            from ._runtime import refresh
+        from ._runtime import notify
 
-            refresh(self._users, view_only=setting.scope == "view")
+        notify(self, setting)
 
     def resolve(self, element=None):
         """Return applicable declarations without graphical defaults."""

@@ -83,12 +83,6 @@ class Style(_Definition):
             **extra,
         )
 
-    def _notify(self, setting):
-        if setting.name == "material" and self._users:
-            for view in tuple(self._users):
-                view._bind_layers()
-        super()._notify(setting)
-
     def _collect(self, result):
         for name, value in self._element.items():
             if name == "material" and name in result:

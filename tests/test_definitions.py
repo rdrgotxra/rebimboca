@@ -10,7 +10,7 @@ import pytest
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
-from rebimboca import _ifc
+from rebimboca import _ifc, _runtime
 from rebimboca._materials import Palette
 
 from .test_materials import _two_parts
@@ -173,7 +173,7 @@ def test_diamond_rebinds_once_without_tessellating(monkeypatch):
         update.reset_mock()
         shared.opacity = 0.4
         update.assert_not_called()
-        assert view not in shared._users
+        assert shared not in view._dependencies.definitions
         ref = weakref.ref(finishes)
         del finishes
         gc.collect()
@@ -192,11 +192,11 @@ def test_live_scopes_attach_only_until_replacement():
     material = bim.Material(rule)
     paper = bim.Style(material=material)
     view = bim.View(source=model, style=paper)
-    assert view in blue._users
-    assert view in focus._users
+    assert blue in view._dependencies.definitions
+    assert focus in view._groups()
     panel = view.present(RenderCanvas(size=(100, 100)))
     try:
-        assert view in blue._users
+        assert blue in view._dependencies.definitions
         focus.set(wall)
         assert any(
             m.material.color == gfx.Color("blue")
@@ -204,8 +204,8 @@ def test_live_scopes_attach_only_until_replacement():
         )
         paper.material = bim.Material(shading="flat")
         panel.canvas.draw()
-        assert view not in blue._users
-        assert view not in focus._users
+        assert blue not in view._dependencies.definitions
+        assert focus not in view._groups()
     finally:
         panel.close()
 
@@ -238,8 +238,8 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
         assert colors()[wall, red] == tuple(gfx.Color("red"))
         paper.material = None
         panel.canvas.draw()
-        assert all(view not in group._users for group in rule.selections)
-        assert view not in green._users
+        assert all(group not in view._groups() for group in rule.selections)
+        assert green not in view._dependencies.definitions
         assert colors()[second, red] == tuple(gfx.Color("red"))
     finally:
         panel.close()
@@ -277,17 +277,25 @@ def test_partial_finishes_preserve_undeclared_ifc_properties():
 def test_shared_definitions_release_views_and_detach_after_change():
     shared = bim.Material(opacity=0.4)
     paper = bim.Style(material=bim.Material(shared, shading="flat"))
+
+    def consumers():
+        return {
+            v
+            for v in _runtime._live_views
+            if shared in v._dependencies.definitions
+        }
+
     views = [bim.View(style=paper) for _ in range(2)]
     panels = [v.present(RenderCanvas(size=(64, 64))) for v in views]
     try:
-        assert set(shared._users) == set(views)
+        assert consumers() == set(views)
         views[0].style = None
-        assert set(shared._users) == {views[1]}
+        assert consumers() == {views[1]}
         panels[1].view = views[0]
         ref = weakref.ref(views.pop())
         gc.collect()
         assert ref() is None
-        assert not shared._users
+        assert not consumers()
     finally:
         for panel in panels:
             panel.close()

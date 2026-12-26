@@ -8,13 +8,13 @@ from types import SimpleNamespace
 import pytest
 
 import rebimboca as bim
-from rebimboca import _style
+from rebimboca import _runtime, _style
 
 
 def consumers(style):
     return {
         v
-        for v in (style._users or ())
+        for v in _runtime._live_views
         if v._presentations and style in v._dependencies.definitions
     }
 
@@ -566,10 +566,10 @@ def test_absent_layers_create_no_styles_and_none_detaches():
     assert "style=None" in repr(a)
     paper = bim.Style(background="blue")
     a.style = paper
-    assert a in paper._users
+    assert paper in a._dependencies.definitions
     assert a.resolve() == {"background": "blue"}
     a.style = None
-    assert a not in paper._users
+    assert paper not in a._dependencies.definitions
     assert a.style is None
     assert a.resolve() == bim.presets.default.resolve()
 
@@ -698,3 +698,23 @@ def test_view_and_style_resolve_the_same_shared_graph():
     del view.style
     assert view.resolve("wall") == bim.presets.default.resolve("wall")
     view.close()
+
+
+def test_closed_view_tracks_replacement_without_disturbing_other_frames():
+    old = bim.Material(color="red")
+    new = bim.Material(color="blue")
+    paper = bim.Style(material=old)
+    study = bim.View(source="wall", style=paper)
+    other = bim.View(source="wall", style=bim.Style(material=old))
+    other_frame = other._representation()
+
+    paper.material = new
+    study_frame = study._representation()
+    new.opacity = 0.4
+    assert study._representation() is not study_frame
+    assert other._representation() is other_frame
+
+    study_frame = study._representation()
+    old.opacity = 0.2
+    assert study._representation() is study_frame
+    assert other._representation() is not other_frame

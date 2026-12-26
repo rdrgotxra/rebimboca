@@ -13,10 +13,24 @@ from ._selection import (
     renew_models,
     renew_selection,
 )
-from ._style import dependencies
+from ._style import Style, dependencies
 
 _current = local()
 _live_views = WeakSet()
+
+
+def notify(definition, setting):
+    """Find consumers from the dependencies each view already holds."""
+    affected = [
+        view
+        for view in _live_views
+        if definition in view._dependencies.definitions
+    ]
+    if isinstance(definition, Style) and setting.name == "material":
+        for view in affected:
+            view._bind_layers()
+    if affected:
+        refresh(affected, view_only=setting.scope == "view")
 
 
 def updating():
@@ -94,9 +108,12 @@ def _refresh_affected(
     together to keep the shared store consistent.
     """
     consumers = set(views)
-    for group in changed:
-        if group._users:
-            consumers.update(group._users)
+    if changed:
+        consumers.update(
+            view
+            for view in _live_views
+            if not changed.isdisjoint(view._groups())
+        )
     for view in consumers:
         if view._source in changed:
             view._rebind()

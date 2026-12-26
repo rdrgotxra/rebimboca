@@ -44,7 +44,6 @@ class View:
         "_source_seen",
         "_state",
         "_style",
-        "_subscriptions",
     )
 
     def __init__(
@@ -70,7 +69,6 @@ class View:
         self._source_seen = self._source()
         self._rebind()
         self._style = _validate_style(style)
-        self._subscriptions = set()
         self._bind_layers()
         _runtime._live_views.add(self)
 
@@ -193,7 +191,6 @@ class View:
             self._refresh()
 
     def _source_changed(self, previous, source):
-        self._subscribe()
         current = source()
         if current == previous:
             return
@@ -316,21 +313,6 @@ class View:
         """Collect composition dependencies, even when closed."""
         roots = [*self._layers(), presets.selected]
         self._dependencies = _style.dependencies(roots)
-        self._subscribe()
-
-    def _subscribe(self):
-        """Subscribe to direct inputs and the active cursor."""
-        current = {
-            *self._groups(),
-            *self._dependencies.definitions,
-        }
-        for item in self._subscriptions - current:
-            item._users.discard(self)
-        for item in current - self._subscriptions:
-            if item._users is None:
-                item._users = WeakSet()
-            item._users.add(self)
-        self._subscriptions = current
 
     def _refresh(self):
         _runtime.refresh((self,))

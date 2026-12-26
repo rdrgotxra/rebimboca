@@ -137,7 +137,10 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    _validate.py mantém as duas famílias separadas. __init__.py reexporta
    Setting do novo módulo, sem expor a classe base.
 2. Em _view.py, View combina presets.default e as contribuições atribuídas.
-   _bind_layers e _subscribe observam inclusive fontes hoje vazias.
+   _bind_layers registra as dependências na própria vista, inclusive
+   fontes vazias. _runtime.notify consulta esses conjuntos nas vistas
+   vivas. Removemos _users e _subscriptions. Os vínculos entre grupos
+   derivados e suas entradas continuam em _selection.py.
    Editar um estilo compartilhado notifica cada vista interessada uma vez.
    resolve ignora o realce. _visible inclui o realce de seleção por último
    para elementos visíveis. _inspect.explain mostra decisões e caminhos,
