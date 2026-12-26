@@ -7,7 +7,7 @@ import numpy as np
 import pygfx as gfx
 
 from . import _runtime
-from ._materials import Palette
+from ._material import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
 from ._style import _FALLBACK_BACKGROUND
 from ._view import View

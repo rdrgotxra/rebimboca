@@ -8,7 +8,7 @@ from time import perf_counter
 import pygfx
 
 import rebimboca as bim
-from rebimboca._materials import Palette
+from rebimboca._material import Palette
 
 
 class Surface:

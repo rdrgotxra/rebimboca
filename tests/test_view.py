@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 import rebimboca as bim
-from rebimboca import _runtime, _style
+from rebimboca import _runtime
 
 
 def consumers(style):
@@ -599,7 +599,7 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
             def unexpected_scan(self):
                 pytest.fail("Membership and value changes preserve sources")
 
-            patch.setattr(_style, "dependencies", unexpected_scan)
+            patch.setattr("rebimboca._view.dependencies", unexpected_scan)
             paint.color = "red"
             assert view.resolve("wall") == {}
             for group in (left, right):

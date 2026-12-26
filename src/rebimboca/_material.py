@@ -1,13 +1,23 @@
-"""Declare surface finishes independently of their realization."""
+"""Declare surface finishes and build shared pygfx materials."""
+
+from typing import TYPE_CHECKING, NamedTuple
+
+if TYPE_CHECKING:
+    import pygfx as gfx
+
+    from ._geometry import Occurrence
 
 from . import _ifc, _validate
 from ._definition import (
     Restriction,
     Setting,
     _Definition,
+    as_tuple,
+    dependencies,
     resolve,
 )
 
+DEFAULT_SELECTABLE = True
 DEFAULT_SHADING = "smooth"
 
 
@@ -109,6 +119,133 @@ class Material(_Definition):
         """A native snapshot for an unconditionally defined material."""
         if self._contextual:
             raise ValueError("A contextual material needs a surface")
-        from ._materials import native
+        effective = appearance(
+            self.resolve(), {"selectable": False}, ("white", 1)
+        )
+        return _make(*effective)
 
-        return native(self.resolve())
+
+class _Appearance(NamedTuple):
+    color: str | tuple
+    opacity: float
+    selectable: bool
+    shading: str
+    blend: str
+    side: str
+
+
+def appearance(finish, props, original):
+    """Apply material properties over IFC, then style overrides."""
+    color, opacity = original
+    color = props.get("color", finish.get("color", color))
+    if not isinstance(color, (str, tuple)):
+        color = tuple(color)
+    opacity = props.get("opacity", finish.get("opacity", opacity))
+    blend = "weighted_blend" if opacity < 1 else "auto"
+    masked = finish.get("screen_mask", False)
+    return _Appearance(
+        color,
+        opacity,
+        props.get("selectable", DEFAULT_SELECTABLE),
+        "unlit" if masked else finish.get("shading", DEFAULT_SHADING),
+        "screen_bayer" if masked else finish.get("blend", blend),
+        finish.get("side", "both"),
+    )
+
+
+class Part(NamedTuple):
+    """One visible occurrence with its resolved graphical material."""
+
+    occurrence: Occurrence
+    material: gfx.MeshAbstractMaterial
+
+
+_CACHE_LIMIT = 1024
+
+
+class Palette:
+    """Cache material variants for one presentation."""
+
+    def __init__(self):
+        self._materials = {}
+
+    def resolve(self, visible, shapes):
+        """Reuse matching appearances within a presentation."""
+        originals = {}
+        parts = {}
+        finishes = _finishes(shapes.keys())
+        for element, shape in shapes.items():
+            if shape is None:
+                continue
+            props = visible[element]
+            rules = as_tuple(props.get("material"))
+            for surface, occurrence in shape.items():
+                if surface not in originals:
+                    originals[surface] = _ifc.surface_appearance(surface)
+                finish = finishes(rules, element, surface)
+                key = appearance(finish, props, originals[surface])
+                if key not in self._materials:
+                    self._materials[key] = _make(*key)
+                    if len(self._materials) > _CACHE_LIMIT:
+                        self._materials.pop(next(iter(self._materials)))
+                parts[element, surface] = Part(
+                    occurrence, self._materials[key]
+                )
+        return parts
+
+
+def _finishes(elements):
+    """Reuse answers within one draw when only the surface matters."""
+    tables = {}
+    snapshots = {}
+
+    def lookup(rules, element, surface):
+        if not rules:
+            return {}
+        if rules not in tables:
+            scopes = dependencies(rules).scopes
+            by_element = any(
+                not elements.isdisjoint(scope._snapshot(snapshots))
+                for scope in scopes
+            )
+            tables[rules] = None if by_element else {}
+        table = tables[rules]
+        if table is None:
+            return resolve(
+                rules, element, surface=surface, snapshots=snapshots
+            )
+        if surface not in table:
+            table[surface] = resolve(
+                rules, surface=surface, snapshots=snapshots
+            )
+        return table[surface]
+
+    return lookup
+
+
+def _make(color, opacity, selectable, shading, blend, side):
+    import pygfx as gfx
+
+    if blend == "screen_bayer":
+        # Shared screen samples keep overlapping context layers light.
+        return gfx.MeshBasicMaterial(
+            color=color,
+            opacity=opacity,
+            side=side,
+            alpha_config={
+                "method": "stochastic",
+                "pattern": "bayer",
+                "seed": "screen",
+            },
+            render_queue=2700,
+            depth_write=False,
+            pick_write=selectable,
+        )
+    return gfx.MeshPhongMaterial(
+        color=color,
+        opacity=opacity,
+        alpha_mode=blend,
+        flat_shading=shading == "flat",
+        side=side,
+        pick_write=selectable,
+    )

@@ -4,7 +4,7 @@ from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
 from ._camera import Camera
-from ._definition import as_tuple, resolve
+from ._definition import as_tuple, dependencies, resolve
 from ._ifc import GeometrySource
 from ._selection import Selection, bind, evaluating_queries, inputs
 from ._selection import selection as default_selection
@@ -288,7 +288,7 @@ class View:
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
         roots = [*self._layers(), presets.selected]
-        self._dependencies = _style.dependencies(roots)
+        self._dependencies = dependencies(roots)
         self._style_inputs = inputs(self._dependencies.scopes)
 
     def show(self, *, size=(720, 540)):

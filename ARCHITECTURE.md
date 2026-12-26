@@ -1,6 +1,6 @@
 # Rebimboca por dentro
 
-Guia de leitura de `experiment/unified-reactivity`, descendente de
+Guia de leitura da Rebimboca, a partir da arquitetura de
 [`e2b9b02`](https://github.com/rdrgotxra/rebimboca/tree/e2b9b02).
 O [tutorial](TUTORIAL.md) ensina a usar a biblioteca. O [contexto](CONTEXT.md)
 registra decisões e alternativas. Aqui vamos seguir os objetos que uma
@@ -235,9 +235,12 @@ O desenho comum dispensa o registro dos caminhos.
 
 Há duas caminhadas com finalidades distintas.
 
-- `_style.dependencies` segue fontes e materiais, inclusive os que ainda
+- `_definition.dependencies` segue fontes e materiais, inclusive os que ainda
   não contribuem. Devolve dois conjuntos, definições e seleções. Um
-  diamante inclui cada objeto uma única vez por vista.
+  diamante inclui cada objeto uma única vez por vista. Cada definição
+  informa suas fontes em `_direct_dependencies()`. O estilo acrescenta
+  os materiais declarados localmente. Assim, o percurso compartilhado
+  dispensa conhecimento das classes concretas.
 - `resolve` calcula o que vale agora. A verificação de pertencimento
   vem antes da deduplicação. Em `Style(red, red @ doors)`, uma parede
   pode receber a primeira contribuição mesmo quando falha na segunda.
@@ -650,7 +653,7 @@ View._visible()             Style por elemento, inclusive seleção
 GeometrySource.shapes()     elemento → superfície → ocorrência
   └─ Palette.resolve()
        ├─ _finishes         Material por par ou por superfície
-       ├─ _style.appearance       cor e opacidade do estudo sobre o acabamento
+       ├─ _material.appearance       cor e opacidade do estudo sobre o acabamento
        ├─ _make             variante pygfx
        └─ Part              ocorrência + material para Layout
 ```
@@ -664,7 +667,7 @@ triângulos para provar que o par existe.
 
 ### Da propriedade ao recurso gráfico
 
-Em [_materials.py](src/rebimboca/_materials.py), `_finishes` verifica
+Em [_material.py](src/rebimboca/_material.py), `_finishes` verifica
 se algum alcance da composição contém elementos do desenho. Se contiver,
 resolve cada par. Caso contrário, guarda a resposta por superfície.
 Essas tabelas duram uma chamada a `Palette.resolve`. O cache separado de
@@ -672,7 +675,7 @@ variantes gráficas da apresentação sobrevive entre ciclos, com limite de
 1.024 entradas. Uma alteração visual reutiliza os triângulos de `GeometryStore`.
 
 `Palette.resolve` consulta `surface_appearance` uma vez por superfície.
-`_style.appearance` parte da cor e de `1 - Transparency` do IFC ou cinza
+`_material.appearance` parte da cor e de `1 - Transparency` do IFC ou cinza
 opaco na ausência de dados. Sobrepõe as propriedades do material e
 por último as do estilo. O resultado é uma tupla nomeada que também indica
 a participação no picking. Ela serve de chave para a paleta e fornece
@@ -817,17 +820,16 @@ em execução pode ser inverso.
 ```text
 __init__ → _definition, _view, _style, _selection, _runtime, _camera, _material, presets
 presets → _style, _material, _definition
-_style → _definition, _selection, _material, _validate
-_material → _definition, _ifc, _validate, _materials (sob demanda)
+_style → _definition, _material, _validate
+_material → _definition, _ifc, _validate, pygfx (sob demanda)
 _definition → _selection, _validate, _runtime e _inspect (sob demanda)
 _view → _definition, _style, _selection, _camera, _ifc, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)
 _runtime → _definition, _selection, _style, _ifc, _view
 _selection → _ifc, _definition, _runtime
-_inspect → _definition, _material, _style, _ifc
+_inspect → _definition, _material, _ifc
 _ifc → _geometry
-_viewport → _presentation → _materials, _meshes, _style, _view
-_materials → _definition, _ifc, _geometry, _style
+_viewport → _presentation → _material, _meshes, _style, _view
 _meshes → _geometry
 ```
 
@@ -840,7 +842,7 @@ _meshes → _geometry
 | [Seleções](src/rebimboca/_selection.py) | Compare uma lista, uma função, um cursor e o resultado de chamar o cursor | [Álgebra](tests/test_selection_algebra.py) |
 | [Atualização](src/rebimboca/_runtime.py) | Qual ação muda membros sem limpar triângulos? | [Ciclos](tests/test_update.py) |
 | [IFC e cache](src/rebimboca/_ifc.py) e [formas](src/rebimboca/_geometry.py) | Desenhe duas portas iguais em posições diferentes | [IFC](tests/test_ifc.py) e [geometria](tests/test_geometry.py) |
-| [Materiais](src/rebimboca/_materials.py) e [lotes](src/rebimboca/_meshes.py) | Quando trocar uma cor altera a composição de um mesh? | [Materiais](tests/test_materials.py) e [meshes](tests/test_meshes.py) |
+| [Materiais](src/rebimboca/_material.py) e [lotes](src/rebimboca/_meshes.py) | Quando trocar uma cor altera a composição de um mesh? | [Materiais](tests/test_material.py) e [meshes](tests/test_meshes.py) |
 | [Câmera](src/rebimboca/_camera.py) e [apresentação](src/rebimboca/_presentation.py) | O que duas janelas podem compartilhar sem compartilhar o canvas? | [Câmera](tests/test_camera.py) e [apresentações](tests/test_presentation.py) |
 | [Host](src/rebimboca/_viewport.py) | Feche uma janela. O que continua vivo? | [Hosts](tests/test_hosts.py) e [viewport](tests/test_viewport.py) |
 

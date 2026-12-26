@@ -1,6 +1,7 @@
 """Compose live declarations and test their applicability."""
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from . import _validate
 from ._selection import _Expression, bind
@@ -237,6 +238,9 @@ class _Definition:
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
 
+    def _direct_dependencies(self):
+        return self.sources
+
     def _collect(self, result, values):
         for name, value in values.items():
             result.setdefault(name, value)
@@ -367,3 +371,25 @@ def resolve(
         if values:
             node._collect(result, values)
     return result
+
+
+class _Dependencies(NamedTuple):
+    definitions: set[_Definition]
+    scopes: set[_Expression]
+
+
+def dependencies(sources):
+    """Collect bindings once, even for currently empty scopes."""
+    definitions = set()
+    scopes = set()
+    pending = list(sources)
+    while pending:
+        item = pending.pop()
+        if isinstance(item, Restriction):
+            scopes.update(item.selections)
+            item = item.source
+        if not isinstance(item, _Definition) or item in definitions:
+            continue
+        definitions.add(item)
+        pending.extend(item._direct_dependencies())
+    return _Dependencies(definitions, scopes)

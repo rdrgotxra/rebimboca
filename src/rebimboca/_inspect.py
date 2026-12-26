@@ -2,8 +2,7 @@
 
 from . import _ifc
 from ._definition import Restriction, as_tuple, resolve, source_of
-from ._material import Material
-from ._style import appearance
+from ._material import Material, appearance
 
 
 def describe_style(item, depth=4):

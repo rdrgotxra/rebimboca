@@ -13,7 +13,7 @@ import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
 from rebimboca._ifc import products, triangulate
-from rebimboca._materials import Part
+from rebimboca._material import Part
 from rebimboca._meshes import Layout, by_material, by_surface
 
 

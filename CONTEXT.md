@@ -1,3 +1,16 @@
+# Materiais na dev
+
+`_material.py` reúne a declaração pública, a aparência efetiva e a criação
+dos materiais pygfx. Cada apresentação conserva sua própria `Palette`.
+A inspeção e o desenho consultam a mesma função `appearance`. A criação
+de um recurso gráfico continua sob demanda. `selectable` pertence a
+`Style`, que compartilha o padrão com a resolução do picking.
+
+`_definition.dependencies` percorre as dependências diretas fornecidas
+por cada definição. `Style` acrescenta os materiais locais às fontes.
+Assim o módulo de materiais pode descobrir restrições sem importar
+`Style`. A API pública permanece igual.
+
 # Seleções sob demanda e reconciliação das vistas
 
 Consolidação em `experiment/unified-reactivity`, após a comparação de
@@ -105,7 +118,7 @@ ensaio, restaram zero bytes rastreados e _frame continuou vazio.
 Consultas repetidas pagam o custo de resolver novamente. O ganho de
 compartilhamento entre canvases permanece na preparação do quadro.
 
-A função _style.appearance combina acabamento IFC, Material e Style.
+A função _material.appearance combina acabamento IFC, Material e Style.
 A paleta e a explicação por IfcSurfaceStyle usam esse mesmo resultado.
 Em benchmarks/coverage.py, inverter a ordem de desenho de duas paredes
 mudou o resultado de blend e preservou o de weighted_blend. Isso não
@@ -253,7 +266,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    dados alterados podem ser atualizados. Nenhuma operação relê o disco.
 4. _ifc.py extrai e compartilha geometria por arquivo aberto.
    _geometry.py organiza os buffers e as transformações. _material.py contém o Material público,
-   que declara propriedades parciais. _materials.py traduz as declarações
+   que declara propriedades parciais. A paleta traduz as declarações
    em materiais por superfície. A tabela por superfície é válida durante
    uma resolução quando nenhuma regra alcança elementos do desenho.
    _meshes.py organiza os meshes e mantém a correspondência para picking.

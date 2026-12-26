@@ -396,7 +396,7 @@ def test_empty_specializations_are_independent_but_follow_the_source():
 
 
 def test_restriction_keeps_the_original_style_without_copying_it():
-    from rebimboca._style import Restriction
+    from rebimboca._definition import Restriction
 
     class Ink(bim.Style):
         width = Setting(int, "element")

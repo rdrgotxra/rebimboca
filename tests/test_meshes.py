@@ -5,7 +5,7 @@ import pygfx as gfx
 import pytest
 
 from rebimboca._geometry import Occurrence, Triangulation
-from rebimboca._materials import Part
+from rebimboca._material import Part
 from rebimboca._meshes import Layout, by_material, by_surface, plan
 
 

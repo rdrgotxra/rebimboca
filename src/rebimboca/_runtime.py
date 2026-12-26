@@ -3,7 +3,7 @@
 from threading import local
 from weakref import WeakSet
 
-from ._definition import Contribution
+from ._definition import Contribution, dependencies
 from ._ifc import invalidate, is_model
 from ._selection import (
     _Expression,
@@ -12,7 +12,7 @@ from ._selection import (
     query_groups,
     renew_models,
 )
-from ._style import Style, dependencies
+from ._style import Style
 
 _current = local()
 _live_views = WeakSet()

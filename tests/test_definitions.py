@@ -11,9 +11,9 @@ from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
 from rebimboca import _ifc, _runtime
-from rebimboca._materials import Palette
+from rebimboca._material import Palette
 
-from .test_materials import _two_parts
+from .test_material import _two_parts
 
 
 @pytest.mark.parametrize("kind", [bim.Style, bim.Material])
