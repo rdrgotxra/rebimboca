@@ -122,7 +122,7 @@ class Setting:
         had_value = self.name in values
         previous = values.get(self.name)
         values[self.name] = value
-        # A volatile interpreter may read edited external state.
+        # Custom settings can opt into repeated notifications.
         changed = not had_value or not _same_value(previous, value)
         if changed or self.volatile:
             instance._notify(self)

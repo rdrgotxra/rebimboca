@@ -66,7 +66,7 @@ def test_none_restores_inheritance_on_construction_and_assignment(name):
         opacity=0,
         color="red",
         background="white",
-        material=lambda surface: None,
+        material=bim.Material(),
     )
     target = None if name == "background" else "wall"
     style = bim.Style(base, **{name: None})

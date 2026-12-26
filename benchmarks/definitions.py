@@ -22,6 +22,8 @@ def measure(model, material):
     palette = Palette()
     samples = []
     for _ in range(9):
+        if hasattr(view, "_invalidate"):
+            view._invalidate()
         start = perf_counter()
         visible = view._visible()
         split = perf_counter()

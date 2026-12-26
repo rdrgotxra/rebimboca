@@ -1,7 +1,7 @@
 """Describe definitions and trace individual display decisions."""
 
-from ._definition import Restriction, applicable, resolve, source_of
-from ._material import Material, split
+from ._definition import Restriction, applicable, as_tuple, resolve, source_of
+from ._material import Material
 
 
 def describe_style(item, depth=4):
@@ -57,14 +57,13 @@ def _trace(layers, element, surface=None, *, view=False):
 
 
 def _appearance(props, element, surface):
-    """Inspect declarative finishes without calling interpreters."""
-    fallback, rules = split(props.get("material"))
+    """Trace surface properties separately from style overrides."""
+    rules = as_tuple(props.get("material"))
     return {
         "resolved": resolve(rules, element, surface=surface),
         "decisions": _trace(
             (("material", rule) for rule in reversed(rules)), element, surface
         ),
-        "fallback": fallback,
     }
 
 

@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 import ifcopenshell as ifc
 import numpy as np
-import pygfx as gfx
 from ifcopenshell.api import context, geometry, root, unit
 from rendercanvas.offscreen import RenderCanvas
 
@@ -96,7 +95,7 @@ def measure(model):
         patch.object(_viewport.loop, "run", lambda: None),
     ):
         a = timed("create", lambda: bim.View(source=model))
-        base = bim.Style(material=gfx.MeshPhongMaterial())
+        base = bim.Style(material=bim.Material(color="white", opacity=1))
         a.style = base
         b = bim.View()
         try:

@@ -184,20 +184,16 @@ def test_diamond_rebinds_once_without_tessellating(monkeypatch):
         panel.close()
 
 
-def test_interpreter_and_live_scopes_attach_only_until_replacement():
+def test_live_scopes_attach_only_until_replacement():
     model, wall, red, _ = _two_parts()
     focus = bim.Selection()
     blue = bim.Material(color="blue")
     rule = blue @ focus @ red
     material = bim.Material(rule)
-    interpret = Mock(return_value=material)
-    paper = bim.Style(material=interpret)
+    paper = bim.Style(material=material)
     view = bim.View(source=model, style=paper)
-    assert (
-        view.explain(wall, surface=red)["appearance"]["fallback"] is interpret
-    )
-    paper.explain(wall, surface=red)
-    interpret.assert_not_called()
+    assert view in blue._users
+    assert view in focus._users
     panel = view.present(RenderCanvas(size=(100, 100)))
     try:
         assert view in blue._users
@@ -249,18 +245,33 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
         panel.close()
 
 
-def test_native_finish_is_replaced_only_where_declaration_matches():
+def test_partial_finishes_preserve_undeclared_ifc_properties():
     model, wall, red, blue = _two_parts()
-    native = gfx.MeshStandardMaterial(color="yellow", pick_write=True)
-    rule = bim.Material(color="lime") @ red
-    view = bim.View(
-        source=model,
-        style=(bim.Style(material=native), bim.Style(material=rule)),
-    )
-    parts = Palette().resolve(view._visible(), view._geometry.shapes())
-    assert parts[wall, blue].material is native
-    assert parts[wall, red].material.color == gfx.Color("lime")
-    assert native.color == gfx.Color("yellow")
+    finish = bim.Material(shading="flat")
+    paper = bim.Style(material=finish)
+    view = bim.View(source=model, style=paper)
+    palette = Palette()
+
+    def get(surface):
+        return palette.resolve(*view._representation())[wall, surface].material
+
+    assert get(red).flat_shading
+    assert get(red).color == gfx.Color("red")
+    assert get(blue).color == gfx.Color("blue")
+    assert get(red).opacity == pytest.approx(0.8)
+    assert get(red).alpha_mode == "weighted_blend"
+    finish.color = "lime"
+    assert get(red) is get(blue)
+    assert get(red).opacity == pytest.approx(0.8)
+    finish.opacity = 1
+    assert get(red).alpha_mode == "auto"
+    paper.opacity = 0.4
+    assert get(red).opacity == pytest.approx(0.4)
+    del paper.opacity
+    del finish.color
+    del finish.opacity
+    assert get(red).opacity == pytest.approx(0.8)
+    assert get(red).color == gfx.Color("red")
 
 
 def test_shared_definitions_release_views_and_detach_after_change():

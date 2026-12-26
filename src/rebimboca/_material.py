@@ -5,7 +5,6 @@ from ._definition import (
     Restriction,
     Setting,
     _Definition,
-    as_tuple,
     resolve,
     source_of,
 )
@@ -116,11 +115,3 @@ class Material(_Definition):
         from ._materials import native
 
         return native(self.resolve())
-
-
-def split(value):
-    """Separate an optional native fallback from declarative rules."""
-    items = as_tuple(value)
-    if items and not isinstance(items[0], (Material, Restriction)):
-        return items[0], items[1:]
-    return None, items

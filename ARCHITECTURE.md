@@ -331,14 +331,12 @@ de cada apresentação ainda resolve os materiais por superfície.
 `bim.update()` explícito mantém a sincronização imediata para comunicar
 erros de extração ao chamador.
 
-Uma atribuição idêntica costuma ser ignorada. `material` é volátil porque
-uma mesma função pode ler uma tabela que mudou. Reatribuir o intérprete
-é uma maneira explícita de pedir nova interpretação.
+Uma atribuição idêntica de material dispensa o redesenho.
 
 Ao substituir `style.material`, `Style._notify` pede a cada vista para
 refazer seus vínculos antes do redesenho. `View._bind_layers` parte dos
-estilos, do realce e dos materiais devolvidos por intérpretes nas suas
-apresentações. `_subscribe` compara conjuntos, remove referências fracas
+estilos e do realce, incluindo as definições materiais vinculadas.
+`_subscribe` compara conjuntos, remove referências fracas
 obsoletas e cria as que faltam. Editar uma propriedade de um material
 existente usa diretamente `_Definition._notify`. As fontes não mudaram.
 
@@ -523,7 +521,7 @@ Qual material vai desenhar cada superfície dessa parede?
 |---|---|---|
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
-| `Style.material` | Distribuir acabamentos | Uma definição, restrição, tupla, material nativo ou intérprete |
+| `Style.material` | Distribuir acabamentos | Uma definição, restrição ou tupla de materiais |
 | `bim.Material` | Compor propriedades parciais | Cor, opacidade, sombreamento, composição e lados |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
 
@@ -572,7 +570,7 @@ GeometrySource.shapes()     elemento → superfície → ocorrência
   └─ Palette.resolve()
        ├─ _finishes         Material por par ou por superfície
        ├─ _finish_key       cor e opacidade do estudo sobre o acabamento
-       ├─ _cached / _make   variante pygfx
+       ├─ _make             variante pygfx
        └─ Part              ocorrência + material para Layout
 ```
 
@@ -580,8 +578,7 @@ Trocar `paper.material` por `(clay, rule)` dá o mesmo resultado. Só o
 composto `finishes` tem identidade editável própria. O campo `decisions`
 do relatório mantém os caminhos inclusive dos perdedores. Em
 `report["appearance"]["decisions"]["color"]`, o azul vence o marfim.
-A sobreposição laranja pertence à decisão do estilo. O relatório mostra
-a declaração do intérprete em `fallback` sem executá-lo. Não consulta os
+A sobreposição laranja pertence à decisão do estilo. O relatório não consulta os
 triângulos para provar que o par existe.
 
 ### Da propriedade ao recurso gráfico
@@ -593,24 +590,19 @@ Essas tabelas duram uma chamada a `Palette.resolve`. O cache separado de
 variantes gráficas da apresentação sobrevive entre ciclos, com limite de
 1.024 entradas. Uma alteração visual reutiliza os triângulos de `_store`.
 
-Quando há propriedades declarativas aplicáveis, `_make` cria um Phong
-com os padrões que faltam. Um material vazio na composição não altera
-nada. Sem acabamento aplicável nem base externa, `_base_appearance` usa
-a cor e `1 - Transparency` do IFC ou cinza opaco na ausência de dados.
+`Palette.resolve` consulta `surface_appearance` uma vez por superfície.
+`_finish_key` parte da cor e de `1 - Transparency` do IFC ou cinza
+opaco na ausência de dados. Sobrepõe as propriedades do material e
+por último as do estilo. A chave inclui também a participação no picking.
+`_make` constrói o material nativo somente se a variante faltar no cache.
 
-Um material pygfx ou intérprete em um estilo substitui as contribuições
-materiais anteriores. Regras declarativas posteriores substituem essa
-base por inteiro só nos pares em que produzem propriedades. Um intérprete
-recebe a superfície ou `None` uma vez por superfície e função no ciclo.
-Se devolver `None`, vale o IFC. Se devolver um `bim.Material`, a
-apresentação registra a dependência dinâmica em `_interpreted`.
-
-`_variant` pode devolver o próprio material nativo. Para adaptar cor,
-opacidade ou picking, tenta reconstruí-lo pelos atributos de construção.
-Uma classe customizada pode exigir parâmetros que não expõe. Não há
-clonagem universal. `clay.pygfx` cria um Phong independente a cada acesso.
-`finishes.pygfx` lança `ValueError` porque não há uma única aparência.
-PBR e texturas ainda exigem o caminho nativo.
+O preset `ghost` declara uma especialização privada de `Material` com
+`screen_mask=True`. A fábrica usa nesse caso um material sem iluminação
+com cobertura Bayer. As declarações comuns geram Phong. `clay.pygfx`
+constrói uma prévia independente sem IFC. `finishes.pygfx` lança
+`ValueError` porque não há uma única aparência. Atribuir funções e
+materiais nativos ao estilo deixou de ser suportado. Isso eliminou
+a introspecção de construtores e as dependências descobertas no desenho.
 
 ### Presets são objetos compartilhados
 
@@ -738,8 +730,9 @@ em execução pode ser inverso.
 
 ```text
 __init__ → _definition, _view, _style, _selection, _runtime, _camera, _material, presets
-presets → _style → _definition, _material, _selection, _validate
-_material → _definition, _validate, _materials (sob demanda)
+presets → _style, _material, _definition
+_style → _definition, _selection, _validate
+_material → _definition, _ifc, _validate, _materials (sob demanda)
 _definition → _selection, _validate, _runtime e _inspect (sob demanda)
 _view → _definition, _style, _selection, _store, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)

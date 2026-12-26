@@ -107,8 +107,8 @@ Os settings nativos hoje incluem:
 - `opacity`: opacidade que substitui a original;
 - `color`: cor uniforme sobre a aparência IFC;
 - `background`: cor de fundo da vista inteira;
-- `material`: definição ou tupla de acabamentos, material pygfx ou função que interpreta
-  superfícies IFC. Os materiais padrão usam sombreamento `smooth`.
+- `material`: definição, restrição ou tupla de acabamentos. Cor e
+  opacidade ausentes preservam os valores do IFC.
 
 Também existem presets compartilhados e editáveis:
 
@@ -512,28 +512,28 @@ não afeta nada. Use apenas `papel.material = vidro @ vidros` para manter
 os outros acabamentos do arquivo, sem a base de argila. Uma função sem
 argumentos depois de `@` pode renovar a seleção com `bim.update(papel)`.
 
-### Usar materiais do pygfx ou um intérprete de superfícies
-
-`argila.pygfx` cria uma instância nativa independente. `acabamentos.pygfx`
-recusa a operação porque a resposta depende do alvo.
-
-Também é possível usar diretamente um material do pygfx ou um intérprete
-por superfície:
+### Mudar o sombreamento preservando as cores e transparências
 
 ```python
-import pygfx as gfx
-
-vista.style = bim.Style(
-    material=lambda surface: gfx.MeshPhongMaterial(
-        color="#9ecbff",
-        flat_shading=True,
-    )
-)
+plano = bim.Material(shading="flat")
+vista.style = bim.Style(material=plano)
+plano.opacity = 1
+del plano.opacity
 ```
 
-Materiais padrão usam sombreamento suave (`smooth`) e, com
-`opacity < 1`, composição translúcida independente da ordem. Materiais
-personalizados controlam o próprio modo de transparência.
+O último comando recupera a transparência do modelo. Para migrar um
+mapeamento antes usado como `material=tabela.get`, converta os valores
+em definições e monte as regras explicitamente.
+
+```python
+tabela = {s: vidro for s in vidros}
+vista.style = bim.Style(material=tuple(m @ s for s, m in tabela.items()))
+```
+
+`argila.pygfx` produz uma prévia nativa independente para uso externo,
+com branco e opaco como padrões sem IFC. Um composto com restrições
+precisa de um alvo e rejeita `.pygfx`. Atribuir uma instância pygfx ou
+função a `Style.material` levanta `TypeError`.
 
 ### Comparar duas opções
 

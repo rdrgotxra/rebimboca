@@ -78,7 +78,6 @@ def test_material_is_accepted_by_style_validation_and_palette():
     palette = Palette()
     palette.resolve(view._visible(), view._geometry.shapes())
     assert view in material._users
-    assert not palette.interpreted
 
     with pytest.raises(TypeError, match="Material"):
         bim.Style(material=object())

@@ -110,7 +110,7 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
     a = core.View(source=shared, style=paper)
     b = core.View(source=combined, style=paper)
     other = core.View(source="door")
-    ports = [Mock(_interpreted=()) for _ in range(3)]
+    ports = [Mock() for _ in range(3)]
     for view, port in zip((a, b, other), ports, strict=True):
         view._presentations.add(port)
     query.return_value = ["door"]

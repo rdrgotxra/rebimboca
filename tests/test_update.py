@@ -259,7 +259,7 @@ def test_all_geometry_bindings_are_current_before_first_draw(targeted):
             assert set(peer._geometry.files) == {second}
         drawn.append(view)
 
-    ports = [Mock(_interpreted=()) for view in views]
+    ports = [Mock() for view in views]
     for view, port in zip(views, ports, strict=True):
         view._presentations.add(port)
         port.update.side_effect = draw
@@ -399,7 +399,7 @@ def test_replacing_equal_snapshots_releases_queries():
 
 def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
     def fake_show(view, size):
-        port = Mock(_interpreted=())
+        port = Mock()
         view._presentations.add(port)
         return port
 
@@ -634,7 +634,7 @@ def test_shared_model_update_refreshes_all_live_views():
     model, _ = _wall(0)
     first = bim.View(source=model, selection=bim.Selection())
     second = bim.View(source=model)
-    first_port, second_port = Mock(_interpreted=()), Mock(_interpreted=())
+    first_port, second_port = Mock(), Mock()
     first._presentations.add(first_port)
     second._presentations.add(second_port)
     try:

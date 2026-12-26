@@ -245,7 +245,7 @@ objeto compartilhado.
   consumidor lê `resolve(elemento)`; a apresentação padrão interpreta apenas
   os nativos. `default`/`doc` são metadados somente leitura e não preenchem
   ausências. `resolve` devolve somente declarações e não executa callables de
-  settings customizados; apenas `material` é interpretado pela apresentação.
+  settings customizados.
   Para dados callable use `object` ou `collections.abc.Callable` como regra.
 - Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
@@ -304,10 +304,9 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
    `Style.material` aceita uma definição ou tupla como
    `argila, vidro @ janelas @ vidros`. As propriedades se combinam em
    ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
-   `IfcMaterial` descreve a construção e não identifica faces. Sem
-   correspondência nem outra base vale o IFC. Um material de malha pygfx
-   ou intérprete substitui a base inteira. O intérprete recebe uma
-   superfície ou `None` e pode devolver `None` para usar o IFC.
+   `IfcMaterial` descreve a construção e não identifica faces. Para nomes
+   exatos use `vidro @ "Vidro"`. Instâncias pygfx e funções intérpretes
+   são rejeitadas. Cor e opacidade ausentes vêm do IFC.
    `Style.color` e `Style.opacity` prevalecem sobre o acabamento. Use
    `.pygfx` só para obter uma instância independente de uma definição
    sem restrições. Edite a definição para propagar mudanças.

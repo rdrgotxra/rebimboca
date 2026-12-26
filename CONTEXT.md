@@ -1,7 +1,7 @@
 # Experimento de estado da View
 
-A branch `experiment/view-state` deriva de `codex`. O texto a seguir
-registra a base. Na experiência, `View._resolved` e `_representation`
+A branch `experiment/view-state` deriva de `codex`.
+Na experiência, `View._resolved` e `_representation`
 centralizam decisões por elemento e conteúdo para todos os canvases.
 As declarações continuam autoritativas. Veja [o guia](ARCHITECTURE.md)
 e o teste `test_two_canvases_share_one_resolution_per_edit_burst`.
@@ -109,23 +109,18 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
   alcance contenha o elemento ou a superfície. Isso evita tentar
   intersectar um conjunto de janelas com um conjunto de acabamentos.
 - A resolução de estilo preserva as regras materiais das várias camadas
-  até conhecer a superfície. Uma declaração nativa ou um intérprete
-  substitui a base inteira. Regras declarativas posteriores podem
-  substituí-la nos pares correspondentes. Um intérprete que devolve
-  `None` recupera o IFC. Não se misturam instâncias pygfx numa tupla
-  declarativa. Atributos de um material nativo arbitrário não constituem
-  um conjunto confiável de declarações parciais.
-- Sem regra aplicável nem base explícita, vale o acabamento IFC. Na
-  presença de propriedades materiais, padrões gráficos completam um
-  Phong. `Style.color` e `Style.opacity` têm precedência própria sobre
-  o resultado. `view.explain(e, surface=s)["appearance"]` expõe a parte
-  declarativa sem chamar o intérprete ou confirmar se o par existe.
+  até conhecer a superfície. `Style.material` só aceita definições de
+  Material, restrições e tuplas planas. As funções de seleção após `@`
+  continuam válidas. Funções intérpretes e instâncias nativas saíram.
+- A cor e a opacidade IFC são preservadas individualmente até que um
+  material as substitua. As intervenções de Style prevalecem sobre ele.
+  `view.explain(e, surface=s)["appearance"]` relata as declarações sem
+  verificar a existência geométrica do par nem calcular a cor do pixel.
 - Mudanças de contrato incluem `Style.resolve()` com todas as decisões
   irrestritas, enquanto `View.resolve()` continua global. `Material().shading`
   vale `None`. O padrão `smooth` entra no desenho. `Material("flat")`
   continua válido. `.pygfx` fornece uma instância independente por leitura
   e rejeita definições com restrições, mesmo quando o alcance está vazio.
-  Atribua um material nativo diretamente para controlar sua identidade.
 
 ## Caminho da informação
 
@@ -142,7 +137,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    Editar um estilo compartilhado notifica cada vista interessada uma vez.
    resolve ignora o realce. _visible inclui o realce de seleção por último
    para elementos visíveis. _inspect.explain mostra decisões e caminhos,
-   sem executar intérpretes de material nem prever a cor final do pixel.
+   sem prever a cor final do pixel.
 3. _selection.py acompanha conjuntos e consultas. _runtime.py coordena
    atualização e redesenho. Use bim.update(consulta) para renovar vínculos,
    bim.update(vista) para suas entradas e geometria e bim.update() para
@@ -157,8 +152,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    _meshes.py organiza os meshes e mantém a correspondência para picking.
 5. _camera.py descreve o ponto de vista. _presentation.py une câmera,
    geometria, materiais e interação por canvas. _viewport.py integra os
-   hosts. A vista observa diretamente todas as fontes. Cada apresentação
-   ainda informa os materiais que só descobriu ao executar intérpretes.
+   hosts. A vista observa diretamente todas as fontes.
    show(), present(canvas), render() e save() atendem a usos diferentes.
 
 ## Ghost e transparência
@@ -167,7 +161,7 @@ O antigo ghost equivalia a Style(opacity=0.3). Uma pilha de superfícies
 ganhava peso visual com a profundidade. Para um contexto de referência,
 queríamos preservar a leitura do objeto principal mesmo em modelos densos.
 
-Em presets.py, ghost declara um intérprete de material uniforme sem
+Em presets.py, ghost declara uma definição de material uniforme sem
 iluminação, opacity=0.25 e selectable=False. O material pygfx é criado sob
 demanda. A máscara Bayer usa a mesma coordenada de tela em todos os meshes.
 Com a mesma cor e cobertura, os fragmentos cobrem as mesmas amostras.
@@ -188,7 +182,9 @@ usa o mecanismo de picking auxiliar já existente.
 
 ## Evidência e limites
 
-A base passou em 267 testes e a branch em 279. A refatoração acrescentou testes de
+A etapa de centralização chegou a 281 testes. A simplificação de materiais
+retirou testes de contratos abandonados e deixou 272 testes passando.
+Inclui testes de
 [definições](tests/test_definitions.py) com IFC gerado, dois arquivos
 com STEP ids repetidos e renderização offscreen. Consulte os
 [experimentos e dados brutos](benchmarks/README.md). A validação gráfica
@@ -218,7 +214,7 @@ nem garante o mesmo acabamento em toda tela.
   profundidade e picking. `Style.opacity` mantém a substituição individual.
   Não há teto acumulado geral nem renderização intermediária por grupo.
 - Qual produto se beneficia primeiro de PBR e texturas? É possível testar
-  materiais nativos antes de ampliar `Material`. Não inferir de um
+  materiais nativos fora da biblioteca antes de ampliar `Material`. Não inferir de um
   `IfcMaterial` construtivo a identidade das faces. Herança de vista e
   câmera, novos conceitos públicos e inventários ficaram fora do núcleo.
 

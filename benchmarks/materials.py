@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 import ifcopenshell as ifc
 import numpy as np
-import pygfx as gfx
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
@@ -23,14 +22,16 @@ def elapsed(start):
 def measure(model, layout):
     """Alternate uniform and mapped Phong finishes after warm-up."""
     surfaces = model.by_type("IfcSurfaceStyle")
-    white = gfx.MeshPhongMaterial(flat_shading=True)
-    palette = {
-        s: gfx.MeshPhongMaterial(
-            color=((i + 1) / len(surfaces), 0.3, 0.5), flat_shading=True
+    white = bim.Material(color="white", opacity=1, shading="flat")
+    mapped = tuple(
+        bim.Material(
+            color=((i + 1) / len(surfaces), 0.3, 0.5),
+            opacity=1,
+            shading="flat",
         )
-        for i, s in enumerate(surfaces)
-    }
-    interpret = palette.get
+        @ surface
+        for i, surface in enumerate(surfaces)
+    )
     paper = bim.Style(material=white)
     start = perf_counter()
     view = bim.View(source=model, style=paper)
@@ -51,18 +52,18 @@ def measure(model, layout):
             stats["uniform"] = len(group.children)
             stats["adapter"] = port._renderer.device.adapter.info["device"]
             before = {m.geometry for m in group.children}
-            paper.material = interpret
+            paper.material = mapped
             assert not np.array_equal(frame, canvas.draw())
             stats["mapped"] = len(group.children)
             stats["retained"] = sum(
                 m.geometry in before for m in group.children
             )
             stats["switch_ms"] = []
-            stats["sync_ms"] = []
-            for value in (white, interpret) * 5:
+            stats["assignment_ms"] = []
+            for value in (white, mapped) * 5:
                 start = perf_counter()
                 paper.material = value
-                stats["sync_ms"].append(elapsed(start))
+                stats["assignment_ms"].append(elapsed(start))
                 canvas.draw()
                 stats["switch_ms"].append(elapsed(start))
             hit = min(view.source, key=lambda e: e.id())

@@ -76,7 +76,6 @@ class Presentation:
         self._layout = Layout(key=key)
         self._palette = Palette()
         self._pending = False
-        self._interpreted = set()
         self._needs_fit = True
         self._fitted_bounds = None
         self._free_camera = gfx.OrthographicCamera()
@@ -102,8 +101,6 @@ class Presentation:
             self._bind_camera(view.camera)
             self._sync(view)
             view._presentations.add(self)
-            if self._interpreted:
-                view._bind_layers()
             canvas.request_draw(self._draw)
         except Exception:
             self.close()
@@ -144,8 +141,6 @@ class Presentation:
         previous._detach(self)
         self._view = value
         value._presentations.add(self)
-        previous._bind_layers()
-        value._bind_layers()
 
     def _new_proxy_camera(self, camera):
         if camera.projection == "orthographic":
@@ -266,10 +261,6 @@ class Presentation:
     def _sync(self, view):
         visible, shapes = view._representation()
         parts = self._palette.resolve(visible, shapes)
-        if self._interpreted != self._palette.interpreted:
-            self._interpreted = self._palette.interpreted
-            if self in view._presentations:
-                view._bind_layers()
         fit = self._needs_fit and self._external_camera is None
         if fit and parts:
             low, high = bounds(parts)
@@ -370,9 +361,6 @@ class Presentation:
             self._external_camera._detach(self)
             self._external_camera = None
         self._view._detach(self)
-        if self._interpreted:
-            self._interpreted.clear()
-            self._view._bind_layers()
         self._view = None
         self._layout.clear()
         self._palette = None

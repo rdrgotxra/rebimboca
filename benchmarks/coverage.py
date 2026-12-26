@@ -77,19 +77,25 @@ def run():
         paper = bim.Style(background="black", selectable=False)
         first = next(iter(view.source.difference(others)))
         for depth in (False, True):
-            red = bim.Style(material=masked("red", 0.1, depth))
-            blue = bim.Style(material=masked("blue", 0.6, depth))
+            red = masked("red", 0.1, depth)
+            blue = masked("blue", 0.6, depth)
             samples = {}
             for label, front, back in (
                 ("red_front", red, blue),
                 ("blue_front", blue, red),
             ):
-                image = sample(front @ first, back @ others)
+                # Test native depth policies separately.
+                sample(
+                    bim.Style(color="red") @ first,
+                    bim.Style(color="blue") @ others,
+                )
+                for mesh in panel._layout.group.children:
+                    element, _ = panel._layout.pick(mesh, 0, 0)
+                    mesh.material = front if element == first else back
+                image = np.asarray(panel.canvas.draw())[80:120, 80:120, :3]
                 samples[label] = image.mean(axis=(0, 1)).tolist()
                 for mesh in panel._layout.group.children:
-                    mesh.render_order = (
-                        0 if mesh.material is front.material else 1
-                    )
+                    mesh.render_order = 0 if mesh.material is front else 1
                 reordered = np.asarray(panel.canvas.draw())[80:120, 80:120, :3]
                 samples[label + "_front_drawn_first"] = reordered.mean(
                     axis=(0, 1)

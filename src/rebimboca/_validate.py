@@ -28,24 +28,12 @@ def color(value):
 
 
 def material(value):
-    """Accept a Material, mesh material or surface interpreter."""
-    from ._definition import source_of
+    """Accept only declarative finishes and flat tuples of rules."""
+    from ._definition import as_tuple, source_of
     from ._material import Material
 
-    if isinstance(value, tuple):
-        if not all(isinstance(source_of(v), Material) for v in value):
-            raise TypeError("Expected Material contributions")
-        return value
-    if isinstance(source_of(value), Material):
-        return value
-    if callable(value):
-        return value
-    from pygfx import MeshAbstractMaterial
-
-    if not isinstance(value, MeshAbstractMaterial):
-        raise TypeError(
-            "Expected a Material, mesh material or surface interpreter"
-        )
+    if not all(isinstance(source_of(v), Material) for v in as_tuple(value)):
+        raise TypeError("Expected a Material, material restriction or tuple")
     return value
 
 

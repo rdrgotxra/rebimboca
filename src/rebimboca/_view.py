@@ -315,8 +315,6 @@ class View:
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
         roots = [*self._layers(), presets.selected]
-        for panel in self._presentations:
-            roots.extend(getattr(panel, "_interpreted", ()))
         self._dependencies = _style.dependencies(roots)
         self._subscribe()
 

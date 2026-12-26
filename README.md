@@ -366,13 +366,6 @@ programaticamente. Ao revelá-lo pela primeira vez, a Rebimboca pode
 precisar triangulá-lo.
 As vistas de um mesmo arquivo compartilham as geometrias já preparadas.
 
-Para aplicar cor, opacidade, selecionabilidade ou seleção sem alterar o
-material original, a Rebimboca pode precisar reconstruí-lo. Materiais
-personalizados devem expor as opções do construtor como atributos
-compatíveis. Um material com `pick_write=True` pode ser usado diretamente
-enquanto não houver alterações de cor, opacidade ou `selectable`,
-inclusive as de realce da seleção.
-
 ### Compor acabamentos
 
 `Material` descreve uma superfície. `Style` distribui acabamentos e pode
@@ -411,9 +404,11 @@ superfície, consulte `vista.explain(janela, surface=superficie)["appearance"]`.
 
 `Material` aceita `color`, `opacity`, `shading` (`smooth` ou `flat`),
 `side` (`front`, `back` ou `both`) e `blend` (`auto`, `solid`, `blend`,
-`weighted_blend`, `dither` ou `bayer`). Os padrões de uma definição
-aplicável entram no desenho. A superfície é branca, opaca, suave e visível
-dos dois lados salvo declaração em contrário. Sem `blend` explícito, usa
+`weighted_blend`, `dither` ou `bayer`). A cor e a opacidade ausentes vêm da superfície
+IFC. Assim, `bim.Material(shading="flat")` mantém o vidro translúcido.
+Para uma maquete branca e opaca, declare `bim.Material(color="white",
+opacity=1)`. O sombreamento padrão é suave e mostra os dois lados.
+Sem `blend` explícito, usa
 `weighted_blend` quando translúcida e `auto` nos demais casos.
 
 `Style.color` e `Style.opacity` substituem os respectivos valores do
@@ -423,9 +418,11 @@ cobertura uniforme, veja `bim.presets.ghost` e os [experimentos](benchmarks/READ
 
 `argila.pygfx` constrói uma cópia gráfica independente a cada leitura.
 Um composto que contém restrições exige resolução contextual e rejeita
-`.pygfx`. Para controlar um material nativo diretamente, atribua a instância
-a `Style.material`. Materiais nativos e intérpretes são substituições
-integrais. Veja os [limites da composição](ARCHITECTURE.md#7-materiais-e-contexto).
+`.pygfx`. `Style.material` aceita somente `bim.Material`, restrições de
+material e tuplas planas dessas contribuições. Converta uma tabela de
+acabamentos em `tuple(m @ s for s, m in tabela.items())`. Instâncias
+pygfx e funções intérpretes são rejeitadas na atribuição.
+Veja os [limites da composição](ARCHITECTURE.md#7-materiais-e-contexto).
 
 ## Extensões para hosts e plugins
 
@@ -475,9 +472,7 @@ herança. Settings de uma subclasse são aceitos como palavras-chave no
 construtor dessa subclasse — `Style` base não os conhece.
 
 Funções armazenadas em settings customizados são dados: `resolve`,
-`explain` e `repr` não as executam. A apresentação padrão interpreta
-apenas o setting `material` durante o redesenho, inclusive em
-`bim.update(view)`. Um `Setting(..., volatile=True)` volta a notificar
+`explain` e `repr` não as executam. Um `Setting(..., volatile=True)` volta a notificar
 quando o mesmo valor ou callable é reatribuído. Para aceitar funções como
 dados, declare o tipo como `object` ou `collections.abc.Callable`;
 `callable` como `rule` é rejeitado.
@@ -486,7 +481,7 @@ dados, declare o tipo como `object` ou `collections.abc.Callable`;
 
 - **Vistas** combinam modelos e elementos.
 - **Estilos** controlam cor, opacidade, visibilidade, seleção por mouse
-  e materiais do [pygfx](https://pygfx.org/) por elemento ou superfície
+  e acabamentos declarativos por elemento ou superfície
   IFC. Subclasses de `Style` podem declarar novos `Setting`s.
 - **Consultas vinculadas** aceitam funções que `bim.update(vista)`
   reavalia após mudanças no modelo.

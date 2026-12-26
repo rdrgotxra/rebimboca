@@ -15,6 +15,13 @@ compara pares de relatórios com os prefixos fixos `C20` e `ISS`, seguindo
 a convenção `<prefixo>-interactive.json`, `<prefixo>-by-surface.json` e
 `<prefixo>-batched.json`.
 
+Em `experiment/view-state`, `materials.py` alterna definições de
+`bim.Material`. `assignment_ms` mede a atribuição e `switch_ms` inclui o
+desenho adiado. O ensaio de profundidade de `coverage.py` instala materiais
+nativos diretamente nos meshes de teste, fora de `Style.material`.
+`definitions.py` invalida o estado derivado antes de cada amostra para
+incluir a resolução. Os números abaixo são históricos.
+
 ## Definições e superfícies na branch `codex`
 
 Para reproduzir a comparação sem trocar o checkout, execute a partir da

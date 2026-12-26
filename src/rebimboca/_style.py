@@ -9,7 +9,6 @@ from ._definition import (
     _Definition,
     as_tuple,
 )
-from ._material import split
 from ._selection import _ElementSet
 
 _FALLBACK_VISIBLE = True
@@ -53,8 +52,7 @@ class Style(_Definition):
     material = Setting(
         _validate.material,
         "element",
-        doc="Mesh material or surface interpreter.",
-        volatile=True,
+        doc="Surface finishes in application order.",
     )
 
     def __init__(
@@ -94,17 +92,9 @@ class Style(_Definition):
     def _collect(self, result):
         for name, value in self._element.items():
             if name == "material" and name in result:
-                result[name] = combine(value, result[name])
+                result[name] = (*as_tuple(value), *as_tuple(result[name]))
             else:
                 result.setdefault(name, value)
-
-
-def combine(lower, upper):
-    """Keep lower finishes until a complete native replacement."""
-    fallback, _ = split(upper)
-    if fallback is not None:
-        return upper
-    return (*as_tuple(lower), *as_tuple(upper))
 
 
 class _Dependencies(NamedTuple):
