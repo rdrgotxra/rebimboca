@@ -173,7 +173,7 @@ def test_custom_setting_names_cannot_shadow_style_api():
             _hidden = bim.Setting(bool, "view")
 
 
-def test_volatile_setting_notifies_on_same_callable(monkeypatch):
+def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
     calls = []
     monkeypatch.setattr(
         _runtime, "refresh", lambda affected, **kwargs: calls.append(affected)
@@ -181,7 +181,6 @@ def test_volatile_setting_notifies_on_same_callable(monkeypatch):
 
     class Dynamic(bim.Style):
         computed = bim.Setting(object, "element")
-        live = bim.Setting(object, "element", volatile=True)
 
     style = Dynamic()
     view = bim.View(source="wall", style=style)
@@ -192,15 +191,6 @@ def test_volatile_setting_notifies_on_same_callable(monkeypatch):
     style.computed = compute
     style.computed = compute
     assert len(calls) == 1
-    calls.clear()
-    style.live = compute
-    style.live = compute
-    assert len(calls) == 2
-    calls.clear()
-    marker = object()
-    style.live = marker
-    style.live = marker
-    assert len(calls) == 2
     assert view.style is style
 
 

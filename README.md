@@ -472,8 +472,8 @@ herança. Settings de uma subclasse são aceitos como palavras-chave no
 construtor dessa subclasse — `Style` base não os conhece.
 
 Funções armazenadas em settings customizados são dados: `resolve`,
-`explain` e `repr` não as executam. Um `Setting(..., volatile=True)` volta a notificar
-quando o mesmo valor ou callable é reatribuído. Para aceitar funções como
+`explain` e `repr` não as executam. Reatribuir a mesma função não dispara
+uma segunda notificação. Para aceitar funções como
 dados, declare o tipo como `object` ou `collections.abc.Callable`;
 `callable` como `rule` é rejeitado.
 

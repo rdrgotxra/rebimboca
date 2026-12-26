@@ -4,9 +4,9 @@ from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
 from ._definition import as_tuple, resolve
+from ._ifc import GeometrySource
 from ._selection import _ElementSet
 from ._selection import selection as default_selection
-from ._store import GeometrySource
 
 
 def _is_visible(props):

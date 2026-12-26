@@ -4,7 +4,7 @@ from threading import local
 from weakref import WeakSet
 
 from ._definition import Contribution
-from ._ifc import is_model
+from ._ifc import invalidate, is_model
 from ._selection import (
     _derived,
     _ElementSet,
@@ -13,7 +13,6 @@ from ._selection import (
     renew_models,
     renew_selection,
 )
-from ._store import invalidate
 from ._style import dependencies
 
 _current = local()

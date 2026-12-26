@@ -29,8 +29,7 @@ class Setting:
     the accepted value. Stored callables are data: resolution returns
     them without invoking them. ``default`` and ``doc`` are optional
     read-only metadata for consumers; an absent declaration is never
-    filled with ``default`` by resolve(). Set ``volatile`` when
-    reassigning the same value must invalidate external readers.
+    filled with ``default`` by resolve().
     """
 
     def __init__(
@@ -40,7 +39,6 @@ class Setting:
         *,
         default=_MISSING,
         doc=None,
-        volatile=False,
     ):
         if scope not in ("element", "view"):
             raise ValueError(f"Expected 'element' or 'view', got {scope!r}")
@@ -72,7 +70,6 @@ class Setting:
         self.scope = scope
         self._default = default
         self._doc = doc
-        self.volatile = bool(volatile)
         self.storage = f"_{scope}"
 
     @property
@@ -119,12 +116,9 @@ class Setting:
         else:
             value = self.rule(value)
         values = getattr(instance, self.storage)
-        had_value = self.name in values
-        previous = values.get(self.name)
+        previous = values.get(self.name, _MISSING)
         values[self.name] = value
-        # Custom settings can opt into repeated notifications.
-        changed = not had_value or not _same_value(previous, value)
-        if changed or self.volatile:
+        if previous is _MISSING or not _same_value(previous, value):
             instance._notify(self)
 
     def __delete__(self, instance):

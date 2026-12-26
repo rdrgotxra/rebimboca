@@ -9,6 +9,10 @@ Mantivemos `selectable` em Style e a distribuição livre por elemento.
 Não há registro global de fontes, persistência ou mudança de blend.
 A resolução de variantes de superfície continua local à apresentação.
 
+O cache GeometryStore fica junto da tesselação em _ifc.py. Setting
+perdeu a opção volatile, sem uso na biblioteca após a retirada dos
+intérpretes. Atribuições iguais preservam o valor sem novo aviso.
+
 # Rebimboca — contexto para revisão do núcleo declarativo
 
 A branch `codex` parte de `e2b9b02`. Consulte `git status -sb` e
@@ -144,8 +148,8 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    uma atualização geral. Passar somente arquivos limita a invalidação
    geométrica e ainda reavalia as consultas vivas. Outros consumidores de
    dados alterados podem ser atualizados. Nenhuma operação relê o disco.
-4. _ifc.py e _geometry.py extraem e organizam geometria. _store.py
-   compartilha dados por arquivo. _material.py contém o Material público,
+4. _ifc.py extrai e compartilha geometria por arquivo aberto.
+   _geometry.py organiza os buffers e as transformações. _material.py contém o Material público,
    que declara propriedades parciais. _materials.py traduz as declarações
    em materiais por superfície. A tabela por superfície é válida durante
    uma resolução quando nenhuma regra alcança elementos do desenho.

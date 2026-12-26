@@ -207,7 +207,7 @@ assert Drawing.line_weight.default == 1
 assert drawing.resolve("wall") == {}
 ```
 
-`Setting(rule, scope, *, default=..., doc=None, volatile=False)` aceita
+`Setting(rule, scope, *, default=..., doc=None)` aceita
 um tipo ou uma função de validação e transformação. Os domínios são
 `"element"` e `"view"`. Omissão do default e default explícito igual a
 None são distinguíveis por `has_default`. O default é metadado para quem
@@ -443,7 +443,7 @@ Layout
     a parede pode participar de vários meshes
 ```
 
-Em [_store.py](src/rebimboca/_store.py), `prepare` calcula os elementos
+Em [_ifc.py](src/rebimboca/_ifc.py), `prepare` calcula os elementos
 ainda ausentes. A ausência da chave significa “ainda não solicitado”.
 O valor None significa “solicitado sem forma utilizável”. Invalidação
 limpa tanto `shapes` quanto `pool`, inclusive esses resultados negativos.
@@ -588,7 +588,7 @@ se algum alcance da composição contém elementos do desenho. Se contiver,
 resolve cada par. Caso contrário, guarda a resposta por superfície.
 Essas tabelas duram uma chamada a `Palette.resolve`. O cache separado de
 variantes gráficas da apresentação sobrevive entre ciclos, com limite de
-1.024 entradas. Uma alteração visual reutiliza os triângulos de `_store`.
+1.024 entradas. Uma alteração visual reutiliza os triângulos de `GeometryStore`.
 
 `Palette.resolve` consulta `surface_appearance` uma vez por superfície.
 `_finish_key` parte da cor e de `1 - Transparency` do IFC ou cinza
@@ -734,12 +734,12 @@ presets → _style, _material, _definition
 _style → _definition, _selection, _validate
 _material → _definition, _ifc, _validate, _materials (sob demanda)
 _definition → _selection, _validate, _runtime e _inspect (sob demanda)
-_view → _definition, _style, _selection, _store, _runtime, _validate, presets
+_view → _definition, _style, _selection, _ifc, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)
-_runtime → _definition, _selection, _store, _style, _ifc, _view
+_runtime → _definition, _selection, _style, _ifc, _view
 _selection → _ifc, _definition, _runtime, _validate
 _inspect → _definition, _material
-_store → _ifc → _geometry
+_ifc → _geometry
 _viewport → _presentation → _materials, _meshes, _style, _validate
 _materials → _definition, _material, _ifc, _geometry, _style
 _meshes → _geometry
@@ -753,7 +753,7 @@ _meshes → _geometry
 | [View](src/rebimboca/_view.py) e [inspeção](src/rebimboca/_inspect.py) | Desenhe duas vistas com uma única fonte de cor. Apague a contribuição vencedora | [Vistas](tests/test_view.py) e [decisões](tests/test_inspect.py) |
 | [Seleções](src/rebimboca/_selection.py) | Compare uma lista, uma função, um cursor e o resultado de chamar o cursor | [Álgebra](tests/test_selection_algebra.py) |
 | [Atualização](src/rebimboca/_runtime.py) | Qual ação muda membros sem limpar triângulos? | [Ciclos](tests/test_update.py) |
-| [IFC](src/rebimboca/_ifc.py), [formas](src/rebimboca/_geometry.py) e [cache](src/rebimboca/_store.py) | Desenhe duas portas iguais em posições diferentes | [IFC](tests/test_ifc.py) e [geometria](tests/test_geometry.py) |
+| [IFC e cache](src/rebimboca/_ifc.py) e [formas](src/rebimboca/_geometry.py) | Desenhe duas portas iguais em posições diferentes | [IFC](tests/test_ifc.py) e [geometria](tests/test_geometry.py) |
 | [Materiais](src/rebimboca/_materials.py) e [lotes](src/rebimboca/_meshes.py) | Quando trocar uma cor altera a composição de um mesh? | [Materiais](tests/test_materials.py) e [meshes](tests/test_meshes.py) |
 | [Câmera](src/rebimboca/_camera.py) e [apresentação](src/rebimboca/_presentation.py) | O que duas janelas podem compartilhar sem compartilhar o canvas? | [Câmera](tests/test_camera.py) e [apresentações](tests/test_presentation.py) |
 | [Host](src/rebimboca/_viewport.py) | Feche uma janela. O que continua vivo? | [Hosts](tests/test_hosts.py) e [viewport](tests/test_viewport.py) |
