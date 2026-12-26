@@ -1,4 +1,4 @@
-"""Check project inventories and definition lifetimes."""
+"""Check view descriptions and definition lifetimes."""
 
 import gc
 import weakref
@@ -37,46 +37,25 @@ def test_view_title_uses_name(monkeypatch):
 
 
 def test_names_are_descriptive_and_weak():
-    project = bim.Project()
-    items = project.views
-
-    def factory(**kwargs):
-        return bim.View(project=project, **kwargs)
-
-    first = factory(name="West")
-    assert items["West"] is first
-    second = factory(name="West")
-    assert first in items and second in items
-    with pytest.raises(ValueError, match="Ambiguous"):
-        items["West"]
-    with pytest.raises(TypeError):
-        items["West"] = first
+    first = bim.View(name="West")
+    second = bim.View(name="West")
+    assert first.name == second.name
     ref = weakref.ref(first)
     del first
     gc.collect()
     assert ref() is None
-    assert items["West"] is second
-    del second
-    gc.collect()
-    with pytest.raises(KeyError):
-        items["West"]
     with pytest.raises(TypeError):
-        factory(name=True)
+        bim.View(name=True)
     with pytest.raises(ValueError):
-        factory(name=" ")
+        bim.View(name=" ")
 
 
-def test_views_keep_styles_alive_and_users_observe_exact_bindings():
-    project = bim.Project()
+def test_views_keep_styles_alive():
     ink = bim.Style(name="Ink", color="red")
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
-    a = bim.View(project=project, style=ink | bim.Style(rule))
-    b = bim.View(project=project, style=ink @ walls)
-    assert project.users(rule) == {a}
-    assert project.users(b.style) == {b}
-    assert project.users(ink) == project.users(walls) == {a, b}
+    a = bim.View(style=bim.Style(ink, bim.Style(rule)))
     assert a.style.name is None
     assert a.style.sources[0].name == "Ink"
     assert "name='Ink'" in repr(a)
@@ -89,30 +68,16 @@ def test_views_keep_styles_alive_and_users_observe_exact_bindings():
 
 
 def test_discovery_does_not_rerun_queries():
-    project = bim.Project()
     query = Mock(return_value=["w"])
     walls = query
     floor = bim.Selection()
     floor.set("w")
     paper = bim.Style(name="Paper", color="gray")
-    a = bim.View(project=project, name="Plan", style=paper @ walls @ floor)
-    assert "Plan" in repr(project.views)
-    assert project.users(paper) == project.users(walls) == {a}
-    assert project.users(floor) == {a}
+    a = bim.View(name="Plan", style=paper @ walls @ floor)
+    assert "Plan" in repr(a)
     query.assert_called_once_with()
-    project.update()
+    bim.update(a)
     assert query.call_count == 2
-
-
-def test_empty_model_is_discoverable_via_its_source():
-    model = ifcopenshell.file()
-    project = bim.Project(models=[model])
-    view = bim.View(project=project, source=model)
-    assert project.users(model) == {view}
-    source = (bim.Style() @ model).selection
-    linked = bim.View(project=project, source=source)
-    assert linked._files() == {model}
-    assert project.users(model) == {view, linked}
 
 
 def test_console_exposes_only_bim_module():
@@ -134,11 +99,10 @@ def test_console_exposes_only_bim_module():
         "selection",
     ):
         assert name not in shell
-    project = shell["bim"].Project()
-    arch = ifcopenshell.file()
-    project.add_model(arch)
-    plan = bim.View(project=project, name="Plan", source=arch)
-    assert plan.selection is project.selection
+    plan = shell["bim"].View(name="Plan", source=ifcopenshell.file())
+    assert plan.selection is bim.selection
+    assert not hasattr(bim, "Project")
+    assert not hasattr(plan, "project")
     assert not hasattr(bim, "session")
     assert not hasattr(bim, "views")
     assert not hasattr(bim, "styles")

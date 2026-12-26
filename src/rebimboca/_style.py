@@ -163,13 +163,12 @@ def _declares_setting(cls, name):
 
 
 class Style:
-    """Compose one optional source, then apply local declarations.
+    """Compose sources in order, then apply local declarations.
 
     None leaves a setting undeclared. Assigning None is equivalent
     to deleting it. Use resolve() to include inherited values. A
     subclass may add domain settings with Setting descriptors and
-    accept them as constructor keywords. Use ``|`` to compose styles
-    in priority order.
+    accept them as constructor keywords.
     """
 
     __slots__ = (
@@ -197,7 +196,7 @@ class Style:
     opacity = Setting(
         _validate.opacity,
         "element",
-        doc="Alpha multiplier for the element.",
+        doc="Opacity override for the element.",
     )
     color = Setting(
         _validate.color,
@@ -219,8 +218,7 @@ class Style:
 
     def __init__(
         self,
-        source=_MISSING,
-        *,
+        *sources,
         name=None,
         description=None,
         visible=None,
@@ -233,8 +231,8 @@ class Style:
     ):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
-        self._sources = (
-            () if source is _MISSING else (_validate.contribution(source),)
+        self._sources = tuple(
+            _validate.contribution(source) for source in sources
         )
         self._users = None
         self._element = {}
@@ -295,18 +293,6 @@ class Style:
         """Bind this style to a selection without copying it."""
         return Restriction(self, _ElementSet._bind(target))
 
-    def __or__(self, other):
-        """Compose a new style with another contribution on top."""
-        if not isinstance(other, Contribution):
-            return NotImplemented
-        return _compose(self, other)
-
-    def __ror__(self, other):
-        """Treat None as an empty base for augmented composition."""
-        if other is None:
-            return self
-        return NotImplemented
-
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
 
@@ -340,18 +326,6 @@ class Restriction:
         """Narrow the selection while keeping the same style."""
         return Restriction(self.style, self.selection._intersect(target))
 
-    def __or__(self, other):
-        """Compose a new style with another contribution on top."""
-        if not isinstance(other, Contribution):
-            return NotImplemented
-        return _compose(self, other)
-
-    def __ror__(self, other):
-        """Treat None as an empty base for augmented composition."""
-        if other is None:
-            return self
-        return NotImplemented
-
     def resolve(self, element=None):
         """Contribute element properties only inside the selection."""
         return resolve((self,), element)
@@ -363,18 +337,6 @@ class Restriction:
 
 
 Contribution = Style | Restriction
-
-
-def _compose(left, right):
-    """Build an anonymous composition node from two contributions."""
-    style = Style.__new__(Style)
-    style._name = None
-    style._description = None
-    style._sources = (left, right)
-    style._users = None
-    style._element = {}
-    style._view = {}
-    return style
 
 
 def contributions(sources):

@@ -81,7 +81,7 @@ def test_optional_selection_shares_one_initial_query_and_each_update():
     assert walls() is a.source
     assert b.style.selection is walls
     assert walls() == {"door"}
-    assert rule.resolve("door") == {"opacity": 0.3}
+    assert rule.resolve("door") == bim.presets.ghost.declared
     assert frozen.selection() == {"wall"}
 
 
@@ -199,7 +199,7 @@ def test_active_selection_preserves_identity_across_clicks_and_updates():
         assert active() is view.source is other.style.selection()
         assert fixed == {"wall"}
         assert "door" in active and "wall" not in active
-        assert rule.resolve("door") == {"opacity": 0.3}
+        assert rule.resolve("door") == bim.presets.ghost.declared
         bim.selection.set()
         assert not active() and not view.source and not other.style.selection()
     finally:
@@ -316,7 +316,7 @@ def test_general_update_shares_calls_and_keeps_explicit_choices():
     assert view.source == {first, second, "key"}
     assert alone.selection() == study.selection() == other.source
     assert other.source == {first, second}
-    assert view.resolve(first) == {"opacity": 0.3}
+    assert view.resolve(first) == bim.presets.ghost.declared
     assert calls == [1]
 
 
@@ -349,7 +349,10 @@ def test_intersection_can_grow_again_and_survives_specialization():
     left.append("b")
     bim.update(child, specialized)
     assert parent.selection() == {"a", "b"}
-    assert specialized.resolve("b") == {"opacity": 0.5}
+    assert specialized.resolve("b") == {
+        **bim.presets.ghost.declared,
+        "opacity": 0.5,
+    }
     assert child.selection() == {"b"}
     right.clear()
     bim.update(child, specialized)
@@ -534,19 +537,17 @@ def test_direct_and_queried_files_use_same_products_on_targeted_update():
 
 
 def test_function_targets_follow_live_bindings_and_skip_snapshots():
-    project = bim.Project()
     query = Mock(return_value=["wall"])
     other = Mock(return_value=["floor"])
-    a = bim.View(project=project, source=query)
-    b = bim.View(project=project, style=bim.presets.ghost @ query)
+    a = bim.View(source=query)
+    b = bim.View(style=bim.presets.ghost @ query)
     rule = bim.presets.hidden @ query @ ["door"]
-    c = bim.View(project=project, source=["door"], style=rule)
-    fixed = bim.View(project=project, source=query())
-    independent = bim.View(project=project, source=other)
+    c = bim.View(source=["door"], style=rule)
+    fixed = bim.View(source=query())
+    independent = bim.View(source=other)
     detached = bim.presets.ghost @ query
     query.reset_mock()
     query.return_value = ["door"]
-    assert project.users(query) == {a, b, c}
     query.assert_not_called()
     bim.update(query)
     query.assert_called_once_with()
@@ -555,14 +556,12 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
     assert c.resolve("door") == {"visible": False}
     assert fixed.source == {"wall"} and independent.source == {"floor"}
     del c.style
-    assert project.users(query) == {a, b}
+    assert c.resolve("door") == {}
 
 
 def test_builtin_bound_method_is_recognized_as_query():
-    project = bim.Project()
     items = ["a"]
-    view = bim.View(project=project, source=items.copy)
-    assert project.users(items.copy) == {view}
+    view = bim.View(source=items.copy)
     items.append("b")
     bim.update(items.copy)
     assert view.source == {"a", "b"}
@@ -575,12 +574,10 @@ def test_bound_method_targets_distinguish_instances():
         def walls(self):
             return self.elements
 
-    project = bim.Project()
     first, second = Model(), Model()
-    a = bim.View(project=project, source=first.walls)
-    b = bim.View(project=project, source=second.walls)
+    a = bim.View(source=first.walls)
+    b = bim.View(source=second.walls)
     first.elements = second.elements = ("new",)
-    assert project.users(first.walls) == {a}
     bim.update(first.walls)
     assert a.source == {"new"} and b.source == {"wall"}
 
@@ -597,3 +594,53 @@ def test_interactive_selection_is_the_only_public_selection_class():
     focus.set()
     assert not detail.source
     assert changes == [{"door", "wall"}, set()]
+
+
+def test_update_scopes_queries_once_per_cycle():
+    query = Mock(return_value=["w"])
+    a = bim.View(source=query)
+    b = bim.View(source=query)
+    query.reset_mock()
+    bim.update(a, b)
+    query.assert_called_once_with()
+    assert a.source == b.source == {"w"}
+    assert bim.update(a) is None
+
+
+def test_update_explicit_view_stays_scoped():
+    first = Mock(return_value=["a"])
+    second = Mock(return_value=["b"])
+    a = bim.View(source=first)
+    b = bim.View(source=second)
+    first.reset_mock()
+    second.reset_mock()
+    bim.update(a)
+    first.assert_called_once_with()
+    second.assert_not_called()
+    assert b.source == {"b"}
+
+
+def test_query_only_update_preserves_cached_geometry():
+    model, wall = _wall(0)
+    query = Mock(return_value=[wall])
+    view = bim.View(source=model, style=bim.presets.ghost @ query)
+    old = view._geometry.shapes()[wall]
+    query.return_value = []
+    bim.update(query)
+    assert view._geometry.shapes()[wall] is old
+
+
+def test_shared_model_update_refreshes_all_live_views():
+    model, _ = _wall(0)
+    first = bim.View(source=model, selection=bim.Selection())
+    second = bim.View(source=model)
+    first_port, second_port = Mock(), Mock()
+    first._presentations.add(first_port)
+    second._presentations.add(second_port)
+    try:
+        bim.update(model)
+        first_port.update.assert_called_once()
+        second_port.update.assert_called_once()
+    finally:
+        first._presentations.clear()
+        second._presentations.clear()

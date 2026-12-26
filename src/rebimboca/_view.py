@@ -1,10 +1,9 @@
 """Keep an architectural view independent of its presentation."""
 
-from weakref import WeakSet, ref
+from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
-from ._inventory import _live_views
-from ._selection import _ElementSet, inputs
+from ._selection import _ElementSet
 from ._selection import selection as default_selection
 from ._store import GeometrySource
 
@@ -16,8 +15,20 @@ def _is_visible(props):
     )
 
 
+def _contributions(value):
+    if value is None:
+        return ()
+    return value if isinstance(value, tuple) else (value,)
+
+
+def _validate_style(value):
+    for item in _contributions(value):
+        _validate.contribution(item)
+    return value
+
+
 class View:
-    """Compose one optional style over the shared default.
+    """Compose styles in order over the shared default.
 
     The style starts at None. Assigning None or deleting it restores
     the contributions below it. Selection feedback applies last,
@@ -30,10 +41,8 @@ class View:
         "_dependencies",
         "_description",
         "_geometry",
-        "_inherited",
         "_name",
         "_presentations",
-        "_project_ref",
         "_selection",
         "_source",
         "_source_seen",
@@ -44,7 +53,6 @@ class View:
     def __init__(
         self,
         *,
-        project=None,
         name=None,
         description=None,
         selection=None,
@@ -52,62 +60,30 @@ class View:
         style=None,
         camera=None,
     ):
-        if project is not None:
-            from ._project import Project
-
-            if not isinstance(project, Project):
-                raise TypeError("Expected a Project")
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._camera = _validate.camera(camera)
-        self._project_ref = ref(project) if project is not None else None
         if selection is None:
-            selection = (
-                project.selection if project is not None else default_selection
-            )
+            selection = default_selection
         self._selection = _validate.selection(selection)
         self._presentations = WeakSet()
-        self._inherited = project is not None and source is None
-        if self._inherited:
-            source = project._default_source()
         self._source = _ElementSet._bind(source)
         self._source_seen = self._source()
         self._rebind()
-        if project is not None:
-            project._validate_files(self)
-        self._style = _validate.layer(style)
+        self._style = _validate_style(style)
         self._subscriptions = set()
         self._bind_layers()
-        _live_views.add(self)
-        if project is not None:
-            project.views._add(self)
-
-    def _set_source(self, value):
-        previous = self._source()
-        project = self.project
-        inherited = project is not None and value is None
-        current = (
-            project._default_source()
-            if inherited
-            else _ElementSet._bind(value)
-        )
-        if project is not None and not self._source_files(current) <= set(
-            project.models
-        ):
-            raise ValueError("View source uses models outside the Project")
-        self._source = current
-        self._inherited = inherited
-        self._source_changed(previous, current)
+        _runtime._live_views.add(self)
 
     @property
     def style(self):
-        """The working representation."""
+        """A style, restriction, tuple of contributions, or None."""
         return self._style
 
     @style.setter
     def style(self, value):
         previous = self._style
-        current = _validate.layer(value)
+        current = _validate_style(value)
         if previous is current:
             return
         self._style = current
@@ -116,11 +92,6 @@ class View:
     @style.deleter
     def style(self):
         self.style = None
-
-    @property
-    def project(self):
-        """The owning project, or None for a standalone view."""
-        return None if self._project_ref is None else self._project_ref()
 
     @property
     def camera(self):
@@ -147,11 +118,13 @@ class View:
 
     @source.setter
     def source(self, value):
-        self._set_source(value)
+        previous = self.source
+        self._source = _ElementSet._bind(value)
+        self._source_changed(previous, self._source)
 
     @source.deleter
     def source(self):
-        self._set_source(None)
+        self.source = None
 
     @property
     def name(self):
@@ -185,14 +158,12 @@ class View:
 
     def _named_layers(self):
         """Return labeled content layers, lowest priority first."""
-        layers = (
-            ("default", presets.default),
-            ("style", self._style),
+        return (("default", presets.default),) + tuple(
+            ("style", item) for item in _contributions(self._style)
         )
-        return tuple(pair for pair in layers if pair[1] is not None)
 
     def _layers(self):
-        return tuple(layer for _, layer in self._named_layers())
+        return (presets.default, *_contributions(self._style))
 
     def _groups(self):
         """Return the element groups this view observes."""
@@ -201,18 +172,6 @@ class View:
             self.selection,
             *self._dependencies.selections,
         )
-
-    def _source_files(self, source):
-        snapshot = source()
-        files = {model for group in inputs(source) for model in group._files}
-        files.update(GeometrySource(snapshot).files)
-        return files
-
-    def _files(self):
-        """Return every IFC file referenced by the source."""
-        return set(self._geometry.files) | {
-            model for group in inputs(self._source) for model in group._files
-        }
 
     def _feedback(self, element, resolved, selected=None):
         """Return feedback layers that apply above content, in order."""
@@ -230,8 +189,8 @@ class View:
 
     def _style_changed(self, previous, value):
         self._bind_layers()
-        layers = (previous, value)
-        if any(not layer._is_empty() for layer in layers if layer is not None):
+        layers = (*_contributions(previous), *_contributions(value))
+        if any(not layer._is_empty() for layer in layers):
             self._refresh()
 
     def _source_changed(self, previous, source):

@@ -209,7 +209,7 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         assert left.resolve(wall) == {}
         right.style = bim.presets.ghost
         (mesh,) = b._layout.group.children
-        assert mesh.material.opacity == pytest.approx(0.3)
+        assert mesh.material.opacity == pytest.approx(0.25)
         right.style = bim.presets.hidden
         assert not b._layout.group.children
         del right.style
@@ -253,7 +253,7 @@ def test_render_is_independent_of_open_windows(monkeypatch):
             view.close()
     image = view.render((160, 120))
     base = view.style
-    view.style = base | (bim.Style(color="blue") @ wall)
+    view.style = (base, bim.Style(color="blue") @ wall)
     study = view.render((160, 120))
     assert study[60, 80, 2] > study[60, 80, 0]
     view.style = base
@@ -355,7 +355,7 @@ def test_resolution_visits_shared_sources_once():
     parent = bim.Style(visible=False, opacity=0)
     parent._element = Traced(parent._element)
     child = bim.Style(parent, opacity=0.7) @ "wall"
-    view = bim.View(source="wall", style=parent | child)
+    view = bim.View(source="wall", style=(parent, child))
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.style.opacity
     calls.clear()

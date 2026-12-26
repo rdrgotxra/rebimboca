@@ -329,18 +329,6 @@ class Selection(_ElementSet):
         return self._result
 
 
-def inputs(*groups):
-    """Walk explicit selection links without executing queries."""
-    pending = list(groups)
-    seen = set()
-    while pending:
-        group = pending.pop()
-        if group not in seen:
-            yield group
-            seen.add(group)
-            pending.extend(group._links)
-
-
 def renew_models(groups):
     """Reevaluate linked selections using one query snapshot."""
     cycle = _Cycle()

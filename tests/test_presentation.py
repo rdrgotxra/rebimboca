@@ -54,17 +54,16 @@ def test_cursor_reports_renderer_and_callback_errors_together():
 
 
 def test_replacing_a_layer_after_host_collection_releases_old_selection():
-    project = bim.Project()
     group = bim.Selection()
     group.set("w")
     ref = weakref.ref(group)
-    view = bim.View(project=project, style=bim.presets.ghost @ group)
+    view = bim.View(style=bim.presets.ghost @ group)
     port = Mock()
     view._presentations.add(port)
     del port, group
     gc.collect()
     assert not view._presentations
-    assert project.users(ref()) == {view}
+    assert ref() is not None
     del view.style
     gc.collect()
     assert ref() is None
@@ -89,16 +88,12 @@ def test_failed_canvas_attachment_closes_only_that_canvas(monkeypatch):
         view.close()
 
 
-def test_two_panels_follow_style_and_summary_until_individually_closed():
-    project = bim.Project()
-    project.selection.set("w")
+def test_two_panels_follow_style_until_individually_closed():
     paper = bim.Style()
-    view = bim.View(project=project, style=paper)
+    view = bim.View(style=paper)
     first, second = (view.present(RenderCanvas()) for _ in range(2))
     try:
-        report = repr(project.views)
-        assert "2 presentations" in report
-        assert "1 selected" in report
+        assert len(view._presentations) == 2
         paper.background = "red"
         for panel in (first, second):
             assert panel._background.material.color_bottom_left == "red"
@@ -106,21 +101,20 @@ def test_two_panels_follow_style_and_summary_until_individually_closed():
         paper.background = "blue"
         assert second._background.material.color_bottom_left == "blue"
         assert first.view is None
-        assert "1 presentation," in repr(project.views)
+        assert set(view._presentations) == {second}
     finally:
         view.close()
 
 
 def test_independent_cursors_and_cross_cursor_intersection():
-    project = bim.Project()
     changed = Mock()
     first = bim.Selection(on_change=changed)
     second = bim.Selection()
     query = Mock(return_value=["w"])
     rule = bim.presets.ghost @ first @ second @ query
-    a = bim.View(project=project, source="w", selection=first)
-    b = bim.View(project=project, source="w", selection=second)
-    c = bim.View(project=project, source="w", style=rule)
+    a = bim.View(source="w", selection=first)
+    b = bim.View(source="w", selection=second)
+    c = bim.View(source="w", style=rule)
     first.set("w")
     first.set("w")
     changed.assert_called_once_with(frozenset({"w"}))
@@ -128,11 +122,9 @@ def test_independent_cursors_and_cross_cursor_intersection():
     assert b.explain("w")["presented"] == {}
     assert not c.resolve("w")
     second.set("w")
-    assert c.resolve("w") == {"opacity": 0.3}
+    assert c.resolve("w") == bim.presets.ghost.declared
     first.set()
     assert not c.resolve("w") and second() == {"w"}
-    assert project.users(first) == {a, c}
-    assert project.users(second) == {b, c}
     query.assert_called_once_with()
     with pytest.raises(TypeError):
         bim.View(selection=(bim.presets.ghost @ "w").selection)
@@ -274,8 +266,8 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
         assert bim.selection() == {front}
         bim.selection.set()
         view.style = (
-            bim.Style(opacity=0.4, selectable=False) @ front
-            | bim.Style(opacity=0.4) @ back
+            bim.Style(opacity=0.4, selectable=False) @ front,
+            bim.Style(opacity=0.4) @ back,
         )
         port._canvas.draw()
         click(port._renderer, x, y)
@@ -320,3 +312,60 @@ assert "rebimboca._viewport" not in sys.modules
         check=True,
         timeout=30,
     )
+
+
+@pytest.mark.parametrize("layout", [by_material, by_surface])
+def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
+    from rebimboca._presentation import Presentation
+
+    model, front = _wall(0)
+    walls = [front]
+    for i in range(1, 12):
+        wall = model.create_entity(
+            "IfcWall",
+            GlobalId=str(i).zfill(22),
+            Representation=front.Representation,
+        )
+        matrix = np.eye(4)
+        matrix[:3, 3] = (0, -2 + i * 0.5, 1)
+        geometry.edit_object_placement(model, product=wall, matrix=matrix)
+        walls.append(wall)
+
+    ghost = bim.presets.ghost
+    ink = bim.Style(background="black", color="red")
+    cursor = bim.Selection()
+    view = bim.View(source=model, selection=cursor)
+    port = Presentation(view, canvas=RenderCanvas(size=(200, 200)), key=layout)
+    try:
+        port._camera.show_object(
+            port._layout.group, view_dir=(0, 1, 0), up=(0, 0, 1)
+        )
+
+        def draw(*layers):
+            view.style = layers
+            return np.asarray(port.canvas.draw()).copy()
+
+        paper = bim.Style(background="black")
+        one = draw(paper, ghost, bim.presets.hidden @ walls[1:])
+        many = draw(paper, ghost)
+        assert many[80:120, 80:120, 0].mean() > 10
+        np.testing.assert_array_equal(one, many)
+        assert not port._layout.pick_group.children
+
+        solid = draw(ink, bim.presets.hidden @ walls[1:])
+        behind = draw(ink, ghost @ walls[1:])
+        np.testing.assert_array_equal(behind, solid)
+        context = ghost @ walls[:-1]
+        mixed = draw(paper, context, ink @ walls[-1])
+        center = mixed[80:120, 80:120]
+        assert 0 < center[:, :, 1].mean() < 120
+        assert center[:, :, 0].mean() > 120
+        assert not np.array_equal(mixed, solid)
+        click(port._renderer, 100, 100)
+        assert cursor() == {walls[-1]}
+        cursor.set()
+        draw(paper, context, ink @ walls[-1], bim.Style(selectable=True))
+        click(port._renderer, 100, 100)
+        assert cursor() == {front}
+    finally:
+        port.close()

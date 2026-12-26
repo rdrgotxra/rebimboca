@@ -88,16 +88,7 @@ def test_augmented_assignment_mutates_the_selection_cursor():
     assert cursor() == set()
 
 
-def test_augmented_assignment_updates_project_and_view_cursors():
-    project = bim.Project()
-    view = bim.View(project=project, source=["wall"])
-    view.style = bim.Style(color="red") @ project.selection
-    project.selection |= ["wall"]
-    assert project.selection() == {"wall"}
-    assert view.resolve("wall") == {"color": "red"}
-    with pytest.raises(AttributeError, match="cannot be replaced"):
-        project.selection = bim.Selection()
-
+def test_augmented_assignment_updates_view_cursor():
     cursor = bim.Selection()
     local = bim.View(
         source=["wall", "door"],
@@ -111,5 +102,3 @@ def test_augmented_assignment_updates_project_and_view_cursors():
     assert local.resolve("door") == {}
     with pytest.raises(AttributeError, match="cannot be replaced"):
         local.selection = bim.Selection()
-    with pytest.raises(AttributeError, match="cannot be replaced"):
-        view.selection = bim.Selection()

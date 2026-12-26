@@ -14,23 +14,11 @@ description: >-
 - **Continuar no console** — Reutilize o mesmo processo Python, arquivo IFC e
   vista. Um novo processo perde as referências e a seleção. Se houver várias
   vistas, identifique o alvo pelos nomes e pelo contexto. Pergunte se ainda
-  houver ambiguidade. O `Project` é o registro formal do que está aberto:
-  possui os modelos e a seleção padrão e expõe `project.views`,
-  `project.users(...)` e `project.update(...)`. O console da Rebimboca importa
-  a biblioteca como `bim`; crie/use um `project` no namespace. Comece com
-  `print(project.views)`. `bim.views`/`bim.styles` não existem mais; estilos
-  são valores associados às vistas e composições, sem catálogo separado no
-  projeto. Conserve variáveis para views e estilos: o inventário de views do
-  projeto usa referências fracas. `name=` é um rótulo opcional; só use
-  `project.views["Planta"]` se o nome for único. `project.users(regra)`
-  localiza uma restrição específica, mesmo dentro de uma composição. Cada
-  processo Python tem seus próprios projetos e objetos: outro processo não
-  enxerga as vistas, estilos ou variáveis do console. Para inspecionar uma
-  vista aberta noutro processo, reconstrua-a no processo de auditoria. Ao
-  criar uma vista, estilo ou projeto para um pedido, preencha `description=`
-  com uma frase curta, na língua da conversa, resumindo o que a definição
-  representa. `description` é texto livre editável e não participa da
-  resolução nem do inventário.
+  houver ambiguidade. Conserve variáveis para vistas e estilos. Use
+  `print(vista)`, `print(vista.style)` e `vista.selection()` para verificar
+  o estado. Outro processo não enxerga as variáveis do console.
+  Ao criar uma vista ou estilo, use `description=` para registrar a intenção
+  na língua da conversa. O rótulo `name=` é opcional.
 - **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
   estável e exiba `vista.show()` noutra célula que dependa só dela.
   Alterações em `style` atualizam a apresentação aberta sem reexecutar
@@ -47,9 +35,7 @@ description: >-
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com a biblioteca disponível como `bim`; não há aliases de classes
-  nem `project`/`views`/`styles`/`selection` pré-criados. Crie um projeto no
-  namespace: `project = bim.Project(...)`.
+  console com a biblioteca disponível como `bim`. Use `bim.View(source=modelo)`.
   `vista.show()` abre ou reutiliza a janela. Em um script comum, a chamada
   bloqueia até a janela fechar. Confira a janela pelo título
   `Rebimboca - <name>` e pelo processo; fechar a janela encerra `show()` com
@@ -77,15 +63,14 @@ def _():
     import rebimboca as bim
 
     model = ifc.open("/caminho/modelo.ifc")
-    project = bim.Project(models=model)
-    return bim, model, mo, project
+    return bim, model, mo
 
 
 @app.cell
-def _(bim, mo, project):
+def _(bim, mo, model):
     picked, set_picked = mo.state(frozenset())
     cursor = bim.Selection(on_change=set_picked)
-    vista = bim.View(project=project, name="Vista", selection=cursor)
+    vista = bim.View(source=model, name="Vista", selection=cursor)
     return cursor, picked, vista
 
 
@@ -153,8 +138,7 @@ import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-projeto = bim.Project(models=modelo, name="Obra")
-vista = bim.View(project=projeto, name="Principal")
+vista = bim.View(source=modelo, name="Principal")
 vista.show()
 ```
 
@@ -180,8 +164,7 @@ notificam as apresentações.
 
 ## Distinguir seleção, estilo e representação de trabalho
 
-Confira `vista.selection` antes de agir. Vistas criadas pelo mesmo `Project`
-compartilham `projeto.selection`; vistas avulsas usam `bim.selection` como
+Confira `vista.selection` antes de agir. As vistas usam `bim.selection` como
 cursor padrão. Para grupos independentes, forneça a mesma `bim.Selection()`
 às vistas interessadas com `selection=`. Use
 `vista.selection.set(*elementos)` para alterar só esse cursor. Os exemplos
@@ -192,11 +175,10 @@ abaixo usam o cursor da vista.
 - **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
 - **Editar um estilo** — `papel.background = "ivory"` altera o objeto
   `Style` e todas as vistas que o referenciam.
-- **Variar um estilo existente** —
-  `vista.style = bim.Style(vista.style, background="ivory")` preserva as
-  demais contribuições da fonte.
-- **Compor um estudo** — guarde uma base estável e use
-  `vista.style = base | regra`; o estilo à direita vence por propriedade.
+- **Variar um estilo** — use `bim.Style(base, background="ivory")`.
+  Se a base for uma tupla, use `bim.Style(*base, background="ivory")`.
+- **Compor um estudo** — `vista.style = base, regra` para uma base simples
+  ou `vista.style = (*base, regra)` para uma tupla.
 - **Substituir o estilo inteiro** — `vista.style = regra`.
 - **Limpar o estilo local** — `del vista.style` revela o padrão global.
 
@@ -214,10 +196,14 @@ atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 ```python
 alvos = vista.selection()
 anterior = vista.style
-base = anterior if anterior is not None else bim.Style()
 amarelo = bim.Style(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
-vista.style = base | regra
+if anterior is None:
+    vista.style = regra
+elif isinstance(anterior, tuple):
+    vista.style = (*anterior, regra)
+else:
+    vista.style = anterior, regra
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
@@ -228,15 +214,13 @@ objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- A prioridade cresce de `bim.presets.default` para `vista.style`. Dentro de
-  `vista.style`, `a | b` aplica `b` depois de `a`. A camada `style` começa em
-  `None`. Atribua um estilo ou uma restrição antes de compor com ela. A
-  View aceita estilos; os settings pertencem ao `Style`. Atribuir preserva
-  identidade: editar `vista.style.background` edita o `Style` atribuído e
-  pode afetar outras vistas. Para uma mudança local, crie um `Style` local
-  ou atribua uma variação. `None` ou `del` removem a contribuição; o objeto
-  anterior não é modificado. Em `a | b`, a última fonte aplicável vence
-  **por propriedade**; em `bim.Style(a | b, opacity=0.5)`, a declaração
+- A prioridade cresce de `bim.presets.default` para `vista.style`.
+  `vista.style = a, b` aplica `b` depois de `a` e preserva a tupla.
+  Ela não possui settings. Com um único Style atribuído diretamente,
+  editar `vista.style.background` afeta quem compartilha esse estilo.
+  Use `None` ou `del vista.style` para remover todas as contribuições.
+  A última declaração aplicável vence por propriedade.
+  Em `bim.Style(a, b, opacity=0.5)`, a declaração
   local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
   declaração local. A leitura de `estilo.opacity` também é local. Para incluir herança
   use `estilo.resolve(elemento)` ou `estilo.resolve()` para o fundo.
@@ -245,6 +229,10 @@ objeto compartilhado.
   usos, inclusive outras vistas. Isso também vale para
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
+- Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
+  clique atravessável. Use `bim.Style(bim.presets.ghost, selectable=True)`
+  para selecioná-lo. Para manter os acabamentos e permitir a acumulação
+  das superfícies, use `bim.Style(opacity=0.25)`.
 - Para mudar apenas uma aplicação, substitua essa contribuição por
   `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
@@ -262,14 +250,10 @@ objeto compartilhado.
   `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Restrições sucessivas fazem interseção. `background` vale para a vista
   inteira e não atravessa `@`.
-- O construtor aceita uma única fonte posicional: `bim.Style(regra,
-  background="#070c18")`. Para compor, use `regra1 | regra2 | ...`; para
-  declarar valores locais sobre uma composição, passe-a como fonte:
-  `bim.Style(regra1 | regra2, background="#070c18")`. Escrever
-  `bim.Style(background="#070c18", regra)` é erro de sintaxe; compor
-  `regra1, regra2` como dois argumentos posicionais também é erro.
+- Passe fontes posicionais antes das declarações nomeadas.
+  Para uma sequência de regras, use `bim.Style(*regras, background="ivory")`.
 - `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
-  Para um estilo que deva acompanhar edições do IFC e `projeto.update(vista)`,
+  Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
   (veja a lista abaixo). Reserve `bim.Selection()` para seleções
   interativas.
@@ -283,12 +267,11 @@ Em `source` e `@`, a forma de passar o alvo determina o vínculo.
 - **Cursor interativo** — `vista.selection`: muda a cada alteração desse
   cursor.
 - **Função sem argumentos** — `lambda: modelo.by_type("IfcWall")`: muda
-  na criação e em `projeto.update(vista)`.
+  na criação e em `bim.update(vista)`.
 - **Seleção da restrição** — `regra.selection`: reutiliza o vínculo da
   restrição; `regra.selection()` lê o resultado atual.
 
-Passe a função diretamente. Use `projeto.users(consulta)` para descobrir
-as vistas vinculadas e `projeto.update(consulta)` para reavaliar as entradas
+Passe a função diretamente. Use `bim.update(consulta)` para reavaliar as entradas
 que a incluem. Cada uso direto avalia a função na criação. Durante uma
 atualização, a função é executada uma única vez. Uma função que lê
 `vista.selection()` também espera pelo próximo ciclo de atualização.
@@ -296,20 +279,11 @@ Mantenha consultas sem efeitos colaterais. Selecionar ou iniciar outra
 atualização durante uma atualização gera erro.
 
 Alterações de estilos atualizam as vistas abertas automaticamente. Após
-editar o IFC em memória, use `projeto.update(vista_a, vista_b)` para atualizar
-as vistas interessadas em um único ciclo. Use `projeto.update(estudo)` para
-consultas de um estudo avulso. `projeto.update()` inclui as consultas das
-vistas e estilos registrados no projeto; `bim.update()` continua sendo uma
-operação de baixo nível sobre objetos vivos e consultas derivadas (use
-`projeto.update()` no uso normal). `projeto.update(modelo)` inclui o conjunto
-do projeto e limita a invalidação geométrica a esse arquivo. Nenhum relê o
-arquivo em disco.
-
-Não há `projeto.styles` nem `projeto.register`: estilos são valores
-declarativos associados às vistas e composições. `projeto.users(estilo)`
-encontra as vistas do projeto que os usam, inclusive estilos aninhados.
-Views são registradas diretamente com
-`bim.View(project=projeto, ...)`; não há `projeto.view()`.
+editar o IFC em memória, use `bim.update(vista_a, vista_b)` para atualizar
+as vistas interessadas em um único ciclo. Use `bim.update(estudo)` para
+consultas de um estudo avulso. `bim.update()` reavalia todas as consultas
+vivas. `bim.update(modelo)` também reavalia todas as consultas e limita a
+invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 
 ## Investigar o resultado
 
@@ -317,8 +291,8 @@ Views são registradas diretamente com
 2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
    investigar um elemento. Em `decisions`, a primeira contribuição de cada
    propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
-   o estilo no console, consulte `projeto.users(estilo)` para identificar
-   outras vistas afetadas, inclusive anônimas e fechadas. Chave ausente em
+   um estilo compartilhado, confira as outras vistas conhecidas que
+   podem ser afetadas. Chave ausente em
    `resolve` significa "não declarado", não valor padrão:
    `{"color": "#3c5782"}` sem `opacity` mantém o alpha original da
    superfície IFC; sem `material`, vale a aparência IFC resolvida pelo

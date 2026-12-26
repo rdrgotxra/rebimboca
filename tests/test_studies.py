@@ -34,13 +34,13 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     red = bim.Style(color="red")
     existing = red @ walls
     supports = red @ column
-    study = existing | supports
+    study = bim.Style(existing, supports)
     paper = bim.Style(background="ivory")
-    left = bim.View(source=(model, other), style=paper | study)
-    right = bim.View(source=(model, other), style=paper | study)
+    left = bim.View(source=(model, other), style=(paper, study))
+    right = bim.View(source=(model, other), style=(paper, study))
 
     translucent = bim.Style(red, opacity=0.5) @ existing.selection
-    left.style = paper | translucent | supports
+    left.style = (paper, translucent, supports)
     assert left.resolve(wall) == {"color": "red", "opacity": 0.5}
     assert right.resolve(wall) == {"color": "red"}
     assert left.resolve(column) == right.resolve(column) == {"color": "red"}
@@ -52,10 +52,10 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     assert right.resolve(extra) == {"color": "orange"}
     assert left.resolve(column) == right.resolve(column) == {"color": "orange"}
 
-    left.style = paper | supports
+    left.style = (paper, supports)
     assert left.resolve(wall) == {}
     assert left.resolve(column) == {"color": "orange"}
-    left.style = paper | study
+    left.style = (paper, study)
     assert left.resolve(extra) == right.resolve(extra)
     left.style = paper
     assert left.resolve(column) == {}
@@ -77,5 +77,5 @@ def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():
     bim.update(live)
     assert live.source == {"other"}
     assert fixed.source == {"wall"}
-    assert rule.resolve("other") == {"opacity": 0.3}
+    assert rule.resolve("other") == bim.presets.ghost.declared
     assert rule.resolve("wall") == {}

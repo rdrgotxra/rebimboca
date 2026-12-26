@@ -120,7 +120,7 @@ def test_selectable_is_an_element_setting_with_boolean_values():
 def test_selectable_composes_by_scope_and_priority():
     base = bim.Style(selectable=False)
     doors = bim.Style(selectable=True) @ "door"
-    study = base | doors
+    study = bim.Style(base, doors)
     assert study.resolve("wall") == {"selectable": False}
     assert study.resolve("door") == {"selectable": True}
 
@@ -298,10 +298,10 @@ def test_unknown_public_attributes_and_foreign_operands_are_rejected():
         style.on("wall")
 
 
-def test_composition_operator_keeps_priority_and_live_sources():
+def test_composition_keeps_priority_and_live_sources():
     base = bim.Style(color="red", opacity=0.4)
     top = bim.Style(color="blue")
-    composed = base | top
+    composed = bim.Style(base, top)
     assert isinstance(composed, bim.Style) and composed is not base
     assert composed.name is None and composed.declared == {}
     assert composed.resolve("wall") == {"color": "blue", "opacity": 0.4}
@@ -312,70 +312,44 @@ def test_composition_operator_keeps_priority_and_live_sources():
     assert top.opacity is None
 
 
-def test_composition_operator_accepts_restrictions_in_both_orders():
+def test_composition_accepts_restrictions_in_both_orders():
     base = bim.Style(color="red")
     top = bim.Style(color="blue")
     rule = top @ "wall"
-    left = base | rule
-    right = rule | base
+    left = bim.Style(base, rule)
+    right = bim.Style(rule, base)
     assert left.resolve("wall") == {"color": "blue"}
     assert left.resolve("door") == {"color": "red"}
     assert right.resolve("wall") == {"color": "red"}
     assert right.resolve("door") == {"color": "red"}
-    assert (rule | bim.Style(opacity=0.5)).resolve("wall") == {
+    assert (bim.Style(rule, bim.Style(opacity=0.5))).resolve("wall") == {
         "color": "blue",
         "opacity": 0.5,
     }
 
 
-def test_composition_operator_rejects_non_contributions():
+def test_visual_composition_rejects_pipes():
     style = bim.Style()
-    for other in (None, {}, [], "wall", 1):
-        with pytest.raises(TypeError):
-            style | other
-        with pytest.raises(TypeError):
-            bim.presets.ghost @ "wall" | other
-
-
-def test_composition_operator_augmented_assignment_does_not_mutate():
-    base = bim.Style(color="red")
-    current = base
-    current |= bim.Style(opacity=0.5)
-    assert base.opacity is None
-    assert base.resolve("wall") == {"color": "red"}
-    assert current.resolve("wall") == {"color": "red", "opacity": 0.5}
-
-
-def test_none_is_an_empty_base_for_augmented_composition():
-    style = bim.Style(color="red")
     rule = style @ "wall"
-    assert None | style is style
-    assert None | rule is rule
-    view = bim.View()
-    view.style |= bim.presets.ghost
-    assert view.style is bim.presets.ghost
-    local = bim.Style(background="white")
-    view.style = None
-    view.style |= local
-    assert view.style is local
-    view.style.background = "blue"
-    assert local.background == "blue"
+    for left, right in [(style, rule), (rule, style), (None, style)]:
+        with pytest.raises(TypeError):
+            left | right
 
 
-def test_composition_operator_precedence_binds_restrictions_first():
+def test_composition_precedence_binds_restrictions_first():
     base = bim.Style(color="red")
     top = bim.Style(color="blue")
-    composed = base | top @ "wall"
+    composed = bim.Style(base, top @ "wall")
     assert composed.resolve("wall") == {"color": "blue"}
     assert composed.resolve("door") == {"color": "red"}
 
 
-def test_composition_operator_is_a_plain_style_for_subclasses():
+def test_composition_is_a_plain_style_for_subclasses():
     class Ink(bim.Style):
         width = Setting(int, "element")
 
     ink = Ink(width=2, color="red")
-    composed = ink | bim.presets.ghost
+    composed = bim.Style(ink, bim.Style(opacity=0.3))
     assert type(composed) is bim.Style
     assert composed.resolve("wall") == {
         "width": 2,
@@ -384,31 +358,25 @@ def test_composition_operator_is_a_plain_style_for_subclasses():
     }
 
 
-def test_composition_operator_repr_flattens_without_nesting():
+def test_composition_repr_preserves_explicit_groups():
     base = bim.Style(name="Base", color="red")
-    ghost = bim.presets.ghost
     rule = bim.presets.highlight @ {"w1", "w2"}
-    study = base | ghost | rule
+    study = bim.Style(bim.Style(base, bim.Style(opacity=0.3)), rule)
     assert repr(study) == (
-        "Style(name='Base', color='red') | "
-        "Style(opacity=0.3) | "
-        "Style(color='#ffb000') @ 2 elements"
-    )
-    assert repr(base | ghost) == (
-        "Style(name='Base', color='red') | Style(opacity=0.3)"
+        "Style(Style(Style(name='Base', color='red'), "
+        "Style(opacity=0.3)), Style(color='#ffb000') @ 2 elements)"
     )
 
 
-def test_style_constructor_accepts_one_source_only():
+def test_style_constructor_accepts_positional_contributions():
     base = bim.Style(color="red")
     top = bim.Style(opacity=0.5)
-    with pytest.raises(TypeError):
-        bim.Style(base, top)
+    assert bim.Style(base, top, base).sources == (base, top, base)
     with pytest.raises(TypeError):
         bim.Style((base, top))
     with pytest.raises(TypeError):
         bim.Style(None)
-    local = bim.Style(base | top, color="blue")
+    local = bim.Style(base, top, color="blue")
     assert local.resolve("wall") == {
         "color": "blue",
         "opacity": 0.5,
@@ -483,7 +451,7 @@ def test_only_explicit_restrictions_limit_local_declarations():
 def test_composed_reads_are_local_and_resolution_follows_sources():
     base = bim.Style(color="red", background="white", opacity=0.7)
     top = bim.Style(color="blue")
-    study = base | top | (bim.presets.hidden @ "wall")
+    study = bim.Style(base, top, bim.presets.hidden @ "wall")
     assert study.color is study.background is None
     assert study.resolve("wall")["color"] == "blue"
     assert study.resolve()["background"] == "white"
@@ -498,7 +466,7 @@ def test_composed_reads_are_local_and_resolution_follows_sources():
 
 
 def test_repeated_restrictions_share_one_style():
-    base = bim.Style(bim.presets.ghost)
+    base = bim.Style(bim.Style(opacity=0.3))
     walls = base @ {"wall", "door"}
     repeated = walls @ "wall" @ "wall"
     assert repeated.style is walls.style is base
@@ -518,7 +486,7 @@ def test_existing_selections_remain_linked_on_both_sides_of_intersection():
     assert detail.selection() == frozenset()
     floor.append("wall")
     bim.update(detail)
-    assert detail.resolve("wall") == {"opacity": 0.3}
+    assert detail.resolve("wall") == bim.presets.ghost.declared
     walls.clear()
     bim.update(detail)
     assert detail.resolve("wall") == {}
@@ -526,7 +494,7 @@ def test_existing_selections_remain_linked_on_both_sides_of_intersection():
 
 def test_skipping_a_restriction_does_not_hide_a_shared_source():
     red = bim.Style(color="red")
-    study = red | (bim.Style(color="blue") @ "door") | (red @ "wall")
+    study = bim.Style(red, bim.Style(color="blue") @ "door", red @ "wall")
     assert study.resolve("door") == {"color": "blue"}
     assert study.resolve("roof") == study.resolve("wall") == {"color": "red"}
 
@@ -638,7 +606,7 @@ def test_ifc_entity_is_a_single_selection_element():
     [
         ("hidden", "visible", False, True),
         ("visible", "visible", True, False),
-        ("ghost", "opacity", 0.3, 0.1),
+        ("ghost", "opacity", 0.25, 0.1),
     ],
 )
 def test_presets_share_local_edits_and_deletions(
@@ -650,18 +618,20 @@ def test_presets_share_local_edits_and_deletions(
     a, b = bim.Style(preset), bim.Style(preset)
     assert a is not b
     assert getattr(preset, setting) == original
-    assert preset.resolve("wall") == {setting: original}
+    remaining = preset.declared.copy()
+    assert remaining.pop(setting) == original
+    assert preset.resolve("wall") == {**remaining, setting: original}
     try:
         setattr(a, setting, original)
         setattr(preset, setting, custom)
-        assert a.resolve("wall") == {setting: original}
-        assert b.resolve("wall") == {setting: custom}
+        assert a.resolve("wall") == {**remaining, setting: original}
+        assert b.resolve("wall") == {**remaining, setting: custom}
         delattr(a, setting)
-        assert a.resolve("wall") == {setting: custom}
+        assert a.resolve("wall") == {**remaining, setting: custom}
         delattr(preset, setting)
         assert getattr(preset, setting) is None
-        assert preset.resolve("wall") == {}
-        assert a.resolve("wall") == b.resolve("wall") == {}
+        assert preset.resolve("wall") == remaining
+        assert a.resolve("wall") == b.resolve("wall") == remaining
     finally:
         setattr(preset, setting, original)
 
@@ -730,12 +700,10 @@ def test_style_repr_shows_effective_values_and_scope():
     assert repr(bim.Style()) == "Style()"
     assert repr(bim.Style(background="ivory")) == "Style(background='ivory')"
     assert repr(bim.Style(opacity=0.3)) == "Style(opacity=0.3)"
-    assert repr(bim.Style(bim.presets.ghost)) == "Style(Style(opacity=0.3))"
-    assert (
-        repr(bim.presets.ghost @ {"wall", "door"})
-        == "Style(opacity=0.3) @ 2 elements"
-    )
-    assert repr(bim.presets.ghost @ "wall") == "Style(opacity=0.3) @ 1 element"
+    faint = bim.Style(opacity=0.3)
+    assert repr(bim.Style(faint)) == "Style(Style(opacity=0.3))"
+    assert repr(faint @ {"wall", "door"}) == "Style(opacity=0.3) @ 2 elements"
+    assert repr(faint @ "wall") == "Style(opacity=0.3) @ 1 element"
 
 
 def test_source_and_scope_are_read_only_links():
@@ -792,7 +760,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     assert detail.resolve() == {}
     with pytest.raises(AttributeError):
         detail.paper_size = "A4"
-    plan = bim.View(source=("wall", "door"), style=ink | detail)
+    plan = bim.View(source=("wall", "door"), style=(ink, detail))
     detail.style.width = 0
     assert plan.resolve("wall") == {"width": 0}
     assert plan.resolve("door") == {"width": 2}

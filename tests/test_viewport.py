@@ -77,7 +77,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     paper = bim.Style(background="blue")
     review = bim.Style(paper)
     top = bim.Style(background="red")
-    view = bim.View(style=review | top)
+    view = bim.View(style=(review, top))
     failed = []
 
     def fail(canvas, draw):
@@ -93,7 +93,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert not _viewport._windows
     assert not view._presentations
     assert paper in view._dependencies.styles
-    assert view.style.sources == (review, top)
+    assert view.style == (review, top)
     view.show()
     assert (
         _viewport._windows[view]._background.material.color_bottom_left

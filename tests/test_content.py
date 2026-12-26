@@ -80,7 +80,7 @@ def test_python_selections_do_not_import_ifcopenshell():
         assert "ifcopenshell" not in sys.modules
         view.source = ["w1", "w2"]
         view.style = bim.presets.ghost @ (key for key in view.source)
-        assert view.resolve("w1") == {"opacity": 0.3}
+        assert view.resolve("w1") == bim.presets.ghost.declared
         assert "ifcopenshell" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
@@ -93,7 +93,7 @@ def test_empty_source_represents_nothing():
 
 def test_source_limits_the_universe():
     view = bim.View(source={"w1"}, style=bim.presets.ghost)
-    assert view.resolve("w1") == {"opacity": 0.3}
+    assert view.resolve("w1") == bim.presets.ghost.declared
     assert view.resolve("w2") == {"visible": False}
     assert bim.View(source={"w1"}).resolve("w1") == {}
 
@@ -159,5 +159,5 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     view = bim.View(source=([wall], column))
     assert wall in view and column in view
     view.style = bim.presets.ghost @ wall
-    assert view.resolve(wall) == {"opacity": 0.3}
+    assert view.resolve(wall) == bim.presets.ghost.declared
     assert view.resolve(column) == {}

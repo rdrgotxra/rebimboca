@@ -66,13 +66,8 @@ def contribution(value):
     from ._style import Contribution
 
     if not isinstance(value, Contribution):
-        raise TypeError("Expected a Style or restriction. Compose with a | b.")
+        raise TypeError("Expected a Style or restriction.")
     return value
-
-
-def layer(value):
-    """Accept a contribution, or None for an absent view layer."""
-    return None if value is None else contribution(value)
 
 
 def selection(value):

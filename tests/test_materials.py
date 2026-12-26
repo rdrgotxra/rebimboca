@@ -138,7 +138,7 @@ def test_local_material_splits_one_surface_and_preserves_picking(layout):
     meshes.update(palette.resolve(view._visible(), shapes))
     assert len(meshes.group.children) == 1
     base = view.style
-    view.style = base | (bim.Style(material=interpret) @ a)
+    view.style = (base, bim.Style(material=interpret) @ a)
     meshes.update(palette.resolve(view._visible(), shapes))
     assert calls == [None]
     assert {meshes.pick(m, 0): m.material for m in meshes.group.children} == {
@@ -227,8 +227,8 @@ def test_translucent_materials_use_order_independent_blending():
     geometry.edit_object_placement(model, product=other, matrix=matrix)
     red = bim.Style(color="red", opacity=0.5) @ wall
     blue = bim.Style(color="blue", opacity=0.5) @ other
-    first = bim.View(source=(wall, other), style=red | blue)
-    second = bim.View(source=(other, wall), style=red | blue)
+    first = bim.View(source=(wall, other), style=(red, blue))
+    second = bim.View(source=(other, wall), style=(red, blue))
     np.testing.assert_array_equal(
         first.render((128, 96)), second.render((128, 96))
     )
@@ -334,9 +334,9 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         }
         if layout is not by_material:
             assert {m.geometry for m in group.children} == geometries
-        view.style = paper | (bim.presets.ghost @ wall)
+        view.style = (paper, bim.presets.ghost @ wall)
         assert all(
-            m.material.opacity == pytest.approx(0.3) for m in group.children
+            m.material.opacity == pytest.approx(0.25) for m in group.children
         )
         assert white.opacity == 1
         bim.selection.set(wall)

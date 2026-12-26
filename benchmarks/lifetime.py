@@ -111,7 +111,7 @@ def measure(model):
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
             def ghost():
-                a.style = base | (bim.presets.ghost @ subset)
+                a.style = (base, bim.presets.ghost @ subset)
                 image = np.asarray(_viewport._windows[a]._canvas.draw())
                 a.style = base
                 return image

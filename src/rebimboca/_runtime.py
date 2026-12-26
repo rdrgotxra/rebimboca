@@ -1,9 +1,9 @@
 """Propagate changes only through explicitly shared definitions."""
 
 from threading import local
+from weakref import WeakSet
 
 from ._ifc import is_model
-from ._inventory import _live_views
 from ._selection import (
     _derived,
     _ElementSet,
@@ -16,6 +16,7 @@ from ._store import invalidate
 from ._style import Contribution, dependencies
 
 _current = local()
+_live_views = WeakSet()
 
 
 def select(selection, elements):
@@ -35,19 +36,6 @@ def update(*targets):
     Passing IFC files limits geometry invalidation only. Queries can
     depend on several files, so this still refreshes live queries.
     """
-    _update(targets, include_live=True)
-
-
-def update_scoped(targets, *, views=(), styles=(), validate=None):
-    """Refresh only explicit project definitions and their consumers."""
-    _update(
-        (*targets, *views, *styles),
-        include_live=False,
-        validate=validate,
-    )
-
-
-def _update(targets, *, include_live, validate=None):
     from ._view import View
 
     if getattr(_current, "updating", False):
@@ -61,7 +49,7 @@ def _update(targets, *, include_live, validate=None):
             models.add(target)
         else:
             selected.append(target)
-    if include_live and (not targets or (models is not None and not selected)):
+    if not selected:
         selected = [*_live_views, *_derived]
     views, groups = set(), set()
     for target in selected:
@@ -82,12 +70,7 @@ def _update(targets, *, include_live, validate=None):
     _current.updating = True
     try:
         changed = renew_models(groups)
-        _refresh_affected(
-            changed,
-            views=views,
-            models=models,
-            validate=validate,
-        )
+        _refresh_affected(changed, views=views, models=models)
     finally:
         _current.updating = False
 
@@ -99,7 +82,6 @@ def _refresh_affected(
     models=None,
     delta=frozenset(),
     cursor=None,
-    validate=None,
 ):
     """Rebind all sources before the first presentation redraws.
 
@@ -115,8 +97,6 @@ def _refresh_affected(
     for view in consumers:
         if view._source in changed:
             view._rebind()
-    if validate is not None:
-        validate()
     if models is None:
         models = (
             {file for view in consumers for file in view._geometry.files}
