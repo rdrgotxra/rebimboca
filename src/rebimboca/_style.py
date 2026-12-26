@@ -121,18 +121,18 @@ def appearance(finish, props, original):
 
 class _Dependencies(NamedTuple):
     definitions: set[_Definition]
-    selections: set[_Expression]
+    scopes: set[_Expression]
 
 
 def dependencies(sources):
     """Collect bindings once, even for currently empty scopes."""
     definitions = set()
-    selections = set()
+    scopes = set()
     pending = list(sources)
     while pending:
         item = pending.pop()
         if isinstance(item, Restriction):
-            selections.update(item.selections)
+            scopes.update(item.selections)
             item = item.source
         if not isinstance(item, _Definition) or item in definitions:
             continue
@@ -140,4 +140,4 @@ def dependencies(sources):
         pending.extend(item.sources)
         if isinstance(item, Style) and "material" in item._element:
             pending.extend(as_tuple(item.material))
-    return _Dependencies(definitions, selections)
+    return _Dependencies(definitions, scopes)

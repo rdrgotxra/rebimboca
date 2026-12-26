@@ -60,7 +60,7 @@ def _finishes(elements):
         if not rules:
             return {}
         if rules not in tables:
-            scopes = dependencies(rules).selections
+            scopes = dependencies(rules).scopes
             by_element = any(
                 not elements.isdisjoint(scope._snapshot(snapshots))
                 for scope in scopes

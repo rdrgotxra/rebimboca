@@ -611,17 +611,17 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
                 assert view.resolve("wall") == {}
             assert len(port.colors) == 6
 
-        assert view._dependencies.selections == {
+        assert view._style_inputs == {
             s.selection for s in study.sources
         }
         view.style = paint @ first
-        assert view._dependencies.selections == {view.style.selection}
+        assert view._style_inputs == {view.style.selection}
         assert view in consumers(paint)
         right.append("wall")
         bim.update(unrelated)
         assert len(port.colors) == 7
         del view.style
-        assert not view._dependencies.selections
+        assert not view._style_inputs
         assert view not in consumers(paint)
     finally:
         view.close()
@@ -633,9 +633,9 @@ def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
     try:
         view.show()
         view.close()
-        assert view._dependencies.selections == {active.selection}
+        assert view._style_inputs == {active.selection}
         view.style = bim.Style()
-        assert not view._dependencies.selections
+        assert not view._style_inputs
         port = view.show()
         bim.selection.set("outside")
         assert len(port.colors) == 1

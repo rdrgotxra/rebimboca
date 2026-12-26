@@ -77,7 +77,7 @@ def update(*targets):
         elif isinstance(target, _Expression):
             groups.add(target)
         elif isinstance(target, Contribution):
-            groups.update(dependencies((target,)).selections)
+            groups.update(dependencies((target,)).scopes)
         elif callable(target):
             groups.update(query_groups(target))
         else:

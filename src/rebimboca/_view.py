@@ -45,6 +45,7 @@ class View:
         "_source",
         "_source_inputs",
         "_style",
+        "_style_inputs",
     )
 
     def __init__(
@@ -170,7 +171,7 @@ class View:
         return (
             *self._source_inputs,
             self.selection,
-            *self._dependencies.selections,
+            *self._style_inputs,
         )
 
     def _feedback(self, element, resolved, selected=None):
@@ -206,7 +207,7 @@ class View:
             return True
 
         # Appearance and incremental changes preserve the camera.
-        return not changed.isdisjoint(self._dependencies.selections) or (
+        return not changed.isdisjoint(self._style_inputs) or (
             self.selection in changed and not delta.isdisjoint(self.source)
         )
 
@@ -281,8 +282,8 @@ class View:
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
         roots = [*self._layers(), presets.selected]
-        definitions, scopes = _style.dependencies(roots)
-        self._dependencies = _style._Dependencies(definitions, inputs(scopes))
+        self._dependencies = _style.dependencies(roots)
+        self._style_inputs = inputs(self._dependencies.scopes)
 
     def show(self, *, size=(720, 540)):
         """Show a widget in Marimo or open a desktop window."""
