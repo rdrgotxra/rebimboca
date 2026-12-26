@@ -45,7 +45,7 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
     ink = Ink(color="red")
     ink.width = 1
     assert ink.resolve("wall") == {"width": 1}
-    assert ink.resolve() == {"color": "red"}
+    assert ink.resolve() == {"color": "red", "width": 1}
     assert bim.Style(ink).color is None
     assert bim.Style(ink).resolve()["color"] == "red"
     assert Pen().resolve("wall") == {}
@@ -106,7 +106,7 @@ def test_selectable_is_an_element_setting_with_boolean_values():
     style = bim.Style(selectable=False)
     assert isinstance(bim.Style.selectable, Setting)
     assert bim.Style.selectable.scope == "element"
-    assert style.resolve() == {}
+    assert style.resolve() == {"selectable": False}
     assert style.resolve("wall") == {"selectable": False}
     for invalid in (0, 1, "yes"):
         with pytest.raises(TypeError, match="selectable expects bool"):
@@ -242,7 +242,7 @@ def test_third_party_style_declares_and_accepts_custom_settings():
     assert Review.width.scope == "element"
     assert Review.width.default == 2
     assert review.width == 3 and review.page == "A3"
-    assert review.resolve() == {"page": "A3"}
+    assert review.resolve() == {"page": "A3", "width": 3}
     assert review.resolve("wall") == {"width": 3}
     assert Review().resolve("wall") == {}
     with pytest.raises(TypeError, match="expects int"):
@@ -441,7 +441,7 @@ def test_only_explicit_restrictions_limit_local_declarations():
     local = bim.Style(red, opacity=0.5) @ "wall"
     assert not hasattr(general, "scope")
     assert general.color is None
-    assert general.resolve() == {"background": "blue"}
+    assert general.resolve() == {"background": "blue", "opacity": 0.5}
     assert general.resolve("door") == {"opacity": 0.5}
     assert general.resolve("wall") == local.resolve("wall")
     assert local.resolve("door") == {}
@@ -685,7 +685,11 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
     review = bim.Style(base, visible=True)
     scoped = review @ "wall"
     base.background = "blue"
-    assert review.resolve() == {"background": "blue"}
+    assert review.resolve() == {
+        "background": "blue",
+        "visible": True,
+        "opacity": 0.3,
+    }
     review.background = "red"
     assert scoped.resolve() == {}
     assert scoped.resolve("wall") == {"visible": True, "opacity": 0.3}
@@ -756,7 +760,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     detail = Ink(ink) @ {"wall", "door"} @ "wall"
     assert detail.style.sources == (ink,)
     assert ink.label == "cut"
-    assert ink.resolve() == {"paper_size": "A3"}
+    assert ink.resolve() == {"paper_size": "A3", "width": 2}
     assert detail.resolve() == {}
     with pytest.raises(AttributeError):
         detail.paper_size = "A4"

@@ -14,3 +14,88 @@ poetry run python benchmarks/lifetime.py --walls 400
 compara pares de relatórios com os prefixos fixos `C20` e `ISS`, seguindo
 a convenção `<prefixo>-interactive.json`, `<prefixo>-by-surface.json` e
 `<prefixo>-batched.json`.
+
+## Definições e superfícies na branch `codex`
+
+Para reproduzir a comparação sem trocar o checkout, execute a partir da
+raiz do repositório. O primeiro processo usa a biblioteca da base
+`e2b9b02` e o mesmo programa de medição do segundo.
+
+```sh
+base=$(mktemp -d)
+git archive e2b9b02 src | tar x -C "$base"
+PYTHONPATH="$base/src" poetry run python benchmarks/definitions.py
+poetry run python benchmarks/definitions.py
+PYTHONPATH=. poetry run python benchmarks/coverage.py
+```
+
+### Resolução em CPU
+
+[Base](results/rb-before.json) · [Branch](results/rb-after.json).
+Python 3.15.2, pygfx 0.18.0, Linux x86-64, Intel Core Ultra 7 155U.
+Uma execução por revisão. Cada caso usa uma vista com 5.000 elementos
+sintéticos, uma parte por elemento e dez superfícies recorrentes. Duas
+iterações de aquecimento e mediana das sete seguintes, em milissegundos.
+Os JSON incluem as duas primeiras amostras. A etapa da vista decide
+visibilidade e intervenções. A segunda etapa resolve pares, consulta o
+cache de materiais e cria `Part`. Não há tesselação, reconciliação de
+meshes, atribuição, apresentação nem medida de FPS neste teste.
+
+| Caso | Vista na base | Vista em codex | Palette na base | Palette em codex |
+|---|---:|---:|---:|---:|
+| Aparência de origem simulada | 5,007 | 5,035 | 4,825 | 4,590 |
+| Um material flat | 5,661 | 5,923 | 6,270 | 6,706 |
+| Flat e 1 regra de superfície | — | 6,007 | — | 5,998 |
+| Flat e 10 regras de superfície | — | 5,887 | — | 6,011 |
+| Flat e 100 regras de superfície | — | 6,053 | — | 6,634 |
+| 10 regras e uma exceção para 50 elementos | — | 6,166 | — | 20,322 |
+
+Os traços indicam casos ausentes na API anterior. Com um material simples
+o tempo mediano de `Palette` aumentou 0,436 ms. Uma única execução por
+revisão não estabelece uma diferença estável. Das cem regras, noventa
+não correspondem a nenhuma superfície e todas declaram azul. O teste
+varia regras consultadas, sem simular cem materiais gráficos distintos.
+
+A tabela por superfície dura um ciclo. Para as dez superfícies, dez
+consultas bastam mesmo que cada acabamento apareça 500 vezes. A exceção
+por elemento desativa esse reúso na composição inteira e eleva o custo.
+Antes de criar índices permanentes, convém medir regras mistas em um
+modelo com muitos pares distintos. O ensaio não estima latência interativa.
+
+### Cobertura em renderização por software
+
+[Resultados](results/rb-coverage.json). Vulkan em llvmpipe, LLVM 23.1.5,
+Mesa 26.2.8. Sem GPU física. A sonda constrói paredes IFC e usa um canvas
+offscreen de 200 × 200, câmera ortográfica e fundo preto. Compara o
+quadrado central de 40 × 40 pixels com uma e doze paredes alinhadas.
+São médias dos canais RGB de 8 bits, sem interpretação como alpha físico.
+As linhas de Phong usam branco com opacidade 0,25. `ghost` usa seu
+próprio material sem iluminação. Compare cada linha consigo mesma.
+
+| Modo | Uma | Doze | Pixels iguais |
+|---|---:|---:|---|
+| auto | 152 | 201 | não |
+| solid | 220 | 220 | sim |
+| blend | 152 | 218 | não |
+| weighted_blend | 152 | 219 | não |
+| dither | 150,22 | 149,45 | não |
+| bayer | 117 | 117 | sim |
+| Style.opacity | 152 | 219 | não |
+| ghost | 137 | 137 | sim |
+
+A [documentação de transparência do pygfx](https://docs.pygfx.org/stable/transparency.html)
+descreve os modos e as opções de `alpha_config`. A igualdade em `solid`
+decorre da cobertura opaca. A estabilidade do `ghost` vem de reutilizar
+a mesma máscara Bayer em coordenadas de tela. O resultado de `dither`
+mostra por que comparar apenas médias pode esconder diferenças espaciais.
+
+O segundo ensaio usa materiais sem iluminação, vermelho a 0,10 e azul a
+0,60, limita cada cobertura a 0,25 e compartilha a máscara. Com o vermelho
+à frente e sem escrita de profundidade, forçar o primeiro plano a desenhar
+primeiro mudou o RGB médio de (83,59, 0, 106,12) para (0, 0, 137).
+Com escrita de profundidade, as médias se mantiveram nas duas ordens
+testadas, inclusive com o azul à frente. Isso não valida picking,
+contornos, câmera em movimento, vidro real atrás do contexto ou grupos
+com tetos independentes. Mantenha essa opção experimental até testar uma
+fachada com vidro, um foco opaco atrás e cliques através do contexto.
+Não foi introduzida uma passagem intermediária de composição.

@@ -41,17 +41,23 @@ def _cylinder():
 
 def test_material_exposes_declarative_shading_and_pygfx_access():
     material = bim.Material()
-    assert material.shading == "smooth"
+    assert material.shading is None
+    assert material.declared == {}
     assert material.pygfx.flat_shading is False
     assert material.pygfx.side == "both"
-    assert repr(material) == "Material(shading='smooth')"
+    assert repr(material) == "Material()"
 
     material.shading = "flat"
-    assert material.pygfx.flat_shading is True
+    snapshot = material.pygfx
+    assert snapshot.flat_shading is True
+    snapshot.opacity = 0.5
+    assert material.opacity is None
+    assert material.pygfx.opacity == 1
     material.shading = "flat"
     assert material.shading == "flat"
     material.shading = "smooth"
     assert material.pygfx.flat_shading is False
+    assert snapshot.flat_shading is True
     assert bim.Material("flat").pygfx.flat_shading is True
     with pytest.raises(ValueError, match="smooth"):
         bim.Material("blurry")
@@ -71,7 +77,8 @@ def test_material_is_accepted_by_style_validation_and_palette():
     assert mesh.flat_shading is True
     palette = Palette()
     palette.resolve(view._visible(), view._geometry.shapes())
-    assert palette.materials == {material}
+    assert view in material._users
+    assert not palette.interpreted
 
     with pytest.raises(TypeError, match="Material"):
         bim.Style(material=object())

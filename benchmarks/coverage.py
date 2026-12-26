@@ -1,0 +1,104 @@
+"""Compare aligned IFC walls under different coverage policies."""
+
+import json
+
+import numpy as np
+import pygfx as gfx
+from ifcopenshell.api import geometry
+from rendercanvas.offscreen import RenderCanvas
+
+import rebimboca as bim
+from tests.test_ifc import _wall
+
+
+def walls():
+    model, first = _wall(0)
+    others = []
+    for index in range(1, 12):
+        wall = model.create_entity(
+            "IfcWall",
+            GlobalId=str(index).zfill(22),
+            Representation=first.Representation,
+        )
+        matrix = np.eye(4)
+        matrix[:3, 3] = (0, -2 + index * 0.5, 1)
+        geometry.edit_object_placement(model, product=wall, matrix=matrix)
+        others.append(wall)
+    return model, others
+
+
+def run():
+    model, others = walls()
+    view = bim.View(source=model, selection=bim.Selection())
+    panel = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
+    paper = bim.Style(background="black", color="white")
+
+    def sample(*rules):
+        view.style = (paper, *rules)
+        image = np.asarray(panel.canvas.draw())
+        return image[80:120, 80:120, :3].copy()
+
+    results = {}
+    try:
+        panel._camera.show_object(
+            panel._layout.group, view_dir=(0, 1, 0), up=(0, 0, 1)
+        )
+        modes = ("auto", "solid", "blend", "weighted_blend", "dither", "bayer")
+        cases = {
+            mode: bim.Style(material=bim.Material(blend=mode, opacity=0.25))
+            for mode in modes
+        }
+        cases["style"] = bim.Style(opacity=0.25)
+        cases["ghost"] = bim.presets.ghost
+        for name, rule in cases.items():
+            one = sample(rule, bim.presets.hidden @ others)
+            many = sample(rule)
+            results[name] = {
+                "one_rgb_mean": round(float(one.mean()), 2),
+                "twelve_rgb_mean": round(float(many.mean()), 2),
+                "equal_pixels": np.array_equal(one, many),
+            }
+
+        # Compare a shared screen mask with and without depth writes.
+        # Exchange front and back colors while keeping coverage fixed.
+        def masked(color, intrinsic, depth):
+            return gfx.MeshBasicMaterial(
+                color=color,
+                opacity=min(intrinsic, 0.25),
+                side="both",
+                depth_write=depth,
+                alpha_config={
+                    "method": "stochastic",
+                    "pattern": "bayer",
+                    "seed": "screen",
+                },
+            )
+
+        paper = bim.Style(background="black", selectable=False)
+        first = next(iter(view.source.difference(others)))
+        for depth in (False, True):
+            red = bim.Style(material=masked("red", 0.1, depth))
+            blue = bim.Style(material=masked("blue", 0.6, depth))
+            samples = {}
+            for label, front, back in (
+                ("red_front", red, blue),
+                ("blue_front", blue, red),
+            ):
+                image = sample(front @ first, back @ others)
+                samples[label] = image.mean(axis=(0, 1)).tolist()
+                for mesh in panel._layout.group.children:
+                    mesh.render_order = (
+                        0 if mesh.material is front.material else 1
+                    )
+                reordered = np.asarray(panel.canvas.draw())[80:120, 80:120, :3]
+                samples[label + "_front_drawn_first"] = reordered.mean(
+                    axis=(0, 1)
+                ).tolist()
+            results[f"shared_depth_{depth}"] = samples
+        return {"pygfx": gfx.__version__, "results": results}
+    finally:
+        panel.close()
+
+
+if __name__ == "__main__":
+    print(json.dumps(run(), indent=2))

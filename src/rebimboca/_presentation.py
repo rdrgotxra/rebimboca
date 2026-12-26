@@ -75,7 +75,7 @@ class Presentation:
         self._background = gfx.Background.from_color(_background_color(view))
         self._layout = Layout(key=key)
         self._palette = Palette()
-        self._materials = set()
+        self._interpreted = set()
         self._needs_fit = True
         self._fitted_bounds = None
         self._free_camera = gfx.OrthographicCamera()
@@ -101,6 +101,8 @@ class Presentation:
             self._bind_camera(view.camera)
             self._sync(view)
             view._presentations.add(self)
+            if self._interpreted:
+                view._bind_layers()
             canvas.request_draw(self._draw)
         except Exception:
             self.close()
@@ -141,6 +143,8 @@ class Presentation:
         previous._presentations.discard(self)
         self._view = value
         value._presentations.add(self)
+        previous._bind_layers()
+        value._bind_layers()
 
     def _new_proxy_camera(self, camera):
         if camera.projection == "orthographic":
@@ -258,22 +262,14 @@ class Presentation:
         """Fit again when the entire scene has been invalidated."""
         self._needs_fit = True
 
-    def _bind_materials(self, materials):
-        for material in self._materials - materials:
-            material._detach(self)
-        for material in materials - self._materials:
-            material._attach(self)
-        self._materials = set(materials)
-
-    def _on_material_changed(self):
-        if self.view is not None:
-            self.update(self.view)
-
     def _sync(self, view):
         visible = view._visible()
         shapes = view._geometry.shapes(visible.keys())
         parts = self._palette.resolve(visible, shapes)
-        self._bind_materials(self._palette.materials)
+        if self._interpreted != self._palette.interpreted:
+            self._interpreted = self._palette.interpreted
+            if self in view._presentations:
+                view._bind_layers()
         fit = self._needs_fit and self._external_camera is None
         if fit and parts:
             low, high = bounds(parts)
@@ -372,10 +368,10 @@ class Presentation:
         if self._external_camera is not None:
             self._external_camera._detach(self)
             self._external_camera = None
-        for material in tuple(self._materials):
-            material._detach(self)
-        self._materials = set()
         self._view._presentations.discard(self)
+        if self._interpreted:
+            self._interpreted.clear()
+            self._view._bind_layers()
         self._view = None
         self._layout.clear()
         self._palette = None

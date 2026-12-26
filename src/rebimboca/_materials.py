@@ -6,10 +6,11 @@ from typing import NamedTuple
 
 import pygfx as gfx
 
+from ._definition import resolve
 from ._geometry import Occurrence
 from ._ifc import surface_appearance
-from ._material import DEFAULT_SHADING, Material
-from ._style import _FALLBACK_SELECTABLE
+from ._material import DEFAULT_SHADING, Material, split
+from ._style import _FALLBACK_SELECTABLE, dependencies
 
 
 class Part(NamedTuple):
@@ -69,7 +70,7 @@ class Palette:
 
     def __init__(self):
         self._materials = {}
-        self.materials = set()
+        self.interpreted = set()
 
     def _cached(self, key, factory):
         material = self._materials.get(key)
@@ -86,7 +87,8 @@ class Palette:
         appearances = {}
         signatures = {}
         parts = {}
-        self.materials = set()
+        finishes = _finishes(shapes.keys())
+        self.interpreted = set()
         for element, shape in shapes.items():
             if shape is None:
                 continue
@@ -98,12 +100,22 @@ class Palette:
                 color = tuple(gfx.Color(color))
 
             declaration = props.get("material")
+            fallback, rules = split(declaration)
             for surface, occurrence in shape.items():
-                base = _interpret(declaration, surface, interpreted)
-                if isinstance(base, Material):
-                    self.materials.add(base)
-                    base = base.pygfx
-                if base is None:
+                finish = finishes(rules, element, surface)
+                base = None
+                if not finish and fallback is not None:
+                    base = _interpret(fallback, surface, interpreted)
+                    if isinstance(base, Material):
+                        self.interpreted.add(base)
+                        finish = finishes((base,), element, surface)
+                        base = None
+                if finish:
+                    key = _finish_key(finish, color, opacity, selectable)
+                    material = self._cached(
+                        ("finish", *key), partial(_make, *key)
+                    )
+                elif base is None:
                     key = _base_appearance(
                         surface, color, opacity, selectable, appearances
                     )
@@ -128,6 +140,54 @@ class Palette:
                     )
                 parts[element, surface] = Part(occurrence, material)
         return parts
+
+
+def _finishes(elements):
+    """Reuse answers within one draw when only the surface matters."""
+    tables = {}
+    snapshots = {}
+
+    def lookup(rules, element, surface):
+        if not rules:
+            return None
+        if rules not in tables:
+            scopes = dependencies(rules).selections
+            by_element = any(
+                not elements.isdisjoint(scope()) for scope in scopes
+            )
+            tables[rules] = None if by_element else {}
+        table = tables[rules]
+        if table is None:
+            return resolve(
+                rules, element, surface=surface, snapshots=snapshots
+            )
+        if surface not in table:
+            table[surface] = resolve(
+                rules, surface=surface, snapshots=snapshots
+            )
+        return table[surface]
+
+    return lookup
+
+
+def _finish_key(finish, color, opacity, selectable):
+    if color is None:
+        color = finish.get("color", "white")
+        if not isinstance(color, str):
+            color = tuple(gfx.Color(color))
+    return (
+        color,
+        finish.get("opacity", 1) if opacity is None else opacity,
+        selectable,
+        finish.get("shading", DEFAULT_SHADING),
+        finish.get("blend"),
+        finish.get("side", "both"),
+    )
+
+
+def native(finish):
+    """Create a standalone native snapshot, outside the view cache."""
+    return _make(*_finish_key(finish, None, None, False))
 
 
 def _signature(base):
@@ -183,14 +243,21 @@ def _interpret(declaration, surface, interpreted):
     return material
 
 
-def _make(color, opacity, selectable=True):
+def _make(
+    color,
+    opacity,
+    selectable=True,
+    shading=DEFAULT_SHADING,
+    blend=None,
+    side="both",
+):
     # Weighted blending keeps translucent batches independent of order.
     alpha_mode = "weighted_blend" if opacity < 1 else "auto"
     return gfx.MeshPhongMaterial(
         color=color,
         opacity=opacity,
-        alpha_mode=alpha_mode,
-        flat_shading=DEFAULT_SHADING == "flat",
-        side="both",
+        alpha_mode=blend or alpha_mode,
+        flat_shading=shading == "flat",
+        side=side,
         pick_write=selectable,
     )

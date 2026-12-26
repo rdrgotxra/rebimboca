@@ -1,10 +1,9 @@
-# Rebimboca — mapa para revisão por DeepSeek e Claude
+# Rebimboca — contexto para revisão do núcleo declarativo
 
-Este é um retrato de trabalho da branch `experiment/material-layer` em
-25/12/2026. A base é `53869b1`. As mudanças desta sessão estão no diretório
-de trabalho, ainda sem commit. Quem receber somente o commit verá outra API.
-Confira `git status -sb` e `git diff HEAD -- src/rebimboca` antes de revisar.
-Leia também AGENTS.md, README.md e TUTORIAL.md.
+A branch `codex` parte de `e2b9b02`. Consulte `git status -sb` e
+`git diff e2b9b02 -- src/rebimboca`. Veja também os arquivos novos
+indicados por `git status`. Leia AGENTS.md, README.md, TUTORIAL.md
+e o [guia de arquitetura](ARCHITECTURE.md).
 
 ## O que estamos tentando preservar
 
@@ -77,13 +76,56 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
   `cursor()` captura o conjunto atual. `cursor.set()` limpa a seleção.
   Para painéis independentes, forneça cursores distintos explicitamente.
 
+## O experimento de definições
+
+`Style` organiza a vista e as intervenções por elemento. `Material`
+descreve a superfície. Ambos admitem fontes posicionais, declarações
+locais, `del`, `None`, `@`, `resolve` e `explain`. A composição continua
+dentro da mesma família. Para distribuir materiais use `Style.material`.
+
+```python
+flat = bim.Material(shading="flat")
+glass = bim.Material(color="lightblue", opacity=0.3)
+rule = glass @ "window" @ "glazing"
+paper.material = flat, rule
+finishes = bim.Material(flat, rule)
+assert finishes.resolve("window", surface="glazing")["opacity"] == 0.3
+assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
+```
+
+- A tupla e o composto têm o mesmo efeito por propriedade. O composto
+  pode receber intervenções locais. `@` de material exige que **cada**
+  alcance contenha o elemento ou a superfície. Isso evita tentar
+  intersectar um conjunto de janelas com um conjunto de acabamentos.
+- A resolução de estilo preserva as regras materiais das várias camadas
+  até conhecer a superfície. Uma declaração nativa ou um intérprete
+  substitui a base inteira. Regras declarativas posteriores podem
+  substituí-la nos pares correspondentes. Um intérprete que devolve
+  `None` recupera o IFC. Não se misturam instâncias pygfx numa tupla
+  declarativa. Atributos de um material nativo arbitrário não constituem
+  um conjunto confiável de declarações parciais.
+- Sem regra aplicável nem base explícita, vale o acabamento IFC. Na
+  presença de propriedades materiais, padrões gráficos completam um
+  Phong. `Style.color` e `Style.opacity` têm precedência própria sobre
+  o resultado. `view.explain(e, surface=s)["appearance"]` expõe a parte
+  declarativa sem chamar o intérprete ou confirmar se o par existe.
+- Mudanças de contrato incluem `Style.resolve()` com todas as decisões
+  irrestritas, enquanto `View.resolve()` continua global. `Material().shading`
+  vale `None`. O padrão `smooth` entra no desenho. `Material("flat")`
+  continua válido. `.pygfx` fornece uma instância independente por leitura
+  e rejeita definições com restrições, mesmo quando o alcance está vazio.
+  Atribua um material nativo diretamente para controlar sua identidade.
+
 ## Caminho da informação
 
-1. Em _style.py, Setting valida e guarda declarações locais de Style.
+1. Em _definition.py, Setting valida as declarações de Style e Material.
    Ler um atributo ausente devolve None. Atribuir None ou usar del
-   remove a declaração. _applicable percorre primeiro as contribuições
+   remove a declaração. applicable percorre primeiro as contribuições
    de maior prioridade. resolve usa setdefault por propriedade. Verifique
-   o alcance antes de marcar um estilo compartilhado como visitado.
+   o alcance antes de marcar uma definição compartilhada como visitada.
+   _style.py combina distribuições e coleta dependências em um percurso.
+   _validate.py mantém as duas famílias separadas. __init__.py reexporta
+   Setting do novo módulo, sem expor a classe base.
 2. Em _view.py, View combina presets.default e as contribuições atribuídas.
    _bind_layers e _subscribe observam inclusive fontes hoje vazias.
    Editar um estilo compartilhado notifica cada vista interessada uma vez.
@@ -98,12 +140,14 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
    dados alterados podem ser atualizados. Nenhuma operação relê o disco.
 4. _ifc.py e _geometry.py extraem e organizam geometria. _store.py
    compartilha dados por arquivo. _material.py contém o Material público,
-   atualmente um controle de sombreamento sobre MeshPhongMaterial.
-   _materials.py traduz as declarações em materiais por superfície.
+   que declara propriedades parciais. _materials.py traduz as declarações
+   em materiais por superfície. A tabela por superfície é válida durante
+   uma resolução quando nenhuma regra alcança elementos do desenho.
    _meshes.py organiza os meshes e mantém a correspondência para picking.
 5. _camera.py descreve o ponto de vista. _presentation.py une câmera,
    geometria, materiais e interação por canvas. _viewport.py integra os
-   hosts. Uma View pode existir fechada ou alimentar várias apresentações.
+   hosts. A vista observa diretamente todas as fontes. Cada apresentação
+   ainda informa os materiais que só descobriu ao executar intérpretes.
    show(), present(canvas), render() e save() atendem a usos diferentes.
 
 ## Ghost e transparência
@@ -133,9 +177,11 @@ usa o mecanismo de picking auxiliar já existente.
 
 ## Evidência e limites
 
-Na árvore de trabalho desta sessão, 267 testes passaram. Ruff check,
-Ruff format --check e git diff --check passaram. A validação gráfica foi
-offscreen. Janela desktop e sessão Marimo real ficaram sem verificação.
+A base passou em 267 testes e a branch em 279. A refatoração acrescentou testes de
+[definições](tests/test_definitions.py) com IFC gerado, dois arquivos
+com STEP ids repetidos e renderização offscreen. Consulte os
+[experimentos e dados brutos](benchmarks/README.md). A validação gráfica
+usou llvmpipe. Janela desktop e sessão Marimo real ficaram sem verificação.
 
 Comece por tests/test_view.py para identidade e notificações de tuplas,
 tests/test_inspect.py para os caminhos, tests/test_update.py para consultas
@@ -152,16 +198,18 @@ nem garante o mesmo acabamento em toda tela.
   concreta ainda exige descobrir objetos sem conhecer suas variáveis?
 - Como recuperar um foco opaco e selecionável dentro de um contexto ghost
   sem obrigar o usuário a conhecer todas as declarações do preset?
-- Em _style.py, contributions agora só alimenta dependencies. Um único
-  percurso poderia acumular estilos e seleções diretamente. Compare a
-  legibilidade antes de mudar. Preserve vínculos de restrições diferentes
-  mesmo quando apontam para o mesmo Style.
-- Como distinguir aparência visual de origem (IfcSurfaceStyle), associação
-  construtiva (IfcMaterial) e interpretação gráfica (bim.Material)?
-  Um dicionário indexado por superfície pode fornecer seu método get
-  como intérprete. Selecionar produtos por material construtivo não
-  identifica automaticamente suas faces. PBR, texturas, novos operadores
-  e a divisão definitiva de color e opacity continuam em discussão.
+- Ao solicitar o acabamento original do IFC, o que fazer com a cor de
+  estudo e o realce? `del paper.material` só retira a contribuição local.
+  Adiamos `bim.original` até distinguir recuperação do material, da cor
+  ou de toda a representação. Nenhum desses casos é equivalente a apagar
+  uma declaração que ainda tem fontes.
+- A máscara de contexto com cores diferentes ainda exige testes de
+  profundidade e picking. `Style.opacity` mantém a substituição individual.
+  Não há teto acumulado geral nem renderização intermediária por grupo.
+- Qual produto se beneficia primeiro de PBR e texturas? É possível testar
+  materiais nativos antes de ampliar `Material`. Não inferir de um
+  `IfcMaterial` construtivo a identidade das faces. Herança de vista e
+  câmera, novos conceitos públicos e inventários ficaram fora do núcleo.
 
 Estas perguntas orientam a crítica. Não representam aprovação de novos
 recursos. O autor valoriza explicações causais, exemplos pequenos e

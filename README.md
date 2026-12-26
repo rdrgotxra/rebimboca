@@ -6,6 +6,7 @@ Rebimboca é uma biblioteca Python para explorar modelos IFC em 3D.
 Você pode consultar o modelo com [IfcOpenShell](https://ifcopenshell.org/),
 destacar elementos e acompanhar as mudanças na janela enquanto escreve código.
 Para uma visão ampla das possibilidades, veja o [tutorial](TUTORIAL.md).
+Para acompanhar a API até os módulos, veja o [mapa da arquitetura](ARCHITECTURE.md).
 
 ## Uma API para scripts, console e Marimo
 
@@ -97,8 +98,9 @@ ajustes.background = "black"  # Local, porque ajustes é seu
 
 A leitura de um atributo mostra apenas a declaração local.
 Se `filho = bim.Style(papel)`, então `filho.background` vale `None`,
-enquanto `filho.resolve()` inclui o fundo herdado. Para propriedades
-de um elemento, use `filho.resolve(elemento)`.
+enquanto `filho.resolve()` inclui o fundo herdado e todas as propriedades
+sem restrição. `filho.resolve(elemento)` avalia também as restrições e
+omite o fundo. `vista.resolve()` continua mostrando só a vista inteira.
 
 `None` significa ausência de declaração local. `bim.Style(papel, color=None)`
 herda a cor de `papel`. Depois da criação, `estilo.color = None` equivale a
@@ -371,22 +373,51 @@ compatíveis. Um material com `pick_write=True` pode ser usado diretamente
 enquanto não houver alterações de cor, opacidade ou `selectable`,
 inclusive as de realce da seleção.
 
-Os materiais padrão usam sombreamento suave (`smooth`). Para escolher o
-modo de iluminação ou declarar um material reutilizável, use
-`bim.Material`; ele embrulha um material pygfx e mantém as vistas ligadas
-atualizadas quando `shading` muda:
+### Compor acabamentos
+
+`Material` descreve uma superfície. `Style` distribui acabamentos e pode
+sobrepor uma cor ou opacidade de estudo. Por exemplo, para destacar os
+vidros das janelas de um modelo aberto em `modelo`, selecione primeiro os
+acabamentos pelo vocabulário do próprio arquivo.
 
 ```python
-material = bim.Material("smooth")  # ou "flat"
-vista.style = bim.Style(color="#9ecbff", material=material) @ paredes
-material.shading = "flat"
-material.pygfx  # material pygfx subjacente, para acesso avançado
+janelas = modelo.by_type("IfcWindow")
+vidros = [
+    s
+    for s in modelo.by_type("IfcSurfaceStyle")
+    if "vidro" in (s.Name or "").lower()
+]
+argila = bim.Material(color="ivory", shading="flat")
+vidro = bim.Material(color="lightblue", opacity=0.3, blend="weighted_blend")
+regra = vidro @ janelas @ vidros
+papel = bim.Style(background="white")
+papel.material = argila, regra
+vista = bim.View(source=modelo, style=papel)
 ```
 
-Materiais padrão com opacidade menor que 1 usam composição independente
-da ordem. A opacidade continua por elemento e não há teto acumulado:
-várias superfícies translúcidas sobrepostas podem ficar opacas. Materiais
-personalizados controlam seu próprio modo de transparência.
+O vidro herda `flat`. `papel.material = bim.Material(argila, regra)` produz
+o mesmo desenho e permite editar o composto. `papel.material = regra`,
+sem outra base, mantém o IFC onde a regra não se aplica. Editar
+`vidro.opacity` atualiza todas as vistas ligadas. Para uma leitura por
+superfície, consulte `vista.explain(janela, surface=superficie)["appearance"]`.
+
+`Material` aceita `color`, `opacity`, `shading` (`smooth` ou `flat`),
+`side` (`front`, `back` ou `both`) e `blend` (`auto`, `solid`, `blend`,
+`weighted_blend`, `dither` ou `bayer`). Os padrões de uma definição
+aplicável entram no desenho. A superfície é branca, opaca, suave e visível
+dos dois lados salvo declaração em contrário. Sem `blend` explícito, usa
+`weighted_blend` quando translúcida e `auto` nos demais casos.
+
+`Style.color` e `Style.opacity` substituem os respectivos valores do
+acabamento independentemente da ordem entre estilo de estudo e material.
+A opacidade ainda pode acumular entre superfícies. Para um contexto de
+cobertura uniforme, veja `bim.presets.ghost` e os [experimentos](benchmarks/README.md).
+
+`argila.pygfx` constrói uma cópia gráfica independente a cada leitura.
+Um composto que contém restrições exige resolução contextual e rejeita
+`.pygfx`. Para controlar um material nativo diretamente, atribua a instância
+a `Style.material`. Materiais nativos e intérpretes são substituições
+integrais. Veja os [limites da composição](ARCHITECTURE.md#7-materiais-e-contexto).
 
 ## Extensões para hosts e plugins
 

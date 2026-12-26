@@ -3,6 +3,7 @@
 from weakref import WeakSet
 
 from . import _runtime, _style, _validate, presets
+from ._definition import as_tuple, resolve
 from ._selection import _ElementSet
 from ._selection import selection as default_selection
 from ._store import GeometrySource
@@ -15,14 +16,8 @@ def _is_visible(props):
     )
 
 
-def _contributions(value):
-    if value is None:
-        return ()
-    return value if isinstance(value, tuple) else (value,)
-
-
 def _validate_style(value):
-    for item in _contributions(value):
+    for item in as_tuple(value):
         _validate.contribution(item)
     return value
 
@@ -159,11 +154,11 @@ class View:
     def _named_layers(self):
         """Return labeled content layers, lowest priority first."""
         return (("default", presets.default),) + tuple(
-            ("style", item) for item in _contributions(self._style)
+            ("style", item) for item in as_tuple(self._style)
         )
 
     def _layers(self):
-        return (presets.default, *_contributions(self._style))
+        return (presets.default, *as_tuple(self._style))
 
     def _groups(self):
         """Return the element groups this view observes."""
@@ -183,13 +178,13 @@ class View:
 
     def _decision_layers(self, element):
         """Return base props and priority-ordered layer roots."""
-        resolved = _style.resolve(self._layers(), element)
+        resolved = self.resolve(element)
         feedback = self._feedback(element, resolved)
         return resolved, (*reversed(feedback), *reversed(self._named_layers()))
 
     def _style_changed(self, previous, value):
         self._bind_layers()
-        layers = (*_contributions(previous), *_contributions(value))
+        layers = (*as_tuple(previous), *as_tuple(value))
         if any(not layer._is_empty() for layer in layers):
             self._refresh()
 
@@ -247,13 +242,13 @@ class View:
         """Resolve the composition without cursor feedback."""
         if element is not None and element not in self:
             return {"visible": False}
-        return _style.resolve(self._layers(), element)
+        return resolve(self._layers(), element, view_only=element is None)
 
-    def explain(self, element=None):
+    def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""
         from ._inspect import explain
 
-        return explain(self, element)
+        return explain(self, element, surface)
 
     def _visible(self):
         """Resolve visibility before requesting triangles."""
@@ -262,12 +257,12 @@ class View:
         snapshots = {}
         selected = self.selection()
         for element in self.source:
-            props = _style.resolve(layers, element, snapshots=snapshots)
+            props = resolve(layers, element, snapshots=snapshots)
             if not _is_visible(props):
                 continue
             for _, feedback in self._feedback(element, props, selected):
-                props.update(
-                    _style.resolve((feedback,), element, snapshots=snapshots)
+                props = resolve(
+                    (*layers, feedback), element, snapshots=snapshots
                 )
             if _is_visible(props):
                 visible[element] = props
@@ -287,15 +282,17 @@ class View:
 
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
-        self._dependencies = _style.dependencies(self._layers())
-        self._dependencies.styles.add(presets.selected)
+        roots = [*self._layers(), presets.selected]
+        for panel in self._presentations:
+            roots.extend(getattr(panel, "_interpreted", ()))
+        self._dependencies = _style.dependencies(roots)
         self._subscribe()
 
     def _subscribe(self):
         """Subscribe to direct inputs and the active cursor."""
         current = {
             *self._groups(),
-            *self._dependencies.styles,
+            *self._dependencies.definitions,
         }
         for item in self._subscriptions - current:
             item._users.discard(self)

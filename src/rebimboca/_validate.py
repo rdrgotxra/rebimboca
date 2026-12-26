@@ -29,9 +29,14 @@ def color(value):
 
 def material(value):
     """Accept a Material, mesh material or surface interpreter."""
+    from ._definition import source_of
     from ._material import Material
 
-    if isinstance(value, Material):
+    if isinstance(value, tuple):
+        if not all(isinstance(source_of(v), Material) for v in value):
+            raise TypeError("Expected Material contributions")
+        return value
+    if isinstance(source_of(value), Material):
         return value
     if callable(value):
         return value
@@ -63,9 +68,10 @@ def description(value):
 
 def contribution(value):
     """Accept a Style or restriction without copying it."""
-    from ._style import Contribution
+    from ._definition import source_of
+    from ._style import Style
 
-    if not isinstance(value, Contribution):
+    if not isinstance(source_of(value), Style):
         raise TypeError("Expected a Style or restriction.")
     return value
 

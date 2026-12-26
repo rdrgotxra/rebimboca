@@ -222,8 +222,9 @@ objeto compartilhado.
   A última declaração aplicável vence por propriedade.
   Em `bim.Style(a, b, opacity=0.5)`, a declaração
   local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
-  declaração local. A leitura de `estilo.opacity` também é local. Para incluir herança
-  use `estilo.resolve(elemento)` ou `estilo.resolve()` para o fundo.
+  declaração local. A leitura de `estilo.opacity` também é local.
+  Para incluir herança use `estilo.resolve(elemento)`. Consulte
+  `estilo.resolve()` para declarações irrestritas, inclusive o fundo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os
   usos, inclusive outras vistas. Isso também vale para
@@ -299,13 +300,17 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
    renderizador.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
-4. Confira os materiais. `material` aceita `bim.Material`, uma instância de
-   material de malha pygfx ou uma função que recebe um `IfcSurfaceStyle` ou
-   `None`. Se ela devolver `None`, vale a aparência IFC original, sem retomar
-   o material anterior. `color` e `opacity` declaradas prevalecem sobre o
-   material. Materiais padrão usam sombreamento `smooth`; `bim.Material` tem
-   `shading` (`"smooth"` ou `"flat"`) editável e expõe o material pygfx em
-   `.pygfx`.
+4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
+   `Style.material` aceita uma definição ou tupla como
+   `argila, vidro @ janelas @ vidros`. As propriedades se combinam em
+   ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
+   `IfcMaterial` descreve a construção e não identifica faces. Sem
+   correspondência nem outra base vale o IFC. Um material de malha pygfx
+   ou intérprete substitui a base inteira. O intérprete recebe uma
+   superfície ou `None` e pode devolver `None` para usar o IFC.
+   `Style.color` e `Style.opacity` prevalecem sobre o acabamento. Use
+   `.pygfx` só para obter uma instância independente de uma definição
+   sem restrições. Edite a definição para propagar mudanças.
 5. Verifique a janela desktop quando usou `show()` — confirme processo e
    título ou captura; não deduza a janela a partir de `render()`. Informe
    separadamente o que conferiu por declarações, por imagem renderizada e

@@ -30,7 +30,7 @@ def test_cursor_publishes_once_even_when_a_presentation_fails():
 
     cursor = bim.Selection(on_change=reflect)
     view = bim.View(source="w", selection=cursor)
-    bad, good = Mock(), Mock()
+    bad, good = Mock(_interpreted=()), Mock(_interpreted=())
     view._presentations.update((bad, good))
     bad.update.side_effect = RuntimeError("draw failed")
     with pytest.raises(RuntimeError, match="draw failed"):
@@ -44,7 +44,7 @@ def test_cursor_publishes_once_even_when_a_presentation_fails():
 def test_cursor_reports_renderer_and_callback_errors_together():
     cursor = bim.Selection(on_change=Mock(side_effect=ValueError("host")))
     view = bim.View(source="w", selection=cursor)
-    port = Mock()
+    port = Mock(_interpreted=())
     view._presentations.add(port)
     port.update.side_effect = RuntimeError("renderer")
     with pytest.raises(ExceptionGroup) as caught:
@@ -58,7 +58,7 @@ def test_replacing_a_layer_after_host_collection_releases_old_selection():
     group.set("w")
     ref = weakref.ref(group)
     view = bim.View(style=bim.presets.ghost @ group)
-    port = Mock()
+    port = Mock(_interpreted=())
     view._presentations.add(port)
     del port, group
     gc.collect()

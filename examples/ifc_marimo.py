@@ -27,7 +27,15 @@ def _(ifc, mo):
 def _(bim, mo, model):
     picked, set_picked = mo.state(frozenset())
     cursor = bim.Selection(on_change=set_picked)
-    paper = bim.Style(background="#f5f2ec", color="#afbaca")
+    surfaces = model.by_type("IfcSurfaceStyle")
+    glazing = [
+        s
+        for s in surfaces
+        if any(key in (s.Name or "").lower() for key in ("glass", "vidro"))
+    ]
+    clay = bim.Material(color="#afbaca", shading="flat")
+    glass = bim.Material(color="lightblue", opacity=0.3)
+    paper = bim.Style(background="#f5f2ec", material=(clay, glass @ glazing))
     walls = model.by_type("IfcWall")
     left = bim.View(
         source=model,

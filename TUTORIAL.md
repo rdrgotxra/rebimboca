@@ -107,7 +107,7 @@ Os settings nativos hoje incluem:
 - `opacity`: opacidade que substitui a original;
 - `color`: cor uniforme sobre a aparência IFC;
 - `background`: cor de fundo da vista inteira;
-- `material`: `bim.Material`, material pygfx ou função que interpreta
+- `material`: definição ou tupla de acabamentos, material pygfx ou função que interpreta
   superfícies IFC. Os materiais padrão usam sombreamento `smooth`.
 
 Também existem presets compartilhados e editáveis:
@@ -471,18 +471,52 @@ vista.style = (
 )
 ```
 
-### Usar materiais do pygfx ou um intérprete de superfícies
+### Especializar um acabamento
+
+Comece sem abrir uma janela. Use dois nomes fictícios para conferir a
+diferença entre a janela e sua superfície.
 
 ```python
-vista.style = bim.Style(
-    color="#9ecbff",
-    material=bim.Material("flat"),  # ou "smooth"
-)
+argila = bim.Material(shading="flat", color="ivory")
+translucido = bim.Material(opacity=0.3, blend="weighted_blend")
+vidro = bim.Material(translucido, color="lightblue")
+acabamentos = bim.Material(argila, vidro @ "janela" @ "vidro")
+assert acabamentos.resolve("janela", surface="aro") == argila.declared
+assert acabamentos.resolve("janela", surface="vidro")["shading"] == "flat"
+vidro.opacity = 0.8
+translucido.opacity = 0.5
+assert vidro.resolve()["opacity"] == 0.8
+del vidro.opacity
+assert vidro.opacity is None
+assert vidro.resolve()["opacity"] == 0.5
 ```
 
-`bim.Material` é uma declaração de alto nível para os materiais do pygfx.
-Editar `material.shading` atualiza as vistas ligadas; `material.pygfx`
-expõe o material pygfx subjacente para quem precisa de opções avançadas.
+Volte ao modelo. Confira os nomes originais antes de escolher quais
+superfícies representam vidro. Substitua o critério conforme o arquivo.
+
+```python
+superficies = modelo.by_type("IfcSurfaceStyle")
+print([s.Name for s in superficies])
+vidros = [s for s in superficies if "vidro" in (s.Name or "").lower()]
+janelas = modelo.by_type("IfcWindow")
+papel = bim.Style(background="ivory")
+papel.material = argila, vidro @ janelas @ vidros
+vista.style = papel, bim.Style(color="tomato") @ paredes
+if janelas and vidros:
+    print(vista.explain(janelas[0], surface=vidros[0])["appearance"])
+```
+
+A consulta testa a hipótese de a superfície pertencer àquela janela.
+Só a geometria extraída confirma quais pares existem. Uma lista vazia
+não afeta nada. Use apenas `papel.material = vidro @ vidros` para manter
+os outros acabamentos do arquivo, sem a base de argila. Uma função sem
+argumentos depois de `@` pode renovar a seleção com `bim.update(papel)`.
+
+### Usar materiais do pygfx ou um intérprete de superfícies
+
+`argila.pygfx` cria uma instância nativa independente. `acabamentos.pygfx`
+recusa a operação porque a resposta depende do alvo.
+
 Também é possível usar diretamente um material do pygfx ou um intérprete
 por superfície:
 

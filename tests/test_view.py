@@ -15,7 +15,7 @@ def consumers(style):
     return {
         v
         for v in (style._users or ())
-        if v._presentations and style in v._dependencies.styles
+        if v._presentations and style in v._dependencies.definitions
     }
 
 
@@ -687,7 +687,7 @@ def test_view_and_style_resolve_the_same_shared_graph():
     upper = bim.Style(base @ "wall", bim.presets.hidden @ "door")
     view = bim.View(source=("wall", "door"), style=(lower, upper))
     combined = bim.Style(bim.presets.default, lower, upper)
-    assert view.resolve() == combined.resolve()
+    assert view.resolve() == {"background": combined.resolve()["background"]}
     for element in view.source:
         assert view.resolve(element) == combined.resolve(element)
     view.style = upper

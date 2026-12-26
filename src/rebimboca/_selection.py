@@ -14,13 +14,13 @@ _derived = WeakSet()
 
 def _elements(selection, active):
     """Flatten nested inputs while keeping IFC entities intact."""
-    from ._style import Contribution
+    from ._definition import Contribution
 
     if selection is None:
         return
     if isinstance(selection, Contribution):
         raise TypeError(
-            "selection expects elements, not Styles or restrictions"
+            "selection expects elements, not Styles, Materials or restrictions"
         )
     if (
         _ifc.is_model(selection)

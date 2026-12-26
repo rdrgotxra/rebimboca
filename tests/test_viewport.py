@@ -63,7 +63,7 @@ def test_desktop_loop_and_native_close(monkeypatch):
     viewport._canvas.close()
     assert not view._presentations
     assert view not in _viewport._windows
-    assert paper in view._dependencies.styles
+    assert paper in view._dependencies.definitions
 
 
 def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
@@ -92,7 +92,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert failed[0].get_closed()
     assert not _viewport._windows
     assert not view._presentations
-    assert paper in view._dependencies.styles
+    assert paper in view._dependencies.definitions
     assert view.style == (review, top)
     view.show()
     assert (
