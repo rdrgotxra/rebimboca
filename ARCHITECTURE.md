@@ -48,8 +48,12 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
 ```
 
 O diagrama mostra relações de uso. `resolve()` e `explain()` são vias de
-inspeção. A renderização chama `_visible()` diretamente e compartilha com
-elas o algoritmo de resolução. Abrir uma vista não exige chamar os três.
+inspeção. A renderização obtém o conteúdo por `View._representation()`.
+Cada vista mantém em `_state` as declarações resolvidas sob demanda por
+elemento e em `None` as globais. A consulta pública devolve uma cópia rasa.
+`_frame` reúne os elementos visíveis com realce e as formas sob demanda.
+As apresentações compartilham esse resultado até a invalidação.
+Ao fechar a última, a vista descarta esses dois estados derivados.
 
 ### A superfície pública inteira
 
@@ -320,8 +324,12 @@ Camera._notify
 Em `base.background = "ivory"`, as vistas inscritas recebem a notificação
 mesmo se outra contribuição vencer. `Presentation.update(view_only=True)`
 compara o fundo efetivo com o já aplicado. Esse caminho dispensa a
-reconstrução de meshes. Alterar uma propriedade de elemento percorre
-`_sync`. A resolução é integral, e o layout decide o que pode reutilizar.
+reconstrução de meshes. Uma edição visual invalida a vista e marca as
+apresentações como pendentes. No próximo desenho, o primeiro canvas
+recalcula a representação. Os demais reutilizam o resultado. A paleta
+de cada apresentação ainda resolve os materiais por superfície.
+`bim.update()` explícito mantém a sincronização imediata para comunicar
+erros de extração ao chamador.
 
 Uma atribuição idêntica costuma ser ignorada. `material` é volátil porque
 uma mesma função pode ler uma tabela que mudou. Reatribuir o intérprete
@@ -410,11 +418,10 @@ A mesma sequência central serve para um canvas persistente.
 
 ```text
 Presentation._sync(view)
-    visible = view._visible()                     elemento → propriedades
-    shapes  = view._geometry.shapes(chaves)       elemento → superfícies
+    visible, shapes = view._representation()     compartilhados por vista
     parts   = palette.resolve(visible, shapes)    (elemento, superfície) → Part
     layout.update(parts)                         grupo → mesh e endereços
-    _draw()                                      cena + câmera → quadro
+renderer.render(scene, camera)                   cena + câmera → quadro
 ```
 
 `_draw` roda quando o canvas desenha. Solicitar um redesenho e receber
@@ -542,8 +549,10 @@ assert finishes.resolve("window", surface="frame") == clay.declared
 assert finishes.resolve("door", surface="glazing") == clay.declared
 ```
 
-`rule.source` aponta para `glass`. O primeiro alcance fica em
-`rule.selection` e os seguintes em `rule.additional`. Cada alcance tem de
+`rule.source` aponta para `glass`. Os alcances ficam em `rule.selections`.
+Com um único conjunto, `rule.selection` dá acesso direto a ele. Com vários
+alcances materiais, o acesso singular levanta `AttributeError`.
+Cada alcance tem de
 conter o elemento **ou** a superfície. A janela satisfaz o primeiro e o
 vidro o segundo. Uma interseção imediata entre esses conjuntos perderia
 a correspondência. Para `Style` só o elemento conta, portanto o segundo

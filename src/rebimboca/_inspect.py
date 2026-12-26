@@ -8,7 +8,7 @@ def describe_style(item, depth=4):
     """Show declarations and limit the depth of nested sources."""
     if isinstance(item, Restriction):
         label = describe_style(item.source, depth - 1)
-        for group in (item.selection, *item.additional):
+        for group in item.selections:
             count = len(group._snapshot())
             noun = "element" if count == 1 else "elements"
             label += f" @ {count} {noun}"

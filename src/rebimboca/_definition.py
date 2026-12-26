@@ -161,6 +161,9 @@ class _Definition:
 
     _surface_scope = False
 
+    def _targets(self, element, surface):
+        return (element,)
+
     __slots__ = (
         "__weakref__",
         "_description",
@@ -220,13 +223,10 @@ class _Definition:
 
     def __matmul__(self, target) -> Restriction:
         """Bind a definition to a live set without copying it."""
-        return Restriction(self, _ElementSet._bind(target))
+        return Restriction(self, (_ElementSet._bind(target),))
 
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
-
-    def _narrow(self, rule, target):
-        return Restriction(self, rule.selection & target)
 
     def _collect(self, result):
         for name, value in self._element.items():
@@ -254,8 +254,14 @@ class Restriction:
     """Require each scope to match the current element or surface."""
 
     source: _Definition
-    selection: _ElementSet
-    additional: tuple = ()
+    selections: tuple[_ElementSet, ...]
+
+    @property
+    def selection(self):
+        """The live set when the restriction has a single scope."""
+        if len(self.selections) != 1:
+            raise AttributeError("Multiple scopes: use .selections")
+        return self.selections[0]
 
     @property
     def style(self):
@@ -266,7 +272,11 @@ class Restriction:
         return False
 
     def __matmul__(self, target):
-        return self.source._narrow(self, _ElementSet._bind(target))
+        bound = _ElementSet._bind(target)
+        if self.source._surface_scope:
+            # A window and its finish may satisfy separate scopes.
+            return Restriction(self.source, (*self.selections, bound))
+        return Restriction(self.source, (self.selection & bound,))
 
     def resolve(self, element=None, *, surface=None):
         return resolve((self,), element, surface=surface)
@@ -295,13 +305,13 @@ def source_of(item):
     return item.source if isinstance(item, Restriction) else item
 
 
-def _matches(group, element, surface, snapshots):
+def _matches(group, targets, snapshots):
     selected = None if snapshots is None else snapshots.get(group)
     if selected is None:
         selected = group()
         if snapshots is not None:
             snapshots[group] = selected
-    return element in selected or (surface is not None and surface in selected)
+    return not selected.isdisjoint(targets)
 
 
 def applicable(
@@ -310,6 +320,7 @@ def applicable(
     """Walk highest priority first, retaining paths for inspection."""
     pending = [(s, ()) for s in sources] if paths else list(sources)
     visited = set()
+    targets = None
     while pending:
         if paths:
             item, parent = pending.pop()
@@ -317,12 +328,11 @@ def applicable(
         else:
             item = pending.pop()
         if isinstance(item, Restriction):
-            target = surface if item.source._surface_scope else None
-            if not _matches(item.selection, element, target, snapshots):
-                continue
-            if item.additional and not all(
-                _matches(group, element, target, snapshots)
-                for group in item.additional
+            if targets is None:
+                targets = item.source._targets(element, surface)
+            if not all(
+                _matches(group, targets, snapshots)
+                for group in item.selections
             ):
                 continue
             node = item.source

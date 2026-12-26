@@ -71,6 +71,10 @@ def test_restrictions_match_both_domains_and_keep_queries_live():
     frozen = blue @ query()
     live = blue @ "window" @ query
     assert live.source is blue
+    assert [scope() for scope in live.selections] == [{"window"}, {"glass"}]
+    with pytest.raises(AttributeError, match="selections"):
+        _ = live.selection
+    assert frozen.selections == (frozen.selection,)
     assert live.resolve("window", surface="glass") == blue.declared
     assert live.resolve("window", surface="frame") == {}
     assert live.resolve("wall", surface="glass") == {}
@@ -203,6 +207,7 @@ def test_interpreter_and_live_scopes_attach_only_until_replacement():
             for m in panel._layout.group.children
         )
         paper.material = bim.Material(shading="flat")
+        panel.canvas.draw()
         assert view not in blue._users
         assert view not in focus._users
     finally:
@@ -236,7 +241,8 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
         assert colors()[second, red] == tuple(gfx.Color("lime"))
         assert colors()[wall, red] == tuple(gfx.Color("red"))
         paper.material = None
-        assert view not in rule.selection._users
+        panel.canvas.draw()
+        assert all(view not in group._users for group in rule.selections)
         assert view not in green._users
         assert colors()[second, red] == tuple(gfx.Color("red"))
     finally:
@@ -281,3 +287,65 @@ def test_surface_is_only_a_target_for_material_rules():
     finish = bim.Material(color="blue") @ "glass"
     assert style.resolve("wall", surface="glass") == {}
     assert finish.resolve("wall", surface="glass") == {"color": "blue"}
+
+
+def test_two_canvases_share_one_resolution_per_edit_burst(monkeypatch):
+    model, wall, _, _ = _two_parts()
+    paper = bim.Style(color="red")
+    view = bim.View(source=model, style=paper)
+    a, b = [view.present(RenderCanvas(size=(80, 80))) for _ in range(2)]
+    try:
+        original = bim.View._visible
+        calls = []
+
+        def visible(self):
+            calls.append(self)
+            return original(self)
+
+        monkeypatch.setattr(bim.View, "_visible", visible)
+        monkeypatch.setattr(
+            _ifc, "triangulate", Mock(side_effect=AssertionError)
+        )
+        paper.color = "blue"
+        paper.opacity = 0.7
+        paper.color = "lime"
+        assert not calls
+        view.resolve(wall).clear()
+        assert view.resolve(wall) == {"color": "lime", "opacity": 0.7}
+        for panel in (a, b):
+            panel.canvas.draw()
+            for mesh in panel._layout.group.children:
+                assert mesh.material.color == gfx.Color("lime")
+                assert mesh.material.opacity == pytest.approx(0.7)
+        assert calls == [view]
+    finally:
+        view.close()
+    paper.color = "blue"
+    assert view.resolve(wall)["color"] == "blue"
+
+
+def test_surface_names_are_exact_and_can_be_narrowed_by_element():
+    model, wall, red, blue = _two_parts()
+    other, second, same, _ = _two_parts()
+    red.Name = same.Name = wall.Name = "concrete_material"
+    blue.Name = "Concrete_Material"
+    construction = model.create_entity("IfcMaterial", Name=red.Name)
+    finish = bim.Material(color="lime")
+    rule = finish @ "concrete_material"
+    assert rule.resolve(red) == finish.declared
+    assert rule.resolve(wall) == rule.resolve(construction) == {}
+    assert rule.resolve(wall, surface=blue) == {}
+    assert (bim.Style(visible=False) @ red.Name).resolve(wall) == {}
+    paper = bim.Style(material=rule)
+    view = bim.View(source=(model, other), style=paper)
+    palette = Palette()
+    parts = palette.resolve(*view._representation())
+    assert parts[wall, red].material is parts[second, same].material
+    assert parts[wall, red].material.color == gfx.Color("lime")
+    assert parts[wall, blue].material.color == gfx.Color("blue")
+    paper.material = rule @ wall
+    parts = palette.resolve(*view._representation())
+    assert parts[second, same].material.color == gfx.Color("red")
+    assert view.explain(wall, surface=red)["appearance"]["resolved"] == (
+        finish.declared
+    )

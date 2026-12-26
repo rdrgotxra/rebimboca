@@ -395,6 +395,14 @@ papel.material = argila, regra
 vista = bim.View(source=modelo, style=papel)
 ```
 
+Para distribuir um material pelo nome exato do acabamento, use
+`vidro @ "Vidro claro"`. A comparação usa `IfcSurfaceStyle.Name`,
+distingue maiúsculas e inclui todos os arquivos da vista. Para limitar
+a aplicação, use `vidro @ janelas @ "Vidro claro"` ou passe a própria
+entidade de superfície. A string não é uma consulta IFC e não procura
+nomes de produtos ou de materiais construtivos. Sem correspondência,
+a regra não altera o acabamento.
+
 O vidro herda `flat`. `papel.material = bim.Material(argila, regra)` produz
 o mesmo desenho e permite editar o composto. `papel.material = regra`,
 sem outra base, mantém o IFC onde a regra não se aplica. Editar

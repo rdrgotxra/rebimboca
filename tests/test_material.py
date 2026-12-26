@@ -125,6 +125,7 @@ def test_material_shading_changes_refresh_attached_presentation():
         mesh = port._layout.group.children[0]
         assert mesh.material.flat_shading is True
         material.shading = "smooth"
+        port.canvas.draw()
         assert mesh.material.flat_shading is False
     finally:
         view.close()

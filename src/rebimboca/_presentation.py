@@ -6,7 +6,7 @@ import zlib
 import numpy as np
 import pygfx as gfx
 
-from . import _validate
+from . import _runtime, _validate
 from ._materials import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
 from ._style import _FALLBACK_BACKGROUND
@@ -75,6 +75,7 @@ class Presentation:
         self._background = gfx.Background.from_color(_background_color(view))
         self._layout = Layout(key=key)
         self._palette = Palette()
+        self._pending = False
         self._interpreted = set()
         self._needs_fit = True
         self._fitted_bounds = None
@@ -140,7 +141,7 @@ class Presentation:
             self._camera.set_state(camera_state)
             self.update(previous)
             raise
-        previous._presentations.discard(self)
+        previous._detach(self)
         self._view = value
         value._presentations.add(self)
         previous._bind_layers()
@@ -263,8 +264,7 @@ class Presentation:
         self._needs_fit = True
 
     def _sync(self, view):
-        visible = view._visible()
-        shapes = view._geometry.shapes(visible.keys())
+        visible, shapes = view._representation()
         parts = self._palette.resolve(visible, shapes)
         if self._interpreted != self._palette.interpreted:
             self._interpreted = self._palette.interpreted
@@ -313,6 +313,9 @@ class Presentation:
             )
 
     def _draw(self):
+        if self._pending:
+            self._sync(self._view)
+            self._pending = False
         # Shift the model and camera together before GPU conversion.
         # Keep the controller and picking in the original scene frame.
         camera = self._camera
@@ -333,11 +336,7 @@ class Presentation:
             pick_group.local.position = (0, 0, 0)
 
     def update(self, view, *, view_only=False):
-        """Reconcile meshes and schedule a redraw.
-
-        ``view_only`` refreshes only the background and defers
-        mesh work.
-        """
+        """Coalesce visual edits until the next draw."""
         color = _background_color(view)
         material = self._background.material
         changed = gfx.Color(color) != material.color_bottom_left
@@ -348,10 +347,12 @@ class Presentation:
                 self._canvas.request_draw()
             return
         self._bind_camera(view.camera)
-        had_shapes = bool(self._layout.group.children)
-        self._sync(view)
-        if changed or had_shapes or self._layout.group.children:
-            self._canvas.request_draw()
+        if view is not self._view or _runtime.updating():
+            self._sync(view)
+            self._pending = False
+        else:
+            self._pending = True
+        self._canvas.request_draw()
 
     def close(self):
         """Close through the same cleanup path as native events."""
@@ -368,7 +369,7 @@ class Presentation:
         if self._external_camera is not None:
             self._external_camera._detach(self)
             self._external_camera = None
-        self._view._presentations.discard(self)
+        self._view._detach(self)
         if self._interpreted:
             self._interpreted.clear()
             self._view._bind_layers()

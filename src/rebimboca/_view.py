@@ -35,12 +35,14 @@ class View:
         "_camera",
         "_dependencies",
         "_description",
+        "_frame",
         "_geometry",
         "_name",
         "_presentations",
         "_selection",
         "_source",
         "_source_seen",
+        "_state",
         "_style",
         "_subscriptions",
     )
@@ -55,6 +57,8 @@ class View:
         style=None,
         camera=None,
     ):
+        self._frame = None
+        self._state = {}
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._camera = _validate.camera(camera)
@@ -209,9 +213,6 @@ class View:
 
     def _apply_update(self, models, changed, delta=frozenset()):
         """Decide whether to redraw and whether to reset framing."""
-        if not self._presentations:
-            return False
-
         if self._source in changed:
             current = self._source()
             if current.isdisjoint(self._source_seen):
@@ -242,13 +243,44 @@ class View:
         """Resolve the composition without cursor feedback."""
         if element is not None and element not in self:
             return {"visible": False}
-        return resolve(self._layers(), element, view_only=element is None)
+        return self._resolved(element).copy()
+
+    def _resolved(self, element, snapshots=None):
+        """Share resolved declarations internally."""
+        if element not in self._state:
+            self._state[element] = resolve(
+                self._layers(),
+                element,
+                snapshots=snapshots,
+                view_only=element is None,
+            )
+        return self._state[element]
 
     def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""
         from ._inspect import explain
 
         return explain(self, element, surface)
+
+    def _detach(self, presentation):
+        self._presentations.discard(presentation)
+        if not self._presentations:
+            self._invalidate()
+
+    def _invalidate(self, view_only=False):
+        if view_only:
+            self._state.pop(None, None)
+        else:
+            self._state.clear()
+            self._frame = None
+
+    def _representation(self):
+        """Prepare visible content once for all canvases."""
+        if self._frame is None:
+            visible = self._visible()
+            shapes = self._geometry.shapes(visible.keys())
+            self._frame = visible, shapes
+        return self._frame
 
     def _visible(self):
         """Resolve visibility before requesting triangles."""
@@ -257,7 +289,7 @@ class View:
         snapshots = {}
         selected = self.selection()
         for element in self.source:
-            props = resolve(layers, element, snapshots=snapshots)
+            props = self._resolved(element, snapshots)
             if not _is_visible(props):
                 continue
             for _, feedback in self._feedback(element, props, selected):

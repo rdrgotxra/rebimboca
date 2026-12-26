@@ -115,9 +115,11 @@ def test_rotated_instances_pick_independently_at_large_coordinates(
                 mesh, info["face_index"], info["instance_index"]
             ) == (product, None)
         bim.selection.set(wall)
+        port.canvas.draw()
         assert len(layout.group.children) == 2
         assert all(m.geometry is mesh.geometry for m in layout.group.children)
         bim.selection.set()
+        port.canvas.draw()
         assert len(layout.group.children) == 1
         near, _ = _wall(0)
         view.source = near
@@ -188,29 +190,35 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         try:
             bim.presets.selected.color = "cyan"
             for viewport in (a, b):
+                viewport.canvas.draw()
                 (mesh,) = viewport._layout.group.children
                 assert tuple(mesh.material.color) == (0, 1, 1, 1)
             right.style = bim.Style(color="red", opacity=0.4)
             assert right.resolve(wall) == {"color": "red", "opacity": 0.4}
             (mesh,) = b._layout.group.children
+            b.canvas.draw()
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
             assert mesh.material.opacity == 1
             left.style = bim.Style(color="red") @ bim.selection
             assert left.resolve(wall) == {"color": "red"}
             (mesh,) = a._layout.group.children
+            a.canvas.draw()
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
         finally:
             bim.presets.selected.color = original
         click_at(("Shift",))
         assert not bim.selection()
+        b.canvas.draw()
         (mesh,) = b._layout.group.children
         assert tuple(mesh.material.color) == (1, 0, 0, 1)
         assert mesh.material.opacity == pytest.approx(0.4)
         assert left.resolve(wall) == {}
         right.style = bim.presets.ghost
+        b.canvas.draw()
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.25)
         right.style = bim.presets.hidden
+        b.canvas.draw()
         assert not b._layout.group.children
         del right.style
         matrix = np.eye(4)

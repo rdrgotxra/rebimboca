@@ -120,8 +120,7 @@ def dependencies(sources):
     while pending:
         item = pending.pop()
         if isinstance(item, Restriction):
-            selections.add(item.selection)
-            selections.update(item.additional)
+            selections.update(item.selections)
             item = item.source
         if not isinstance(item, _Definition) or item in definitions:
             continue

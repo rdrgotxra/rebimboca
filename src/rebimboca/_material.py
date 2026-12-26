@@ -1,6 +1,6 @@
 """Declare surface finishes independently of their realization."""
 
-from . import _validate
+from . import _ifc, _validate
 from ._definition import (
     Restriction,
     Setting,
@@ -100,13 +100,13 @@ class Material(_Definition):
             **extra,
         )
 
+    def _targets(self, element, surface):
+        name = _ifc.surface_name(element if surface is None else surface)
+        return element, surface, name
+
     def resolve(self, element=None, *, surface=None):
         """Resolve a single target or an element and surface pair."""
         return resolve((self,), element, surface=surface)
-
-    def _narrow(self, rule, target):
-        # A window and its glass finish can satisfy different scopes.
-        return Restriction(self, rule.selection, (*rule.additional, target))
 
     @property
     def pygfx(self):

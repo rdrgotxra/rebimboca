@@ -20,9 +20,14 @@ _current = local()
 _live_views = WeakSet()
 
 
+def updating():
+    """Keep explicit source updates synchronous for error reporting."""
+    return getattr(_current, "updating", False)
+
+
 def select(selection, elements):
     """Replace or clear one cursor and notify its consumers."""
-    if getattr(_current, "updating", False):
+    if updating():
         raise RuntimeError("Cannot change selection during an update")
     current = element_set(elements)
     delta = selection() ^ current
@@ -39,7 +44,7 @@ def update(*targets):
     """
     from ._view import View
 
-    if getattr(_current, "updating", False):
+    if updating():
         raise RuntimeError("Cannot call update() during an update")
     models = None
     selected = []
@@ -118,7 +123,10 @@ def _refresh_affected(
 def refresh(affected, *, view_only=False, cursor=None):
     """Try every presentation before reporting errors."""
     errors = []
-    for view in tuple(affected):
+    views = tuple(affected)
+    for view in views:
+        view._invalidate(view_only)
+    for view in views:
         for port in tuple(view._presentations):
             try:
                 port.update(view, view_only=view_only)

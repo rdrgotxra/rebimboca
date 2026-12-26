@@ -317,6 +317,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
             expected = "red" if surface == red else "blue"
             assert mesh.material.color == gfx.Color(expected)
         paper.material = white
+        port.canvas.draw()
         assert len(group.children) == (1 if layout is by_material else 2)
         assert len({m.material for m in group.children}) == 1
         assert sum(m.geometry.indices.nitems for m in group.children) == 24
@@ -327,6 +328,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         } == {(wall, red), (wall, blue)}
         assert not np.array_equal(original, port._canvas.draw())
         paper.material = {blue: white}.get
+        port.canvas.draw()
         assert len(group.children) == 2
         assert {port._layout.pick(m, 0) for m in group.children} == {
             (wall, red),
@@ -335,11 +337,13 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         if layout is not by_material:
             assert {m.geometry for m in group.children} == geometries
         view.style = (paper, bim.presets.ghost @ wall)
+        port.canvas.draw()
         assert all(
             m.material.opacity == pytest.approx(0.25) for m in group.children
         )
         assert white.opacity == 1
         bim.selection.set(wall)
+        port.canvas.draw()
         assert sum(m.geometry.indices.nitems for m in group.children) == 24
         bim.selection.set()
         view.style = paper
@@ -371,9 +375,11 @@ def test_reassigning_interpreter_refreshes_material_and_keeps_geometry(
         assert mesh.material.color == gfx.Color("red")
         base.color = "blue"
         paper.material = paper.material
+        _viewport._windows[view].canvas.draw()
         assert mesh.material.color == gfx.Color("blue")
         mapping[None] = gfx.MeshStandardMaterial()
         paper.material = mapping.get
+        _viewport._windows[view].canvas.draw()
         assert isinstance(mesh.material, gfx.MeshStandardMaterial)
         assert group.children == (mesh,) and mesh.geometry is geometry
         assert not base.pick_write

@@ -1,3 +1,14 @@
+# Experimento de estado da View
+
+A branch `experiment/view-state` deriva de `codex`. O texto a seguir
+registra a base. Na experiência, `View._resolved` e `_representation`
+centralizam decisões por elemento e conteúdo para todos os canvases.
+As declarações continuam autoritativas. Veja [o guia](ARCHITECTURE.md)
+e o teste `test_two_canvases_share_one_resolution_per_edit_burst`.
+Mantivemos `selectable` em Style e a distribuição livre por elemento.
+Não há registro global de fontes, persistência ou mudança de blend.
+A resolução de variantes de superfície continua local à apresentação.
+
 # Rebimboca — contexto para revisão do núcleo declarativo
 
 A branch `codex` parte de `e2b9b02`. Consulte `git status -sb` e

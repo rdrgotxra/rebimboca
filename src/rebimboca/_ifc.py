@@ -63,6 +63,13 @@ def is_entity(value):
     return isinstance(value, getattr(ifc, "entity_instance", ()))
 
 
+def surface_name(value):
+    """Read the name of a visual surface style only."""
+    if is_entity(value) and value.is_a("IfcSurfaceStyle"):
+        return value.Name
+    return None
+
+
 def products(model):
     """Yield surface candidates except spaces and opening volumes."""
     for product in model.by_type("IfcProduct"):
