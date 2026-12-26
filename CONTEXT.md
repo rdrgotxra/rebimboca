@@ -1,4 +1,30 @@
-# Experimento de reatividade unificada
+# Seleções sob demanda e reconciliação das vistas
+
+Consolidação em `experiment/unified-reactivity`, após a comparação de
+`3887282` com `7667093`. Mantemos a API pública e encerramos a investigação
+de reatividade. Para o fluxo atual consulte [a arquitetura](ARCHITECTURE.md)
+e [a sessão IFC](benchmarks/README.md#quatro-vistas-ifc).
+
+- `bfec6ec` fixa a regressão de consulta cancelada com entidades IFC.
+  O teste verifica a ligação geométrica e a fonte pública, inclusive
+  para uma operação criada durante a consulta.
+- `8afcd31` separa a linguagem das expressões da captura de entradas.
+- `24ca5aa` mantém os alcances completos nas dependências de aparência.
+  Conforme a revisão de Euclides, as entradas de fonte e estilo ficam
+  separadas porque mudam em momentos diferentes.
+- `8452982` restringe a comparação aos membros que entraram ou saíram
+  do cursor. Só guardamos resultados intermediários durante a edição.
+  Faraday verificou os desenhos evitados e os que continuam necessários.
+
+A comparação descobre mudanças de pertinência. Uma regra sobreposta
+ainda pode anular uma mudança e produzir pixels iguais. Trocas grandes
+de cursor e expressões profundas custam mais. Mantemos o percurso
+iterativo e os conjuntos Python. Versões globais, máscaras de bits e
+caches persistentes de alcances acrescentariam mecanismos sem benefício
+demonstrado para a sessão medida. A próxima avaliação deve partir de um
+problema de uso ou representação.
+
+## Histórico anterior à consolidação
 
 `experiment/unified-reactivity` parte de `experiment/view-state` em
 `de835cc`. A API pública continua a mesma. Vistas descobrem entradas

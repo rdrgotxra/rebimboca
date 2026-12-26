@@ -1,5 +1,10 @@
 # Comparação das duas arquiteturas de reatividade
 
+Este documento registra o ensaio histórico de `7667093` e `3887282`.
+Para reproduzi-lo, use o checkout de `3887282`, inclusive os testes.
+A etapa seguinte alterou a invalidação por cursor. Veja o
+[ensaio com quatro vistas](benchmarks/README.md#quatro-vistas-ifc).
+
 A pergunta para a revisão é onde vale a pena manter estado entre
 interações. A referência guarda os resultados das expressões de seleção.
 A experimental guarda as entradas mutáveis e calcula os conjuntos
@@ -10,14 +15,14 @@ da vista e compartilham a preparação de um quadro entre seus canvases.
 
 - `experiment/view-state` em `7667093` é a referência com propagação
   imediata entre conjuntos.
-- `experiment/unified-reactivity` na revisão deste arquivo inclui
+- `experiment/unified-reactivity` em `3887282` inclui
   `19443c6` e o ajuste posterior de consultas pontuais.
 - A base comum é `de835cc`. Compare as pontas diretamente. O diff com
   três pontos omite a correção feita na referência após a bifurcação.
 
 ```bash
-a=origin/experiment/view-state
-b=origin/experiment/unified-reactivity
+a=7667093
+b=3887282
 git diff "$a" "$b" -- src/rebimboca
 git diff "$a" "$b" -- tests
 ```

@@ -1,6 +1,6 @@
 # Rebimboca por dentro
 
-Guia de leitura da branch `codex`, derivada de
+Guia de leitura de `experiment/unified-reactivity`, descendente de
 [`e2b9b02`](https://github.com/rdrgotxra/rebimboca/tree/e2b9b02).
 O [tutorial](TUTORIAL.md) ensina a usar a biblioteca. O [contexto](CONTEXT.md)
 registra decisões e alternativas. Aqui vamos seguir os objetos que uma
@@ -274,7 +274,7 @@ Uma consulta a `resolve` não antecipa essa etapa.
 
 ## 4. Conteúdo e consulta
 
-Em [_selection.py](src/rebimboca/_selection.py), `_ElementSet._bind`
+Em [_selection.py](src/rebimboca/_selection.py), `bind`
 reutiliza um conjunto vinculado ou cria uma definição. `_elements` trata
 entidades IFC, arquivos, textos e funções como unidades antes de percorrer
 coleções. Isso evita decompor uma parede em seus atributos IFC.
@@ -286,6 +286,17 @@ coleções. Isso evita decompor uma parede em seus atributos IFC.
 | Função sem argumentos | Referência em `_queries` | Avaliação inicial e ciclos de atualização |
 | Cursor ou conjunto derivado | Reutilização ou ligação por `_links` | Leitura da expressão com os membros atuais |
 | `cursor()` ou `query()` produzindo elementos | Resultado fixo | Nova captura |
+
+```text
+_Expression     leitura, pertencimento e operadores
+├─ _Source      membros fixos, arquivos, consultas e vínculos
+├─ Selection    cursor que o usuário modifica
+└─ _Operation   função e dois operandos
+```
+
+`_mutable` indica se o próprio nó pode mudar. Uma operação pode produzir
+outro resultado porque uma entrada mudou. Por isso `inputs` percorre
+os vínculos mesmo quando o nó atual tem `_mutable = False`.
 
 O cursor guarda seus membros em `_local`. Nas entradas que misturam
 elementos, arquivos, consultas e grupos vinculados, `_local` reúne apenas
@@ -382,8 +393,21 @@ entradas modificadas com `view._groups()`. A distinção importante é
 entre **quem pode mudar** e **qual conjunto se aplica**. Considere
 `regra = bim.presets.hidden @ (cursor & paredes)`.
 
-- `inputs` descobre o cursor ao vincular a vista. Uma mudança nele
-  invalida o quadro mesmo se a interseção acabar igual.
+- `view._dependencies.scopes` conserva as expressões completas, inclusive
+  as parcelas fixas. `inputs` extrai as entradas mutáveis para
+  `_style_inputs`. `_source_inputs` acompanha a fonte independentemente.
+- Em `cursor.set`, `select` calcula a diferença simétrica dos membros.
+  Se o cursor passa de parede e porta para parede e janela, apenas porta
+  e janela podem mudar de pertinência. A interseção com paredes dá vazio
+  antes e depois nesse recorte. O quadro pode ser reaproveitado.
+- `scope_changed` compara conjuntos, inclusive quando ambos são
+  não vazios. Os dois dicionários de resultados parciais são comuns às
+  vistas durante essa edição. O cálculo usa a mesma álgebra de `_read`.
+  A restrição pode mencionar uma superfície ou seu nome, portanto o
+  recorte não é limitado aos elementos que compõem a vista.
+- O realce do cursor e a mudança da fonte podem exigir o redesenho por
+  conta própria. Vistas sem quadro nem apresentação dispensam o teste
+  dos alcances. Consultas externas seguem a invalidação conservadora.
 - A representação resolve o alcance completo. `_visible` compartilha
   resultados entre elementos. A paleta faz o mesmo em sua passagem,
   inclusive ao decidir se pode reutilizar acabamentos por superfície.
@@ -461,7 +485,7 @@ image = facade.render(size=(640, 480))
 assert image.shape == (480, 640, 4)
 ```
 
-**Ao construir a vista**, `_ElementSet` captura a lista. `_rebind` cria
+**Ao construir a vista**, `_Source` captura a lista. A vista cria
 `GeometrySource`, agrupa entidades por `element.file` e liga cada arquivo
 ao seu `GeometryStore`. Nesse ponto não foi preciso triangular as paredes.
 Se a entrada for o arquivo inteiro, `_ifc.products` busca candidatos
