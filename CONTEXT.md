@@ -1,4 +1,12 @@
-# Materiais na dev
+# Rebimboca — contexto de desenvolvimento
+
+Para conhecer a API, leia o [tutorial](TUTORIAL.md). Para seguir uma
+declaração até o desenho, consulte a [arquitetura](ARCHITECTURE.md).
+Os [benchmarks](benchmarks/README.md) registram os experimentos e seus
+limites. As branches citadas no histórico foram arquivadas em tags
+`archive/*`. Use os commits indicados para reproduzir cada comparação.
+
+## Materiais
 
 `_material.py` reúne a declaração pública, a aparência efetiva e a criação
 dos materiais pygfx. Cada apresentação conserva sua própria `Palette`.
@@ -11,7 +19,7 @@ por cada definição. `Style` acrescenta os materiais locais às fontes.
 Assim o módulo de materiais pode descobrir restrições sem importar
 `Style`. A API pública permanece igual.
 
-# Seleções sob demanda e reconciliação das vistas
+## Seleções sob demanda e reconciliação das vistas
 
 Consolidação em `experiment/unified-reactivity`, após a comparação de
 `3887282` com `7667093`. Mantemos a API pública e encerramos a investigação
@@ -37,7 +45,9 @@ caches persistentes de alcances acrescentariam mecanismos sem benefício
 demonstrado para a sessão medida. A próxima avaliação deve partir de um
 problema de uso ou representação.
 
-## Histórico anterior à consolidação
+## Histórico dos experimentos
+
+### Seleções antes da consolidação
 
 `experiment/unified-reactivity` parte de `experiment/view-state` em
 `de835cc`. A API pública continua a mesma. Vistas descobrem entradas
@@ -59,11 +69,11 @@ um quadro quando uma entrada muda sem alterar o alcance final. Veja
 continua com ouvintes próprios das apresentações.
 
 Para comparar as duas arquiteturas após a revisão de paridade, leia
-[COMPARISON.md](COMPARISON.md). A referência `experiment/view-state`
+[a comparação histórica](benchmarks/COMPARISON.md). A referência `experiment/view-state`
 recebeu em `7667093` a mesma correção de enquadramento de vistas ligadas
 apenas por estilo.
 
-## Revisão independente
+### Revisão independente
 
 Euclides e Faraday identificaram leituras de valores provisórios ao
 vincular fontes e trabalho repetido durante o redesenho. A vista agora
@@ -81,9 +91,7 @@ leitura. Não há cache entre chamadas. O ensaio reproduzível em
 `benchmarks/point_reads.py` mede o efeito dessa mudança separadamente
 da leitura integral com `grupo()`.
 
-## Histórico da branch de origem
-
-# Experimento de estado da View
+### Experimento de estado da View
 
 A branch `experiment/view-state` deriva de `codex`.
 O método `View._representation` prepara o quadro compartilhado entre
@@ -98,7 +106,7 @@ O cache GeometryStore fica junto da tesselação em _ifc.py. Setting
 perdeu a opção volatile, sem uso na biblioteca após a retirada dos
 intérpretes. Atribuições iguais preservam o valor sem novo aviso.
 
-## Revisão do experimento frente a codex (ef87197)
+### Revisão do experimento frente a codex (ef87197)
 
 A pergunta central é o que precisa existir antes de abrir um canvas.
 Uma vista consegue descobrir suas dependências pela composição, inclusive
@@ -124,12 +132,10 @@ Em benchmarks/coverage.py, inverter a ordem de desenho de duas paredes
 mudou o resultado de blend e preservou o de weighted_blend. Isso não
 demonstra ordenação espacial correta. Mantivemos a política padrão.
 
-# Rebimboca — contexto para revisão do núcleo declarativo
+## Origem do núcleo declarativo
 
-A branch `codex` parte de `e2b9b02`. Consulte `git status -sb` e
-`git diff e2b9b02 -- src/rebimboca`. Veja também os arquivos novos
-indicados por `git status`. Leia AGENTS.md, README.md, TUTORIAL.md
-e o [guia de arquitetura](ARCHITECTURE.md).
+O experimento `codex` partiu de `e2b9b02`. Para examinar somente essa
+etapa, use `git diff e2b9b02 ef87197 -- src/rebimboca`.
 
 ## O que estamos tentando preservar
 

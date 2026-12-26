@@ -22,6 +22,9 @@ nativos diretamente nos meshes de teste, fora de `Style.material`.
 `definitions.py` invalida o estado derivado antes de cada amostra para
 incluir a resolução. Os números abaixo são históricos.
 
+A [comparação das arquiteturas de reatividade](COMPARISON.md) explica
+como os ensaios de seleção levaram ao [teste com quatro vistas](#quatro-vistas-ifc).
+
 ## Definições e superfícies na branch `codex`
 
 Para reproduzir a comparação sem trocar o checkout, execute a partir da

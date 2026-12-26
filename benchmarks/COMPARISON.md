@@ -3,7 +3,7 @@
 Este documento registra o ensaio histórico de `7667093` e `3887282`.
 Para reproduzi-lo, use o checkout de `3887282`, inclusive os testes.
 A etapa seguinte alterou a invalidação por cursor. Veja o
-[ensaio com quatro vistas](benchmarks/README.md#quatro-vistas-ifc).
+[ensaio com quatro vistas](README.md#quatro-vistas-ifc).
 
 A pergunta para a revisão é onde vale a pena manter estado entre
 interações. A referência guarda os resultados das expressões de seleção.
@@ -104,7 +104,7 @@ PYTHONPATH=src "$py" -m pytest -q tests
 Medianas em ms para o laço inteiro de chamadas a `view.resolve(item)`.
 Uma interseção do cursor com todos os elementos, dois aquecimentos e
 seis amostras por tamanho, Python 3.15.2, CPU lógica 2 fixada no Linux.
-Os [dados brutos](benchmarks/results/point_reads.json) mostram variação
+Os [dados brutos](results/point_reads.json) mostram variação
 entre amostras, em particular na referência.
 
 | Chamadas | Referência | Experimental em 19443c6 | Experimental revisada |
@@ -126,7 +126,7 @@ done
 ```
 
 Ler o conjunto inteiro com `walls()` é outra operação. O
-[ensaio anterior](benchmarks/README.md#seleções-sob-demanda) comparou
+[ensaio anterior](README.md#seleções-sob-demanda) comparou
 `de835cc` à avaliação tardia em uma cadeia de 24 interseções de 5 mil
 membros. O armazenamento retido após construir a expressão caiu de
 12.619.968 para 6.464 bytes. O pico adicional na primeira leitura subiu
