@@ -267,6 +267,12 @@ ou crie outra vista com essa expressão. Use `vista.source()` para capturar
 os membros e comparar conjuntos. `vista.source -= terreno` altera apenas
 a fonte da vista. `vista.selection -= terreno` altera o cursor compartilhado.
 
+Para excluir do modelo a seleção atual use
+`vista.source = modelo - vista.selection()`. Para excluir do recorte
+existente use `vista.source -= vista.selection()`. Os parênteses capturam
+a seleção, permitindo limpar o cursor sem desfazer a exclusão. Omita-os
+somente se a exclusão precisar acompanhar a seleção.
+
 ## Escolher quando atualizar
 
 Em `source` e `@`, a forma de passar o alvo determina o vínculo.

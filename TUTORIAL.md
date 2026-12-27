@@ -195,6 +195,20 @@ Em `selection` elas editam o cursor compartilhado. Trocar a fonte de
 `detalhe` depois da composição preserva o vínculo de `viva` com o cursor
 original. Para congelar a própria vista, use `detalhe.source = detalhe.source()`.
 
+### Retirar da vista o que você acabou de selecionar
+
+Depois de selecionar elementos pelo mouse, execute no console
+
+```python
+retirados = vista.selection()
+vista.source -= retirados
+vista.selection.set()
+```
+
+Para partir de todo o modelo, use `vista.source = modelo - retirados`.
+Para restaurar todo o conteúdo, use `vista.source = modelo`. Essas
+operações preservam o arquivo IFC.
+
 ## 5. Seleção como linguagem compartilhada
 
 Clique seleciona; Shift + clique adiciona ou retira um elemento; clicar no

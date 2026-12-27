@@ -318,6 +318,19 @@ elementos, arquivos, consultas e grupos vinculados, `_local` reúne apenas
 a parte capturada ou confirmada. As ligações de `_links` entram na leitura.
 Uma operação binária guarda só a função e as duas referências.
 
+`_Expression` e `_Elements` compartilham os operadores de `_Algebra`.
+`_Elements` é um `frozenset` de membros capturados. Duas entradas fixas
+produzem outro conjunto capturado. Uma expressão, um arquivo ou uma
+consulta em qualquer lado preserva o vínculo através de `_Operation`.
+Em `modelo - cursor()`, apenas o modelo segue vinculado. A avaliação
+interna usa os métodos de `frozenset` diretamente para evitar construir
+uma nova expressão ao calcular outra.
+
+`_snapshot` adapta o resultado final e preserva a identidade quando
+ele já é um `_Elements`. As projeções de diferenças de cursor, os
+resultados intermediários e as chaves de lotes gráficos podem continuar
+usando conjuntos nativos.
+
 `group()` devolve um frozenset. A pilha de `_read` visita os operandos
 antes da operação. Um dicionário temporário de resultados evita repetir
 subexpressões compartilhadas. Ele dura uma leitura ou uma passagem de

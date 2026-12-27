@@ -1,6 +1,5 @@
 """Capture explicit elements and refresh linked selections together."""
 
-import operator
 import threading
 from types import BuiltinMethodType, MethodType
 from weakref import WeakSet
@@ -88,9 +87,11 @@ class _Cycle:
         """Combine fixed elements with the results of this cycle."""
         if not files and not queries:
             return fixed
-        return fixed.union(
-            *(self.file(model) for model in files),
-            *(self.query(fn) for fn in queries),
+        return _Elements(
+            fixed.union(
+                *(self.file(model) for model in files),
+                *(self.query(fn) for fn in queries),
+            )
         )
 
     def file(self, model):
@@ -112,7 +113,7 @@ class _Cycle:
 
     def resolve(self, selection):
         """Evaluate links before consumers, once per cycle."""
-        return selection._read(self.snapshots, self)
+        return selection._snapshot(self.snapshots, self)
 
     def refresh(self, group):
         if group not in self.pending:
@@ -140,6 +141,8 @@ def inputs(groups):
 
 def _split(value):
     """Separate fixed elements from files and queries in one pass."""
+    if isinstance(value, _Elements):
+        return value, (), (), ()
     fixed, files, queries, links = set(), set(), [], set()
     for item in _elements(value, set()):
         if _ifc.is_model(item):
@@ -150,7 +153,7 @@ def _split(value):
             queries.append(item)
         else:
             fixed.add(item)
-    return frozenset(fixed), files, queries, links
+    return _Elements(fixed), files, queries, links
 
 
 def element_set(selection, cycle=None):
@@ -160,7 +163,7 @@ def element_set(selection, cycle=None):
         raise TypeError("Expected elements as a selection result")
     cycle = cycle or _Cycle()
     if links:
-        fixed = fixed.union(*(link() for link in links))
+        fixed = _Elements(fixed.union(*(link() for link in links)))
     return cycle.expand(fixed, files)
 
 
@@ -169,7 +172,63 @@ def bind(value):
     return value if isinstance(value, _Expression) else _Source(value)
 
 
-class _Expression:
+class _Algebra:
+    """Combine expressions and snapshots in either order."""
+
+    __slots__ = ()
+
+    def __or__(self, other):
+        """Select elements present in either current result."""
+        return _combine(frozenset.union, self, other)
+
+    def __ror__(self, other):
+        """Select elements present in either current result."""
+        return _combine(frozenset.union, other, self)
+
+    def __and__(self, other):
+        """Select elements present in both current results."""
+        return _combine(frozenset.intersection, self, other)
+
+    def __rand__(self, other):
+        """Select elements present in both current results."""
+        return _combine(frozenset.intersection, other, self)
+
+    def __sub__(self, other):
+        """Select elements in this result but not the other."""
+        return _combine(frozenset.difference, self, other)
+
+    def __rsub__(self, other):
+        """Select elements in the other result but not this one."""
+        return _combine(frozenset.difference, other, self)
+
+
+class _Elements(_Algebra, frozenset):
+    """Immutable members that can still participate in composition."""
+
+    __slots__ = ()
+
+
+def _operand(value):
+    """Capture ordinary collections but keep external inputs live."""
+    if isinstance(value, _Algebra):
+        return value
+    source = _Source(value)
+    if source._mutable or source._links:
+        return source
+    return source._local
+
+
+def _combine(operation, left, right):
+    """Evaluate fixed pairs now and preserve links otherwise."""
+    if isinstance(left, _Expression) or isinstance(right, _Expression):
+        return _Operation(operation, bind(left), bind(right))
+    left, right = _operand(left), _operand(right)
+    if isinstance(left, _Elements) and isinstance(right, _Elements):
+        return _Elements(operation(left, right))
+    return _Operation(operation, bind(left), bind(right))
+
+
+class _Expression(_Algebra):
     """Read and combine selections without retaining derived results."""
 
     _links = ()
@@ -182,14 +241,16 @@ class _Expression:
             return cycle.resolve(self)
         return self._snapshot()
 
-    def _snapshot(self, snapshots=None):
-        """Read committed inputs without executing external queries."""
-        if not self._links:
+    def _snapshot(self, snapshots=None, cycle=None):
+        """Expose the result while keeping intermediate sets native."""
+        if cycle is None and not self._links:
             return self._local
         if snapshots is None:
             snapshots = {}
         if self not in snapshots:
-            self._read(snapshots)
+            self._read(snapshots, cycle)
+        if not isinstance(snapshots[self], _Elements):
+            snapshots[self] = _Elements(snapshots[self])
         return snapshots[self]
 
     def _read(self, snapshots, cycle=None, targets=None):
@@ -224,30 +285,6 @@ class _Expression:
         if not self._links or evaluating_queries():
             return not self().isdisjoint(targets)
         return bool(self._read({}, targets=targets))
-
-    def __or__(self, other):
-        """Select elements present in either current result."""
-        return _Operation(operator.or_, self, bind(other))
-
-    def __ror__(self, other):
-        """Select elements present in either current result."""
-        return _Operation(operator.or_, bind(other), self)
-
-    def __and__(self, other):
-        """Select elements present in both current results."""
-        return _Operation(operator.and_, self, bind(other))
-
-    def __rand__(self, other):
-        """Select elements present in both current results."""
-        return _Operation(operator.and_, bind(other), self)
-
-    def __sub__(self, other):
-        """Select elements in this result but not the other."""
-        return _Operation(operator.sub, self, bind(other))
-
-    def __rsub__(self, other):
-        """Select elements in the other result but not this one."""
-        return _Operation(operator.sub, bind(other), self)
 
 
 class _Source(_Expression):
@@ -295,7 +332,7 @@ class Selection(_Expression):
         if on_change is not None and not callable(on_change):
             raise TypeError("Expected a callable on_change")
         self._on_change = on_change
-        self._local = frozenset()
+        self._local = _Elements()
 
     def _evaluate(self, snapshots, cycle, targets):
         if targets is None:

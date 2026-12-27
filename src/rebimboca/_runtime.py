@@ -49,8 +49,8 @@ def select(selection, elements):
 
     # Only changed members can enter or leave a scope. Share both
     # projections across views for the duration of this edit.
-    before = {selection: previous & delta}
-    after = {selection: current & delta}
+    before = {selection: previous.intersection(delta)}
+    after = {selection: current.intersection(delta)}
 
     def scope_changed(scope):
         old = scope._read(before, targets=delta)

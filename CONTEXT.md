@@ -1,3 +1,12 @@
+# Resultados capturados e expressões
+
+`modelo - bim.selection()` mantém o arquivo vinculado e captura a
+exclusão. O mesmo contrato vale para `source()`, restrições, operações
+compostas e os membros entregues a `on_change`. Mantemos os dois tipos
+privados. O usuário compõe as entradas que já possui e pode tratar os
+resultados como `frozenset`. Reconsiderar a exposição dos tipos se
+houver demanda por anotações públicas ou construção independente.
+
 # Composição de conteúdo na dev
 
 `view.source` passou de conjunto confirmado a expressão vinculada.

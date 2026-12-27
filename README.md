@@ -310,6 +310,24 @@ anterior. Use `len(vista.source)`, `elemento in vista.source` ou percorra
 a expressão diretamente. Para comparar conjuntos use `vista.source() == alvos`
 quando `alvos` for um conjunto.
 
+### Excluir a seleção atual do modelo
+
+```python
+vista.source = modelo - bim.selection()
+bim.selection.set()
+```
+
+A exclusão conserva os elementos selecionados no momento da chamada.
+Limpar o cursor não os traz de volta. O modelo continua vinculado a
+`bim.update(modelo)`. Para acompanhar também os próximos cliques, use
+`modelo - bim.selection`. Para preservar um recorte existente da vista,
+use `vista.source -= bim.selection()`.
+
+A chamada `()` captura apenas aquele operando. Com dois resultados
+capturados, `vista.source() - bim.selection()` devolve outro conjunto
+imutável. Os operadores `-`, `&` e `|` também aceitam entidades e coleções.
+Entre dois objetos externos, como duas listas, valem as regras de Python.
+
 ## Compor seleções
 
 ```python

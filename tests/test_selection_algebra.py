@@ -273,3 +273,58 @@ def test_deep_restriction_matches_full_membership_after_edit():
     assert scope() == {"wall"}
     assert view.resolve("wall")["visible"] is False
     assert set(view._representation()[0]) == {"door"}
+
+
+def test_frozen_exclusion_keeps_model_live_and_cursor_independent():
+    from .test_ifc import _wall
+
+    model, wall = _wall(0)
+    cursor = bim.Selection()
+    cursor.set(wall)
+    view = bim.View()
+    view.source = model - cursor()
+    live = bim.View(source=model - cursor)
+    cursor.set()
+    assert not view.source
+    assert live.source() == {wall}
+
+    extra = model.create_entity("IfcWall", Representation=wall.Representation)
+    bim.update(model)
+    assert view.source() == {extra}
+    assert live.source() == {wall, extra}
+    assert (model & view.source())() == {extra}
+    assert (view.source() | model)() == {wall, extra}
+    assert (view.source() - model)() == set()
+    assert view.source() - extra == set()
+
+
+def test_snapshots_compose_across_consumers_without_releasing_members():
+    changes = []
+    cursor = bim.Selection(on_change=changes.append)
+    cursor.set("wall", "terrain")
+    source = bim.View(source=cursor).source
+    rule = bim.presets.hidden @ (cursor & ["wall", "terrain"])
+    snapshots = [cursor(), source(), rule.selection(), changes[0]]
+    cursor.set("other")
+    for fixed in snapshots:
+        assert isinstance(fixed, frozenset)
+        assert fixed - "terrain" == {"wall"}
+        assert ("wall", "door") - fixed == {"door"}
+        assert (fixed & ["wall"]) | ("door",) == {"wall", "door"}
+        assert (e for e in ["wall"]) & fixed == {"wall"}
+        assert (fixed | cursor)() == {"wall", "terrain", "other"}
+        assert (cursor - fixed)() == {"other"}
+        assert hash(fixed) == hash(frozenset(fixed))
+
+
+def test_snapshot_keeps_queries_and_nested_expressions_live():
+    items = ["roof"]
+    cursor = bim.Selection()
+    captured = cursor()
+    rule = captured | (items.copy, cursor, "wall")
+    assert rule() == {"wall", "roof"}
+    cursor.set("door")
+    items.clear()
+    bim.update(rule)
+    assert rule() == {"wall", "door"}
+    assert not captured
