@@ -71,8 +71,9 @@ def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():
         return floor
 
     rule = bim.presets.ghost @ walls @ level
-    live = bim.View(source=rule.selection)
-    fixed = bim.View(source=rule.selection())
+    intersection = rule.selections[0] & rule.selections[1]
+    live = bim.View(source=intersection)
+    fixed = bim.View(source=intersection())
     floor[:] = ["other"]
     bim.update(live)
     assert live.source() == {"other"}

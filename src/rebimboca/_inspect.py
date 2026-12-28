@@ -1,7 +1,7 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import Restriction, resolve_style, resolve_surface, source_of
+from ._definition import Restriction, resolve
 from ._material import Material, appearance
 
 
@@ -39,21 +39,14 @@ class _Trace:
     def __init__(self, layers):
         self.layers = layers
         self.decisions = {}
-        self.applications = []
 
     def __call__(self, index, path, node, values):
         layer = self.layers[index][0]
-        if values is None:
-            self.applications.append(
-                {"layer": layer, "path": path, "value": path[-1]}
-            )
-            return
         for key, value in values.items():
             self.decisions.setdefault(key, []).append(
                 {
                     "layer": layer,
                     "definition": node,
-                    "style": node,
                     "path": path,
                     "value": value,
                 }
@@ -62,40 +55,29 @@ class _Trace:
 
 def _trace(layers, element, surface, *, view_only=False):
     trace = _Trace(layers)
-    settings, rules = resolve_style(
+    settings = resolve(
         [root for _, root in layers],
         element,
+        surface,
         view_only=view_only,
         trace=trace,
     )
-    return {
-        "resolved": settings,
-        "decisions": trace.decisions,
-        "materials": rules,
-        "applications": trace.applications,
-        "appearance": _appearance(rules, settings, element, surface),
-    }
-
-
-def _appearance(rules, props, element, surface):
-    trace = _Trace([("material", rule) for rule in rules])
-    resolved = resolve_surface(rules, element, surface, trace=trace)
-    report = {"resolved": resolved, "decisions": trace.decisions}
+    report = {"resolved": settings, "decisions": trace.decisions}
+    details = report.copy()
     if _ifc.is_entity(surface) and surface.is_a("IfcSurfaceStyle"):
         original = _ifc.surface_appearance(surface)
-        report["original"] = dict(
+        details["original"] = dict(
             zip(("color", "opacity"), original, strict=True)
         )
-        report["effective"] = appearance(
-            report["resolved"], props, original
-        )._asdict()
+        details["effective"] = appearance(settings, original)._asdict()
+    report["appearance"] = details
     return report
 
 
 def explain_definition(item, element, surface):
-    if isinstance(source_of(item), Material):
-        return _appearance((item,), {}, element, surface)
-    return _trace((("style", item),), element, surface)
+    source = item.source if isinstance(item, Restriction) else item
+    layer = "material" if isinstance(source, Material) else "style"
+    return _trace(((layer, item),), element, surface)
 
 
 def explain(view, element, surface):
@@ -108,15 +90,16 @@ def explain(view, element, surface):
             "decisions": {},
         }
 
-    resolved = view.resolve(element)
+    resolved = view.resolve(element, surface=surface)
     layers = [
         ("default" if i == 0 else "style", item)
         for i, item in enumerate(view._layers())
     ]
     layers.extend(view._feedback(element, resolved))
-    report = _trace(layers, element, surface, view_only=element is None)
+    global_view = element is None and surface is None
+    report = _trace(layers, element, surface, view_only=global_view)
     return {
-        "content": "view" if element is None else "included",
+        "content": "view" if global_view else "included",
         "resolved": resolved,
         "presented": report.pop("resolved"),
         **report,

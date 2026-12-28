@@ -9,10 +9,17 @@ para ajustar um acabamento compartilhado, edite o próprio material.
 `Composition` valida as referências de cada família. `composition`
 expõe a tupla fixa e `declared` mostra as declarações locais.
 
-`resolve(element)` devolve apenas propriedades. `explain(element)`
-mostra as regras em `materials` e seus caminhos em `applications`.
-A cor e a opacidade do estilo prevalecem
-sobre as propriedades materiais independentemente da ordem entre famílias.
+`Setting(tipo, "content")` reúne as propriedades de conteúdo das duas
+famílias. Só `Style` aceita também `"view"` para globais. A última
+declaração aplicável vence por propriedade entre famílias, com os valores
+locais depois das fontes. Assim, trocar a ordem entre um estilo e um
+material pode mudar a cor sem mudar o sombreamento.
+
+`resolve(element, surface=...)` consulta o conteúdo conjunto sem realce.
+`view.resolve()` consulta os globais e `style.resolve()` inclui todas as
+declarações irrestritas. Em `explain`, `decisions` reúne as contribuições
+por propriedade. Cada entrada identifica `definition` e o caminho completo
+em `path`, mesmo quando uma fonte aparece várias vezes.
 
 # Resultados capturados e expressões
 
@@ -50,11 +57,13 @@ limites. As branches citadas no histórico foram arquivadas em tags
 `_material.py` reúne a declaração pública, a aparência efetiva e a criação
 dos materiais pygfx. Cada apresentação conserva sua própria `Palette`.
 A inspeção e o desenho consultam a mesma função `appearance`. A criação
-de um recurso gráfico continua sob demanda. `selectable` pertence a
-`Style`, que compartilha o padrão com a resolução do picking.
+de um recurso gráfico continua sob demanda. Visibilidade, opacidade e
+seleção pelo ponteiro dependem do par elemento/superfície. Uma regra de
+superfície pode revelar parte de um elemento oculto. Descartá-lo só
+pela leitura de `view.resolve(element)` perderia essa parte.
 
-`_definition.dependencies` percorre as fontes de cada definição.
-A paleta encontra as restrições nas regras já separadas por `resolve_style`.
+`_definition.dependencies` percorre as fontes de cada definição, inclusive
+as restrições que hoje não atingem nenhuma superfície.
 
 ## Seleções sob demanda e reconciliação das vistas
 
@@ -135,7 +144,7 @@ O método `View._representation` prepara o quadro compartilhado entre
 canvases. Consultas individuais são independentes desse quadro.
 As declarações continuam autoritativas. Veja [o guia](ARCHITECTURE.md)
 e o teste `test_two_canvases_share_one_resolution_per_edit_burst`.
-Mantivemos `selectable` em Style e a distribuição livre por elemento.
+Nesse experimento, `selectable` era distribuído por elemento.
 Não há registro global de fontes, persistência ou mudança de blend.
 A resolução de variantes de superfície continua local à apresentação.
 
@@ -234,10 +243,10 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
   variação editável, use `bim.Style(*rules, background="white")`.
   None e del removem a atribuição. Uma tupla vazia preserva a forma e
   deixa valer o padrão. Listas e tuplas aninhadas são rejeitadas.
-- **A restrição continua distinta.** `paper @ walls` produz Restriction
-  imutável. O Style referenciado continua editável. Restrições sucessivas
-  intersectam os alcances. Não há isolamento automático. Um fundo global
-  não se aplica através de uma restrição por elemento.
+- **A restrição continua distinta.** `regra = paper @ walls` cria uma
+  restrição imutável. `regra.source` continua editável. `regra.selections`
+  preserva os vínculos e `regra.selection` só vale com um alvo. Globais
+  são ignorados em estilos restritos, mesmo quando herdados.
 - **Selection aparece pouco por intenção.** Coleções fixam os membros
   iniciais. Funções sem argumentos são consultas reavaliadas em update.
   Selection serve quando a própria mudança do conjunto deve notificar
@@ -247,7 +256,7 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
 
 ## O experimento de definições
 
-`Style` organiza a vista e as intervenções por elemento. `Material`
+`Style` organiza a vista e as intervenções no conteúdo. `Material`
 descreve a superfície. Ambos admitem fontes posicionais, declarações
 locais, `del`, `None`, `@`, `resolve` e `explain`. Para distribuir
 materiais, use as fontes da vista ou do estilo.
@@ -264,20 +273,19 @@ assert frame["resolved"] == {"shading": "flat"}
 ```
 
 - A tupla e o composto têm o mesmo efeito por propriedade. O composto
-  pode receber intervenções locais. `@` de material exige que **cada**
-  alcance contenha o elemento ou a superfície. Isso evita tentar
-  intersectar um conjunto de janelas com um conjunto de acabamentos.
-- A resolução de estilo preserva as regras materiais das várias camadas
-  até conhecer a superfície. As funções de seleção após `@`
-  continuam válidas. Funções intérpretes e instâncias nativas saíram.
-- A cor e a opacidade IFC são preservadas individualmente até que um
-  material as substitua. As intervenções de Style prevalecem sobre ele.
-  `view.explain(e, surface=s)["appearance"]` relata as declarações sem
-  verificar a existência geométrica do par nem calcular a cor do pixel.
-- Mudanças de contrato incluem `Style.resolve()` com todas as decisões
-  irrestritas, enquanto `View.resolve()` continua global. `Material().shading`
-  vale `None`. O padrão `smooth` entra no desenho. `Material("flat")`
-  continua válido. `.pygfx` fornece uma instância independente por leitura.
+  pode receber intervenções locais. Para `Style` e `Material`, **cada**
+  alvo de `@` deve conter o elemento, a superfície ou o nome exato do
+  `IfcSurfaceStyle`. A janela e seu vidro satisfazem alvos diferentes.
+  Intersectar os conjuntos antes da consulta perderia essa possibilidade.
+- As funções de seleção após `@` continuam válidas. Funções intérpretes e
+  instâncias nativas saíram.
+- Cor e opacidade ausentes na composição vêm do IFC. Em
+  `view.explain(e, surface=s)["appearance"]`, `resolved` reúne estilos e
+  materiais. Uma entidade `IfcSurfaceStyle` permite comparar `original` e
+  `effective`. A consulta aceita o par sem verificar a geometria.
+- `Material().shading` vale `None`. O padrão `smooth` entra no desenho.
+  Para mudar o sombreamento, use `Material(shading="flat")`. `.pygfx`
+  fornece uma instância independente por leitura.
 
 ## Caminho da informação
 
@@ -288,17 +296,17 @@ assert frame["resolved"] == {"shading": "flat"}
    de maior prioridade. explain registra os caminhos durante a própria
    resolução, inclusive os que perderam precedência. Verifique
    o alcance antes de marcar uma definição compartilhada como visitada.
-   _definition.py valida as famílias e separa as regras materiais
-   durante a resolução de estilos. __init__.py reexporta
-   Setting do novo módulo, sem expor a classe base.
+   A validação das famílias ocorre na composição. A resolução de conteúdo
+   segue a mesma precedência para todas elas. `__init__.py` reexporta
+   `Setting` sem expor a classe base.
 2. Em _view.py, View combina presets.default e as contribuições atribuídas.
    _bind_layers registra as dependências na própria vista, inclusive
    fontes vazias. _runtime.notify consulta esses conjuntos nas vistas
    vivas. Removemos _users e _subscriptions. Os vínculos entre grupos
    derivados e suas entradas continuam em _selection.py.
    Editar um estilo compartilhado notifica cada vista interessada uma vez.
-   resolve ignora o realce. _visible inclui o realce de seleção por último
-   para elementos visíveis. _inspect.explain mostra decisões e caminhos,
+   `resolve` ignora o realce. A apresentação aplica o realce por último
+   às partes visíveis. `explain` mostra decisões e caminhos,
    sem prever a cor final do pixel.
 3. _selection.py acompanha conjuntos e consultas. _runtime.py coordena
    atualização e redesenho. Use bim.update(consulta) para renovar vínculos,
@@ -309,8 +317,8 @@ assert frame["resolved"] == {"shading": "flat"}
 4. _ifc.py extrai e compartilha geometria por arquivo aberto.
    _geometry.py organiza os buffers e as transformações. _material.py contém o Material público,
    que declara propriedades parciais. A paleta traduz as declarações
-   em materiais por superfície. A tabela por superfície é válida durante
-   uma resolução para elementos ausentes dos alcances materiais.
+   em materiais por superfície. O reúso de resultados deve respeitar as
+   restrições de ambas as famílias e o realce do elemento.
    _meshes.py organiza os meshes e mantém a correspondência para picking.
 5. _camera.py descreve o ponto de vista. _presentation.py une câmera,
    geometria, materiais e interação por canvas. _viewport.py integra os

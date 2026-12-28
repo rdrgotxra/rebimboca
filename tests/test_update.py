@@ -100,7 +100,7 @@ def test_nested_selection_tracks_cursor_and_queries_in_the_same_cycle():
     try:
         bim.selection.set("wall")
         rule = bim.presets.ghost @ query @ bim.selection
-        view = bim.View(source=("door", rule.selection))
+        view = bim.View(source=("door", rule.selections[0] & bim.selection))
         assert view.source() == {"wall", "door"}
         bim.selection.set("column")
         assert view.source() == {"door"}
@@ -117,10 +117,11 @@ def test_deep_restrictions_keep_shared_results_and_live_cursor():
     query = Mock(return_value=["wall"])
     shared = _Source(query)
     allowed = _Source(["wall", "door"])
-    rule = bim.presets.ghost @ shared @ bim.selection
-    middle = rule.selection
+    middle = shared & bim.selection
+    scope = middle
     for _ in range(1500):
-        rule = rule @ allowed
+        scope = scope & allowed
+    rule = bim.presets.ghost @ scope
     # Resolve the deepest node first, regardless of registry order.
     from rebimboca._selection import _Cycle
 
@@ -217,6 +218,8 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         fixed = bim.presets.hidden @ bim.selection()
         linked = bim.presets.ghost @ query @ bim.selection
         mixed = bim.presets.hidden @ (query, bim.selection) @ ("a", "c")
+        live = linked.selections[0] & linked.selections[1]
+        combined = mixed.selections[0] & mixed.selections[1]
         view = bim.View(source=bim.selection)
         other = bim.View(
             source=query, style=bim.presets.hidden @ bim.selection
@@ -227,16 +230,16 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         assert other.resolve("a") == {}
         assert other.resolve("b") == {"visible": False}
         assert fixed.selection() == {"a"}
-        assert linked.selection() == {"b"}
-        assert mixed.selection() == {"a", "c"}
+        assert live() == {"b"}
+        assert combined() == {"a", "c"}
         query.assert_not_called()
         query.return_value = ["c"]
         bim.update(view, other, linked, mixed)
         query.assert_called_once_with()
-        assert linked.selection() == mixed.selection() == {"c"}
+        assert live() == combined() == {"c"}
         bim.selection.set()
-        assert not linked.selection() and not view.source
-        assert mixed.selection() == {"c"}
+        assert not live() and not view.source
+        assert combined() == {"c"}
     finally:
         bim.selection.set()
 
@@ -349,7 +352,7 @@ def test_intersection_can_grow_again_and_survives_specialization():
     parent = bim.presets.ghost @ (lambda: left)
     child = parent @ (lambda: right)
     specialized = bim.Style(child, opacity=0.5) @ (lambda: right)
-    assert not child.selection()
+    assert not child.resolve("b")
     left.append("b")
     bim.update(child, specialized)
     assert parent.selection() == {"a", "b"}
@@ -357,7 +360,7 @@ def test_intersection_can_grow_again_and_survives_specialization():
         **bim.presets.ghost.resolve("b"),
         "opacity": 0.5,
     }
-    assert child.selection() == {"b"}
+    assert child.resolve("b") == bim.presets.ghost.resolve("b")
     right.clear()
     bim.update(child, specialized)
     assert not specialized.selection()

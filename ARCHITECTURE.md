@@ -1,7 +1,6 @@
 # Rebimboca por dentro
 
-Guia de leitura da Rebimboca, a partir da arquitetura de
-[`e2b9b02`](https://github.com/rdrgotxra/rebimboca/tree/e2b9b02).
+Guia de leitura da Rebimboca.
 O [tutorial](TUTORIAL.md) ensina a usar a biblioteca. O [contexto](CONTEXT.md)
 registra decisões e alternativas. Aqui vamos seguir os objetos que uma
 expressão Python cria, descobrir quem os conserva e acompanhar o que muda
@@ -36,7 +35,7 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
                         show() / present()                │
                                   ▼                       │
                          UMA APRESENTAÇÃO                 │
-       View._visible() ───────────────┐                    │
+       View._representation() ────────┐                    │
               │                      ▼                    │
        GeometrySource.shapes() ─► Palette.resolve()       │
                                      │                    │
@@ -49,10 +48,9 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
 
 O diagrama mostra relações de uso. `resolve()` e `explain()` são vias de
 inspeção. A renderização obtém o conteúdo por `View._representation()`.
-Cada consulta a `View.resolve` produz um dicionário novo. Somente a
-preparação do desenho cria `_frame`, com os elementos visíveis após o
-realce e as formas solicitadas. As apresentações compartilham esse
-resultado até a invalidação ou o fechamento da última apresentação.
+Cada consulta a `View.resolve` produz um dicionário novo. A preparação
+do desenho pode compartilhar `_frame` entre apresentações até a invalidação
+ou o fechamento da última apresentação. Consultas pontuais dispensam o quadro.
 Alterações de fundo preservam o quadro.
 
 ### A superfície pública inteira
@@ -72,8 +70,9 @@ nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 | `Camera` | Como compartilhar um ponto de vista? | Estado em coordenadas de mundo e observadores |
 | `presets` | Como começar com uma intenção conhecida? | Módulo com sete estilos mutáveis compartilhados |
 
-`style @ elementos` devolve uma `Restriction`. Operações entre seleções
-devolvem conjuntos vinculados. `view.present(canvas)` devolve uma
+`style @ alvo` e `material @ alvo` devolvem uma `Restriction`.
+Operações entre seleções devolvem conjuntos vinculados.
+`view.present(canvas)` devolve uma
 `Presentation`. Nenhum desses tipos precisa ser importado para usar o
 resultado.
 
@@ -121,7 +120,7 @@ setas. Ao terminar o exemplo, apague somente a entrada `color` de `red`.
 O vínculo entre a restrição e o estilo continua existindo.
 
 ```text
-plan.style ─► (base, walls) ─► walls.style ─► red
+plan.style ─► (base, walls) ─► walls.source ─► red
                 │              walls.selection() = {"wall"}
 detail.style ───┘
 plan.selection ───┐
@@ -177,12 +176,12 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 | `style.composition`, `material.composition` | `_composition` | Tupla de referências em ordem de aplicação |
 | `style.name`, `style.description` | `_name`, `_description` | Rótulo somente leitura e descrição editável |
 | `style.background` | `_view` | Declaração para a vista inteira |
-| `visible`, `selectable`, `color`, `opacity` | `_element` | Declarações por elemento |
+| `visible`, `selectable`, `color`, `opacity` | `_content` | Declarações de conteúdo, aplicáveis também por superfície |
 | `style.declared` | União dos dois dicionários | Uma cópia rasa das declarações locais |
 | `style.resolve()` | Resultado transitório | Todas as declarações irrestritas, inclusive o fundo |
-| `style.resolve(element)` | Resultado transitório | Propriedades aplicáveis ao elemento |
-| `rule = style @ elements` | `rule.style`, `rule.selection` | Par imutável com referências vivas |
-| `rule @ other` | Nova restrição | Mesmo estilo e interseção vinculada dos alcances |
+| `style.resolve(element, surface=s)` | Resultado transitório | Conteúdo conjunto de estilos e materiais para o par |
+| `rule = style @ elements` | `rule.source`, `rule.selection` | Par imutável com referências vivas |
+| `rule @ other` | Nova restrição | Mesma definição e todos os vínculos em `selections` |
 | `rule.resolve(element)` | Mesmo resolvedor | Fora do alcance, devolve um dicionário vazio |
 
 O alcance de `@` importa. Em `Style(base @ walls_set, opacity=0.4)`, a
@@ -200,7 +199,7 @@ o nome na criação da classe. `__set__` valida e armazena antes de notificar.
 class Drawing(bim.Style):
     line_weight = bim.Setting(
         int,
-        "element",
+        "content",
         default=1,
         doc="Line weight for the drawing exporter.",
     )
@@ -215,8 +214,8 @@ assert drawing.resolve("wall") == {}
 ```
 
 `Setting(rule, scope, *, default=..., doc=None)` aceita
-um tipo ou uma função de validação e transformação. Os domínios são
-`"element"` e `"view"` em `Style`, e `"surface"` em `Material`.
+um tipo ou uma função de validação e transformação. O domínio `"content"` é
+comum a `Style` e `Material`. `Style` admite ainda `"view"` para globais.
 Cada classe armazena apenas os dicionários dos seus domínios.
 Omissão do default e default explícito igual a
 None são distinguíveis por `has_default`. O default é metadado para quem
@@ -225,32 +224,26 @@ O exemplo acima, por si só, não desenha linhas.
 
 ### A ordem de leitura do resolvedor
 
-`_walk` usa uma pilha. Começa pela última contribuição, testa o
-alcance, visita as declarações locais antes das fontes e só então desce
-para elas. `resolve_style` e `resolve_surface` guardam o primeiro valor
-encontrado de cada propriedade. Portanto a última intervenção aplicável
-vence **por propriedade**. Editar uma fonte antiga preserva sua posição.
+Leia a composição da esquerda para a direita, com os valores locais de
+cada definição depois de suas fontes. A última declaração aplicável vence
+**por propriedade** entre as duas famílias. Editar uma fonte preserva sua
+posição. Para calcular o mesmo resultado em ordem de prioridade, basta
+visitar as contribuições da direita para a esquerda, consultar os valores
+locais antes das fontes e guardar o primeiro valor de cada propriedade.
 
-Para explicar o resultado, `_inspect._Trace` registra o índice da camada, o caminho,
-a definição e os valores aplicáveis. Assim, uma fonte usada duas vezes
-pode aparecer em dois caminhos sem duplicar a contribuição material.
-O desenho comum dispensa o registro dos caminhos.
+Há dois percursos com finalidades distintas:
 
-Há duas caminhadas com finalidades distintas.
+- `_definition.dependencies` segue a composição inteira, inclusive fontes
+  vazias e regras fora do alcance atual. Cada definição entra uma vez nas
+  dependências da vista. Todos os alvos de `@` contam para a invalidação.
+- `_walk` visita apenas as contribuições aplicáveis. Teste o alcance
+  antes de descartar uma definição repetida: em `Style(red, red @ doors)`,
+  uma parede recebe a primeira contribuição mesmo se falhar na segunda.
 
-- `_definition.dependencies` segue `composition`, inclusive as fontes que
-  ainda não contribuem. Um diamante inclui cada definição uma única vez
-  por vista. O percurso reúne todas as seleções em `scopes` e separa em
-  `style_scopes` as que restringem estilos.
-- `_walk` visita o que vale agora. A verificação de pertencimento
-  vem antes da deduplicação. Em `Style(red, red @ doors)`, uma parede
-  pode receber a primeira contribuição mesmo quando falha na segunda.
-
-`resolve_style` separa os valores de estilo das regras de acabamento.
-`resolve()` devolve só os valores. Em `explain()`, `materials` conserva
-as regras em ordem de aplicação e `applications` registra seus caminhos
-por prioridade. A paleta e a inspeção chamam `resolve_surface` com
-o elemento e a superfície para testar as restrições materiais.
+`explain` registra em `decisions` cada caminho completo, inclusive os de
+uma fonte repetida ou de uma declaração que perdeu prioridade. A primeira
+entrada de cada propriedade vence. `definition` identifica o objeto que
+declarou o valor. O desenho dispensa esse registro.
 
 ### View como ponto de encontro
 
@@ -269,14 +262,16 @@ source=None, style=None, camera=None)`. Consulte
 | `view.selection` | Cursor escolhido na criação. Pode ser modificado, mas não substituído |
 | `view.camera` | Câmera explícita ou None. Atribuir None ou apagar restaura a câmera livre de cada apresentação |
 | `view.name`, `view.description` | Rótulo fixo usado no título e descrição editável |
-| `view.resolve(element)` | Fora da fonte devolve `{"visible": False}`. Dentro, resolve base e estilo sem realce |
-| `view.explain(element)` | Expõe `content`, `resolved`, `presented` e `decisions`, com camada, estilo, caminho e valor |
+| `view.resolve(element, surface=s)` | Fora da fonte devolve `{"visible": False}`. Dentro, reúne base, estilos e materiais sem realce. Omita `surface` para testar só o elemento |
+| `view.explain(element, surface=s)` | Expõe `content`, `resolved`, `presented` e `decisions`, com `layer`, `definition`, `path` e `value` |
 | `view.resolve()`, `view.explain()` | Consultam decisões globais, como o fundo |
 
-A apresentação considera o elemento visível por padrão. `visible=False`
-ou `opacity=0` o retiram antes da solicitação de triângulos. A transparência
-que só aparece no material ou na superfície IFC será conhecida mais tarde.
-Uma consulta a `resolve` não antecipa essa etapa.
+`visible=False` ou `opacity=0` podem ocultar apenas uma superfície.
+Uma regra posterior pode também revelar o vidro de uma janela oculta.
+Por isso, antes de dispensar a geometria inteira, é preciso excluir a
+possibilidade de uma exceção por superfície. `selectable=False` preserva
+o desenho e permite que o clique atravesse a parte atingida. A seleção
+programática continua atuando sobre o elemento.
 
 ## 4. Conteúdo e consulta
 
@@ -402,8 +397,8 @@ mesmo se outra contribuição vencer. `Presentation.update(view_only=True)`
 compara o fundo efetivo com o já aplicado. Esse caminho dispensa a
 reconstrução de meshes. Uma edição visual invalida a vista e marca as
 apresentações como pendentes. No próximo desenho, o primeiro canvas
-recalcula a representação. Os demais reutilizam o resultado. A paleta
-de cada apresentação ainda resolve os materiais por superfície.
+recalcula a representação. Os demais reutilizam o resultado. Cada apresentação
+usa sua paleta para os recursos gráficos por superfície.
 `bim.update()` explícito mantém a sincronização imediata para comunicar
 erros de extração ao chamador.
 
@@ -438,11 +433,9 @@ entre **quem pode mudar** e **qual conjunto se aplica**. Considere
 - O realce do cursor e a mudança da fonte podem exigir o redesenho por
   conta própria. Vistas sem quadro nem apresentação dispensam o teste
   dos alcances. Consultas externas seguem a invalidação conservadora.
-- A representação resolve o alcance completo. Em cada quadro, `_visible`
-  compartilha resultados entre elementos que pertencem aos mesmos
-  alcances de estilo, separando a base do realce. As restrições de
-  material ficam para a paleta, que compartilha resultados em sua passagem,
-  inclusive ao decidir se pode reutilizar acabamentos por superfície.
+- A representação precisa dos alcances completos das duas famílias.
+  Compartilhar resultados entre elementos exige levar em conta a pertinência
+  a cada alvo, a superfície consultada e o realce da seleção.
 - Se a expressão for a fonte de uma vista, seus membros precisam estar
   disponíveis antes do desenho. `_affected_views` compartilha uma leitura
   entre vistas. `_rebind` mantém `_content` e a ligação geométrica em
@@ -490,7 +483,7 @@ tupla guardada em `view.style` pode ser desempacotada com
 | Referência forte | Caminho inverso ou tempo de vida |
 |---|---|
 | View → fonte, estilo, cursor, câmera e `_dependencies` | `_live_views` mantém apenas referências fracas às vistas |
-| Style → fontes. Restriction → estilo e seleção | O vínculo continua enquanto a composição existir |
+| Style e Material → fontes. Restriction → definição e seleções | O vínculo continua enquanto a composição existir |
 | Expressão → operandos | Só as entradas com arquivos ou consultas entram no registro fraco `_external` |
 | GeometrySource → stores dos arquivos | `_stores` mantém valores fracos |
 | Presentation → View, materiais utilizados e layout | `View._presentations` e ouvintes de Camera são fracos |
@@ -529,8 +522,8 @@ A mesma sequência central serve para um canvas persistente.
 
 ```text
 Presentation._sync(view)
-    visible, shapes = view._representation()     compartilhados por vista
-    parts   = palette.resolve(visible, shapes)    (elemento, superfície) → Part
+    visible, shapes = view._representation()     preparação compartilhada
+    parts = palette.resolve(visible, shapes)     (elemento, superfície) → Part
     layout.update(parts)                         grupo → mesh e endereços
 renderer.render(scene, camera)                   cena + câmera → quadro
 ```
@@ -653,8 +646,14 @@ assert report["appearance"]["resolved"] == {
     "opacity": 0.3,
     "shading": "flat",
 }
-assert report["presented"]["color"] == "orange"
-assert report["presented"]["opacity"] == 0.6
+assert report["presented"] == example.resolve("window", surface="glazing")
+assert report["decisions"]["color"][0]["definition"] is glass
+example.style = paper, analysis
+assert example.resolve("window", surface="glazing") == {
+    "color": "orange",
+    "opacity": 0.6,
+    "shading": "flat",
+}
 frame = paper.explain("window", surface="frame")["appearance"]
 door = paper.explain("door", surface="glazing")["appearance"]
 assert frame["resolved"] == door["resolved"] == clay.declared
@@ -662,12 +661,11 @@ assert frame["resolved"] == door["resolved"] == clay.declared
 
 `rule.source` aponta para `glass`. Os alcances ficam em `rule.selections`.
 Com um único conjunto, `rule.selection` dá acesso direto a ele. Com vários
-alcances materiais, o acesso singular levanta `AttributeError`.
-Cada alcance tem de
-conter o elemento **ou** a superfície. A janela satisfaz o primeiro e o
-vidro o segundo. Uma interseção imediata entre esses conjuntos perderia
-a correspondência. Para `Style` só o elemento conta, portanto o segundo
-`@` continua formando uma interseção de conjuntos vivos.
+alvos, o acesso singular levanta `AttributeError`. Para `Style` e
+`Material`, cada alvo deve conter o elemento, a superfície ou o nome exato
+de um `IfcSurfaceStyle`. A janela satisfaz o primeiro alvo e o vidro o
+segundo. A interseção dos conjuntos seria vazia. O nome distingue maiúsculas
+e pode atingir superfícies de arquivos diferentes.
 
 Em um IFC, substitua os nomes pelas entidades do arquivo. A malha já é
 separada por `IfcSurfaceStyle` em `_ifc._surface_parts`. `Palette` recebe
@@ -676,39 +674,34 @@ Dois arquivos podem reutilizar números STEP. Nenhum índice novo usa
 esses números isoladamente. Selecionar um `IfcMaterial` construtivo não
 identifica automaticamente as faces que ele reveste.
 
-```text
-View._visible()             Style por elemento, inclusive seleção
-  └─ materials              regras ainda ordenadas
-GeometrySource.shapes()     elemento → superfície → ocorrência
-  └─ Palette.resolve()
-       ├─ _finishes         Material por par ou por superfície
-       ├─ _material.appearance       cor e opacidade do estudo sobre o acabamento
-       ├─ _make             variante pygfx
-       └─ Part              ocorrência + material para Layout
-```
-
-Aplicar `(analysis, paper)` ou `(analysis, clay, rule)` na vista
-dá o mesmo desenho. O campo `decisions`
-do relatório mantém os caminhos inclusive dos perdedores. Em
-`report["appearance"]["decisions"]["color"]`, o azul vence o marfim.
-A sobreposição laranja pertence à decisão do estilo. O relatório não consulta os
-triângulos para provar que o par existe.
+Aplicar `(analysis, paper)` ou `(analysis, clay, rule)` dá o mesmo desenho.
+No primeiro caso, `report["decisions"]["color"]` registra o azul do vidro,
+o marfim da argila e o laranja do estudo, nessa ordem de prioridade. Inverter
+as fontes muda a cor e a opacidade, preservando `shading`. A consulta aceita
+o par informado sem verificar se ele existe na geometria.
 
 ### Da propriedade ao recurso gráfico
 
-Em [_material.py](src/rebimboca/_material.py), `_finishes` verifica
-quais elementos aparecem nos alcances das regras materiais. Para eles,
-resolve cada par. Para os demais, guarda a resposta por superfície.
-Essas tabelas duram uma chamada a `Palette.resolve`. O cache separado de
-variantes gráficas da apresentação sobrevive entre ciclos, com limite de
-1.024 entradas. Uma alteração visual reutiliza os triângulos de `GeometryStore`.
+`View._visible` agrupa elementos pelos alvos que satisfazem e pela presença
+na seleção. Se o elemento estiver oculto, `_can_reveal` verifica se alguma
+superfície ainda pode mudar a decisão. Assim, `visible` no quadro contém
+candidatos à triangulação, inclusive elementos com exceções possíveis.
 
-`Palette.resolve` consulta `surface_appearance` uma vez por superfície.
-`_material.appearance` parte da cor e de `1 - Transparency` do IFC ou cinza
-opaco na ausência de dados. Sobrepõe as propriedades do material e
-por último as do estilo. O resultado é uma tupla nomeada que também indica
-a participação no picking. Ela serve de chave para a paleta e fornece
-o campo `appearance.effective` de uma explicação com IfcSurfaceStyle.
+Para cada par, `Palette.resolve` consulta `_Group.for_surface`. O grupo
+acrescenta os alvos satisfeitos pela superfície ou pelo nome e guarda o
+resultado por superfície durante a vida do quadro. Uma parte oculta ou
+com opacidade declarada zero fica fora do desenho antes do realce. Cada
+apresentação mantém sua própria paleta de até 1.024 variantes gráficas.
+Uma edição visual pode reutilizar os triângulos de `GeometryStore`.
+
+Em [_material.py](src/rebimboca/_material.py), `appearance` usa a cor e
+`1 - Transparency` do IFC onde faltarem declarações, com cinza opaco na
+ausência de dados. O resultado inclui a participação no picking. Em
+`explain`, `appearance["resolved"]` reúne as propriedades de estilos e
+materiais. Na vista, esse campo acompanha `presented`, inclusive o realce;
+o `resolved` da raiz continua sem realce automático.
+Com um `IfcSurfaceStyle`, `original` mostra os valores IFC e
+`effective` mostra a aparência enviada ao renderer antes da iluminação.
 Para ghost, `unlit` e `screen_bayer` descrevem a política efetiva
 e não são opções de entrada do construtor Material.
 `_make` constrói o material nativo somente se a variante faltar no cache.
@@ -850,7 +843,7 @@ __init__ → _definition, _view, _style, _selection, _runtime, _camera, _materia
 presets → _style, _material, _definition
 _style → _definition, _material, _validate
 _material → _definition, _ifc, _validate, pygfx (sob demanda)
-_definition → _selection, _validate, _runtime e _inspect (sob demanda)
+_definition → _ifc, _selection, _validate, _runtime e _inspect (sob demanda)
 _view → _definition, _style, _selection, _camera, _ifc, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)
 _runtime → _definition, _selection, _ifc, _view
@@ -875,7 +868,7 @@ _meshes → _geometry
 | [Host](src/rebimboca/_viewport.py) | Feche uma janela. O que continua vivo? | [Hosts](tests/test_hosts.py) e [viewport](tests/test_viewport.py) |
 
 Para uma revisão crítica, tente explicar três escolhas antes de mudar o
-código. Por que manter duas caminhadas pelos estilos? Por que a identidade
+código. Por que manter dois percursos pela composição? Por que a identidade
 de um lote dispensa o material na chave final? Em qual ponto um objeto
 de apresentação passa a ser responsável por um estado que deveria ser
 compartilhado? As respostas exigem seguir tanto as referências quanto os

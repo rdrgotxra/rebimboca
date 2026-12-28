@@ -91,23 +91,25 @@ vista.style = local
 
 As regras de composição são simples:
 
-1. **A regra da direita vence** por propriedade dentro de cada domínio:
+1. **A última declaração aplicável vence** por propriedade entre estilos e materiais:
    `vista.style = base, ajuste` aplica `ajuste` depois de `base`.
 2. **A declaração local vence sua fonte**:
    `bim.Style(azul, color="red")` declara vermelho localmente.
 3. **`@` restringe a aplicação**:
-   `estilo @ elementos` só vale para aquele conjunto.
+   `estilo @ elementos` só vale para aquele conjunto. Propriedades globais
+   como `background` são ignoradas sob uma restrição.
 4. **A tupla preserva as referências.** Ela não possui declarações locais.
    Para criar uma ficha com ajustes próprios, use
    `bim.Style(maquette, ghost, opacity=0.5)`.
 
-Os settings nativos hoje incluem:
+Um `Style` pode ajustar o conteúdo por elemento ou superfície:
 
-- `visible`: mostra ou esconde o elemento;
-- `selectable`: permite ou impede que o ponteiro selecione o elemento;
+- `visible`: mostra ou esconde a parte atingida;
+- `selectable`: controla se um clique nessa parte seleciona o elemento;
 - `opacity`: opacidade que substitui a original;
-- `color`: cor uniforme sobre a aparência IFC;
-- `background`: cor de fundo da vista inteira.
+- `color`: cor uniforme sobre a aparência IFC.
+
+`background` define a cor de fundo da vista inteira.
 
 Para experimentar um acabamento, use `Material` diretamente na vista.
 É possível combinar materiais, estilos e restrições na mesma ordem em
@@ -126,8 +128,9 @@ assert estudo.declared == {"background": "linen"}
 
 As fontes são fixas. Para experimentar outra composição, reatribua
 `vista.style`. Para ajustar a argila em todos os usos, edite `argila.color`.
-Um `Style` pode sobrepor cor e opacidade a qualquer acabamento, mesmo
-quando aparece antes dele na tupla.
+Nas paredes, a cor de `alert` vence e o sombreamento continua `flat`.
+Inverta as fontes em `vista.style = bim.presets.alert @ paredes, argila`
+e as paredes voltam ao marfim.
 
 Também existem presets compartilhados e editáveis:
 
@@ -352,10 +355,17 @@ print(vista.resolve(parede))
 print(vista.explain(parede))
 ```
 
-`resolve` devolve as declarações efetivas sem o realce do cursor.
-`explain` mostra a decisão por camada, a primeira contribuição que venceu
-e o caminho de estilos até ela. É a ferramenta certa quando você pensa
-“por que esta parede ficou verde?”.
+`vista.resolve(parede)` reúne propriedades de estilos e materiais sem o
+realce automático. Para incluir regras de uma superfície, use
+`vista.resolve(parede, surface=superficie)`. `vista.resolve()` consulta só
+os globais. Já `estudo.resolve()` em um `Style` inclui todas as declarações
+irrestritas, inclusive as de conteúdo.
+
+Em `vista.explain(parede)`, compare `resolved` com `presented` para ver o
+efeito da seleção. Em `decisions`, a primeira entrada de cada propriedade
+vence. Cada entrada traz a camada (`layer`), o valor (`value`), a definição
+(`definition`) e o caminho completo (`path`), inclusive para as demais
+contribuições de estilos e materiais.
 
 ## 7. Consultas vivas e atualização
 
@@ -536,7 +546,10 @@ argila = bim.Material(shading="flat", color="ivory")
 translucido = bim.Material(opacity=0.3, blend="weighted_blend")
 vidro = bim.Material(translucido, color="lightblue")
 assert vidro.composition == (translucido,)
-acabamentos = bim.Style(argila, vidro @ "janela" @ "vidro")
+regra = vidro @ "janela" @ "vidro"
+assert regra.source is vidro
+assert len(regra.selections) == 2
+acabamentos = bim.Style(argila, regra)
 aro = acabamentos.explain("janela", surface="aro")["appearance"]
 painel = acabamentos.explain("janela", surface="vidro")["appearance"]
 assert aro["resolved"] == argila.declared
@@ -549,6 +562,11 @@ del vidro.opacity
 assert vidro.opacity is None
 assert vidro.resolve()["opacity"] == 0.5
 ```
+
+Para `Style` e `Material`, cada alvo de `@` precisa conter o elemento,
+a superfície ou o nome exato de um `IfcSurfaceStyle`. A janela atende ao
+primeiro alvo e o vidro ao segundo. `regra.selections` guarda os vínculos;
+`regra.selection` só está disponível com um único alvo.
 
 Volte ao modelo. Confira os nomes originais antes de escolher quais
 superfícies representam vidro. Substitua o critério conforme o arquivo.
@@ -564,7 +582,13 @@ if janelas and vidros:
     print(vista.explain(janelas[0], surface=vidros[0])["appearance"])
 ```
 
-A consulta testa a hipótese de a superfície pertencer àquela janela.
+Em `appearance`, `resolved` inclui estilos e materiais. Com uma entidade
+`IfcSurfaceStyle`, compare `original` (cor e opacidade IFC) com `effective`
+(aparência enviada ao renderer). Para deixar o clique atravessar só os
+vidros, acrescente `bim.Style(selectable=False) @ janelas @ vidros` à tupla.
+O mesmo recorte funciona com `visible=False` ou `opacity=0.5`.
+
+A consulta aceita o par indicado.
 Só a geometria extraída confirma quais pares existem. Uma lista vazia
 não afeta nada. Use apenas `vista.style = vidro @ vidros` para manter
 os outros acabamentos do arquivo, sem a base de argila. Uma função sem
@@ -620,13 +644,13 @@ plugin ou painel próprio, é possível criar um **esquema** com novos
 class SectionStyle(bim.Style):
     line_width = bim.Setting(
         float,
-        "element",
+        "content",
         default=1.0,
         doc="Espessura da linha no host.",
     )
     hatch = bim.Setting(
         str,
-        "element",
+        "content",
         default="solid",
         doc="Padrão de hachura no host.",
     )
@@ -636,8 +660,9 @@ estudo = SectionStyle(line_width=2.5, hatch="diagonal")
 props = estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
 ```
 
-O `Setting` ganha validação de tipo, escopo por elemento ou por vista,
-herança, `@` e metadados `default` e `doc` somente leitura.
+Use `"content"` em subclasses de `Style` ou `Material` para propriedades
+por elemento ou superfície. Só `Style` admite também `"view"` para globais.
+`Setting` oferece validação, herança e metadados `default` e `doc` somente leitura.
 Settings de uma subclasse são recebidos como palavras-chave na própria
 subclasse; o `Style` base não os conhece.
 

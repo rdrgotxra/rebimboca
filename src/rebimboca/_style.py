@@ -6,7 +6,6 @@ from ._definition import (
     Setting,
     _Definition,
     as_tuple,
-    resolve_style,
 )
 from ._material import DEFAULT_SELECTABLE, Material
 
@@ -17,30 +16,30 @@ _FALLBACK_BACKGROUND = "white"
 class Style(_Definition):
     """Compose styles and finishes, then apply local settings."""
 
-    __slots__ = ("_element", "_view")
-    _domains = ("element", "view")
+    __slots__ = ("_view",)
+    _domains = ("content", "view")
     composition = Composition(Material, restrictions=True)
 
     visible = Setting(
         bool,
-        "element",
+        "content",
         default=_FALLBACK_VISIBLE,
-        doc="Whether the element is drawn.",
+        doc="Whether the targeted content is drawn.",
     )
     selectable = Setting(
         bool,
-        "element",
+        "content",
         default=DEFAULT_SELECTABLE,
         doc="Whether the pointer may select the element.",
     )
     opacity = Setting(
         _validate.opacity,
-        "element",
-        doc="Opacity override for the element.",
+        "content",
+        doc="Opacity of the targeted content.",
     )
     color = Setting(
         _validate.color,
-        "element",
+        "content",
         doc="Uniform color replacing the IFC appearance.",
     )
     background = Setting(
@@ -73,13 +72,6 @@ class Style(_Definition):
             background=background,
             **extra,
         )
-
-    def resolve(self, element=None):
-        """Return applicable settings without graphical defaults."""
-        return resolve_style((self,), element).settings
-
-    def _targets(self, element, surface):
-        return (element,)
 
 
 def validate_style(value):

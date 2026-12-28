@@ -20,10 +20,7 @@ class _Ghost(Material):
 
     __slots__ = ()
 
-    screen_mask = Setting(
-        bool,
-        "surface",
-    )
+    screen_mask = Setting(bool, "content")
 
 
 default = Style(background="#e3e9ee")

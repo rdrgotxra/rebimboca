@@ -62,9 +62,10 @@ def test_material_exposes_declarative_shading_and_pygfx_access():
     material.shading = "smooth"
     assert material.pygfx.flat_shading is False
     assert snapshot.flat_shading is True
-    assert bim.Material("flat").pygfx.flat_shading is True
+    with pytest.raises(TypeError, match="Material"):
+        bim.Material("flat")
     with pytest.raises(ValueError, match="smooth"):
-        bim.Material("blurry")
+        bim.Material(shading="blurry")
     with pytest.raises(ValueError, match="smooth"):
         material.shading = "blurry"
 
@@ -104,8 +105,8 @@ def test_ifc_cylinder_keeps_smooth_normals_and_distinguishes_shading():
         )
         return view.render((240, 200))
 
-    smooth = render(bim.Material("smooth"))
-    flat = render(bim.Material("flat"))
+    smooth = render(bim.Material(shading="smooth"))
+    flat = render(bim.Material(shading="flat"))
     default = render()
     np.testing.assert_array_equal(default, smooth)
     assert not np.array_equal(smooth, flat)
@@ -168,12 +169,12 @@ def test_material_is_a_scoped_live_declaration():
     paper = bim.Style(rule)
     child = bim.Style(paper) @ wall
     view = bim.View(source=model, style=child)
-    assert view.explain(wall)["materials"] == (rule,)
+    assert view.resolve(wall, surface=red) == white.declared
     assert child.resolve("outside") == {}
     view.style = child, white
-    assert view.explain(wall)["materials"] == (rule, white)
+    assert view.resolve(wall) == white.declared
     view.style = child
-    assert view.explain(wall)["materials"] == (rule,)
+    assert view.resolve(wall, surface=red) == white.declared
     for bad in (
         {},
         gfx.MeshPhongMaterial(),
@@ -187,7 +188,7 @@ def test_material_is_a_scoped_live_declaration():
             view.style = bad
         assert view.style is child
     del view.style
-    assert view.explain(wall)["materials"] == ()
+    assert view.resolve(wall, surface=red) == {}
 
 
 def test_selection_material_and_visibility(monkeypatch):

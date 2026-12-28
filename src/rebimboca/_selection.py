@@ -278,10 +278,8 @@ class _Expression(_Algebra):
             element = frozenset(element)
         return self._matches((element,))
 
-    def _matches(self, targets, snapshots=None):
+    def _matches(self, targets):
         """Limit point queries to the candidates at each input."""
-        if snapshots is not None:
-            return not self._snapshot(snapshots).isdisjoint(targets)
         if not self._links or evaluating_queries():
             return not self().isdisjoint(targets)
         return bool(self._read({}, targets=targets))

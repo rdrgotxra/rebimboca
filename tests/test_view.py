@@ -122,11 +122,11 @@ def test_resetting_style_restores_default_and_detaches_sources():
     assert view.resolve("wall") == bim.presets.default.resolve("wall")
     assert view.resolve() == bim.presets.default.resolve()
     assert view not in consumers(paper)
-    assert view not in consumers(study.style)
+    assert view not in consumers(study.source)
     view.style = composed
     assert view.resolve("wall") == {"color": "red", "opacity": 0.5}
     assert view in consumers(paper)
-    assert view in consumers(study.style)
+    assert view in consumers(study.source)
     view.close()
 
 
@@ -171,13 +171,13 @@ def test_views_share_a_base_and_keep_independent_styles():
     assert plan.resolve("door") == {"opacity": 0.8}
     assert section.resolve("w1") == {"opacity": 0.8}
     assert not consumers(paper) and not consumers(faint)
-    assert not consumers(first.style)
+    assert not consumers(first.source)
 
-    first.style.opacity = 0.1
+    first.source.opacity = 0.1
     faint.opacity = 0.4
     assert plan.resolve("w1")["opacity"] == 0.5
     assert plan.resolve("w2")["opacity"] == 0.1
-    del first.style.opacity
+    del first.source.opacity
     assert plan.resolve("w2")["opacity"] == 0.4
 
     saved = plan.style
@@ -496,14 +496,14 @@ def test_composition_keeps_scopes_and_local_precedence():
     plan = bim.Style(study) @ floor
     assert study.resolve() == {"background": "blue"}
     assert plan.resolve() == {}
-    assert plan.style.opacity is None
+    assert plan.source.opacity is None
     assert plan.resolve("window") == {"opacity": 0.4}
     assert plan.resolve("roof") == {}
-    plan.style.opacity = 1
+    plan.source.opacity = 1
     assert plan.resolve("door") == {"opacity": 1}
     assert plan.resolve("roof") == {}
     glass.opacity = 0.2
-    del plan.style.opacity
+    del plan.source.opacity
     assert plan.resolve("window") == {"opacity": 0.2}
     assert plan.resolve("door") == {}
 

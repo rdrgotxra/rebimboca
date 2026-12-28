@@ -9,7 +9,7 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
     rule = red @ "w"
     top = bim.Style(rule) @ ["w", "d"]
     view = bim.View(source=["w", "d", "x"], style=(base, top))
-    assert view.explain()["decisions"]["background"][0]["style"] is base
+    assert view.explain()["decisions"]["background"][0]["definition"] is base
     assert view.explain("x")["content"] == "included"
     assert view.explain("outside")["content"] == "outside"
     assert view.explain("d")["presented"] == {"color": "blue"}
@@ -25,7 +25,7 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
             "style",
         ]
         assert choices[1]["path"] == (top, rule)
-        assert choices[1]["style"] is red
+        assert choices[1]["definition"] is red
         red.opacity = 0
         assert view.explain("w")["presented"]["color"] == "red"
     finally:
@@ -47,11 +47,12 @@ def test_shared_material_layer_has_two_paths_but_one_contribution():
     study = bim.Style(paper, bim.Style(glass), paper @ "wall")
     report = study.explain("wall")
     assert report["resolved"] == study.resolve("wall")
-    assert report["materials"] == (glass, clay)
     assert report["appearance"]["resolved"] == {
         "color": "ivory",
         "opacity": 0.3,
     }
-    paths = report["applications"]
-    assert [choice["value"] for choice in paths] == [clay, glass, clay]
-    assert paths[0]["path"] != paths[2]["path"]
+    paths = report["decisions"]["color"]
+    assert [choice["definition"] for choice in paths] == [clay, clay]
+    assert paths[0]["path"] == (study, study.composition[-1], clay)
+    assert paths[1]["path"] == (study, paper, clay)
+    assert "style" not in paths[0]

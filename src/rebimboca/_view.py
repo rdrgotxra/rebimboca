@@ -2,9 +2,9 @@
 
 from weakref import WeakSet, ref
 
-from . import _runtime, _style, _validate, presets
+from . import _ifc, _runtime, _style, _validate, presets
 from ._camera import Camera
-from ._definition import as_tuple, dependencies, resolve_style
+from ._definition import _values, _walk, as_tuple, dependencies, resolve
 from ._ifc import GeometrySource
 from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
@@ -15,6 +15,87 @@ def _is_visible(props):
         props.get("visible", _style._FALLBACK_VISIBLE)
         and props.get("opacity") != 0
     )
+
+
+def _surface_scopes(scopes):
+    """Exclude conditions that can only match IFC products."""
+    return {
+        scope
+        for scope, targets in scopes.items()
+        if any(
+            not _ifc.is_entity(t) or t.is_a("IfcSurfaceStyle") for t in targets
+        )
+    }
+
+
+def _can_reveal(layers, matched, possible):
+    """Keep hidden elements if a surface could still reveal them."""
+    if not possible:
+        return False
+    decided = set()
+    candidates = _walk(
+        layers, matched.__contains__, possible=matched | possible
+    )
+    for node, _, _, conditional in candidates:
+        for key in ("visible", "opacity"):
+            if key in decided or key not in node._content:
+                continue
+            # A possible positive value can beat an earlier veto.
+            # Only a definite veto rules out every surface.
+            if node._content[key]:
+                decided.add(key)
+            elif not conditional:
+                return False
+    return True
+
+
+def _surface_matches(scopes):
+    """Share surface matches across all element groups in a frame."""
+    cache = {}
+
+    def lookup(surface):
+        if surface not in cache:
+            name = _ifc.surface_name(surface)
+            cache[surface] = frozenset(
+                scope
+                for scope, targets in scopes.items()
+                if surface in targets or (name is not None and name in targets)
+            )
+        return cache[surface]
+
+    return lookup
+
+
+class _Group:
+    """Share decisions for elements matching the same scopes."""
+
+    def __init__(self, layers, matched, surfaces, selected):
+        self.layers = layers
+        self.matched = matched
+        self.surfaces = surfaces
+        self.selected = selected
+        self.settings = self._present(matched)
+        self.cache = {}
+
+    def _present(self, matched):
+        props = _values(self.layers, matched.__contains__)
+        if not _is_visible(props):
+            return None
+        if not self.selected:
+            return props
+        props.update(_values((presets.selected,), matched.__contains__))
+        return props if _is_visible(props) else None
+
+    def for_surface(self, surface):
+        """Add scopes matched by surface identity or its IFC name."""
+        if surface is None or self.surfaces is None:
+            return self.settings
+        scopes = self.surfaces(surface)
+        if not scopes:
+            return self.settings
+        if scopes not in self.cache:
+            self.cache[scopes] = self._present(self.matched | scopes)
+        return self.cache[scopes]
 
 
 def _validate_camera(value):
@@ -190,11 +271,9 @@ class View:
             *self._style_inputs,
         )
 
-    def _feedback(self, element, resolved, selected=None):
+    def _feedback(self, element, resolved):
         """Return feedback layers that apply above content, in order."""
-        if selected is None:
-            selected = self.selection()
-        if not _is_visible(resolved) or element not in selected:
+        if not _is_visible(resolved) or element not in self.selection():
             return ()
         return (("selection", presets.selected),)
 
@@ -242,13 +321,16 @@ class View:
         """Return whether the element belongs to the view's content."""
         return element in self.source
 
-    def resolve(self, element=None):
-        """Resolve the composition without cursor feedback."""
+    def resolve(self, element=None, *, surface=None):
+        """Resolve view or content settings without cursor feedback."""
         if element is not None and element not in self:
             return {"visible": False}
-        return resolve_style(
-            self._layers(), element, view_only=element is None
-        ).settings
+        return resolve(
+            self._layers(),
+            element,
+            surface,
+            view_only=element is None and surface is None,
+        )
 
     def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""
@@ -274,40 +356,39 @@ class View:
         return self._frame
 
     def _visible(self):
-        """Resolve visibility before requesting triangles."""
+        """Discard only elements known to be hidden before meshing."""
         visible = {}
         layers = self._layers()
         snapshots = {}
         selected = self.selection()
-        # Elements matching the same style scopes share a result.
-        # The palette still tests material scopes for each target.
-        scopes = [
-            scope._snapshot(snapshots)
-            for scope in self._dependencies.style_scopes
-        ]
-        base = {}
-        highlighted = {}
-        key = ()
+        scopes = {}
+        members = []
+        for scope in self._dependencies.scopes:
+            targets = scope._snapshot(snapshots)
+            if targets:
+                scopes[scope] = targets
+                if not self._content.isdisjoint(targets):
+                    members.append((scope, targets))
+        surfaces = _surface_matches(scopes) if scopes else None
+        groups = {}
+        possible = None
+        matched = ()
         for element in self._content:
-            if scopes:
-                key = tuple(
-                    i for i, group in enumerate(scopes) if element in group
+            if members:
+                matched = tuple(
+                    s for s, targets in members if element in targets
                 )
-            if key not in base:
-                base[key] = resolve_style(layers, element, snapshots=snapshots)
-            props = base[key]
-            if not _is_visible(props.settings):
-                continue
-            for _, feedback in self._feedback(
-                element, props.settings, selected
-            ):
-                if key not in highlighted:
-                    highlighted[key] = resolve_style(
-                        (*layers, feedback), element, snapshots=snapshots
-                    )
-                props = highlighted[key]
-            if _is_visible(props.settings):
-                visible[element] = props
+            key = matched, element in selected
+            if key not in groups:
+                group = _Group(layers, frozenset(matched), surfaces, key[1])
+                if group.settings is None:
+                    if possible is None:
+                        possible = _surface_scopes(scopes)
+                    if not _can_reveal(layers, group.matched, possible):
+                        group = None
+                groups[key] = group
+            if groups[key] is not None:
+                visible[element] = groups[key]
         return visible
 
     def render(self, size=(800, 600)):
