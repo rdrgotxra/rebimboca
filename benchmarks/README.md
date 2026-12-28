@@ -15,10 +15,10 @@ compara pares de relatórios com os prefixos fixos `C20` e `ISS`, seguindo
 a convenção `<prefixo>-interactive.json`, `<prefixo>-by-surface.json` e
 `<prefixo>-batched.json`.
 
-Em `experiment/view-state`, `materials.py` alterna definições de
-`bim.Material`. `assignment_ms` mede a atribuição e `switch_ms` inclui o
+`materials.py` alterna materiais e tuplas de regras em `view.style`.
+`assignment_ms` mede a atribuição e `switch_ms` inclui o
 desenho adiado. O ensaio de profundidade de `coverage.py` instala materiais
-nativos diretamente nos meshes de teste, fora de `Style.material`.
+nativos diretamente nos meshes de teste, fora da composição da vista.
 `definitions.py` invalida o estado derivado antes de cada amostra para
 incluir a resolução. Os números abaixo são históricos.
 
@@ -29,12 +29,15 @@ como os ensaios de seleção levaram ao [teste com quatro vistas](#quatro-vistas
 
 Para reproduzir a comparação sem trocar o checkout, execute a partir da
 raiz do repositório. O primeiro processo usa a biblioteca da base
-`e2b9b02` e o mesmo programa de medição do segundo.
+`e2b9b02` e o programa de medição anterior à mudança de `Style.material`.
+O segundo usa a API atual e inclui `highlight_100`, com cem regras de
+superfície e um estilo restrito a cinquenta elementos.
 
 ```sh
 base=$(mktemp -d)
 git archive e2b9b02 src | tar x -C "$base"
-PYTHONPATH="$base/src" poetry run python benchmarks/definitions.py
+git show 68975f1:benchmarks/definitions.py > "$base/definitions.py"
+PYTHONPATH="$base/src" poetry run python "$base/definitions.py"
 poetry run python benchmarks/definitions.py
 PYTHONPATH=. poetry run python benchmarks/coverage.py
 ```

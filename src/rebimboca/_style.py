@@ -1,11 +1,7 @@
 """Declare interventions on elements and views."""
 
 from . import _validate
-from ._definition import (
-    Setting,
-    _Definition,
-    as_tuple,
-)
+from ._definition import Setting, _Definition, validate_sources
 from ._material import DEFAULT_SELECTABLE, Material
 
 _FALLBACK_VISIBLE = True
@@ -13,7 +9,7 @@ _FALLBACK_BACKGROUND = "white"
 
 
 class Style(_Definition):
-    """Compose representation rules, then apply local declarations."""
+    """Compose styles and finishes, then apply local settings."""
 
     __slots__ = ()
 
@@ -45,11 +41,6 @@ class Style(_Definition):
         default=_FALLBACK_BACKGROUND,
         doc="Background color for the view.",
     )
-    material = Setting(
-        Material._validate_sources,
-        "element",
-        doc="Surface finishes in application order.",
-    )
 
     def __init__(
         self,
@@ -61,10 +52,9 @@ class Style(_Definition):
         opacity=None,
         color=None,
         background=None,
-        material=None,
         **extra,
     ):
-        Style._validate_sources(sources)
+        validate_style(sources)
         super().__init__(
             sources,
             name,
@@ -74,16 +64,10 @@ class Style(_Definition):
             opacity=opacity,
             color=color,
             background=background,
-            material=material,
             **extra,
         )
 
-    def _collect(self, result, values):
-        for name, value in values.items():
-            if name == "material" and name in result:
-                result[name] = (*as_tuple(value), *as_tuple(result[name]))
-            else:
-                result.setdefault(name, value)
 
-    def _direct_dependencies(self):
-        return (*self.sources, *as_tuple(self.material))
+def validate_style(value):
+    """Accept the same contributions in a view and a composed style."""
+    return validate_sources(value, Style, Material)

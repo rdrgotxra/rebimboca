@@ -32,7 +32,7 @@ highlight = Style(color="#ffb000")
 hidden = Style(visible=False)
 visible = Style(visible=True)
 ghost = Style(
-    material=_Ghost(color="#b6c2ce", screen_mask=True),
+    _Ghost(color="#b6c2ce", screen_mask=True),
     opacity=0.25,
     selectable=False,
 )

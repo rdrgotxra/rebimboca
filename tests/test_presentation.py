@@ -122,7 +122,7 @@ def test_independent_cursors_and_cross_cursor_intersection():
     assert b.explain("w")["presented"] == {}
     assert not c.resolve("w")
     second.set("w")
-    assert c.resolve("w") == bim.presets.ghost.declared
+    assert c.resolve("w") == bim.presets.ghost.resolve("w")
     first.set()
     assert not c.resolve("w") and second() == {"w"}
     query.assert_called_once_with()

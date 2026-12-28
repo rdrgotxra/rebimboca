@@ -33,7 +33,9 @@ def describe_view(view):
     )
 
 
-def _trace(layers, element, surface=None, *, view_only=False):
+def _trace(
+    layers, element, surface=None, *, view_only=False, material_scope=False
+):
     """Resolve in application order and record paths by priority."""
     decisions = {}
 
@@ -53,6 +55,7 @@ def _trace(layers, element, surface=None, *, view_only=False):
         [root for _, root in layers],
         element,
         surface=surface,
+        material_scope=material_scope,
         view_only=view_only,
         trace=record,
     )
@@ -61,7 +64,12 @@ def _trace(layers, element, surface=None, *, view_only=False):
 
 def _appearance(props, element, surface):
     rules = as_tuple(props.get("material"))
-    report = _trace([("material", rule) for rule in rules], element, surface)
+    report = _trace(
+        [("material", rule) for rule in rules],
+        element,
+        surface,
+        material_scope=True,
+    )
     if _ifc.is_entity(surface) and surface.is_a("IfcSurfaceStyle"):
         original = _ifc.surface_appearance(surface)
         report["original"] = dict(
@@ -77,7 +85,7 @@ def explain_definition(item, element, surface):
     material = isinstance(source_of(item), Material)
     layer = "material" if material else "style"
     target = surface if material else None
-    report = _trace(((layer, item),), element, target)
+    report = _trace(((layer, item),), element, target, material_scope=material)
     if not material:
         report["appearance"] = _appearance(
             report["resolved"], element, surface

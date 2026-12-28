@@ -32,9 +32,8 @@ def measure(model, layout):
         @ surface
         for i, surface in enumerate(surfaces)
     )
-    paper = bim.Style(material=white)
     start = perf_counter()
-    view = bim.View(source=model, style=paper)
+    view = bim.View(source=model, style=white)
     stats = {
         "layout": ("Batched" if layout is by_material else "BySurface"),
         "create_ms": elapsed(start),
@@ -52,7 +51,7 @@ def measure(model, layout):
             stats["uniform"] = len(group.children)
             stats["adapter"] = port._renderer.device.adapter.info["device"]
             before = {m.geometry for m in group.children}
-            paper.material = mapped
+            view.style = mapped
             assert not np.array_equal(frame, canvas.draw())
             stats["mapped"] = len(group.children)
             stats["retained"] = sum(
@@ -62,7 +61,7 @@ def measure(model, layout):
             stats["assignment_ms"] = []
             for value in (white, mapped) * 5:
                 start = perf_counter()
-                paper.material = value
+                view.style = value
                 stats["assignment_ms"].append(elapsed(start))
                 canvas.draw()
                 stats["switch_ms"].append(elapsed(start))

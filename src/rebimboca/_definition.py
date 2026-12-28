@@ -91,6 +91,10 @@ class Setting:
     def __set_name__(self, owner, name):
         if name.startswith("_"):
             raise TypeError(f"Setting name cannot be private: {name!r}")
+        if name == "material" and not owner._surface_scope:
+            raise TypeError(
+                "Style resolution reserves 'material' for finishes"
+            )
         for base in owner.__mro__:
             if name not in vars(base):
                 continue
@@ -173,16 +177,6 @@ class _Definition:
         "_view",
     )
 
-    @classmethod
-    def _validate_sources(cls, value):
-        """Accept this family of definitions and preserve tuples."""
-        for item in as_tuple(value):
-            if not isinstance(source_of(item), cls):
-                raise TypeError(
-                    f"Expected a {cls.__name__} or its restriction"
-                )
-        return value
-
     def __init__(self, sources, name, description, **settings):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
@@ -238,13 +232,6 @@ class _Definition:
     def _is_empty(self):
         return not self._sources and not self._element and not self._view
 
-    def _direct_dependencies(self):
-        return self.sources
-
-    def _collect(self, result, values):
-        for name, value in values.items():
-            result.setdefault(name, value)
-
     def resolve(self, element=None):
         """Return applicable declarations without graphical defaults."""
         return resolve((self,), element)
@@ -286,7 +273,12 @@ class Restriction:
         return Restriction(self.source, (self.selection & bound,))
 
     def resolve(self, element=None, *, surface=None):
-        return resolve((self,), element, surface=surface)
+        return resolve(
+            (self,),
+            element,
+            surface=surface,
+            material_scope=self.source._surface_scope,
+        )
 
     def explain(self, element=None, *, surface=None):
         from ._inspect import explain_definition
@@ -312,16 +304,26 @@ def source_of(item):
     return item.source if isinstance(item, Restriction) else item
 
 
+def validate_sources(value, *families):
+    """Check flat contributions without replacing the caller's tuple."""
+    for item in as_tuple(value):
+        if not isinstance(source_of(item), families):
+            names = " or ".join(cls.__name__ for cls in families)
+            raise TypeError(f"Expected a {names} or its restriction")
+    return value
+
+
 def resolve(
     sources,
     element=None,
     *,
     surface=None,
+    material_scope=False,
     snapshots=None,
     view_only=False,
     trace=None,
 ):
-    """Collect each node once, optionally recording every path."""
+    """Resolve style layers or evaluate finishes for a known surface."""
     result = {}
     paths = trace is not None
     pending = (
@@ -329,12 +331,24 @@ def resolve(
     )
     visited = set()
     targets = None
+    finishes = []
     while pending:
         if paths:
             item, index, parent = pending.pop()
             path = parent + (item,)
         else:
             item = pending.pop()
+        node = source_of(item)
+        if not material_scope and node._surface_scope:
+            # A restriction may match only the surface or its IFC name.
+            # Keep the whole rule until the palette knows that surface.
+            if not view_only:
+                if paths:
+                    trace(index, path, node, {"material": item})
+                if item not in visited:
+                    finishes.append(item)
+                    visited.add(item)
+            continue
         if isinstance(item, Restriction):
             if view_only:
                 continue
@@ -344,9 +358,6 @@ def resolve(
                 group._matches(targets, snapshots) for group in item.selections
             ):
                 continue
-            node = item.source
-        else:
-            node = item
 
         # Inspection visits every path, even after a shared definition
         # has contributed its values through a higher-priority path.
@@ -368,28 +379,36 @@ def resolve(
             if node in visited:
                 continue
         visited.add(node)
-        if values:
-            node._collect(result, values)
+        for name, value in values.items():
+            result.setdefault(name, value)
+    if finishes:
+        result["material"] = (
+            finishes[0] if len(finishes) == 1 else tuple(reversed(finishes))
+        )
     return result
 
 
 class _Dependencies(NamedTuple):
     definitions: set[_Definition]
     scopes: set[_Expression]
+    style_scopes: set[_Expression]
 
 
 def dependencies(sources):
     """Collect bindings once, even for currently empty scopes."""
     definitions = set()
     scopes = set()
+    style_scopes = set()
     pending = list(sources)
     while pending:
         item = pending.pop()
         if isinstance(item, Restriction):
             scopes.update(item.selections)
+            if not item.source._surface_scope:
+                style_scopes.update(item.selections)
             item = item.source
         if not isinstance(item, _Definition) or item in definitions:
             continue
         definitions.add(item)
-        pending.extend(item._direct_dependencies())
-    return _Dependencies(definitions, scopes)
+        pending.extend(item.sources)
+    return _Dependencies(definitions, scopes, style_scopes)

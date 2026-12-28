@@ -547,7 +547,7 @@ def test_nested_linked_scope_refreshes_the_open_view():
     view = bim.View(source="wall", style=study)
     port = view.show()
     try:
-        assert view.resolve("wall") == bim.presets.ghost.declared
+        assert view.resolve("wall") == bim.presets.ghost.resolve("wall")
         # Only the nested scope changes, not the view's content.
         bim.selection.set("outside")
         assert len(port.colors) == 2
@@ -701,12 +701,12 @@ def test_view_and_style_resolve_the_same_shared_graph():
 def test_closed_view_tracks_replacement_without_disturbing_other_frames():
     old = bim.Material(color="red")
     new = bim.Material(color="blue")
-    paper = bim.Style(material=old)
+    paper = bim.Style(old)
     study = bim.View(source="wall", style=paper)
-    other = bim.View(source="wall", style=bim.Style(material=old))
+    other = bim.View(source="wall", style=paper)
     other_frame = other._representation()
 
-    paper.material = new
+    study.style = new
     study_frame = study._representation()
     new.opacity = 0.4
     assert study._representation() is not study_frame

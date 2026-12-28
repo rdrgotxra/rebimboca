@@ -27,7 +27,7 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
 ```text
                          DEFINIÇÕES
   arquivo, elementos, função ──► View.source
-  Style, restrição ou tupla ───► View.style
+  Style, Material, regra, tupla ► View.style
   Selection ───────────────────► View.selection ◄──────────┐
   Camera opcional ─────────────► View.camera              │
                                   │                       │
@@ -150,9 +150,9 @@ restringe uma contribuição sem modificar o objeto. Compare as subclasses
 com as regras de valores compartilhados em
 [_validate.py](src/rebimboca/_validate.py). Esse módulo valida nome,
 descrição, cor e opacidade. Cada classe verifica seus parâmetros
-específicos. O método de classe `_Definition._validate_sources` aceita
-a família indicada por quem o chama. Assim, `View.style` usa a mesma
-regra de `Style(*sources)` e `Style.material` usa a de `Material(*sources)`.
+específicos. `validate_sources` aceita as famílias indicadas por quem
+chama. `View.style` e `Style(*sources)` usam `validate_style` para aceitar
+estilos e materiais. `Material(*sources)` só aceita fontes materiais.
 A validação conserva as tuplas e olha a origem das restrições.
 
 ```python
@@ -175,7 +175,7 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 | `Style(*sources, ...)` | `_sources` | Tupla de referências em ordem de aplicação |
 | `style.name`, `style.description` | `_name`, `_description` | Rótulo somente leitura e descrição editável |
 | `style.background` | `_view` | Declaração para a vista inteira |
-| `visible`, `selectable`, `color`, `opacity`, `material` | `_element` | Declarações por elemento |
+| `visible`, `selectable`, `color`, `opacity` | `_element` | Declarações por elemento |
 | `style.declared` | União dos dois dicionários | Uma cópia rasa das declarações locais |
 | `style.resolve()` | Resultado transitório | Todas as declarações irrestritas, inclusive o fundo |
 | `style.resolve(element)` | Resultado transitório | Propriedades aplicáveis ao elemento |
@@ -235,20 +235,20 @@ O desenho comum dispensa o registro dos caminhos.
 
 Há duas caminhadas com finalidades distintas.
 
-- `_definition.dependencies` segue fontes e materiais, inclusive os que ainda
-  não contribuem. Devolve dois conjuntos, definições e seleções. Um
-  diamante inclui cada objeto uma única vez por vista. Cada definição
-  informa suas fontes em `_direct_dependencies()`. O estilo acrescenta
-  os materiais declarados localmente. Assim, o percurso compartilhado
-  dispensa conhecimento das classes concretas.
+- `_definition.dependencies` segue `sources`, inclusive as fontes que
+  ainda não contribuem. Um diamante inclui cada definição uma única vez
+  por vista. O percurso reúne todas as seleções em `scopes` e separa em
+  `style_scopes` as que restringem estilos.
 - `resolve` calcula o que vale agora. A verificação de pertencimento
   vem antes da deduplicação. Em `Style(red, red @ doors)`, uma parede
   pode receber a primeira contribuição mesmo quando falha na segunda.
 
-`Style._collect` tem uma exceção importante. Como ainda desconhece a
-superfície, preserva as contribuições materiais em ordem. Descartar uma
-regra anterior só porque outra declara `material` faria a madeira sumir
-ao acrescentar um acabamento restrito ao vidro. Consulte o capítulo 7.
+Ao resolver estilos, `resolve` separa as contribuições materiais antes
+de testar seus alcances. A chave de resultado `material` conserva uma
+fonte ou tupla de fontes na ordem de aplicação. `declared` continua
+limitado aos settings locais. A paleta e a inspeção resolvem as regras
+materiais com `material_scope=True` quando conhecem a superfície,
+inclusive quando a superfície é `None`. Consulte o capítulo 7.
 
 ### View como ponto de encontro
 
@@ -261,7 +261,7 @@ source=None, style=None, camera=None)`. Consulte
 | `view.source = value` | Vincula uma definição e, se o conjunto mudou, refaz a ligação geométrica |
 | `view.source` | Expressão da vista. Os operadores aumentados substituem essa expressão sem editar o cursor |
 | `view.source()`, `element in view` | Leem o conjunto atual antes da visibilidade. `del view.source` esvazia a vista |
-| `view.style = a` | Guarda a referência. Editar `view.style.background` edita o próprio estilo |
+| `view.style = a` | Guarda a referência ao estilo, material ou restrição. Editar uma definição afeta seus demais usos |
 | `view.style = a, b` | Guarda a própria tupla. Ela não recebe settings. Para ajustes locais use `Style(a, b, ...)` |
 | `view.style = None`, `del view.style` | Revelam `presets.default`. A tupla vazia também deixa valer a base |
 | `view.selection` | Cursor escolhido na criação. Pode ser modificado, mas não substituído |
@@ -413,9 +413,9 @@ e verifica se o objeto pertence a `view._dependencies.definitions`.
 A busca cresce com a quantidade de vistas vivas, inclusive fechadas.
 Ela dispensa um percurso pelos elementos do modelo.
 
-Ao trocar ou remover `style.material`, as vistas interessadas executam
-`_bind_layers` antes do primeiro redesenho. Isso substitui os conjuntos
-de definições e seleções. Editar apenas a cor preserva os conjuntos.
+Ao trocar ou remover `view.style`, a vista executa `_bind_layers` antes
+do primeiro redesenho. Isso substitui os conjuntos de definições e
+seleções. Como as fontes são fixas, editar settings preserva os conjuntos.
 Para uma consulta ou seleção alterada, `_affected_views` compara as
 entradas modificadas com `view._groups()`. A distinção importante é
 entre **quem pode mudar** e **qual conjunto se aplica**. Considere
@@ -436,8 +436,10 @@ entre **quem pode mudar** e **qual conjunto se aplica**. Considere
 - O realce do cursor e a mudança da fonte podem exigir o redesenho por
   conta própria. Vistas sem quadro nem apresentação dispensam o teste
   dos alcances. Consultas externas seguem a invalidação conservadora.
-- A representação resolve o alcance completo. `_visible` compartilha
-  resultados entre elementos. A paleta faz o mesmo em sua passagem,
+- A representação resolve o alcance completo. Em cada quadro, `_visible`
+  compartilha resultados entre elementos que pertencem aos mesmos
+  alcances de estilo, separando a base do realce. As restrições de
+  material ficam para a paleta, que compartilha resultados em sua passagem,
   inclusive ao decidir se pode reutilizar acabamentos por superfície.
 - Se a expressão for a fonte de uma vista, seus membros precisam estar
   disponíveis antes do desenho. `_affected_views` compartilha uma leitura
@@ -630,7 +632,7 @@ Qual material vai desenhar cada superfície dessa parede?
 |---|---|---|
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
-| `Style.material` | Distribuir acabamentos | Uma definição, restrição ou tupla de materiais |
+| `View.style`, `Style.sources` | Distribuir acabamentos e intervenções | Estilos, materiais e restrições em ordem |
 | `bim.Material` | Compor propriedades parciais | Cor, opacidade, sombreamento, composição e lados |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
 
@@ -641,7 +643,7 @@ clay = bim.Material(shading="flat", color="ivory")
 glass = bim.Material(color="blue", opacity=0.3)
 rule = glass @ {"window"} @ {"glazing"}
 finishes = bim.Material(clay, rule)
-paper = bim.Style(material=finishes)
+paper = bim.Style(finishes)
 analysis = bim.Style(color="orange", opacity=0.6)
 example = bim.View(source=["window"], style=(analysis, paper))
 report = example.explain("window", surface="glazing")
@@ -683,8 +685,9 @@ GeometrySource.shapes()     elemento → superfície → ocorrência
        └─ Part              ocorrência + material para Layout
 ```
 
-Trocar `paper.material` por `(clay, rule)` dá o mesmo resultado. Só o
-composto `finishes` tem identidade editável própria. O campo `decisions`
+Usar `bim.Style(clay, rule)` ou aplicar `(analysis, clay, rule)` na vista
+dá o mesmo desenho. O composto `finishes` permite especializar o conjunto
+de acabamentos com declarações locais de superfície. O campo `decisions`
 do relatório mantém os caminhos inclusive dos perdedores. Em
 `report["appearance"]["decisions"]["color"]`, o azul vence o marfim.
 A sobreposição laranja pertence à decisão do estilo. O relatório não consulta os
@@ -850,7 +853,7 @@ _material → _definition, _ifc, _validate, pygfx (sob demanda)
 _definition → _selection, _validate, _runtime e _inspect (sob demanda)
 _view → _definition, _style, _selection, _camera, _ifc, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)
-_runtime → _definition, _selection, _style, _ifc, _view
+_runtime → _definition, _selection, _ifc, _view
 _selection → _ifc, _definition, _runtime
 _inspect → _definition, _material, _ifc
 _ifc → _geometry

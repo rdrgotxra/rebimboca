@@ -45,8 +45,7 @@ def run():
         )
         modes = ("auto", "solid", "blend", "weighted_blend", "dither", "bayer")
         cases = {
-            mode: bim.Style(material=bim.Material(blend=mode, opacity=0.25))
-            for mode in modes
+            mode: bim.Material(blend=mode, opacity=0.25) for mode in modes
         }
         cases["style"] = bim.Style(opacity=0.25)
         cases["ghost"] = bim.presets.ghost
@@ -104,8 +103,8 @@ def run():
         # Keep geometry fixed and reverse only the mesh draw order.
         for mode in ("blend", "weighted_blend"):
             paper = bim.Style(
+                bim.Material(opacity=0.4, blend=mode),
                 background="black",
-                material=bim.Material(opacity=0.4, blend=mode),
             )
             sample(
                 bim.presets.hidden @ others[1:],

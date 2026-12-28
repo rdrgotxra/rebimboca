@@ -83,10 +83,10 @@ Sem atribuição, `vista.style` vale `None`. A vista usa
 `vista.style = bim.Style(opacity=0.5)`. Para removê-lo, use
 `vista.style = None` ou `del vista.style`.
 
-A View aceita estilos; os settings pertencem ao `Style`. Atribuir um estilo
-preserva sua identidade. Editar `vista.style.background` altera o objeto
-associado e pode afetar outras vistas. Para uma mudança local, crie um
-`Style` local:
+A vista aceita estilos e materiais. A atribuição preserva a identidade
+de cada definição. Com um `Style`, editar `vista.style.background`
+altera o objeto associado e pode afetar outras vistas. Para limitar a
+mudança a esta vista, crie um `Style` local:
 
 ```python
 ajustes = bim.Style()
@@ -111,9 +111,32 @@ explicitamente.
 
 ## Composição
 
-A vista aceita um estilo, uma restrição ou uma tupla desses objetos.
-A última declaração aplicável vence por propriedade. Comente uma linha
-para retirar uma intervenção durante o estudo.
+`vista.style` aceita `Style`, `Material`, restrições de ambos ou uma
+tupla plana dessas contribuições. Experimente na vista e depois passe
+as mesmas regras a `Style` para dar um nome e um fundo ao estudo:
+
+```python
+argila = bim.Material(color="ivory", opacity=1, shading="flat")
+vidro = bim.Material(color="lightblue", opacity=0.3)
+janelas = modelo.by_type("IfcWindow")
+pilares = modelo.by_type("IfcColumn")
+
+vista.style = argila
+regras = argila, vidro @ janelas, bim.presets.highlight @ pilares
+vista.style = regras
+maquete = bim.Style(*regras, name="Maquete", background="white")
+vista.style = maquete
+vidro.opacity = 0.5
+```
+
+`maquete.sources` guarda as fontes na ordem escrita. `maquete.declared`
+mostra apenas o fundo local. Para substituir uma fonte, recomponha o
+estudo e atribua-o à vista. Edições em `vidro` alcançam todos os usos.
+`Material(*fontes)` aceita somente materiais e suas restrições.
+
+A última declaração aplicável vence por propriedade em cada domínio.
+`Style.color` e `Style.opacity` prevalecem sobre os acabamentos em
+qualquer posição. Comente uma linha para retirar uma intervenção.
 
 ```python
 maquette = bim.Style(name="Maquette", background="ivory")
@@ -299,7 +322,7 @@ com entidades, listas, tuplas, geradores, arquivos, consultas e cursores.
 terreno = modelo.by_type("IfcSite")
 edificio = vista.source - terreno
 argila = bim.Material(color="ivory")
-vista.style = bim.Style(material=argila @ edificio)
+vista.style = argila @ edificio
 detalhe = bim.View(source=edificio)
 ```
 
@@ -439,8 +462,7 @@ vidros = [
 argila = bim.Material(color="ivory", shading="flat")
 vidro = bim.Material(color="lightblue", opacity=0.3, blend="weighted_blend")
 regra = vidro @ janelas @ vidros
-papel = bim.Style(background="white")
-papel.material = argila, regra
+papel = bim.Style(argila, regra, background="white")
 vista = bim.View(source=modelo, style=papel)
 ```
 
@@ -452,9 +474,9 @@ entidade de superfície. A string não é uma consulta IFC e não procura
 nomes de produtos ou de materiais construtivos. Sem correspondência,
 a regra não altera o acabamento.
 
-O vidro herda `flat`. `papel.material = bim.Material(argila, regra)` produz
-o mesmo desenho e permite editar o composto. `papel.material = regra`,
-sem outra base, mantém o IFC onde a regra não se aplica. Editar
+O vidro herda `flat`. Usar `bim.Material(argila, regra)` como fonte
+produz o mesmo desenho e permite editar o composto. `vista.style = regra`
+mantém o IFC onde a regra não se aplica. Editar
 `vidro.opacity` atualiza todas as vistas ligadas. Para uma leitura por
 superfície, consulte `vista.explain(janela, surface=superficie)["appearance"]`.
 Com uma entidade IfcSurfaceStyle, `original` mostra cor e opacidade de
@@ -480,9 +502,9 @@ cobertura uniforme, veja `bim.presets.ghost` e os [experimentos](benchmarks/READ
 
 `argila.pygfx` constrói uma cópia gráfica independente a cada leitura.
 Um composto que contém restrições exige resolução contextual e rejeita
-`.pygfx`. `Style.material` aceita somente `bim.Material`, restrições de
-material e tuplas planas dessas contribuições. Converta uma tabela de
-acabamentos em `tuple(m @ s for s, m in tabela.items())`. Instâncias
+`.pygfx`. Na migração de `Style(material=m)`, use `Style(m)` ou atribua
+`m` diretamente à vista. Para uma tupla use `Style(*regras)`. Converta
+uma tabela de acabamentos em `tuple(m @ s for s, m in tabela.items())`. Instâncias
 pygfx e funções intérpretes são rejeitadas na atribuição.
 Veja os [limites da composição](ARCHITECTURE.md#7-materiais-e-contexto).
 
@@ -519,7 +541,7 @@ estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
 Um `Setting` customizado só muda algo quando existe um consumidor que
 leia `view.resolve(elemento)` ou `view.resolve()` para settings de vista.
 A `Presentation` padrão interpreta apenas os settings nativos (`visible`,
-`selectable`, `opacity`, `color`, `background` e `material`); um host
+`selectable`, `opacity`, `color` e `background`) e as fontes materiais; um host
 customizado pode interpretar `hatch`, por exemplo.
 
 `Setting` guarda o tipo ou validador, o escopo e metadados opcionais

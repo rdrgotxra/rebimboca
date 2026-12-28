@@ -14,8 +14,8 @@ from rebimboca.presets import hidden, visible
 
 
 def test_setting_scope_selects_element_or_view():
-    assert isinstance(bim.Style.material, Setting)
-    assert bim.Style.material.scope == "element"
+    assert isinstance(bim.Style.color, Setting)
+    assert bim.Style.color.scope == "element"
     assert bim.Style.background.scope == "view"
     with pytest.raises(TypeError):
         Setting(int)
@@ -57,7 +57,7 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
 
 @pytest.mark.parametrize(
     "name",
-    ["visible", "selectable", "opacity", "color", "background", "material"],
+    ["visible", "selectable", "opacity", "color", "background"],
 )
 def test_none_restores_inheritance_on_construction_and_assignment(name):
     base = bim.Style(
@@ -66,7 +66,6 @@ def test_none_restores_inheritance_on_construction_and_assignment(name):
         opacity=0,
         color="red",
         background="white",
-        material=bim.Material(),
     )
     target = None if name == "background" else "wall"
     style = bim.Style(base, **{name: None})
@@ -171,6 +170,11 @@ def test_custom_setting_names_cannot_shadow_style_api():
 
         class BadPrivate(bim.Style):
             _hidden = bim.Setting(bool, "view")
+
+    with pytest.raises(TypeError, match="reserves 'material'"):
+
+        class BadFinish(bim.Style):
+            material = bim.Setting(object, "element")
 
 
 def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
@@ -476,7 +480,7 @@ def test_existing_selections_remain_linked_on_both_sides_of_intersection():
     assert detail.selection() == frozenset()
     floor.append("wall")
     bim.update(detail)
-    assert detail.resolve("wall") == bim.presets.ghost.declared
+    assert detail.resolve("wall") == bim.presets.ghost.resolve("wall")
     walls.clear()
     bim.update(detail)
     assert detail.resolve("wall") == {}
@@ -608,7 +612,7 @@ def test_presets_share_local_edits_and_deletions(
     a, b = bim.Style(preset), bim.Style(preset)
     assert a is not b
     assert getattr(preset, setting) == original
-    remaining = preset.declared.copy()
+    remaining = preset.resolve("wall")
     assert remaining.pop(setting) == original
     assert preset.resolve("wall") == {**remaining, setting: original}
     try:
@@ -777,7 +781,7 @@ def test_resolution_releases_dynamic_subclasses():
 def test_constructor_validates_without_scanning_views(monkeypatch):
     calls = []
     monkeypatch.setattr(_runtime, "notify", lambda *args: calls.append(args))
-    paper = bim.Style(visible=True, material=bim.Material(opacity=0.4))
+    paper = bim.Style(bim.Material(opacity=0.4), visible=True)
     with pytest.raises(ValueError):
         bim.Material(opacity=2)
     assert not calls

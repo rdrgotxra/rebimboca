@@ -6,7 +6,8 @@ client has no skill tool.
 
 For development, keep the public API small. Read ARCHITECTURE.md and
 CONTEXT.md. Keep shared declaration logic in _definition.py. Style
-organizes interventions and Material describes surface properties.
+and View.style accept styles, materials and restrictions in order.
+Material composes only materials and their restrictions.
 Keep native material construction in _material.py. View composes the
 study and Presentation and Viewport display it.
 Preserve explicit selections and reevaluate linked queries on update.

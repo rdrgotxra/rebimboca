@@ -255,7 +255,7 @@ def test_feedback_survives_unchanged_scope():
 def test_surface_change_outside_view_content_invalidates_frame():
     cursor = bim.Selection()
     glass = bim.Material(color="blue")
-    rule = bim.Style(material=glass @ (cursor & {"glass"}))
+    rule = bim.Style(glass @ (cursor & {"glass"}))
     view = bim.View(source="window", style=rule)
     frame = view._representation()
     cursor.set("glass")

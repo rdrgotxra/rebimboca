@@ -18,7 +18,7 @@ class Surface:
 
 
 def measure(model, material):
-    view = bim.View(source=model.keys(), style=bim.Style(material=material))
+    view = bim.View(source=model.keys(), style=material)
     palette = Palette()
     samples = []
     for _ in range(9):
@@ -53,6 +53,10 @@ def run():
         cases["mixed_10"] = (
             *cases["surfaces_10"],
             bim.Material(color="green") @ range(50),
+        )
+        cases["highlight_100"] = (
+            *cases["surfaces_100"],
+            bim.presets.highlight @ range(50),
         )
     return {
         "python": platform.python_version(),

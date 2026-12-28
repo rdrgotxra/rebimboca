@@ -81,7 +81,7 @@ def test_optional_selection_shares_one_initial_query_and_each_update():
     assert walls() is a.source()
     assert b.style.selection is walls
     assert walls() == {"door"}
-    assert rule.resolve("door") == bim.presets.ghost.declared
+    assert rule.resolve("door") == bim.presets.ghost.resolve("door")
     assert frozen.selection() == {"wall"}
 
 
@@ -203,7 +203,7 @@ def test_active_selection_preserves_identity_across_clicks_and_updates():
         assert active() is view.source() is other.style.selection()
         assert fixed == {"wall"}
         assert "door" in active and "wall" not in active
-        assert rule.resolve("door") == bim.presets.ghost.declared
+        assert rule.resolve("door") == bim.presets.ghost.resolve("door")
         bim.selection.set()
         assert not active() and not view.source and not other.style.selection()
     finally:
@@ -320,7 +320,7 @@ def test_general_update_shares_calls_and_keeps_explicit_choices():
     assert view.source() == {first, second, "key"}
     assert alone.selection() == study.selection() == other.source()
     assert other.source() == {first, second}
-    assert view.resolve(first) == bim.presets.ghost.declared
+    assert view.resolve(first) == bim.presets.ghost.resolve(first)
     assert calls == [1]
 
 
@@ -354,7 +354,7 @@ def test_intersection_can_grow_again_and_survives_specialization():
     bim.update(child, specialized)
     assert parent.selection() == {"a", "b"}
     assert specialized.resolve("b") == {
-        **bim.presets.ghost.declared,
+        **bim.presets.ghost.resolve("b"),
         "opacity": 0.5,
     }
     assert child.selection() == {"b"}

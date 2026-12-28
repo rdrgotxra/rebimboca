@@ -52,7 +52,8 @@ Para usar bem a Rebimboca, vale separar três conceitos.
 | Conceito | Metáfora | O que faz |
 |---|---|---|
 | `View` | prancha | escolhe quais elementos entram e qual estilo aplica |
-| `Style` | ficha de apresentação | reúne declarações sobre aparência e comportamento do ponteiro |
+| `Style` | ficha de apresentação | combina estilos e materiais com ajustes locais |
+| `Material` | acabamento | descreve as propriedades das superfícies |
 | `Selection` | cursor de seleção | guarda os elementos clicados e pode ser compartilhado entre vistas |
 
 Uma vista aplica as contribuições de `vista.style` acima de
@@ -90,7 +91,7 @@ vista.style = local
 
 As regras de composição são simples:
 
-1. **A regra da direita vence** por propriedade:
+1. **A regra da direita vence** por propriedade dentro de cada domínio:
    `vista.style = base, ajuste` aplica `ajuste` depois de `base`.
 2. **A declaração local vence sua fonte**:
    `bim.Style(azul, color="red")` declara vermelho localmente.
@@ -106,9 +107,27 @@ Os settings nativos hoje incluem:
 - `selectable`: permite ou impede que o ponteiro selecione o elemento;
 - `opacity`: opacidade que substitui a original;
 - `color`: cor uniforme sobre a aparência IFC;
-- `background`: cor de fundo da vista inteira;
-- `material`: definição, restrição ou tupla de acabamentos. Cor e
-  opacidade ausentes preservam os valores do IFC.
+- `background`: cor de fundo da vista inteira.
+
+Para experimentar um acabamento, use `Material` diretamente na vista.
+É possível combinar materiais, estilos e restrições na mesma ordem em
+`vista.style` e nas fontes posicionais de `Style`:
+
+```python
+argila = bim.Material(color="ivory", shading="flat")
+vista.style = argila
+regras = argila, bim.presets.alert @ paredes
+vista.style = regras
+estudo = bim.Style(*regras, background="linen")
+vista.style = estudo
+assert estudo.sources == regras
+assert estudo.declared == {"background": "linen"}
+```
+
+As fontes são fixas. Para experimentar outra composição, reatribua
+`vista.style`. Para ajustar a argila em todos os usos, edite `argila.color`.
+Um `Style` pode sobrepor cor e opacidade a qualquer acabamento, mesmo
+quando aparece antes dele na tupla.
 
 Também existem presets compartilhados e editáveis:
 
@@ -535,8 +554,7 @@ superficies = modelo.by_type("IfcSurfaceStyle")
 print([s.Name for s in superficies])
 vidros = [s for s in superficies if "vidro" in (s.Name or "").lower()]
 janelas = modelo.by_type("IfcWindow")
-papel = bim.Style(background="ivory")
-papel.material = argila, vidro @ janelas @ vidros
+papel = bim.Style(argila, vidro @ janelas @ vidros, background="ivory")
 vista.style = papel, bim.Style(color="tomato") @ paredes
 if janelas and vidros:
     print(vista.explain(janelas[0], surface=vidros[0])["appearance"])
@@ -544,7 +562,7 @@ if janelas and vidros:
 
 A consulta testa a hipótese de a superfície pertencer àquela janela.
 Só a geometria extraída confirma quais pares existem. Uma lista vazia
-não afeta nada. Use apenas `papel.material = vidro @ vidros` para manter
+não afeta nada. Use apenas `vista.style = vidro @ vidros` para manter
 os outros acabamentos do arquivo, sem a base de argila. Uma função sem
 argumentos depois de `@` pode renovar a seleção com `bim.update(papel)`.
 
@@ -552,7 +570,7 @@ argumentos depois de `@` pode renovar a seleção com `bim.update(papel)`.
 
 ```python
 plano = bim.Material(shading="flat")
-vista.style = bim.Style(material=plano)
+vista.style = plano
 plano.opacity = 1
 del plano.opacity
 ```
@@ -563,13 +581,14 @@ em definições e monte as regras explicitamente.
 
 ```python
 tabela = {s: vidro for s in vidros}
-vista.style = bim.Style(material=tuple(m @ s for s, m in tabela.items()))
+vista.style = tuple(m @ s for s, m in tabela.items())
 ```
 
 `argila.pygfx` produz uma prévia nativa independente para uso externo,
 com branco e opaco como padrões sem IFC. Um composto com restrições
-precisa de um alvo e rejeita `.pygfx`. Atribuir uma instância pygfx ou
-função a `Style.material` levanta `TypeError`.
+precisa de um alvo e rejeita `.pygfx`. As fontes posicionais de `Material`
+aceitam apenas materiais e suas restrições. Usar uma instância pygfx ou
+função diretamente como camada de `vista.style` levanta `TypeError`.
 
 ### Comparar duas opções
 
@@ -620,7 +639,7 @@ subclasse; o `Style` base não os conhece.
 
 Um ponto importante: **um setting customizado não muda a apresentação
 padrão sozinho**. A apresentação padrão interpreta os settings nativos
-(`visible`, `selectable`, `opacity`, `color`, `background`, `material`).
+(`visible`, `selectable`, `opacity`, `color`, `background`) e os acabamentos.
 Um host customizado pode ler `view.resolve(elemento)` e interpretar
 `hatch`, por exemplo:
 

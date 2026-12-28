@@ -214,12 +214,14 @@ objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- A prioridade cresce de `bim.presets.default` para `vista.style`.
+- `vista.style` e `bim.Style(*regras)` aceitam Styles, Materials e
+  restrições de ambos. A prioridade cresce de `bim.presets.default`
+  para `vista.style`.
   `vista.style = a, b` aplica `b` depois de `a` e preserva a tupla.
   Ela não possui settings. Com um único Style atribuído diretamente,
   editar `vista.style.background` afeta quem compartilha esse estilo.
   Use `None` ou `del vista.style` para remover todas as contribuições.
-  A última declaração aplicável vence por propriedade.
+  A última declaração aplicável vence por propriedade em cada domínio.
   Em `bim.Style(a, b, opacity=0.5)`, a declaração
   local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
   declaração local. A leitura de `estilo.opacity` também é local.
@@ -305,7 +307,8 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 1. Confira `elemento in vista`. Um estilo não recoloca elementos excluídos.
 2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
    investigar um elemento. Em `decisions`, a primeira contribuição de cada
-   propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
+   propriedade vence. A chave `material` reúne regras ainda pendentes de
+   avaliação por superfície. Verifique `layer`, `path` e `style`. Antes de editar
    um estilo compartilhado, confira as outras vistas conhecidas que
    podem ser afetadas. Chave ausente em
    `resolve` significa "não declarado", não valor padrão:
@@ -315,9 +318,11 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
-   `Style.material` aceita uma definição ou tupla como
-   `argila, vidro @ janelas @ vidros`. As propriedades se combinam em
-   ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
+   Use `vista.style = argila, vidro @ janelas @ vidros` ou
+   `bim.Style(argila, vidro @ janelas @ vidros, background="white")`.
+   `Material(*fontes)` aceita apenas materiais e suas restrições.
+   Para trocar fontes, recomponha a tupla ou o Style. As propriedades se
+   combinam em ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
    `IfcMaterial` descreve a construção e não identifica faces. Para nomes
    exatos use `vidro @ "Vidro"`. Instâncias pygfx e funções intérpretes
    são rejeitadas. Cor e opacidade ausentes vêm do IFC.

@@ -43,8 +43,8 @@ def test_explain_reports_selectable_declarations():
 def test_shared_material_layer_has_two_paths_but_one_contribution():
     clay = bim.Material(color="ivory")
     glass = bim.Material(opacity=0.3)
-    paper = bim.Style(material=clay)
-    study = bim.Style(paper, bim.Style(material=glass), paper @ "wall")
+    paper = bim.Style(clay)
+    study = bim.Style(paper, bim.Style(glass), paper @ "wall")
     report = study.explain("wall")
     assert report["resolved"] == study.resolve("wall")
     assert report["resolved"]["material"] == (glass, clay)

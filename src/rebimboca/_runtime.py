@@ -12,7 +12,6 @@ from ._selection import (
     query_groups,
     renew_models,
 )
-from ._style import Style
 
 _current = local()
 _live_views = WeakSet()
@@ -25,9 +24,6 @@ def notify(definition, setting):
         for view in _live_views
         if definition in view._dependencies.definitions
     ]
-    if isinstance(definition, Style) and setting.name == "material":
-        for view in affected:
-            view._bind_layers()
     if affected:
         refresh(affected, view_only=setting.scope == "view")
 

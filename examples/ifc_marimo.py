@@ -35,7 +35,7 @@ def _(bim, mo, model):
     ]
     clay = bim.Material(color="#afbaca", shading="flat")
     glass = bim.Material(color="lightblue", opacity=0.3)
-    paper = bim.Style(background="#f5f2ec", material=(clay, glass @ glazing))
+    paper = bim.Style(clay, glass @ glazing, background="#f5f2ec")
     walls = model.by_type("IfcWall")
     left = bim.View(
         source=model,

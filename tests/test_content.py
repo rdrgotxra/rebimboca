@@ -80,7 +80,7 @@ def test_python_selections_do_not_import_ifcopenshell():
         assert "ifcopenshell" not in sys.modules
         view.source = ["w1", "w2"]
         view.style = bim.presets.ghost @ (key for key in view.source)
-        assert view.resolve("w1") == bim.presets.ghost.declared
+        assert view.resolve("w1") == bim.presets.ghost.resolve("w1")
         assert "ifcopenshell" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
@@ -93,7 +93,7 @@ def test_empty_source_represents_nothing():
 
 def test_source_limits_the_universe():
     view = bim.View(source={"w1"}, style=bim.presets.ghost)
-    assert view.resolve("w1") == bim.presets.ghost.declared
+    assert view.resolve("w1") == bim.presets.ghost.resolve("w1")
     assert view.resolve("w2") == {"visible": False}
     assert bim.View(source={"w1"}).resolve("w1") == {}
 
@@ -159,7 +159,7 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     view = bim.View(source=([wall], column))
     assert wall in view and column in view
     view.style = bim.presets.ghost @ wall
-    assert view.resolve(wall) == bim.presets.ghost.declared
+    assert view.resolve(wall) == bim.presets.ghost.resolve(wall)
     assert view.resolve(column) == {}
 
 
@@ -208,10 +208,9 @@ def test_material_can_exclude_ifc_terrain_from_view_source():
     terrain = tuple(model.by_type("IfcSite"))
     view = bim.View(source=[wall, site])
     white = bim.Material(color="white")
-    maquette = bim.Style()
-    maquette.material = white @ (view.source - terrain)
-    assert maquette.material.resolve(wall) == {"color": "white"}
-    assert maquette.material.resolve(site) == {}
+    view.style = white @ (view.source - terrain)
+    assert view.style.resolve(wall) == {"color": "white"}
+    assert view.style.resolve(site) == {}
     assert (view.source - site)() == {wall}
     assert (view.source - model.by_type("IfcSite"))() == {wall}
 

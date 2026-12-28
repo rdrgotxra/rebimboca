@@ -15,6 +15,7 @@ from ._definition import (
     as_tuple,
     dependencies,
     resolve,
+    validate_sources,
 )
 
 DEFAULT_SELECTABLE = True
@@ -90,7 +91,7 @@ class Material(_Definition):
             if shading is not None:
                 raise TypeError("Duplicate shading")
             shading, sources = sources[0], ()
-        Material._validate_sources(sources)
+        validate_sources(sources, Material)
         self._contextual = any(
             isinstance(s, Restriction) or s._contextual for s in sources
         )
@@ -112,7 +113,7 @@ class Material(_Definition):
 
     def resolve(self, element=None, *, surface=None):
         """Resolve a single target or an element and surface pair."""
-        return resolve((self,), element, surface=surface)
+        return resolve((self,), element, surface=surface, material_scope=True)
 
     @property
     def pygfx(self):
@@ -212,11 +213,18 @@ def _finishes(elements):
         table = tables[rules]
         if table is None:
             return resolve(
-                rules, element, surface=surface, snapshots=snapshots
+                rules,
+                element,
+                surface=surface,
+                snapshots=snapshots,
+                material_scope=True,
             )
         if surface not in table:
             table[surface] = resolve(
-                rules, surface=surface, snapshots=snapshots
+                rules,
+                surface=surface,
+                snapshots=snapshots,
+                material_scope=True,
             )
         return table[surface]
 

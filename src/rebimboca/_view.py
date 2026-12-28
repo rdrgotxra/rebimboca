@@ -41,7 +41,7 @@ class _ViewSource(_Source):
 
 
 class View:
-    """Compose styles in order over the shared default.
+    """Compose styles and materials in order over the shared default.
 
     The style starts at None. Assigning None or deleting it restores
     the contributions below it. Selection feedback applies last,
@@ -89,19 +89,19 @@ class View:
         self._source_inputs = inputs((self._source,))
         self._content = self._source._snapshot()
         self._geometry = GeometrySource(self._content)
-        self._style = _style.Style._validate_sources(style)
+        self._style = _style.validate_style(style)
         self._bind_layers()
         _runtime._live_views.add(self)
 
     @property
     def style(self):
-        """A style, restriction, tuple of contributions, or None."""
+        """A style, material, restriction, flat tuple, or None."""
         return self._style
 
     @style.setter
     def style(self, value):
         previous = self._style
-        current = _style.Style._validate_sources(value)
+        current = _style.validate_style(value)
         if previous is current:
             return
         self._style = current
@@ -277,14 +277,31 @@ class View:
         layers = self._layers()
         snapshots = {}
         selected = self.selection()
+        # Elements matching the same style scopes share a result.
+        # The palette still tests material scopes for each target.
+        scopes = [
+            scope._snapshot(snapshots)
+            for scope in self._dependencies.style_scopes
+        ]
+        base = {}
+        highlighted = {}
+        key = ()
         for element in self._content:
-            props = resolve(layers, element, snapshots=snapshots)
+            if scopes:
+                key = tuple(
+                    i for i, group in enumerate(scopes) if element in group
+                )
+            if key not in base:
+                base[key] = resolve(layers, element, snapshots=snapshots)
+            props = base[key]
             if not _is_visible(props):
                 continue
             for _, feedback in self._feedback(element, props, selected):
-                props = resolve(
-                    (*layers, feedback), element, snapshots=snapshots
-                )
+                if key not in highlighted:
+                    highlighted[key] = resolve(
+                        (*layers, feedback), element, snapshots=snapshots
+                    )
+                props = highlighted[key]
             if _is_visible(props):
                 visible[element] = props
         return visible

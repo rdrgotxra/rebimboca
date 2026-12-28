@@ -74,7 +74,7 @@ def test_material_is_accepted_by_style_validation_and_palette():
     material = bim.Material(shading="flat")
     view = bim.View(
         source=model,
-        style=bim.Style(color="#afbaca", material=material),
+        style=bim.Style(material, color="#afbaca"),
     )
     parts = Palette().resolve(view._visible(), view._geometry.shapes())
     mesh = parts[wall, None].material
@@ -83,8 +83,10 @@ def test_material_is_accepted_by_style_validation_and_palette():
     palette.resolve(view._visible(), view._geometry.shapes())
     assert material in view._dependencies.definitions
 
-    with pytest.raises(TypeError, match="Material"):
-        bim.Style(material=object())
+    with pytest.raises(TypeError, match="material"):
+        bim.Style(material=material)
+    with pytest.raises(AttributeError):
+        view.style.material = material
 
 
 def test_ifc_cylinder_keeps_smooth_normals_and_distinguishes_shading():
@@ -95,16 +97,16 @@ def test_ifc_cylinder_keeps_smooth_normals_and_distinguishes_shading():
     assert triangle.normals.shape == triangle.positions.shape
     assert len(np.unique(triangle.normals.round(4), axis=0)) > 3
 
-    def render(**style):
+    def render(*sources):
         view = bim.View(
             source=model,
-            style=bim.Style(background="white", **style),
+            style=bim.Style(*sources, background="white", color="#afbaca"),
         )
         return view.render((240, 200))
 
-    smooth = render(color="#afbaca", material=bim.Material("smooth"))
-    flat = render(color="#afbaca", material=bim.Material("flat"))
-    default = render(color="#afbaca")
+    smooth = render(bim.Material("smooth"))
+    flat = render(bim.Material("flat"))
+    default = render()
     np.testing.assert_array_equal(default, smooth)
     assert not np.array_equal(smooth, flat)
     assert np.abs(smooth.astype(int) - flat.astype(int)).mean() > 0
@@ -115,7 +117,7 @@ def test_material_shading_changes_refresh_attached_presentation():
     material = bim.Material()
     view = bim.View(
         source=model,
-        style=bim.Style(background="white", material=material),
+        style=bim.Style(material, background="white"),
     )
     port = view.present(RenderCanvas(size=(160, 120), pixel_ratio=1))
     try:
@@ -163,14 +165,14 @@ def test_material_is_a_scoped_live_declaration():
     model, wall, red, _ = _two_parts()
     white = bim.Material(color="white")
     rule = white @ red
-    paper = bim.Style(material=rule)
+    paper = bim.Style(rule)
     child = bim.Style(paper) @ wall
     view = bim.View(source=model, style=child)
     assert view.resolve(wall) == {"material": rule}
     assert child.resolve("outside") == {}
-    child.source.material = white
+    view.style = child, white
     assert view.resolve(wall)["material"] == (rule, white)
-    del child.source.material
+    view.style = child
     assert view.resolve(wall)["material"] is rule
     for bad in (
         {},
@@ -182,24 +184,21 @@ def test_material_is_a_scoped_live_declaration():
         (white, {}.get),
     ):
         with pytest.raises(TypeError, match="Material"):
-            paper.material = bad
-        assert paper.material is rule
-    paper.material = None
+            view.style = bad
+        assert view.style is child
+    del view.style
     assert "material" not in view.resolve(wall)
 
 
-def test_selection_material_and_visibility():
+def test_selection_material_and_visibility(monkeypatch):
     model, wall = _wall(0)
+    material = bim.Material(color="lime")
+    monkeypatch.setattr(bim.presets, "selected", bim.Style(material))
     view = bim.View(source=model)
     shapes = view._geometry.shapes()
-    material = bim.Material(color="lime")
     palette = Palette()
-    color, opacity = bim.presets.selected.color, bim.presets.selected.opacity
     try:
         bim.selection.set(wall)
-        bim.presets.selected.material = material
-        del bim.presets.selected.color
-        del bim.presets.selected.opacity
         parts = palette.resolve(view._visible(), shapes)
         assert parts[wall, None].material.color == gfx.Color("lime")
         for style in (bim.presets.hidden, bim.Style(opacity=0)):
@@ -207,9 +206,6 @@ def test_selection_material_and_visibility():
             assert view._visible() == {}
     finally:
         bim.selection.set()
-        del bim.presets.selected.material
-        bim.presets.selected.color = color
-        bim.presets.selected.opacity = opacity
 
 
 @pytest.mark.parametrize("layout", [by_material, by_surface])
@@ -220,14 +216,14 @@ def test_local_material_splits_one_surface_and_preserves_picking(layout):
     )
     white = bim.Material(color="white")
     metal = bim.Material(color="gray")
-    view = bim.View(source=model, style=bim.Style(material=white))
+    view = bim.View(source=model, style=white)
     palette = Palette()
     meshes = Layout(layout)
     shapes = view._geometry.shapes()
     meshes.update(palette.resolve(view._visible(), shapes))
     assert len(meshes.group.children) == 1
     base = view.style
-    view.style = (base, bim.Style(material=metal) @ a)
+    view.style = (base, metal @ a)
     meshes.update(palette.resolve(view._visible(), shapes))
     assert {
         meshes.pick(m, 0): m.material.color.hex for m in meshes.group.children
@@ -291,7 +287,7 @@ def test_surface_ids_are_local_to_the_file():
     assert first != second
     assert red.id() == other_red.id()
     green = bim.Material(color="lime")
-    view = bim.View(source=(a, b), style=bim.Style(material=green @ red))
+    view = bim.View(source=(a, b), style=green @ red)
     parts = Palette().resolve(view._visible(), view._geometry.shapes())
     assert parts[a, red].material.color == gfx.Color(green.color)
     assert parts[b, other_red].material.color == gfx.Color("red")
@@ -319,7 +315,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
             assert mesh.material.opacity == pytest.approx(0.8)
             expected = "red" if surface == red else "blue"
             assert mesh.material.color == gfx.Color(expected)
-        paper.material = white
+        view.style = white
         port.canvas.draw()
         assert len(group.children) == (1 if layout is by_material else 2)
         assert len({m.material for m in group.children}) == 1
@@ -330,7 +326,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
             for face in range(m.geometry.indices.nitems)
         } == {(wall, red), (wall, blue)}
         assert not np.array_equal(original, port._canvas.draw())
-        paper.material = white @ blue
+        view.style = white @ blue
         port.canvas.draw()
         assert len(group.children) == 2
         assert {port._layout.pick(m, 0) for m in group.children} == {
@@ -339,7 +335,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         }
         if layout is not by_material:
             assert {m.geometry for m in group.children} == geometries
-        view.style = (paper, bim.presets.ghost @ wall)
+        view.style = (view.style, bim.presets.ghost @ wall)
         port.canvas.draw()
         assert all(
             m.material.opacity == pytest.approx(0.25) for m in group.children
@@ -350,7 +346,6 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         assert sum(m.geometry.indices.nitems for m in group.children) == 24
         bim.selection.set()
         view.style = paper
-        del paper.material
         np.testing.assert_array_equal(port._canvas.draw(), original)
         red.Styles[0].Transparency = 0.5
         bim.update(model)
@@ -363,7 +358,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
 def test_live_finish_reuses_variants_and_keeps_geometry():
     model, wall = _wall(0)
     finish = bim.Material(color="red")
-    view = bim.View(source=model, style=bim.Style(material=finish))
+    view = bim.View(source=model, style=finish)
     panel = view.present(RenderCanvas(size=(96, 80)))
     try:
         (mesh,) = panel._layout.group.children

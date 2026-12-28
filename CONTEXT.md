@@ -1,3 +1,16 @@
+# Composição de estilos e acabamentos
+
+`View.style` e `Style(*sources)` aceitam a mesma sequência de estilos,
+materiais e restrições. Para migrar `Style(material=m)`, use `Style(m)`
+ou `view.style = m`. Para uma tupla, `Style(*regras)` preserva a ordem.
+`Style.material` saiu. Para mudar a estrutura, reatribua `view.style`;
+para ajustar um acabamento compartilhado, edite o próprio material.
+`Material(*sources)` continua aceitando só materiais e suas restrições.
+
+O resultado de `resolve(element)` preserva a chave `material` para os
+acabamentos ainda pendentes. A cor e a opacidade do estilo prevalecem
+sobre as propriedades materiais independentemente da ordem entre famílias.
+
 # Resultados capturados e expressões
 
 `modelo - bim.selection()` mantém o arquivo vinculado e captura a
@@ -37,10 +50,9 @@ A inspeção e o desenho consultam a mesma função `appearance`. A criação
 de um recurso gráfico continua sob demanda. `selectable` pertence a
 `Style`, que compartilha o padrão com a resolução do picking.
 
-`_definition.dependencies` percorre as dependências diretas fornecidas
-por cada definição. `Style` acrescenta os materiais locais às fontes.
+`_definition.dependencies` percorre as fontes de cada definição.
 Assim o módulo de materiais pode descobrir restrições sem importar
-`Style`. A API pública permanece igual.
+`Style`.
 
 ## Seleções sob demanda e reconciliação das vistas
 
@@ -235,14 +247,14 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
 
 `Style` organiza a vista e as intervenções por elemento. `Material`
 descreve a superfície. Ambos admitem fontes posicionais, declarações
-locais, `del`, `None`, `@`, `resolve` e `explain`. A composição continua
-dentro da mesma família. Para distribuir materiais use `Style.material`.
+locais, `del`, `None`, `@`, `resolve` e `explain`. Para distribuir
+materiais, use as fontes da vista ou do estilo.
 
 ```python
 flat = bim.Material(shading="flat")
 glass = bim.Material(color="lightblue", opacity=0.3)
 rule = glass @ "window" @ "glazing"
-paper.material = flat, rule
+paper = bim.Style(flat, rule)
 finishes = bim.Material(flat, rule)
 assert finishes.resolve("window", surface="glazing")["opacity"] == 0.3
 assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
@@ -253,8 +265,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
   alcance contenha o elemento ou a superfície. Isso evita tentar
   intersectar um conjunto de janelas com um conjunto de acabamentos.
 - A resolução de estilo preserva as regras materiais das várias camadas
-  até conhecer a superfície. `Style.material` só aceita definições de
-  Material, restrições e tuplas planas. As funções de seleção após `@`
+  até conhecer a superfície. As funções de seleção após `@`
   continuam válidas. Funções intérpretes e instâncias nativas saíram.
 - A cor e a opacidade IFC são preservadas individualmente até que um
   material as substitua. As intervenções de Style prevalecem sobre ele.
@@ -275,8 +286,8 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    de maior prioridade. explain registra os caminhos durante a própria
    resolução, inclusive os que perderam precedência. Verifique
    o alcance antes de marcar uma definição compartilhada como visitada.
-   _style.py combina distribuições e coleta dependências em um percurso.
-   _Definition._validate_sources separa as famílias. __init__.py reexporta
+   _definition.py valida as famílias e separa as regras materiais
+   durante a resolução de estilos. __init__.py reexporta
    Setting do novo módulo, sem expor a classe base.
 2. Em _view.py, View combina presets.default e as contribuições atribuídas.
    _bind_layers registra as dependências na própria vista, inclusive
@@ -355,7 +366,7 @@ nem garante o mesmo acabamento em toda tela.
 - Como recuperar um foco opaco e selecionável dentro de um contexto ghost
   sem obrigar o usuário a conhecer todas as declarações do preset?
 - Ao solicitar o acabamento original do IFC, o que fazer com a cor de
-  estudo e o realce? `del paper.material` só retira a contribuição local.
+  estudo e o realce? Retirar uma fonte preserva as demais contribuições.
   Adiamos `bim.original` até distinguir recuperação do material, da cor
   ou de toda a representação. Nenhum desses casos é equivalente a apagar
   uma declaração que ainda tem fontes.
