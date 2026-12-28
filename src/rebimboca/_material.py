@@ -1,4 +1,4 @@
-"""Declare surface finishes and build shared pygfx materials."""
+"""Declare content presentation and build shared pygfx materials."""
 
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 from . import _ifc, _validate
 from ._definition import Composition, Setting, _Definition
 
+DEFAULT_VISIBLE = True
 DEFAULT_SELECTABLE = True
 DEFAULT_SHADING = "smooth"
 
@@ -40,23 +41,41 @@ def _side(value):
 
 
 class Material(_Definition):
-    """Compose partial surface properties in application order."""
+    """Define content appearance, visibility and picking."""
 
     __slots__ = ()
-    _domains = ("content",)
+    _domain = "content"
     composition = Composition()
 
-    color = Setting(_validate.color, "content")
-    opacity = Setting(_validate.opacity, "content")
-    shading = Setting(_shading, "content")
-    blend = Setting(_blend, "content")
-    side = Setting(_side, "content")
+    visible = Setting(
+        bool,
+        default=DEFAULT_VISIBLE,
+        doc="Whether the targeted content is drawn.",
+    )
+    selectable = Setting(
+        bool,
+        default=DEFAULT_SELECTABLE,
+        doc="Whether the pointer may select the element.",
+    )
+    opacity = Setting(
+        _validate.opacity,
+        doc="Opacity of the targeted content.",
+    )
+    color = Setting(
+        _validate.color,
+        doc="Uniform color replacing the IFC appearance.",
+    )
+    shading = Setting(_shading)
+    blend = Setting(_blend)
+    side = Setting(_side)
 
     def __init__(
         self,
         *sources,
         name=None,
         description=None,
+        visible=None,
+        selectable=None,
         color=None,
         opacity=None,
         shading=None,
@@ -68,6 +87,8 @@ class Material(_Definition):
             sources,
             name,
             description,
+            visible=visible,
+            selectable=selectable,
             color=color,
             opacity=opacity,
             shading=shading,
@@ -80,7 +101,7 @@ class Material(_Definition):
     def pygfx(self):
         """An independent native snapshot without an IFC model."""
         effective = appearance(
-            self.resolve() | {"selectable": False}, ("white", 1)
+            {"selectable": False} | self.resolve(), ("white", 1)
         )
         return _make(*effective)
 

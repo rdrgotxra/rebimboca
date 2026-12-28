@@ -6,15 +6,13 @@ from . import _ifc, _runtime, _style, _validate, presets
 from ._camera import Camera
 from ._definition import _values, _walk, as_tuple, dependencies, resolve
 from ._ifc import GeometrySource
+from ._material import DEFAULT_VISIBLE
 from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
 
 
 def _is_visible(props):
-    return (
-        props.get("visible", _style._FALLBACK_VISIBLE)
-        and props.get("opacity") != 0
-    )
+    return props.get("visible", DEFAULT_VISIBLE) and props.get("opacity") != 0
 
 
 def _surface_scopes(scopes):
@@ -37,12 +35,14 @@ def _can_reveal(layers, matched, possible):
         layers, matched.__contains__, possible=matched | possible
     )
     for node, _, _, conditional in candidates:
+        if node._domain != "content":
+            continue
         for key in ("visible", "opacity"):
-            if key in decided or key not in node._content:
+            if key in decided or key not in node._declared:
                 continue
             # A possible positive value can beat an earlier veto.
             # Only a definite veto rules out every surface.
-            if node._content[key]:
+            if node._declared[key]:
                 decided.add(key)
             elif not conditional:
                 return False

@@ -9,7 +9,8 @@ CONTEXT.md. Keep shared declaration logic in _definition.py. View.style
 is the single entry point for ordered styles, materials and restrictions.
 Style accepts the same sources. Both families keep fixed composition
 references. Material inherits only unrestricted materials; use shading=.
-Use Setting scope "content" in either family and "view" for Style globals.
+Use Setting(rule) on Material for appearance, visibility and picking.
+Style declares only view conditions. The family determines the domain.
 For each property the last applicable declaration wins across families,
 with local values after sources. Each @ must match the element, surface
 or exact IfcSurfaceStyle name. Restricted styles skip globals.

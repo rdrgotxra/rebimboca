@@ -66,7 +66,7 @@ def _(mo):
 
 @app.cell
 def _(bim, opacity, paper, right, walls):
-    right.style = (paper, bim.Style(opacity=opacity.value) @ walls)
+    right.style = (paper, bim.Material(opacity=opacity.value) @ walls)
 
 
 @app.cell

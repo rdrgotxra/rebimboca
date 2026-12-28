@@ -46,7 +46,7 @@ def test_only_presentation_requests_missing_included_geometry(calls):
     assert calls == [{wall}, {extra}]
 
 
-@pytest.mark.parametrize("mask", [bim.presets.hidden, bim.Style(opacity=0)])
+@pytest.mark.parametrize("mask", [bim.presets.hidden, bim.Material(opacity=0)])
 def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
     model, wall = _wall(0)
     other = model.create_entity(
@@ -86,7 +86,7 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
 
 
 def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
-    reveal = bim.Style(visible=True)
+    reveal = bim.Material(visible=True)
     shared = bim.Style(reveal @ "glass", reveal)
     for _ in range(32):
         shared = bim.Style(shared, shared)

@@ -51,7 +51,7 @@ def test_names_are_descriptive_and_weak():
 
 
 def test_views_keep_styles_alive():
-    ink = bim.Style(name="Ink", color="red")
+    ink = bim.Material(name="Ink", color="red")
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
@@ -72,7 +72,7 @@ def test_discovery_does_not_rerun_queries():
     walls = query
     floor = bim.Selection()
     floor.set("w")
-    paper = bim.Style(name="Paper", color="gray")
+    paper = bim.Material(name="Paper", color="gray")
     a = bim.View(name="Plan", style=paper @ walls @ floor)
     assert "Plan" in repr(a)
     query.assert_called_once_with()
@@ -110,7 +110,7 @@ def test_console_exposes_only_bim_module():
 
 
 def test_name_is_local_metadata_and_cannot_be_reassigned():
-    paper = bim.Style(name="Paper", opacity=0.5)
+    paper = bim.Material(name="Paper", opacity=0.5)
     derived = bim.Style(paper)
     view = bim.View(style=derived, source="wall")
     assert derived.name is None

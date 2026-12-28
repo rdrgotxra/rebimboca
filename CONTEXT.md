@@ -9,8 +9,10 @@ para ajustar um acabamento compartilhado, edite o próprio material.
 `Composition` valida as referências de cada família. `composition`
 expõe a tupla fixa e `declared` mostra as declarações locais.
 
-`Setting(tipo, "content")` reúne as propriedades de conteúdo das duas
-famílias. Só `Style` aceita também `"view"` para globais. A última
+`Setting(tipo)` recebe seu domínio da família da definição. `Material`
+declara aparência, visibilidade e seleção por clique. `Style` declara
+globais e organiza a composição. Sob `@`, os globais são ignorados.
+A última
 declaração aplicável vence por propriedade entre famílias, com os valores
 locais depois das fontes. Assim, trocar a ordem entre um estilo e um
 material pode mudar a cor sem mudar o sombreamento.
@@ -172,7 +174,7 @@ ensaio, restaram zero bytes rastreados e _frame continuou vazio.
 Consultas repetidas pagam o custo de resolver novamente. O ganho de
 compartilhamento entre canvases permanece na preparação do quadro.
 
-A função _material.appearance combina acabamento IFC, Material e Style.
+A função _material.appearance completa as declarações de Material com os valores IFC.
 A paleta e a explicação por IfcSurfaceStyle usam esse mesmo resultado.
 Em benchmarks/coverage.py, inverter a ordem de desenho de duas paredes
 mudou o resultado de blend e preservou o de weighted_blend. Isso não
@@ -257,7 +259,7 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
 ## O experimento de definições
 
 `Style` organiza a vista e as intervenções no conteúdo. `Material`
-descreve a superfície. Ambos admitem fontes posicionais, declarações
+descreve a apresentação gráfica do conteúdo. Ambos admitem fontes posicionais, declarações
 locais, `del`, `None`, `@`, `resolve` e `explain`. Para distribuir
 materiais, use as fontes da vista ou do estilo.
 
@@ -339,8 +341,8 @@ O teste de profundidade respeita o primeiro plano opaco. O contexto não
 escreve profundidade e permite clicar através dele. Um ghost selecionável
 usa o mecanismo de picking auxiliar já existente.
 
-- `bim.Style(bim.presets.ghost, selectable=True)` permite clicar no contexto.
-- `bim.Style(opacity=0.25)` mantém os acabamentos e admite acumulação.
+- `bim.Material(bim.presets.ghost, selectable=True)` permite clicar no contexto.
+- `bim.Material(opacity=0.25)` mantém os acabamentos e admite acumulação.
   O caminho padrão translúcido continua usando weighted_blend. A exatidão
   física do vidro permanece aberta.
 - A máscara pode ficar aparente conforme a resolução. Silhuetas perdem
@@ -381,7 +383,7 @@ nem garante o mesmo acabamento em toda tela.
   ou de toda a representação. Nenhum desses casos é equivalente a apagar
   uma declaração que ainda tem fontes.
 - A máscara de contexto com cores diferentes ainda exige testes de
-  profundidade e picking. `Style.opacity` mantém a substituição individual.
+  profundidade e picking. `Material.opacity` mantém a substituição individual.
   Não há teto acumulado geral nem renderização intermediária por grupo.
 - Qual produto se beneficia primeiro de PBR e texturas? É possível testar
   materiais nativos fora da biblioteca antes de ampliar `Material`. Não inferir de um

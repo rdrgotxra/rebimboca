@@ -25,7 +25,7 @@ for name in ("rebimboca._session", "rebimboca.console", "rebimboca.marimo",
     sys.modules[name] = None
 import rebimboca as bim
 from rendercanvas.offscreen import RenderCanvas
-view = bim.View(source=lambda: ["w"], style=bim.Style(color="red"))
+view = bim.View(source=lambda: ["w"], style=bim.Material(color="red"))
 assert hasattr(view, "show")
 assert not hasattr(bim, "session")
 assert "red" in repr(view) and "red" in repr(view.style)

@@ -1,4 +1,4 @@
-"""Declare interventions on elements and views."""
+"""Declare view conditions and ordered content compositions."""
 
 from . import _validate
 from ._definition import (
@@ -7,44 +7,20 @@ from ._definition import (
     _Definition,
     as_tuple,
 )
-from ._material import DEFAULT_SELECTABLE, Material
+from ._material import Material
 
-_FALLBACK_VISIBLE = True
 _FALLBACK_BACKGROUND = "white"
 
 
 class Style(_Definition):
-    """Compose styles and finishes, then apply local settings."""
+    """Compose graphical contributions and declare view conditions."""
 
-    __slots__ = ("_view",)
-    _domains = ("content", "view")
+    __slots__ = ()
+    _domain = "view"
     composition = Composition(Material, restrictions=True)
 
-    visible = Setting(
-        bool,
-        "content",
-        default=_FALLBACK_VISIBLE,
-        doc="Whether the targeted content is drawn.",
-    )
-    selectable = Setting(
-        bool,
-        "content",
-        default=DEFAULT_SELECTABLE,
-        doc="Whether the pointer may select the element.",
-    )
-    opacity = Setting(
-        _validate.opacity,
-        "content",
-        doc="Opacity of the targeted content.",
-    )
-    color = Setting(
-        _validate.color,
-        "content",
-        doc="Uniform color replacing the IFC appearance.",
-    )
     background = Setting(
         _validate.color,
-        "view",
         default=_FALLBACK_BACKGROUND,
         doc="Background color for the view.",
     )
@@ -54,10 +30,6 @@ class Style(_Definition):
         *sources,
         name=None,
         description=None,
-        visible=None,
-        selectable=None,
-        opacity=None,
-        color=None,
         background=None,
         **extra,
     ):
@@ -65,10 +37,6 @@ class Style(_Definition):
             sources,
             name,
             description,
-            visible=visible,
-            selectable=selectable,
-            opacity=opacity,
-            color=color,
             background=background,
             **extra,
         )

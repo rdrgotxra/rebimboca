@@ -75,7 +75,7 @@ def test_material_is_accepted_by_style_validation_and_palette():
     material = bim.Material(shading="flat")
     view = bim.View(
         source=model,
-        style=bim.Style(material, color="#afbaca"),
+        style=bim.Style(material, bim.Material(color="#afbaca")),
     )
     parts = Palette().resolve(view._visible(), view._geometry.shapes())
     mesh = parts[wall, None].material
@@ -101,7 +101,9 @@ def test_ifc_cylinder_keeps_smooth_normals_and_distinguishes_shading():
     def render(*sources):
         view = bim.View(
             source=model,
-            style=bim.Style(*sources, background="white", color="#afbaca"),
+            style=bim.Style(
+                *sources, bim.Material(color="#afbaca"), background="white"
+            ),
         )
         return view.render((240, 200))
 
@@ -202,7 +204,7 @@ def test_selection_material_and_visibility(monkeypatch):
         bim.selection.set(wall)
         parts = palette.resolve(view._visible(), shapes)
         assert parts[wall, None].material.color == gfx.Color("lime")
-        for style in (bim.presets.hidden, bim.Style(opacity=0)):
+        for style in (bim.presets.hidden, bim.Material(opacity=0)):
             view.style = style
             assert view._visible() == {}
     finally:
@@ -242,14 +244,14 @@ def test_selectable_style_controls_picking_and_material_batches():
     other = model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
-    view = bim.View(source=model, style=bim.Style(selectable=False) @ wall)
+    view = bim.View(source=model, style=bim.Material(selectable=False) @ wall)
     shapes = view._geometry.shapes()
     parts = Palette().resolve(view._visible(), shapes)
     first, second = parts[wall, None], parts[other, None]
     assert first.material.pick_write is False
     assert second.material.pick_write is True
     assert first.material is not second.material
-    view.style = bim.Style(selectable=True)
+    view.style = bim.Material(selectable=True)
     parts = Palette().resolve(view._visible(), shapes)
     assert all(part.material.pick_write for part in parts.values())
     assert len({part.material for part in parts.values()}) == 1
@@ -257,12 +259,12 @@ def test_selectable_style_controls_picking_and_material_batches():
 
 def test_translucent_materials_use_order_independent_blending():
     model, wall = _wall(0)
-    view = bim.View(source=model, style=bim.Style(opacity=0.4))
+    view = bim.View(source=model, style=bim.Material(opacity=0.4))
     palette = Palette()
     shapes = view._geometry.shapes()
     material = next(iter(palette.resolve(view._visible(), shapes).values()))
     assert material.material.alpha_mode == "weighted_blend"
-    view.style = bim.Style(opacity=1)
+    view.style = bim.Material(opacity=1)
     material = next(iter(palette.resolve(view._visible(), shapes).values()))
     assert material.material.alpha_mode == "auto"
 
@@ -272,8 +274,8 @@ def test_translucent_materials_use_order_independent_blending():
     matrix = np.eye(4)
     matrix[:3, 3] = (0.4, -2, 1)
     geometry.edit_object_placement(model, product=other, matrix=matrix)
-    red = bim.Style(color="red", opacity=0.5) @ wall
-    blue = bim.Style(color="blue", opacity=0.5) @ other
+    red = bim.Material(color="red", opacity=0.5) @ wall
+    blue = bim.Material(color="blue", opacity=0.5) @ other
     first = bim.View(source=(wall, other), style=(red, blue))
     second = bim.View(source=(other, wall), style=(red, blue))
     np.testing.assert_array_equal(

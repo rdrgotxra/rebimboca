@@ -54,7 +54,7 @@ def test_selection_algebra_combines_two_live_cursors():
 
 def test_selection_algebra_composes_as_a_live_style_target():
     cursor = bim.Selection()
-    style = bim.Style(color="red") @ (cursor & {"wall", "door"})
+    style = bim.Material(color="red") @ (cursor & {"wall", "door"})
     view = bim.View(source=("wall", "door", "roof"), style=style)
     assert view.resolve("wall") == {}
     cursor.set("wall")
@@ -93,7 +93,7 @@ def test_augmented_assignment_updates_view_cursor():
     local = bim.View(
         source=["wall", "door"],
         selection=cursor,
-        style=bim.Style(color="blue") @ cursor,
+        style=bim.Material(color="blue") @ cursor,
     )
     local.selection |= ["wall"]
     assert local.selection is cursor

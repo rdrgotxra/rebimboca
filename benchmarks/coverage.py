@@ -31,7 +31,7 @@ def run():
     model, others = walls()
     view = bim.View(source=model, selection=bim.Selection())
     panel = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
-    paper = bim.Style(background="black", color="white")
+    paper = bim.Style(bim.Material(color="white"), background="black")
 
     def sample(*rules):
         view.style = (paper, *rules)
@@ -47,7 +47,7 @@ def run():
         cases = {
             mode: bim.Material(blend=mode, opacity=0.25) for mode in modes
         }
-        cases["style"] = bim.Style(opacity=0.25)
+        cases["opacity"] = bim.Material(opacity=0.25)
         cases["ghost"] = bim.presets.ghost
         for name, rule in cases.items():
             one = sample(rule, bim.presets.hidden @ others)
@@ -73,7 +73,7 @@ def run():
                 },
             )
 
-        paper = bim.Style(background="black", selectable=False)
+        paper = bim.Style(bim.Material(selectable=False), background="black")
         first = next(iter(view.source - others))
         for depth in (False, True):
             red = masked("red", 0.1, depth)
@@ -85,8 +85,8 @@ def run():
             ):
                 # Test native depth policies separately.
                 sample(
-                    bim.Style(color="red") @ first,
-                    bim.Style(color="blue") @ others,
+                    bim.Material(color="red") @ first,
+                    bim.Material(color="blue") @ others,
                 )
                 for mesh in panel._layout.group.children:
                     element, _ = panel._layout.pick(mesh, 0, 0)
@@ -108,8 +108,8 @@ def run():
             )
             sample(
                 bim.presets.hidden @ others[1:],
-                bim.Style(color="red") @ first,
-                bim.Style(color="blue") @ others[0],
+                bim.Material(color="red") @ first,
+                bim.Material(color="blue") @ others[0],
             )
             meshes = panel._layout.group.children
             assert len(meshes) == 2

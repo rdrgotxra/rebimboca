@@ -30,9 +30,10 @@ def _check_parts(view, palette, pairs):
 
 def test_nested_order_and_local_overrides_are_per_property():
     model, wall, red, blue = _two_parts()
-    base = bim.Style(color="white", opacity=0.2)
+    base = bim.Material(color="white", opacity=0.2)
     finish = bim.Material(bim.Material(shading="flat"), color="lime")
-    paper = bim.Style(base, bim.Style(finish @ red), opacity=0.5)
+    override = bim.Material(opacity=0.5)
+    paper = bim.Style(base, bim.Style(finish @ red), override)
     glass = bim.Material(opacity=0.7)
     view = bim.View(source=model, style=(paper, glass @ red))
     palette = Palette()
@@ -54,7 +55,7 @@ def test_nested_order_and_local_overrides_are_per_property():
         "opacity": 0.5,
     }
     _check_parts(view, palette, pairs)
-    paper.color = "yellow"
+    override.color = "yellow"
     del glass.opacity
     assert view.resolve(wall, surface=red) == {
         "color": "yellow",
@@ -64,7 +65,9 @@ def test_nested_order_and_local_overrides_are_per_property():
     _check_parts(view, palette, pairs)
 
 
-@pytest.mark.parametrize("definition", [bim.Style, bim.Material])
+@pytest.mark.parametrize(
+    "definition", [lambda **kw: bim.Style(bim.Material(**kw)), bim.Material]
+)
 def test_federated_scopes_match_every_restriction_on_the_pair(definition):
     first, a, red, blue = _two_parts()
     second, b, other, back = _two_parts()
@@ -76,7 +79,7 @@ def test_federated_scopes_match_every_restriction_on_the_pair(definition):
     rule = definition(opacity=0.6) @ b @ "Glass" @ other
     view = bim.View(
         source=(a, b),
-        style=(bim.Style(color="white", opacity=1), tint, rule, local),
+        style=(bim.Material(color="white", opacity=1), tint, rule, local),
     )
     expected = {
         (a, red): ("lime", 0.4),
@@ -95,7 +98,9 @@ def test_federated_scopes_match_every_restriction_on_the_pair(definition):
     _check_parts(view, Palette(), expected)
 
 
-@pytest.mark.parametrize("definition", [bim.Style, bim.Material])
+@pytest.mark.parametrize(
+    "definition", [lambda **kw: bim.Style(bim.Material(**kw)), bim.Material]
+)
 def test_live_scopes_on_shared_surfaces_and_unstyled_geometry(definition):
     model, wall, red, blue = _two_parts()
     peer = model.create_entity(
@@ -127,12 +132,12 @@ def test_visibility_picking_and_selection_follow_each_surface(layout):
     model, wall, red, blue = _two_parts()
     cursor = bim.Selection()
     restore = bim.Material(opacity=0.5)
-    block = bim.Style(visible=False, selectable=False)
+    block = bim.Material(visible=False, selectable=False)
     view = bim.View(
         source=model,
         selection=cursor,
         style=(
-            bim.Style(color="white", opacity=0),
+            bim.Material(color="white", opacity=0),
             restore @ red,
             bim.Material(opacity=0.5) @ blue,
             block @ blue,

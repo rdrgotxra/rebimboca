@@ -88,7 +88,9 @@ def _(mo):
 @app.cell
 def _(bim, model, opacity, vista):
     windows = model.by_type("IfcWindow")
-    vista.style = bim.Style(color="#ffd489", opacity=opacity.value) @ windows
+    vista.style = (
+        bim.Material(color="#ffd489", opacity=opacity.value) @ windows
+    )
 
 
 if __name__ == "__main__":
@@ -186,7 +188,7 @@ Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 Para impedir que o mouse selecione alguns elementos sem escondê-los, use
-`bim.Style(selectable=False) @ elementos` num estilo. O clique atravessa
+`bim.Material(selectable=False) @ elementos` num estilo. O clique atravessa
 para o que estiver atrás, e a seleção programática com `cursor.set(...)`
 continua válida. Estilos superiores podem restaurar `selectable=True`.
 
@@ -196,7 +198,7 @@ atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 ```python
 alvos = vista.selection()
 anterior = vista.style
-amarelo = bim.Style(color="yellow", opacity=0.5)
+amarelo = bim.Material(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
 if anterior is None:
     vista.style = regra
@@ -222,9 +224,9 @@ objeto compartilhado.
   editar `vista.style.background` afeta quem compartilha esse estilo.
   Use `None` ou `del vista.style` para remover todas as contribuições.
   A última declaração aplicável vence por propriedade entre estilos e materiais.
-  Em `bim.Style(a, b, opacity=0.5)`, a declaração
-  local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
-  declaração local. A leitura de `estilo.opacity` também é local.
+  `Style` declara globais e organiza contribuições. `Material` declara
+  aparência, visibilidade e seleção por clique. Em `m = bim.Material(base,
+  opacity=0.5)`, a declaração local vence. `del m.opacity` restaura a herança.
   Para incluir herança use `estilo.resolve(elemento)`. Consulte
   `estilo.resolve()` para declarações irrestritas, inclusive o fundo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
@@ -233,31 +235,31 @@ objeto compartilhado.
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
 - Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
-  clique atravessável. Use `bim.Style(bim.presets.ghost, selectable=True)`
+  clique atravessável. Use `bim.Material(bim.presets.ghost, selectable=True)`
   para selecioná-lo. Para manter os acabamentos e permitir a acumulação
-  das superfícies, use `bim.Style(opacity=0.25)`.
+  das superfícies, use `bim.Material(opacity=0.25)`.
 - Para mudar apenas uma aplicação com um alvo, substitua essa contribuição por
-  `bim.Style(regra.source, color="red") @ regra.selection`. Recomponha o estudo
+  `bim.Style(regra.source, bim.Material(color="red")) @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
 - Para extensões, subclasses de `Style` e `Material` podem declarar
-  `bim.Setting(tipo, "content", default=..., doc=...)`. Só `Style` admite
-  também `"view"` para globais. Os construtores recebem os
+  `bim.Setting(tipo, default=..., doc=...)`. A família define o domínio
+  da declaração. Os construtores recebem os
   valores como palavras-chave. Settings customizados só têm efeito quando um
   consumidor lê `vista.resolve(elemento, surface=superficie)` ou `vista.resolve()`; a apresentação padrão interpreta apenas
   os nativos. `default`/`doc` são metadados somente leitura e não preenchem
   ausências. `resolve` devolve somente declarações e não executa callables de
   settings customizados.
   Para dados callable use `object` ou `collections.abc.Callable` como regra.
-- Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
-  `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
+- Em `bim.Style(a @ grupo, bim.Material(opacity=0.5))` a opacidade é geral. Em
+  `bim.Material(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Para as duas famílias, cada `@` deve encontrar o elemento, a superfície
   ou o nome exato de um `IfcSurfaceStyle`. `visible`, `selectable` e
   `opacity` também podem variar por superfície. `background` vale para a vista
   inteira e não atravessa `@`.
 - Passe fontes posicionais antes das declarações nomeadas.
   Para uma sequência de regras, use `bim.Style(*regras, background="ivory")`.
-- `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
+- `bim.Material(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
   (veja a lista abaixo). Reserve `bim.Selection()` para seleções

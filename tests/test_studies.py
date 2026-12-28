@@ -6,14 +6,15 @@ from .test_ifc import _wall
 
 
 def test_shared_working_style_and_explicit_view_variation():
-    paper = bim.Style(background="ivory", opacity=0.6)
+    finish = bim.Material(opacity=0.6)
+    paper = bim.Style(finish, background="ivory")
     left = bim.View(source="wall", style=paper)
     right = bim.View(source="wall", style=paper)
     assert left.style is right.style is paper
 
     left.style = bim.Style(paper, background="white")
     paper.background = "gray"
-    paper.opacity = 0.4
+    finish.opacity = 0.4
     assert left.resolve() == {"background": "white"}
     assert right.resolve() == {"background": "gray"}
     assert left.resolve("wall") == right.resolve("wall") == {"opacity": 0.4}
@@ -31,7 +32,7 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     def walls():
         return model.by_type("IfcWall")
 
-    red = bim.Style(color="red")
+    red = bim.Material(color="red")
     existing = red @ walls
     supports = red @ column
     study = bim.Style(existing, supports)
@@ -39,7 +40,9 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     left = bim.View(source=(model, other), style=(paper, study))
     right = bim.View(source=(model, other), style=(paper, study))
 
-    translucent = bim.Style(red, opacity=0.5) @ existing.selection
+    translucent = (
+        bim.Style(red, bim.Material(opacity=0.5)) @ existing.selection
+    )
     left.style = (paper, translucent, supports)
     assert left.resolve(wall) == {"color": "red", "opacity": 0.5}
     assert right.resolve(wall) == {"color": "red"}

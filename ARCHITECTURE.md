@@ -61,12 +61,12 @@ nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 | Nome | Pergunta do usuário | Estado ou operação correspondente |
 |---|---|---|
 | `View` | O que estou estudando? | Fonte, contribuições, cursor e câmera opcional |
-| `Style` | Que aparência quero declarar ou reutilizar? | Fontes ordenadas e declarações locais |
-| `Setting` | Como declarar uma propriedade numa subclasse? | Descriptor com validação, domínio e notificação |
+| `Style` | Como organizar a representação? | Fontes ordenadas e condições da vista |
+| `Setting` | Como declarar uma propriedade numa subclasse? | Descriptor com validação e notificação |
 | `Selection` | Quais elementos podem mudar por interação? | Cursor mutável e callback opcional |
 | `selection` | Qual cursor as vistas usam por padrão? | Uma instância compartilhada de Selection |
 | `update` | Quando reler consultas e invalidar geometria? | Um ciclo síncrono com alvos opcionais |
-| `Material` | Que propriedades tem o acabamento? | Materiais irrestritos e declarações locais |
+| `Material` | Como desenhar e selecionar o conteúdo? | Materiais irrestritos e declarações locais |
 | `Camera` | Como compartilhar um ponto de vista? | Estado em coordenadas de mundo e observadores |
 | `presets` | Como começar com uma intenção conhecida? | Módulo com sete estilos mutáveis compartilhados |
 
@@ -85,8 +85,8 @@ extração geométrica desta versão reconhece entidades IFC.
 ```python
 import rebimboca as bim
 
-base = bim.Style(color="gray", opacity=0.6)
-red = bim.Style(color="red")
+base = bim.Material(color="gray", opacity=0.6)
+red = bim.Material(color="red")
 walls = red @ {"wall"}
 cursor = bim.Selection()
 rules = base, walls
@@ -159,7 +159,7 @@ as referências. Nas definições a tupla é fixa.
 ```python
 study = bim.Style(base, walls, name="Study", background="ivory")
 assert study.composition == (base, walls)
-assert study.color is None
+assert study.background == "ivory"
 assert study.declared == {"background": "ivory"}
 assert study.resolve() == {
     "background": "ivory",
@@ -175,31 +175,30 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 |---|---|---|
 | `style.composition`, `material.composition` | `_composition` | Tupla de referências em ordem de aplicação |
 | `style.name`, `style.description` | `_name`, `_description` | Rótulo somente leitura e descrição editável |
-| `style.background` | `_view` | Declaração para a vista inteira |
-| `visible`, `selectable`, `color`, `opacity` | `_content` | Declarações de conteúdo, aplicáveis também por superfície |
-| `style.declared` | União dos dois dicionários | Uma cópia rasa das declarações locais |
+| `style.background` | `_declared` | Declaração para a vista inteira |
+| `visible`, `selectable`, `color`, `opacity` | `_declared` | Declarações de conteúdo, aplicáveis também por superfície |
+| `style.declared` | `_declared.copy()` | Uma cópia rasa das declarações locais |
 | `style.resolve()` | Resultado transitório | Todas as declarações irrestritas, inclusive o fundo |
 | `style.resolve(element, surface=s)` | Resultado transitório | Conteúdo conjunto de estilos e materiais para o par |
 | `rule = style @ elements` | `rule.source`, `rule.selection` | Par imutável com referências vivas |
 | `rule @ other` | Nova restrição | Mesma definição e todos os vínculos em `selections` |
 | `rule.resolve(element)` | Mesmo resolvedor | Fora do alcance, devolve um dicionário vazio |
 
-O alcance de `@` importa. Em `Style(base @ walls_set, opacity=0.4)`, a
-opacidade local vale para todos. Em `Style(base, opacity=0.4) @ walls_set`,
+O alcance de `@` importa. Em `Style(base @ walls_set, Material(opacity=0.4))`, a
+opacidade vale para todos. Em `Material(base, opacity=0.4) @ walls_set`,
 toda a intervenção fica restrita. Um fundo sob uma restrição é ignorado
 na resolução global. Restringir uma regra preserva o restante do conteúdo.
 
-**Como ler um descriptor.** Em `Style.opacity`, Python chama
-`Setting.__get__` sem instância e devolve o descriptor. Em `study.opacity`,
+**Como ler um descriptor.** Em `Material.opacity`, Python chama
+`Setting.__get__` sem instância e devolve o descriptor. Em `base.opacity`,
 o mesmo método consulta somente o dicionário local. `__set_name__` registra
 o nome na criação da classe. `__set__` valida e armazena antes de notificar.
 `None` e `del` passam por `__delete__`. Zero e falso são declarações reais.
 
 ```python
-class Drawing(bim.Style):
+class Drawing(bim.Material):
     line_weight = bim.Setting(
         int,
-        "content",
         default=1,
         doc="Line weight for the drawing exporter.",
     )
@@ -213,10 +212,13 @@ assert Drawing.line_weight.default == 1
 assert drawing.resolve("wall") == {}
 ```
 
-`Setting(rule, scope, *, default=..., doc=None)` aceita
-um tipo ou uma função de validação e transformação. O domínio `"content"` é
-comum a `Style` e `Material`. `Style` admite ainda `"view"` para globais.
-Cada classe armazena apenas os dicionários dos seus domínios.
+`Setting(rule, *, default=..., doc=None)` aceita
+um tipo ou uma função de validação e transformação. Cada definição armazena
+as declarações locais em `_declared`. A família fixa `_domain`: `"content"`
+para `Material` e `"view"` para `Style`. O filtro de domínio vale só para
+as declarações locais: a resolução de conteúdo atravessa os estilos para
+encontrar os materiais. Sob `@`, todos os globais são ignorados. Restringir
+um estilo que só possui globais é válido e não produz efeito.
 Omissão do default e default explícito igual a
 None são distinguíveis por `has_default`. O default é metadado para quem
 consome o resultado. A apresentação precisa saber usar uma nova propriedade.
@@ -392,7 +394,7 @@ canvas, tanto para edições visuais quanto para atualizações explícitas.
 
 ### Uma alteração visual
 
-Em `base.background = "ivory"`, as vistas que usam `base` recebem a notificação
+Em `study.background = "ivory"`, as vistas que usam `study` recebem a notificação
 mesmo se outra contribuição vencer. `Presentation.update(view_only=True)`
 compara o fundo efetivo com o já aplicado. Esse caminho dispensa a
 reconstrução de meshes. Uma edição visual invalida a vista e marca as
@@ -505,7 +507,7 @@ import ifcopenshell as ifc
 model = ifc.open("architecture.ifc")
 walls = model.by_type("IfcWall")
 facade = bim.View(source=walls, name="Fachada")
-facade.style = bim.Style(color="ivory")
+facade.style = bim.Material(color="ivory")
 image = facade.render(size=(640, 480))
 assert image.shape == (480, 640, 4)
 ```
@@ -628,7 +630,7 @@ Qual material vai desenhar cada superfície dessa parede?
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
 | `View.style`, `Style.composition` | Distribuir acabamentos e intervenções | Estilos, materiais e restrições em ordem |
-| `bim.Material` | Compor propriedades parciais | Cor, opacidade, sombreamento, composição e lados |
+| `bim.Material` | Compor propriedades parciais | Aparência, visibilidade e seleção por clique |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
 
 ### Percorra uma janela com dois acabamentos
@@ -638,7 +640,7 @@ clay = bim.Material(shading="flat", color="ivory")
 glass = bim.Material(color="blue", opacity=0.3)
 rule = glass @ {"window"} @ {"glazing"}
 paper = bim.Style(clay, rule)
-analysis = bim.Style(color="orange", opacity=0.6)
+analysis = bim.Material(color="orange", opacity=0.6)
 example = bim.View(source=["window"], style=(analysis, paper))
 report = example.explain("window", surface="glazing")
 assert report["appearance"]["resolved"] == {
@@ -723,7 +725,7 @@ a introspecção de construtores e as dependências descobertas no desenho.
 | `selected` | Realce automático `#ff9d00`, opacidade 1 |
 | `ghost` | Material uniforme sem iluminação, opacidade 0,25, clique atravessável |
 
-`Style(presets.ghost, selectable=True)` cria uma variação. Editar o próprio
+`Material(presets.ghost, selectable=True)` cria uma variação. Editar o próprio
 preset afeta todos os usos. Aplicar apenas uma cor por cima de ghost
 preserva as outras propriedades, inclusive a passagem do clique.
 
@@ -844,7 +846,7 @@ presets → _style, _material, _definition
 _style → _definition, _material, _validate
 _material → _definition, _ifc, _validate, pygfx (sob demanda)
 _definition → _ifc, _selection, _validate, _runtime e _inspect (sob demanda)
-_view → _definition, _style, _selection, _camera, _ifc, _runtime, _validate, presets
+_view → _definition, _material, _style, _selection, _camera, _ifc, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)
 _runtime → _definition, _selection, _ifc, _view
 _selection → _ifc, _definition, _runtime
