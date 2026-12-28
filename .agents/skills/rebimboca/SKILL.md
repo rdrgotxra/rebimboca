@@ -307,20 +307,20 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 1. Confira `elemento in vista`. Um estilo não recoloca elementos excluídos.
 2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
    investigar um elemento. Em `decisions`, a primeira contribuição de cada
-   propriedade vence. A chave `material` reúne regras ainda pendentes de
-   avaliação por superfície. Verifique `layer`, `path` e `style`. Antes de editar
+   propriedade vence. `materials` reúne as regras de acabamento em ordem
+   e `applications` mostra os caminhos. Antes de editar
    um estilo compartilhado, confira as outras vistas conhecidas que
    podem ser afetadas. Chave ausente em
    `resolve` significa "não declarado", não valor padrão:
-   `{"color": "#3c5782"}` sem `opacity` mantém o alpha original da
-   superfície IFC; sem `material`, vale a aparência IFC resolvida pelo
-   renderizador.
+   `{"color": "#3c5782"}` sem `opacity` mantém a opacidade do
+   acabamento ou, na ausência dela, a da superfície IFC.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
    Use `vista.style = argila, vidro @ janelas @ vidros` ou
    `bim.Style(argila, vidro @ janelas @ vidros, background="white")`.
-   `Material(*fontes)` aceita apenas materiais e suas restrições.
+   `Material(*fontes)` aceita apenas materiais irrestritos. A tupla
+   `composition` preserva as referências em `Style` e `Material`.
    Para trocar fontes, recomponha a tupla ou o Style. As propriedades se
    combinam em ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
    `IfcMaterial` descreve a construção e não identifica faces. Para nomes

@@ -9,13 +9,11 @@ if TYPE_CHECKING:
 
 from . import _ifc, _validate
 from ._definition import (
+    Composition,
     Restriction,
     Setting,
     _Definition,
-    as_tuple,
-    dependencies,
-    resolve,
-    validate_sources,
+    resolve_surface,
 )
 
 DEFAULT_SELECTABLE = True
@@ -50,29 +48,29 @@ def _side(value):
 class Material(_Definition):
     """Compose partial surface properties in application order."""
 
-    _surface_scope = True
-
-    __slots__ = ("_contextual",)
+    __slots__ = ("_surface",)
+    _domains = ("surface",)
+    composition = Composition()
 
     color = Setting(
         _validate.color,
-        "element",
+        "surface",
     )
     opacity = Setting(
         _validate.opacity,
-        "element",
+        "surface",
     )
     shading = Setting(
         _shading,
-        "element",
+        "surface",
     )
     blend = Setting(
         _blend,
-        "element",
+        "surface",
     )
     side = Setting(
         _side,
-        "element",
+        "surface",
     )
 
     def __init__(
@@ -91,10 +89,6 @@ class Material(_Definition):
             if shading is not None:
                 raise TypeError("Duplicate shading")
             shading, sources = sources[0], ()
-        validate_sources(sources, Material)
-        self._contextual = any(
-            isinstance(s, Restriction) or s._contextual for s in sources
-        )
         super().__init__(
             sources,
             name,
@@ -111,15 +105,13 @@ class Material(_Definition):
         name = _ifc.surface_name(element if surface is None else surface)
         return element, surface, name
 
-    def resolve(self, element=None, *, surface=None):
-        """Resolve a single target or an element and surface pair."""
-        return resolve((self,), element, surface=surface, material_scope=True)
+    def resolve(self):
+        """Return the finish independently of its application."""
+        return resolve_surface((self,))
 
     @property
     def pygfx(self):
         """A native snapshot for an unconditionally defined material."""
-        if self._contextual:
-            raise ValueError("A contextual material needs a surface")
         effective = appearance(
             self.resolve(), {"selectable": False}, ("white", 1)
         )
@@ -178,8 +170,7 @@ class Palette:
         for element, shape in shapes.items():
             if shape is None:
                 continue
-            props = visible[element]
-            rules = as_tuple(props.get("material"))
+            props, rules = visible[element]
             for surface, occurrence in shape.items():
                 if surface not in originals:
                     originals[surface] = _ifc.surface_appearance(surface)
@@ -204,27 +195,26 @@ def _finishes(elements):
         if not rules:
             return {}
         if rules not in tables:
-            scopes = dependencies(rules).scopes
-            by_element = any(
-                not elements.isdisjoint(scope._snapshot(snapshots))
-                for scope in scopes
-            )
-            tables[rules] = None if by_element else {}
-        table = tables[rules]
-        if table is None:
-            return resolve(
+            # Only targeted elements can change a surface match.
+            targeted = set()
+            for rule in rules:
+                if isinstance(rule, Restriction):
+                    for scope in rule.selections:
+                        targeted.update(elements & scope._snapshot(snapshots))
+            tables[rules] = targeted, {}
+        targeted, table = tables[rules]
+        if element in targeted:
+            return resolve_surface(
                 rules,
                 element,
                 surface=surface,
                 snapshots=snapshots,
-                material_scope=True,
             )
         if surface not in table:
-            table[surface] = resolve(
+            table[surface] = resolve_surface(
                 rules,
                 surface=surface,
                 snapshots=snapshots,
-                material_scope=True,
             )
         return table[surface]
 

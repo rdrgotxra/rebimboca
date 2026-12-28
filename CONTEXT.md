@@ -5,10 +5,13 @@ materiais e restrições. Para migrar `Style(material=m)`, use `Style(m)`
 ou `view.style = m`. Para uma tupla, `Style(*regras)` preserva a ordem.
 `Style.material` saiu. Para mudar a estrutura, reatribua `view.style`;
 para ajustar um acabamento compartilhado, edite o próprio material.
-`Material(*sources)` continua aceitando só materiais e suas restrições.
+`Material(*sources)` aceita apenas materiais irrestritos. O descriptor
+`Composition` valida as referências de cada família. `composition`
+expõe a tupla fixa e `declared` mostra as declarações locais.
 
-O resultado de `resolve(element)` preserva a chave `material` para os
-acabamentos ainda pendentes. A cor e a opacidade do estilo prevalecem
+`resolve(element)` devolve apenas propriedades. `explain(element)`
+mostra as regras em `materials` e seus caminhos em `applications`.
+A cor e a opacidade do estilo prevalecem
 sobre as propriedades materiais independentemente da ordem entre famílias.
 
 # Resultados capturados e expressões
@@ -51,8 +54,7 @@ de um recurso gráfico continua sob demanda. `selectable` pertence a
 `Style`, que compartilha o padrão com a resolução do picking.
 
 `_definition.dependencies` percorre as fontes de cada definição.
-Assim o módulo de materiais pode descobrir restrições sem importar
-`Style`.
+A paleta encontra as restrições nas regras já separadas por `resolve_style`.
 
 ## Seleções sob demanda e reconciliação das vistas
 
@@ -255,9 +257,10 @@ flat = bim.Material(shading="flat")
 glass = bim.Material(color="lightblue", opacity=0.3)
 rule = glass @ "window" @ "glazing"
 paper = bim.Style(flat, rule)
-finishes = bim.Material(flat, rule)
-assert finishes.resolve("window", surface="glazing")["opacity"] == 0.3
-assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
+pane = paper.explain("window", surface="glazing")["appearance"]
+frame = paper.explain("window", surface="frame")["appearance"]
+assert pane["resolved"]["opacity"] == 0.3
+assert frame["resolved"] == {"shading": "flat"}
 ```
 
 - A tupla e o composto têm o mesmo efeito por propriedade. O composto
@@ -274,15 +277,14 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
 - Mudanças de contrato incluem `Style.resolve()` com todas as decisões
   irrestritas, enquanto `View.resolve()` continua global. `Material().shading`
   vale `None`. O padrão `smooth` entra no desenho. `Material("flat")`
-  continua válido. `.pygfx` fornece uma instância independente por leitura
-  e rejeita definições com restrições, mesmo quando o alcance está vazio.
+  continua válido. `.pygfx` fornece uma instância independente por leitura.
 
 ## Caminho da informação
 
 1. Em _definition.py, Setting valida as declarações de Style e Material.
    Ler um atributo ausente devolve None. Atribuir None ou usar del
    remove a declaração. Setting._store também serve ao construtor, sem
-   emitir avisos na criação. resolve percorre primeiro as contribuições
+   emitir avisos na criação. `_walk` percorre primeiro as contribuições
    de maior prioridade. explain registra os caminhos durante a própria
    resolução, inclusive os que perderam precedência. Verifique
    o alcance antes de marcar uma definição compartilhada como visitada.
@@ -308,7 +310,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
    _geometry.py organiza os buffers e as transformações. _material.py contém o Material público,
    que declara propriedades parciais. A paleta traduz as declarações
    em materiais por superfície. A tabela por superfície é válida durante
-   uma resolução quando nenhuma regra alcança elementos do desenho.
+   uma resolução para elementos ausentes dos alcances materiais.
    _meshes.py organiza os meshes e mantém a correspondência para picking.
 5. _camera.py descreve o ponto de vista. _presentation.py une câmera,
    geometria, materiais e interação por canvas. _viewport.py integra os

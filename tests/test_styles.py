@@ -19,7 +19,10 @@ def test_setting_scope_selects_element_or_view():
     assert bim.Style.background.scope == "view"
     with pytest.raises(TypeError):
         Setting(int)
-    with pytest.raises(ValueError, match="Expected 'element' or 'view'"):
+    assert bim.Material.color.scope == "surface"
+    with pytest.raises(
+        ValueError, match="Expected 'element', 'view' or 'surface'"
+    ):
         Setting(int, "_element")
 
 
@@ -171,10 +174,10 @@ def test_custom_setting_names_cannot_shadow_style_api():
         class BadPrivate(bim.Style):
             _hidden = bim.Setting(bool, "view")
 
-    with pytest.raises(TypeError, match="reserves 'material'"):
+    with pytest.raises(TypeError, match="conflicts"):
 
         class BadFinish(bim.Style):
-            material = bim.Setting(object, "element")
+            composition = bim.Setting(object, "element")
 
 
 def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
@@ -365,7 +368,7 @@ def test_composition_repr_preserves_explicit_groups():
 def test_style_constructor_accepts_positional_contributions():
     base = bim.Style(color="red")
     top = bim.Style(opacity=0.5)
-    assert bim.Style(base, top, base).sources == (base, top, base)
+    assert bim.Style(base, top, base).composition == (base, top, base)
     with pytest.raises(TypeError):
         bim.Style((base, top))
     with pytest.raises(TypeError):
@@ -708,10 +711,10 @@ def test_source_and_scope_are_read_only_links():
     paper = bim.Style(background="ivory")
     faint = bim.Style(paper, opacity=0.1)
     walls = faint @ {"w1", "w2"}
-    assert faint.sources == (paper,) and paper.sources == ()
+    assert faint.composition == (paper,) and paper.composition == ()
     assert walls.selection() == frozenset({"w1", "w2"})
     with pytest.raises(AttributeError):
-        faint.sources = (paper,)
+        faint.composition = (paper,)
     with pytest.raises(AttributeError):
         walls.selection = bim.Selection()
 
@@ -752,7 +755,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     ink.width = 2
     ink.paper_size = "A3"
     detail = Ink(ink) @ {"wall", "door"} @ "wall"
-    assert detail.style.sources == (ink,)
+    assert detail.style.composition == (ink,)
     assert ink.label == "cut"
     assert ink.resolve() == {"paper_size": "A3", "width": 2}
     assert detail.resolve() == {}

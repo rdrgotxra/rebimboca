@@ -4,7 +4,7 @@ from weakref import WeakSet, ref
 
 from . import _runtime, _style, _validate, presets
 from ._camera import Camera
-from ._definition import as_tuple, dependencies, resolve
+from ._definition import as_tuple, dependencies, resolve_style
 from ._ifc import GeometrySource
 from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
@@ -246,7 +246,9 @@ class View:
         """Resolve the composition without cursor feedback."""
         if element is not None and element not in self:
             return {"visible": False}
-        return resolve(self._layers(), element, view_only=element is None)
+        return resolve_style(
+            self._layers(), element, view_only=element is None
+        ).settings
 
     def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""
@@ -292,17 +294,19 @@ class View:
                     i for i, group in enumerate(scopes) if element in group
                 )
             if key not in base:
-                base[key] = resolve(layers, element, snapshots=snapshots)
+                base[key] = resolve_style(layers, element, snapshots=snapshots)
             props = base[key]
-            if not _is_visible(props):
+            if not _is_visible(props.settings):
                 continue
-            for _, feedback in self._feedback(element, props, selected):
+            for _, feedback in self._feedback(
+                element, props.settings, selected
+            ):
                 if key not in highlighted:
-                    highlighted[key] = resolve(
+                    highlighted[key] = resolve_style(
                         (*layers, feedback), element, snapshots=snapshots
                     )
                 props = highlighted[key]
-            if _is_visible(props):
+            if _is_visible(props.settings):
                 visible[element] = props
         return visible
 

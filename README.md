@@ -129,10 +129,18 @@ vista.style = maquete
 vidro.opacity = 0.5
 ```
 
-`maquete.sources` guarda as fontes na ordem escrita. `maquete.declared`
+`maquete.composition` guarda as fontes na ordem escrita. `maquete.declared`
 mostra apenas o fundo local. Para substituir uma fonte, recomponha o
 estudo e atribua-o à vista. Edições em `vidro` alcançam todos os usos.
-`Material(*fontes)` aceita somente materiais e suas restrições.
+`Material(*fontes)` aceita somente materiais sem restrições. Use
+`Style` para decidir onde aplicar cada acabamento:
+
+```python
+azul = bim.Material(vidro, color="steelblue")
+assert azul.composition == (vidro,)
+assert azul.declared == {"color": "steelblue"}
+fachada = bim.Style(argila, azul @ janelas, background="ivory")
+```
 
 A última declaração aplicável vence por propriedade em cada domínio.
 `Style.color` e `Style.opacity` prevalecem sobre os acabamentos em
@@ -434,8 +442,12 @@ Para inspecionar o estudo no console, use `print(planta)`,
 
 `vista.explain()` investiga o fundo. Para um elemento, `resolved` mostra
 as declarações sem realce e `presented` inclui a seleção. Em `decisions`,
-a primeira declaração de cada propriedade vence. A consulta não executa
-funções de material nem calcula a cor final dos pixels.
+a primeira declaração de cada propriedade vence. `resolve()` devolve
+somente propriedades. As regras de acabamento antes reunidas na chave
+`material` estão em `vista.explain(elemento)["materials"]`, sempre em
+tupla, na ordem de aplicação. `applications` registra seus caminhos por
+prioridade, inclusive repetições. `appearance` mostra o acabamento
+para a superfície consultada.
 
 ## Geometria e materiais
 
@@ -474,8 +486,8 @@ entidade de superfície. A string não é uma consulta IFC e não procura
 nomes de produtos ou de materiais construtivos. Sem correspondência,
 a regra não altera o acabamento.
 
-O vidro herda `flat`. Usar `bim.Material(argila, regra)` como fonte
-produz o mesmo desenho e permite editar o composto. `vista.style = regra`
+O vidro recebe `flat` da primeira camada. Para migrar
+`bim.Material(argila, regra)`, use `bim.Style(argila, regra)`. `vista.style = regra`
 mantém o IFC onde a regra não se aplica. Editar
 `vidro.opacity` atualiza todas as vistas ligadas. Para uma leitura por
 superfície, consulte `vista.explain(janela, surface=superficie)["appearance"]`.
@@ -501,8 +513,7 @@ A opacidade ainda pode acumular entre superfícies. Para um contexto de
 cobertura uniforme, veja `bim.presets.ghost` e os [experimentos](benchmarks/README.md).
 
 `argila.pygfx` constrói uma cópia gráfica independente a cada leitura.
-Um composto que contém restrições exige resolução contextual e rejeita
-`.pygfx`. Na migração de `Style(material=m)`, use `Style(m)` ou atribua
+Na migração de `Style(material=m)`, use `Style(m)` ou atribua
 `m` diretamente à vista. Para uma tupla use `Style(*regras)`. Converta
 uma tabela de acabamentos em `tuple(m @ s for s, m in tabela.items())`. Instâncias
 pygfx e funções intérpretes são rejeitadas na atribuição.
@@ -538,6 +549,8 @@ estudo = SectionStyle(line_width=2.5, hatch="diagonal")
 estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
 ```
 
+Em subclasses de `Material`, declare propriedades de superfície com
+`bim.Setting(tipo, "surface")`. Em `Style`, use `"element"` ou `"view"`.
 Um `Setting` customizado só muda algo quando existe um consumidor que
 leia `view.resolve(elemento)` ou `view.resolve()` para settings de vista.
 A `Presentation` padrão interpreta apenas os settings nativos (`visible`,

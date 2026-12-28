@@ -24,7 +24,7 @@ def _same_value(left, right):
 
 
 class Setting:
-    """Describe one typed declaration with an element or view scope.
+    """Describe one typed declaration for a view, element or surface.
 
     ``rule`` is a type checked with isinstance, or a validator returning
     the accepted value. Stored callables are data: resolution returns
@@ -41,8 +41,10 @@ class Setting:
         default=_MISSING,
         doc=None,
     ):
-        if scope not in ("element", "view"):
-            raise ValueError(f"Expected 'element' or 'view', got {scope!r}")
+        if scope not in ("element", "view", "surface"):
+            raise ValueError(
+                f"Expected 'element', 'view' or 'surface', got {scope!r}"
+            )
         if not isinstance(rule, type) and not callable(rule):
             raise TypeError("Setting rule must be a type or callable")
         if rule is callable:
@@ -91,9 +93,9 @@ class Setting:
     def __set_name__(self, owner, name):
         if name.startswith("_"):
             raise TypeError(f"Setting name cannot be private: {name!r}")
-        if name == "material" and not owner._surface_scope:
+        if self.scope not in owner._domains:
             raise TypeError(
-                "Style resolution reserves 'material' for finishes"
+                f"{owner.__name__} cannot declare {self.scope} settings"
             )
         for base in owner.__mro__:
             if name not in vars(base):
@@ -154,6 +156,36 @@ def _declares_setting(cls, name):
     )
 
 
+class Composition:
+    """Declare the families accepted alongside the owning family."""
+
+    def __init__(self, *additional, restrictions=False):
+        self.families = additional
+        self.restrictions = restrictions
+
+    def __set_name__(self, owner, name):
+        self.families = (owner, *self.families)
+
+    def validate(self, items):
+        for item in items:
+            source = source_of(item) if self.restrictions else item
+            if not isinstance(source, self.families):
+                names = " or ".join(cls.__name__ for cls in self.families)
+                if isinstance(item, Restriction) and not self.restrictions:
+                    raise TypeError(
+                        f"Expected unrestricted {names}. "
+                        "Apply restrictions in Style or View.style."
+                    )
+                raise TypeError(f"Expected {names} in composition")
+        return items
+
+    def __get__(self, instance, owner=None):
+        return self if instance is None else instance._composition
+
+    def __set__(self, instance, value):
+        raise AttributeError("composition is read-only")
+
+
 class _Definition:
     """Compose sources in order, then apply local declarations.
 
@@ -163,26 +195,19 @@ class _Definition:
     accept them as constructor keywords.
     """
 
-    _surface_scope = False
-
-    def _targets(self, element, surface):
-        return (element,)
-
     __slots__ = (
         "__weakref__",
+        "_composition",
         "_description",
-        "_element",
         "_name",
-        "_sources",
-        "_view",
     )
 
     def __init__(self, sources, name, description, **settings):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
-        self._sources = sources
-        self._element = {}
-        self._view = {}
+        self._composition = type(self).composition.validate(sources)
+        for domain in self._domains:
+            setattr(self, f"_{domain}", {})
         for key, value in settings.items():
             setting = _class_setting(type(self), key)
             if setting is None:
@@ -218,23 +243,17 @@ class _Definition:
     @property
     def declared(self):
         """A copy of the local declarations on this definition."""
-        return self._element | self._view
-
-    @property
-    def sources(self):
-        """Live contributions in application order."""
-        return self._sources
+        values = {}
+        for domain in self._domains:
+            values.update(getattr(self, f"_{domain}"))
+        return values
 
     def __matmul__(self, target) -> Restriction:
         """Bind a definition to a live set without copying it."""
         return Restriction(self, (bind(target),))
 
     def _is_empty(self):
-        return not self._sources and not self._element and not self._view
-
-    def resolve(self, element=None):
-        """Return applicable declarations without graphical defaults."""
-        return resolve((self,), element)
+        return not self._composition and not self.declared
 
     def explain(self, element=None, *, surface=None):
         """Trace the winning and shadowed declarations."""
@@ -267,18 +286,15 @@ class Restriction:
 
     def __matmul__(self, target):
         bound = bind(target)
-        if self.source._surface_scope:
+        if "surface" in self.source._domains:
             # A window and its finish may satisfy separate scopes.
             return Restriction(self.source, (*self.selections, bound))
         return Restriction(self.source, (self.selection & bound,))
 
     def resolve(self, element=None, *, surface=None):
-        return resolve(
-            (self,),
-            element,
-            surface=surface,
-            material_scope=self.source._surface_scope,
-        )
+        if "surface" in self.source._domains:
+            return resolve_surface((self,), element, surface)
+        return resolve_style((self,), element).settings
 
     def explain(self, element=None, *, surface=None):
         from ._inspect import explain_definition
@@ -304,56 +320,24 @@ def source_of(item):
     return item.source if isinstance(item, Restriction) else item
 
 
-def validate_sources(value, *families):
-    """Check flat contributions without replacing the caller's tuple."""
-    for item in as_tuple(value):
-        if not isinstance(source_of(item), families):
-            names = " or ".join(cls.__name__ for cls in families)
-            raise TypeError(f"Expected a {names} or its restriction")
-    return value
-
-
-def resolve(
-    sources,
-    element=None,
-    *,
-    surface=None,
-    material_scope=False,
-    snapshots=None,
-    view_only=False,
-    trace=None,
-):
-    """Resolve style layers or evaluate finishes for a known surface."""
-    result = {}
-    paths = trace is not None
-    pending = (
-        [(s, i, ()) for i, s in enumerate(sources)] if paths else list(sources)
-    )
+def _walk(sources, domain, element, surface, snapshots, paths):
+    """Visit applicable contributions in descending priority."""
+    pending = [(s, i, ()) for i, s in enumerate(sources)]
     visited = set()
     targets = None
-    finishes = []
     while pending:
-        if paths:
-            item, index, parent = pending.pop()
-            path = parent + (item,)
-        else:
-            item = pending.pop()
+        item, index, parent = pending.pop()
+        path = parent + (item,) if paths else ()
         node = source_of(item)
-        if not material_scope and node._surface_scope:
-            # A restriction may match only the surface or its IFC name.
-            # Keep the whole rule until the palette knows that surface.
-            if not view_only:
-                if paths:
-                    trace(index, path, node, {"material": item})
-                if item not in visited:
-                    finishes.append(item)
-                    visited.add(item)
+        if domain not in node._domains:
+            # Let the caller defer contributions to their own domain.
+            yield item, node, index, path
             continue
         if isinstance(item, Restriction):
-            if view_only:
+            if domain == "view":
                 continue
             if targets is None:
-                targets = item.source._targets(element, surface)
+                targets = node._targets(element, surface)
             if not all(
                 group._matches(targets, snapshots) for group in item.selections
             ):
@@ -361,30 +345,59 @@ def resolve(
 
         # Inspection visits every path, even after a shared definition
         # has contributed its values through a higher-priority path.
-        if paths:
-            pending.extend((s, index, path) for s in node._sources)
-        elif node in visited:
+        if not paths and node in visited:
             continue
-        else:
-            pending.extend(node._sources)
-
-        if view_only:
-            values = node._view
-        elif element is None and surface is None:
-            values = node.declared
-        else:
-            values = node._element
-        if paths:
-            trace(index, path, node, values)
-            if node in visited:
-                continue
         visited.add(node)
+        yield item, node, index, path
+        pending.extend((s, index, path) for s in node._composition)
+
+
+class _Resolved(NamedTuple):
+    settings: dict
+    materials: tuple
+
+
+def resolve_style(
+    sources, element=None, *, snapshots=None, view_only=False, trace=None
+):
+    """Keep pending finishes separate from resolved style settings."""
+    domain = "view" if view_only else "element"
+    result = {}
+    finishes = {}
+    contributions = _walk(
+        sources, domain, element, None, snapshots, trace is not None
+    )
+    for item, node, index, path in contributions:
+        if "surface" in node._domains:
+            if view_only:
+                continue
+            finishes[item] = None
+            if trace is not None:
+                trace(index, path, node, None)
+            continue
+        values = node._view if view_only else node._element
+        if element is None and not view_only:
+            values = node.declared
+        if trace is not None:
+            trace(index, path, node, values)
         for name, value in values.items():
             result.setdefault(name, value)
-    if finishes:
-        result["material"] = (
-            finishes[0] if len(finishes) == 1 else tuple(reversed(finishes))
-        )
+    return _Resolved(result, tuple(reversed(finishes)))
+
+
+def resolve_surface(
+    sources, element=None, surface=None, *, snapshots=None, trace=None
+):
+    """Resolve finishes for one element and surface pair."""
+    result = {}
+    contributions = _walk(
+        sources, "surface", element, surface, snapshots, trace is not None
+    )
+    for _, node, index, path in contributions:
+        if trace is not None:
+            trace(index, path, node, node._surface)
+        for name, value in node._surface.items():
+            result.setdefault(name, value)
     return result
 
 
@@ -404,11 +417,11 @@ def dependencies(sources):
         item = pending.pop()
         if isinstance(item, Restriction):
             scopes.update(item.selections)
-            if not item.source._surface_scope:
+            if "element" in item.source._domains:
                 style_scopes.update(item.selections)
             item = item.source
         if not isinstance(item, _Definition) or item in definitions:
             continue
         definitions.add(item)
-        pending.extend(item.sources)
+        pending.extend(item._composition)
     return _Dependencies(definitions, scopes, style_scopes)

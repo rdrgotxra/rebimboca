@@ -168,12 +168,12 @@ def test_material_is_a_scoped_live_declaration():
     paper = bim.Style(rule)
     child = bim.Style(paper) @ wall
     view = bim.View(source=model, style=child)
-    assert view.resolve(wall) == {"material": rule}
+    assert view.explain(wall)["materials"] == (rule,)
     assert child.resolve("outside") == {}
     view.style = child, white
-    assert view.resolve(wall)["material"] == (rule, white)
+    assert view.explain(wall)["materials"] == (rule, white)
     view.style = child
-    assert view.resolve(wall)["material"] is rule
+    assert view.explain(wall)["materials"] == (rule,)
     for bad in (
         {},
         gfx.MeshPhongMaterial(),
@@ -187,7 +187,7 @@ def test_material_is_a_scoped_live_declaration():
             view.style = bad
         assert view.style is child
     del view.style
-    assert "material" not in view.resolve(wall)
+    assert view.explain(wall)["materials"] == ()
 
 
 def test_selection_material_and_visibility(monkeypatch):

@@ -120,7 +120,7 @@ regras = argila, bim.presets.alert @ paredes
 vista.style = regras
 estudo = bim.Style(*regras, background="linen")
 vista.style = estudo
-assert estudo.sources == regras
+assert estudo.composition == regras
 assert estudo.declared == {"background": "linen"}
 ```
 
@@ -535,9 +535,13 @@ diferença entre a janela e sua superfície.
 argila = bim.Material(shading="flat", color="ivory")
 translucido = bim.Material(opacity=0.3, blend="weighted_blend")
 vidro = bim.Material(translucido, color="lightblue")
-acabamentos = bim.Material(argila, vidro @ "janela" @ "vidro")
-assert acabamentos.resolve("janela", surface="aro") == argila.declared
-assert acabamentos.resolve("janela", surface="vidro")["shading"] == "flat"
+assert vidro.composition == (translucido,)
+acabamentos = bim.Style(argila, vidro @ "janela" @ "vidro")
+aro = acabamentos.explain("janela", surface="aro")["appearance"]
+painel = acabamentos.explain("janela", surface="vidro")["appearance"]
+assert aro["resolved"] == argila.declared
+assert painel["resolved"]["shading"] == "flat"
+assert painel["resolved"]["opacity"] == 0.3
 vidro.opacity = 0.8
 translucido.opacity = 0.5
 assert vidro.resolve()["opacity"] == 0.8
@@ -585,9 +589,9 @@ vista.style = tuple(m @ s for s, m in tabela.items())
 ```
 
 `argila.pygfx` produz uma prévia nativa independente para uso externo,
-com branco e opaco como padrões sem IFC. Um composto com restrições
-precisa de um alvo e rejeita `.pygfx`. As fontes posicionais de `Material`
-aceitam apenas materiais e suas restrições. Usar uma instância pygfx ou
+com branco e opaco como padrões sem IFC. `Material` recebe apenas
+materiais irrestritos. Distribua os acabamentos com `Style` ou
+diretamente em `vista.style`. Usar uma instância pygfx ou
 função diretamente como camada de `vista.style` levanta `TypeError`.
 
 ### Comparar duas opções

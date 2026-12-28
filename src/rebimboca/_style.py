@@ -1,7 +1,13 @@
 """Declare interventions on elements and views."""
 
 from . import _validate
-from ._definition import Setting, _Definition, validate_sources
+from ._definition import (
+    Composition,
+    Setting,
+    _Definition,
+    as_tuple,
+    resolve_style,
+)
 from ._material import DEFAULT_SELECTABLE, Material
 
 _FALLBACK_VISIBLE = True
@@ -11,7 +17,9 @@ _FALLBACK_BACKGROUND = "white"
 class Style(_Definition):
     """Compose styles and finishes, then apply local settings."""
 
-    __slots__ = ()
+    __slots__ = ("_element", "_view")
+    _domains = ("element", "view")
+    composition = Composition(Material, restrictions=True)
 
     visible = Setting(
         bool,
@@ -54,7 +62,6 @@ class Style(_Definition):
         background=None,
         **extra,
     ):
-        validate_style(sources)
         super().__init__(
             sources,
             name,
@@ -67,7 +74,15 @@ class Style(_Definition):
             **extra,
         )
 
+    def resolve(self, element=None):
+        """Return applicable settings without graphical defaults."""
+        return resolve_style((self,), element).settings
+
+    def _targets(self, element, surface):
+        return (element,)
+
 
 def validate_style(value):
     """Accept the same contributions in a view and a composed style."""
-    return validate_sources(value, Style, Material)
+    Style.composition.validate(as_tuple(value))
+    return value

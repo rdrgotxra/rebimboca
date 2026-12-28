@@ -22,7 +22,7 @@ class _Ghost(Material):
 
     screen_mask = Setting(
         bool,
-        "element",
+        "surface",
     )
 
 

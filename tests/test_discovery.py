@@ -57,10 +57,10 @@ def test_views_keep_styles_alive():
     rule = ink @ walls
     a = bim.View(style=bim.Style(ink, bim.Style(rule)))
     assert a.style.name is None
-    assert a.style.sources[0].name == "Ink"
+    assert a.style.composition[0].name == "Ink"
     assert "name='Ink'" in repr(a)
     del ink
-    assert a.style.sources[0].name == "Ink"
+    assert a.style.composition[0].name == "Ink"
     ref = weakref.ref(a)
     del a
     gc.collect()

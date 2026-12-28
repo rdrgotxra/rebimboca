@@ -68,7 +68,7 @@ nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 | `Selection` | Quais elementos podem mudar por interação? | Cursor mutável e callback opcional |
 | `selection` | Qual cursor as vistas usam por padrão? | Uma instância compartilhada de Selection |
 | `update` | Quando reler consultas e invalidar geometria? | Um ciclo síncrono com alvos opcionais |
-| `Material` | Que aparência cabe a cada superfície? | Fontes, restrições e declarações |
+| `Material` | Que propriedades tem o acabamento? | Materiais irrestritos e declarações locais |
 | `Camera` | Como compartilhar um ponto de vista? | Estado em coordenadas de mundo e observadores |
 | `presets` | Como começar com uma intenção conhecida? | Módulo com sete estilos mutáveis compartilhados |
 
@@ -150,14 +150,16 @@ restringe uma contribuição sem modificar o objeto. Compare as subclasses
 com as regras de valores compartilhados em
 [_validate.py](src/rebimboca/_validate.py). Esse módulo valida nome,
 descrição, cor e opacidade. Cada classe verifica seus parâmetros
-específicos. `validate_sources` aceita as famílias indicadas por quem
-chama. `View.style` e `Style(*sources)` usam `validate_style` para aceitar
-estilos e materiais. `Material(*sources)` só aceita fontes materiais.
-A validação conserva as tuplas e olha a origem das restrições.
+específicos. O descriptor interno `Composition` inclui a própria família
+e as famílias adicionais indicadas na classe. `Material` declara
+`Composition()` e só aceita materiais irrestritos. `Style` declara
+`Composition(Material, restrictions=True)` e coordena as aplicações.
+`View.style` reutiliza a validação de `Style.composition` e permite trocar
+as referências. Nas definições a tupla é fixa.
 
 ```python
 study = bim.Style(base, walls, name="Study", background="ivory")
-assert study.sources == (base, walls)
+assert study.composition == (base, walls)
 assert study.color is None
 assert study.declared == {"background": "ivory"}
 assert study.resolve() == {
@@ -172,7 +174,7 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 
 | Expressão | Onde o dado está | O que significa |
 |---|---|---|
-| `Style(*sources, ...)` | `_sources` | Tupla de referências em ordem de aplicação |
+| `style.composition`, `material.composition` | `_composition` | Tupla de referências em ordem de aplicação |
 | `style.name`, `style.description` | `_name`, `_description` | Rótulo somente leitura e descrição editável |
 | `style.background` | `_view` | Declaração para a vista inteira |
 | `visible`, `selectable`, `color`, `opacity` | `_element` | Declarações por elemento |
@@ -214,41 +216,41 @@ assert drawing.resolve("wall") == {}
 
 `Setting(rule, scope, *, default=..., doc=None)` aceita
 um tipo ou uma função de validação e transformação. Os domínios são
-`"element"` e `"view"`. Omissão do default e default explícito igual a
+`"element"` e `"view"` em `Style`, e `"surface"` em `Material`.
+Cada classe armazena apenas os dicionários dos seus domínios.
+Omissão do default e default explícito igual a
 None são distinguíveis por `has_default`. O default é metadado para quem
 consome o resultado. A apresentação precisa saber usar uma nova propriedade.
 O exemplo acima, por si só, não desenha linhas.
 
 ### A ordem de leitura do resolvedor
 
-`resolve` usa uma pilha. Começa pela última contribuição, testa o
+`_walk` usa uma pilha. Começa pela última contribuição, testa o
 alcance, visita as declarações locais antes das fontes e só então desce
-para elas. `resolve` usa `setdefault` para guardar o primeiro valor
+para elas. `resolve_style` e `resolve_surface` guardam o primeiro valor
 encontrado de cada propriedade. Portanto a última intervenção aplicável
 vence **por propriedade**. Editar uma fonte antiga preserva sua posição.
 
-Para explicar o resultado, `_inspect._trace` passa a função local
-`record` ao mesmo resolvedor. Ela recebe o índice da camada, o caminho,
+Para explicar o resultado, `_inspect._Trace` registra o índice da camada, o caminho,
 a definição e os valores aplicáveis. Assim, uma fonte usada duas vezes
 pode aparecer em dois caminhos sem duplicar a contribuição material.
 O desenho comum dispensa o registro dos caminhos.
 
 Há duas caminhadas com finalidades distintas.
 
-- `_definition.dependencies` segue `sources`, inclusive as fontes que
+- `_definition.dependencies` segue `composition`, inclusive as fontes que
   ainda não contribuem. Um diamante inclui cada definição uma única vez
   por vista. O percurso reúne todas as seleções em `scopes` e separa em
   `style_scopes` as que restringem estilos.
-- `resolve` calcula o que vale agora. A verificação de pertencimento
+- `_walk` visita o que vale agora. A verificação de pertencimento
   vem antes da deduplicação. Em `Style(red, red @ doors)`, uma parede
   pode receber a primeira contribuição mesmo quando falha na segunda.
 
-Ao resolver estilos, `resolve` separa as contribuições materiais antes
-de testar seus alcances. A chave de resultado `material` conserva uma
-fonte ou tupla de fontes na ordem de aplicação. `declared` continua
-limitado aos settings locais. A paleta e a inspeção resolvem as regras
-materiais com `material_scope=True` quando conhecem a superfície,
-inclusive quando a superfície é `None`. Consulte o capítulo 7.
+`resolve_style` separa os valores de estilo das regras de acabamento.
+`resolve()` devolve só os valores. Em `explain()`, `materials` conserva
+as regras em ordem de aplicação e `applications` registra seus caminhos
+por prioridade. A paleta e a inspeção chamam `resolve_surface` com
+o elemento e a superfície para testar as restrições materiais.
 
 ### View como ponto de encontro
 
@@ -632,7 +634,7 @@ Qual material vai desenhar cada superfície dessa parede?
 |---|---|---|
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
-| `View.style`, `Style.sources` | Distribuir acabamentos e intervenções | Estilos, materiais e restrições em ordem |
+| `View.style`, `Style.composition` | Distribuir acabamentos e intervenções | Estilos, materiais e restrições em ordem |
 | `bim.Material` | Compor propriedades parciais | Cor, opacidade, sombreamento, composição e lados |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
 
@@ -642,8 +644,7 @@ Qual material vai desenhar cada superfície dessa parede?
 clay = bim.Material(shading="flat", color="ivory")
 glass = bim.Material(color="blue", opacity=0.3)
 rule = glass @ {"window"} @ {"glazing"}
-finishes = bim.Material(clay, rule)
-paper = bim.Style(finishes)
+paper = bim.Style(clay, rule)
 analysis = bim.Style(color="orange", opacity=0.6)
 example = bim.View(source=["window"], style=(analysis, paper))
 report = example.explain("window", surface="glazing")
@@ -654,8 +655,9 @@ assert report["appearance"]["resolved"] == {
 }
 assert report["presented"]["color"] == "orange"
 assert report["presented"]["opacity"] == 0.6
-assert finishes.resolve("window", surface="frame") == clay.declared
-assert finishes.resolve("door", surface="glazing") == clay.declared
+frame = paper.explain("window", surface="frame")["appearance"]
+door = paper.explain("door", surface="glazing")["appearance"]
+assert frame["resolved"] == door["resolved"] == clay.declared
 ```
 
 `rule.source` aponta para `glass`. Os alcances ficam em `rule.selections`.
@@ -676,7 +678,7 @@ identifica automaticamente as faces que ele reveste.
 
 ```text
 View._visible()             Style por elemento, inclusive seleção
-  └─ material               regras ainda ordenadas
+  └─ materials              regras ainda ordenadas
 GeometrySource.shapes()     elemento → superfície → ocorrência
   └─ Palette.resolve()
        ├─ _finishes         Material por par ou por superfície
@@ -685,9 +687,8 @@ GeometrySource.shapes()     elemento → superfície → ocorrência
        └─ Part              ocorrência + material para Layout
 ```
 
-Usar `bim.Style(clay, rule)` ou aplicar `(analysis, clay, rule)` na vista
-dá o mesmo desenho. O composto `finishes` permite especializar o conjunto
-de acabamentos com declarações locais de superfície. O campo `decisions`
+Aplicar `(analysis, paper)` ou `(analysis, clay, rule)` na vista
+dá o mesmo desenho. O campo `decisions`
 do relatório mantém os caminhos inclusive dos perdedores. Em
 `report["appearance"]["decisions"]["color"]`, o azul vence o marfim.
 A sobreposição laranja pertence à decisão do estilo. O relatório não consulta os
@@ -696,8 +697,8 @@ triângulos para provar que o par existe.
 ### Da propriedade ao recurso gráfico
 
 Em [_material.py](src/rebimboca/_material.py), `_finishes` verifica
-se algum alcance da composição contém elementos do desenho. Se contiver,
-resolve cada par. Caso contrário, guarda a resposta por superfície.
+quais elementos aparecem nos alcances das regras materiais. Para eles,
+resolve cada par. Para os demais, guarda a resposta por superfície.
 Essas tabelas duram uma chamada a `Palette.resolve`. O cache separado de
 variantes gráficas da apresentação sobrevive entre ciclos, com limite de
 1.024 entradas. Uma alteração visual reutiliza os triângulos de `GeometryStore`.
@@ -715,8 +716,7 @@ e não são opções de entrada do construtor Material.
 O preset `ghost` declara uma especialização privada de `Material` com
 `screen_mask=True`. A fábrica usa nesse caso um material sem iluminação
 com cobertura Bayer. As declarações comuns geram Phong. `clay.pygfx`
-constrói uma prévia independente sem IFC. `finishes.pygfx` lança
-`ValueError` porque não há uma única aparência. Atribuir funções e
+constrói uma prévia independente sem IFC. Atribuir funções e
 materiais nativos ao estilo deixou de ser suportado. Isso eliminou
 a introspecção de construtores e as dependências descobertas no desenho.
 
