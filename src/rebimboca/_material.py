@@ -10,7 +10,6 @@ if TYPE_CHECKING:
 from . import _ifc, _validate
 from ._definition import Composition, Setting, _Definition
 
-DEFAULT_VISIBLE = True
 DEFAULT_SELECTABLE = True
 DEFAULT_SHADING = "smooth"
 
@@ -41,22 +40,12 @@ def _side(value):
 
 
 class Material(_Definition):
-    """Define content appearance, visibility and picking."""
+    """Compose appearance independently of visibility and picking."""
 
     __slots__ = ()
-    _domain = "content"
+    _domains = ("content",)
     composition = Composition()
 
-    visible = Setting(
-        bool,
-        default=DEFAULT_VISIBLE,
-        doc="Whether the targeted content is drawn.",
-    )
-    selectable = Setting(
-        bool,
-        default=DEFAULT_SELECTABLE,
-        doc="Whether the pointer may select the element.",
-    )
     opacity = Setting(
         _validate.opacity,
         doc="Opacity of the targeted content.",
@@ -74,8 +63,6 @@ class Material(_Definition):
         *sources,
         name=None,
         description=None,
-        visible=None,
-        selectable=None,
         color=None,
         opacity=None,
         shading=None,
@@ -87,8 +74,6 @@ class Material(_Definition):
             sources,
             name,
             description,
-            visible=visible,
-            selectable=selectable,
             color=color,
             opacity=opacity,
             shading=shading,
@@ -101,7 +86,7 @@ class Material(_Definition):
     def pygfx(self):
         """An independent native snapshot without an IFC model."""
         effective = appearance(
-            {"selectable": False} | self.resolve(), ("white", 1)
+            self.resolve() | {"selectable": False}, ("white", 1)
         )
         return _make(*effective)
 

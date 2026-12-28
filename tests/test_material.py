@@ -244,14 +244,14 @@ def test_selectable_style_controls_picking_and_material_batches():
     other = model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
-    view = bim.View(source=model, style=bim.Material(selectable=False) @ wall)
+    view = bim.View(source=model, style=bim.Style(selectable=False) @ wall)
     shapes = view._geometry.shapes()
     parts = Palette().resolve(view._visible(), shapes)
     first, second = parts[wall, None], parts[other, None]
     assert first.material.pick_write is False
     assert second.material.pick_write is True
     assert first.material is not second.material
-    view.style = bim.Material(selectable=True)
+    view.style = bim.Style(selectable=True)
     parts = Palette().resolve(view._visible(), shapes)
     assert all(part.material.pick_write for part in parts.values())
     assert len({part.material for part in parts.values()}) == 1

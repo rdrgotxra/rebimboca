@@ -17,7 +17,7 @@ _current = local()
 _live_views = WeakSet()
 
 
-def notify(definition):
+def notify(definition, setting):
     """Find consumers from the dependencies each view already holds."""
     affected = [
         view
@@ -25,7 +25,7 @@ def notify(definition):
         if definition in view._dependencies.definitions
     ]
     if affected:
-        refresh(affected, view_only=definition._domain == "view")
+        refresh(affected, view_only=setting.scope == "view")
 
 
 def updating():

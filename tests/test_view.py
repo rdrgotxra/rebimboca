@@ -207,7 +207,7 @@ def test_style_contributes_inherited_values_at_its_own_position():
 def test_resolution_is_fresh_and_preserves_zero_and_false():
     view = bim.View(
         source={"wall", "door"},
-        style=bim.Material(opacity=1, visible=True),
+        style=bim.Style(bim.Material(opacity=1), visible=True),
     )
     assert view.resolve() == bim.presets.default.resolve()
     view.style = (
@@ -531,7 +531,7 @@ def test_deep_composition_keeps_live_sources_without_recursion():
 
 def test_nested_sources_refresh_once_and_keep_precedence():
     base = bim.Material(opacity=0.2)
-    middle = bim.Material(base, opacity=0.3)
+    middle = bim.Style(base, bim.Material(opacity=0.3))
     view = bim.View(source="w", style=(middle, base))
     port = view.show()
     assert view.resolve("w") == {"opacity": 0.2}

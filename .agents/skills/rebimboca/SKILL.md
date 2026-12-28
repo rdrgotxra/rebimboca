@@ -188,7 +188,7 @@ Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 Para impedir que o mouse selecione alguns elementos sem escondê-los, use
-`bim.Material(selectable=False) @ elementos` num estilo. O clique atravessa
+`bim.Style(selectable=False) @ elementos` num estilo. O clique atravessa
 para o que estiver atrás, e a seleção programática com `cursor.set(...)`
 continua válida. Estilos superiores podem restaurar `selectable=True`.
 
@@ -224,8 +224,8 @@ objeto compartilhado.
   editar `vista.style.background` afeta quem compartilha esse estilo.
   Use `None` ou `del vista.style` para remover todas as contribuições.
   A última declaração aplicável vence por propriedade entre estilos e materiais.
-  `Style` declara globais e organiza contribuições. `Material` declara
-  aparência, visibilidade e seleção por clique. Em `m = bim.Material(base,
+  `Style` organiza contribuições e declara globais, visibilidade e seleção por clique.
+  `Material` declara aparência. Em `m = bim.Material(base,
   opacity=0.5)`, a declaração local vence. `del m.opacity` restaura a herança.
   Para incluir herança use `estilo.resolve(elemento)`. Consulte
   `estilo.resolve()` para declarações irrestritas, inclusive o fundo.
@@ -235,7 +235,7 @@ objeto compartilhado.
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
 - Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
-  clique atravessável. Use `bim.Material(bim.presets.ghost, selectable=True)`
+  clique atravessável. Use `bim.Style(bim.presets.ghost, selectable=True)`
   para selecioná-lo. Para manter os acabamentos e permitir a acumulação
   das superfícies, use `bim.Material(opacity=0.25)`.
 - Para mudar apenas uma aplicação com um alvo, substitua essa contribuição por
@@ -243,8 +243,8 @@ objeto compartilhado.
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
 - Para extensões, subclasses de `Style` e `Material` podem declarar
-  `bim.Setting(tipo, default=..., doc=...)`. A família define o domínio
-  da declaração. Os construtores recebem os
+  `bim.Setting(tipo, default=..., doc=...)`. Para globais em `Style`, use
+  `scope="view"`. O padrão é conteúdo. Os construtores recebem os
   valores como palavras-chave. Settings customizados só têm efeito quando um
   consumidor lê `vista.resolve(elemento, surface=superficie)` ou `vista.resolve()`; a apresentação padrão interpreta apenas
   os nativos. `default`/`doc` são metadados somente leitura e não preenchem

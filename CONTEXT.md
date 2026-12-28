@@ -9,9 +9,10 @@ para ajustar um acabamento compartilhado, edite o próprio material.
 `Composition` valida as referências de cada família. `composition`
 expõe a tupla fixa e `declared` mostra as declarações locais.
 
-`Setting(tipo)` recebe seu domínio da família da definição. `Material`
-declara aparência, visibilidade e seleção por clique. `Style` declara
-globais e organiza a composição. Sob `@`, os globais são ignorados.
+`Setting(tipo)` atua sobre o conteúdo. `Material` declara aparência e
+`Style` organiza a composição e declara visibilidade e seleção por clique.
+Para condições globais, `Style` aceita `Setting(tipo, scope="view")`.
+Sob `@`, os globais são ignorados.
 A última
 declaração aplicável vence por propriedade entre famílias, com os valores
 locais depois das fontes. Assim, trocar a ordem entre um estilo e um
@@ -341,7 +342,7 @@ O teste de profundidade respeita o primeiro plano opaco. O contexto não
 escreve profundidade e permite clicar através dele. Um ghost selecionável
 usa o mecanismo de picking auxiliar já existente.
 
-- `bim.Material(bim.presets.ghost, selectable=True)` permite clicar no contexto.
+- `bim.Style(bim.presets.ghost, selectable=True)` permite clicar no contexto.
 - `bim.Material(opacity=0.25)` mantém os acabamentos e admite acumulação.
   O caminho padrão translúcido continua usando weighted_blend. A exatidão
   física do vidro permanece aberta.

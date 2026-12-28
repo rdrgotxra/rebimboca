@@ -175,9 +175,9 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 |---|---|---|
 | `style.composition`, `material.composition` | `_composition` | Tupla de referências em ordem de aplicação |
 | `style.name`, `style.description` | `_name`, `_description` | Rótulo somente leitura e descrição editável |
-| `style.background` | `_declared` | Declaração para a vista inteira |
-| `visible`, `selectable`, `color`, `opacity` | `_declared` | Declarações de conteúdo, aplicáveis também por superfície |
-| `style.declared` | `_declared.copy()` | Uma cópia rasa das declarações locais |
+| `style.background` | `_view` | Declaração para a vista inteira |
+| `visible`, `selectable`, `color`, `opacity` | `_content` | Declarações de conteúdo, aplicáveis também por superfície |
+| `style.declared` | União de `_view` e `_content` | Uma cópia rasa das declarações locais |
 | `style.resolve()` | Resultado transitório | Todas as declarações irrestritas, inclusive o fundo |
 | `style.resolve(element, surface=s)` | Resultado transitório | Conteúdo conjunto de estilos e materiais para o par |
 | `rule = style @ elements` | `rule.source`, `rule.selection` | Par imutável com referências vivas |
@@ -212,12 +212,13 @@ assert Drawing.line_weight.default == 1
 assert drawing.resolve("wall") == {}
 ```
 
-`Setting(rule, *, default=..., doc=None)` aceita
-um tipo ou uma função de validação e transformação. Cada definição armazena
-as declarações locais em `_declared`. A família fixa `_domain`: `"content"`
-para `Material` e `"view"` para `Style`. O filtro de domínio vale só para
-as declarações locais: a resolução de conteúdo atravessa os estilos para
-encontrar os materiais. Sob `@`, todos os globais são ignorados. Restringir
+`Setting(rule, *, scope="content", default=..., doc=None)` aceita
+um tipo ou uma função de validação e transformação. O domínio padrão é
+`"content"`: `Material` declara aparência e `Style` declara `visible` e
+`selectable`. Ambos armazenam esses valores em `_content`. Só `Style`
+aceita `scope="view"` e guarda os globais em `_view`. O descriptor usa
+o domínio para invalidar o quadro apenas em edições de conteúdo.
+Sob `@`, todos os globais são ignorados. Restringir
 um estilo que só possui globais é válido e não produz efeito.
 Omissão do default e default explícito igual a
 None são distinguíveis por `has_default`. O default é metadado para quem
@@ -630,7 +631,7 @@ Qual material vai desenhar cada superfície dessa parede?
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
 | `View.style`, `Style.composition` | Distribuir acabamentos e intervenções | Estilos, materiais e restrições em ordem |
-| `bim.Material` | Compor propriedades parciais | Aparência, visibilidade e seleção por clique |
+| `bim.Material` | Compor propriedades parciais | Cor, opacidade, sombreamento, composição e lados |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
 
 ### Percorra uma janela com dois acabamentos
@@ -708,7 +709,7 @@ Para ghost, `unlit` e `screen_bayer` descrevem a política efetiva
 e não são opções de entrada do construtor Material.
 `_make` constrói o material nativo somente se a variante faltar no cache.
 
-O preset `ghost` declara uma especialização privada de `Material` com
+O preset `ghost` é um `Style` com `selectable=False`. Sua fonte é uma especialização privada de `Material` com
 `screen_mask=True`. A fábrica usa nesse caso um material sem iluminação
 com cobertura Bayer. As declarações comuns geram Phong. `clay.pygfx`
 constrói uma prévia independente sem IFC. Atribuir funções e
@@ -725,7 +726,7 @@ a introspecção de construtores e as dependências descobertas no desenho.
 | `selected` | Realce automático `#ff9d00`, opacidade 1 |
 | `ghost` | Material uniforme sem iluminação, opacidade 0,25, clique atravessável |
 
-`Material(presets.ghost, selectable=True)` cria uma variação. Editar o próprio
+`Style(presets.ghost, selectable=True)` cria uma variação. Editar o próprio
 preset afeta todos os usos. Aplicar apenas uma cor por cima de ghost
 preserva as outras propriedades, inclusive a passagem do clique.
 

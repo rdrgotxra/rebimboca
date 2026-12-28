@@ -56,8 +56,8 @@ vista.style = bim.Material(color="tomato") @ paredes
 del vista.style
 ```
 
-`Material` define a aparência gráfica do conteúdo e se um clique pode
-selecioná-lo. `Style` organiza as contribuições e define condições da
+`Material` define a aparência gráfica. `Style` organiza as contribuições,
+controla a visibilidade e a seleção por clique e define condições da
 vista, como o fundo. `View` associa essa representação ao conteúdo.
 
 ## Aparência inicial
@@ -207,7 +207,7 @@ propriedades do padrão e do estilo, sem o realce do cursor.
 ```python
 ghost = bim.presets.ghost
 vista.style = ghost @ entorno
-vista.style = bim.Material(ghost, selectable=True) @ entorno
+vista.style = bim.Style(ghost, selectable=True) @ entorno
 vista.style = bim.Material(opacity=0.25) @ entorno
 ```
 
@@ -235,16 +235,16 @@ vista.style = bim.Material(color="tomato") @ bim.selection()
 bim.selection.set()  # Limpa a seleção e revela a cor do estilo
 ```
 
-Use `selectable=False` num `Material` para impedir que o clique do mouse
+Use `selectable=False` num `Style` para impedir que o clique do mouse
 atinja esses elementos. O clique atravessa e pode selecionar o que
 estiver atrás. A seleção programática continua funcionando e recebe o
 realce normal. Por padrão, os elementos são selecionáveis, e estilos
 superiores podem restaurar `selectable=True`.
 
 ```python
-estudo = bim.Material(selectable=False) @ paredes
+estudo = bim.Style(selectable=False) @ paredes
 vista.style = estudo
-vista.style = estudo, bim.Material(selectable=True) @ portas
+vista.style = estudo, bim.Style(selectable=True) @ portas
 bim.selection.set(paredes)  # Seleção programática continua válida
 ```
 
@@ -474,7 +474,7 @@ em mais de um lugar.
 ## Geometria e materiais
 
 `visible`, `selectable` e `opacity` podem variar entre superfícies do
-mesmo elemento. Por exemplo, `bim.Material(selectable=False) @ "Vidro"`
+mesmo elemento. Por exemplo, `bim.Style(selectable=False) @ "Vidro"`
 permite clicar através do vidro e selecionar o caixilho. Ocultar uma
 superfície preserva o elemento em `vista.source` e na seleção programática.
 As vistas de um mesmo arquivo compartilham as geometrias já preparadas.
@@ -521,7 +521,7 @@ A consulta aceita o par sem triangular para verificar se a superfície pertence
 ao elemento. O resultado descreve as propriedades enviadas ao renderer,
 antes de iluminação e sobreposição de pixels.
 
-`Material` aceita `visible`, `selectable`, `color`, `opacity`, `shading` (`smooth` ou `flat`),
+`Material` aceita `color`, `opacity`, `shading` (`smooth` ou `flat`),
 `side` (`front`, `back` ou `both`) e `blend` (`auto`, `solid`, `blend`,
 `weighted_blend`, `dither` ou `bayer`). A cor e a opacidade ausentes vêm da superfície
 IFC. Assim, `bim.Material(shading="flat")` mantém o vidro translúcido.
@@ -569,9 +569,9 @@ estudo = SectionMaterial(line_width=2.5, hatch="diagonal")
 estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
 ```
 
-A classe base determina onde o `Setting` atua. Para conteúdo, estenda
-`Material` e consulte `vista.resolve(elemento, surface=superficie)`.
-Para propriedades globais, estenda `Style` e consulte `vista.resolve()`.
+`Setting(tipo)` atua sobre o conteúdo: em `Material` para aparência, em
+`Style` para comportamento. Consulte `vista.resolve(elemento, surface=superficie)`.
+Para globais, use `Setting(tipo, scope="view")` em `Style` e consulte `vista.resolve()`.
 A apresentação padrão interpreta as propriedades nativas. Cabe ao host
 interpretar extensões como `hatch`.
 
@@ -596,7 +596,7 @@ dados, declare o tipo como `object` ou `collections.abc.Callable`;
 
 - **Vistas** combinam modelos e elementos.
 - **Estilos** combinam contribuições e definem as condições da vista.
-- **Materiais** controlam aparência, visibilidade e seleção por clique.
+- **Materiais** definem a aparência. A visibilidade e a seleção por clique pertencem ao estilo.
 - **Consultas vinculadas** aceitam funções que `bim.update(vista)`
   reavalia após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.

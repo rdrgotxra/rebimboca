@@ -33,7 +33,7 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
 
 
 def test_explain_reports_selectable_declarations():
-    study = bim.Material(selectable=False) @ "wall"
+    study = bim.Style(selectable=False) @ "wall"
     view = bim.View(source="wall", style=study)
     report = view.explain("wall")
     assert report["presented"]["selectable"] is False

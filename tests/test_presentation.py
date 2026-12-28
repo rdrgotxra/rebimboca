@@ -217,11 +217,11 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
 
         click_at()
         assert bim.selection() == {front}
-        view.style = bim.Material(selectable=False) @ front
+        view.style = bim.Style(selectable=False) @ front
         bim.selection.set()
         click_at()
         assert bim.selection() == {back}
-        view.style = bim.Material(selectable=False)
+        view.style = bim.Style(selectable=False)
         click_at()
         assert not bim.selection()
         bim.selection.set(front)
@@ -266,7 +266,7 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
         assert bim.selection() == {front}
         bim.selection.set()
         view.style = (
-            bim.Material(opacity=0.4, selectable=False) @ front,
+            bim.Style(bim.Material(opacity=0.4), selectable=False) @ front,
             bim.Material(opacity=0.4) @ back,
         )
         port._canvas.draw()
@@ -364,7 +364,7 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         click(port._renderer, 100, 100)
         assert cursor() == {walls[-1]}
         cursor.set()
-        draw(paper, context, ink @ walls[-1], bim.Material(selectable=True))
+        draw(paper, context, ink @ walls[-1], bim.Style(selectable=True))
         click(port._renderer, 100, 100)
         assert cursor() == {front}
     finally:

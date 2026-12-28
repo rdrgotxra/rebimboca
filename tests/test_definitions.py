@@ -79,13 +79,13 @@ def test_material_specialization_is_independent_of_distribution():
 
 
 def test_setting_domains_and_material_name_are_independent_of_rules():
-    with pytest.raises(TypeError, match="domain"):
+    with pytest.raises(TypeError, match="view"):
 
         class BadFinish(bim.Material):
-            _domain = "view"
+            exposure = bim.Setting(float, scope="view")
 
     class Review(bim.Style):
-        material = bim.Setting(str)
+        material = bim.Setting(str, scope="view")
 
     clay = bim.Material(color="tan")
     review = Review(clay, material="sample")
@@ -176,7 +176,7 @@ def test_frame_matches_point_reads_across_overlapping_style_scopes():
     cursor.set("a", "b", "e")
     finish = bim.Material(color="blue") @ "glazing"
     study = bim.Style(finish, bim.Material(opacity=0.6))
-    layers = study @ scope, bim.Material(selectable=False) @ {"a", "c"}
+    layers = study @ scope, bim.Style(selectable=False) @ {"a", "c"}
     view = bim.View(source=list("abcdef"), style=layers, selection=cursor)
     for targets in ("abcd", "cdef", ""):
         scope.set(*targets)
@@ -487,7 +487,7 @@ def test_surface_names_are_exact_and_can_be_narrowed_by_element():
     assert rule.resolve(red) == finish.declared
     assert rule.resolve(wall) == rule.resolve(construction) == {}
     assert rule.resolve(wall, surface=blue) == {}
-    assert (bim.Material(visible=False) @ red.Name).resolve(wall) == {}
+    assert (bim.Style(visible=False) @ red.Name).resolve(wall) == {}
     paper = bim.Style(rule)
     view = bim.View(source=(model, other), style=paper)
     palette = Palette()

@@ -73,7 +73,7 @@ def run():
                 },
             )
 
-        paper = bim.Style(bim.Material(selectable=False), background="black")
+        paper = bim.Style(selectable=False, background="black")
         first = next(iter(view.source - others))
         for depth in (False, True):
             red = masked("red", 0.1, depth)

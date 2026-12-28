@@ -26,6 +26,8 @@ def _same_value(left, right):
 class Setting:
     """Describe one typed declaration for a view or its content.
 
+    Content settings apply to elements and surfaces. Use scope="view"
+    on a Style for global conditions outside restrictions.
     ``rule`` is a type checked with isinstance, or a validator returning
     the accepted value. Stored callables are data: resolution returns
     them without invoking them. ``default`` and ``doc`` are optional
@@ -37,9 +39,12 @@ class Setting:
         self,
         rule,
         *,
+        scope="content",
         default=_MISSING,
         doc=None,
     ):
+        if scope not in ("content", "view"):
+            raise ValueError(f"Expected 'content' or 'view', got {scope!r}")
         if not isinstance(rule, type) and not callable(rule):
             raise TypeError("Setting rule must be a type or callable")
         if rule is callable:
@@ -65,8 +70,10 @@ class Setting:
                 f"default expects {rule.__name__} for this Setting"
             )
         self.rule = rule
+        self.scope = scope
         self._default = default
         self._doc = doc
+        self.storage = f"_{scope}"
 
     @property
     def default(self):
@@ -86,6 +93,10 @@ class Setting:
     def __set_name__(self, owner, name):
         if name.startswith("_"):
             raise TypeError(f"Setting name cannot be private: {name!r}")
+        if self.scope not in owner._domains:
+            raise TypeError(
+                f"{owner.__name__} cannot declare {self.scope} settings"
+            )
         for base in owner.__mro__:
             if name not in vars(base):
                 continue
@@ -100,7 +111,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        return instance._declared.get(self.name)
+        return getattr(instance, self.storage).get(self.name)
 
     def _validate(self, value):
         if not isinstance(self.rule, type):
@@ -111,7 +122,7 @@ class Setting:
 
     def _store(self, instance, value):
         """Store a valid declaration and report changes."""
-        values = instance._declared
+        values = getattr(instance, self.storage)
         if value is None:
             return values.pop(self.name, _MISSING) is not _MISSING
         value = self._validate(value)
@@ -123,7 +134,7 @@ class Setting:
         if self._store(instance, value):
             from ._runtime import notify
 
-            notify(instance)
+            notify(instance, self)
 
     def __delete__(self, instance):
         self.__set__(instance, None)
@@ -186,22 +197,17 @@ class _Definition:
     __slots__ = (
         "__weakref__",
         "_composition",
-        "_declared",
+        "_content",
         "_description",
         "_name",
     )
-
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
-        for base in cls.__bases__:
-            if hasattr(base, "_domain") and cls._domain != base._domain:
-                raise TypeError("A subclass cannot change its family domain")
 
     def __init__(self, sources, name, description, **settings):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._composition = type(self).composition.validate(sources)
-        self._declared = {}
+        for domain in self._domains:
+            setattr(self, f"_{domain}", {})
         for key, value in settings.items():
             setting = _class_setting(type(self), key)
             if setting is None:
@@ -237,7 +243,10 @@ class _Definition:
     @property
     def declared(self):
         """A copy of the local declarations on this definition."""
-        return self._declared.copy()
+        values = {}
+        for domain in self._domains:
+            values.update(getattr(self, f"_{domain}"))
+        return values
 
     def __matmul__(self, target) -> Restriction:
         """Bind a definition to a live set without copying it."""
@@ -340,22 +349,24 @@ def resolve(
 ):
     """Resolve one point without expanding live selections."""
     if element is None and surface is None:
-        domain = "view" if view_only else None
-        return _values(sources, None, domain=domain, trace=trace)
+        return _values(sources, None, view_only=view_only, trace=trace)
     name = _ifc.surface_name(element if surface is None else surface)
     targets = tuple(x for x in (element, surface, name) if x is not None)
     return _values(sources, lambda scope: scope._matches(targets), trace=trace)
 
 
-def _values(sources, matches, *, domain="content", trace=None):
+def _values(sources, matches, *, view_only=False, trace=None):
     """Keep the first applicable value per property across families."""
     result = {}
     for node, index, path, _ in _walk(
         sources, matches, paths=trace is not None
     ):
-        if domain is not None and node._domain != domain:
-            continue
-        values = node._declared
+        if view_only:
+            values = getattr(node, "_view", {})
+        elif matches is None:
+            values = node.declared
+        else:
+            values = node._content
         if trace is not None:
             trace(index, path, node, values)
         for name, value in values.items():

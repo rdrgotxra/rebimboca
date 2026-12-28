@@ -86,7 +86,7 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
 
 
 def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
-    reveal = bim.Material(visible=True)
+    reveal = bim.Style(visible=True)
     shared = bim.Style(reveal @ "glass", reveal)
     for _ in range(32):
         shared = bim.Style(shared, shared)

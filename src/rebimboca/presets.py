@@ -26,12 +26,10 @@ class _Ghost(Material):
 default = Style(background="#e3e9ee")
 selected = Material(color="#ff9d00", opacity=1)
 highlight = Material(color="#ffb000")
-hidden = Material(visible=False)
-visible = Material(visible=True)
-ghost = _Ghost(
-    color="#b6c2ce",
-    screen_mask=True,
-    opacity=0.25,
+hidden = Style(visible=False)
+visible = Style(visible=True)
+ghost = Style(
+    _Ghost(color="#b6c2ce", screen_mask=True, opacity=0.25),
     selectable=False,
 )
 alert = Material(color="#ff6347")

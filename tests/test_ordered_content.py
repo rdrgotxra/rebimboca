@@ -28,6 +28,28 @@ def _check_parts(view, palette, pairs):
     return parts
 
 
+def test_visibility_and_opacity_can_be_restored_independently():
+    model, wall, red, blue = _two_parts()
+    glass = bim.Material(opacity=0)
+    context = bim.Style(glass, visible=False, selectable=False)
+    restore = bim.Material(opacity=1)
+    view = bim.View(source=model, style=(context, restore @ red))
+    palette = Palette()
+
+    def parts():
+        return palette.resolve(*view._representation())
+
+    assert not parts()
+    view.style = context, restore @ red, bim.presets.visible @ blue
+    assert not parts()
+    view.style = context, restore @ red, bim.presets.visible @ wall
+    assert parts().keys() == {(wall, red)}
+    assert not parts()[wall, red].material.pick_write
+    context.selectable = True
+    assert parts()[wall, red].material.pick_write
+    assert glass.declared == {"opacity": 0}
+
+
 def test_nested_order_and_local_overrides_are_per_property():
     model, wall, red, blue = _two_parts()
     base = bim.Material(color="white", opacity=0.2)
@@ -132,7 +154,7 @@ def test_visibility_picking_and_selection_follow_each_surface(layout):
     model, wall, red, blue = _two_parts()
     cursor = bim.Selection()
     restore = bim.Material(opacity=0.5)
-    block = bim.Material(visible=False, selectable=False)
+    block = bim.Style(visible=False, selectable=False)
     view = bim.View(
         source=model,
         selection=cursor,

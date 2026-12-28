@@ -52,8 +52,8 @@ Para usar bem a Rebimboca, vale separar quatro conceitos.
 | Conceito | Metáfora | O que faz |
 |---|---|---|
 | `View` | prancha | escolhe quais elementos entram e qual estilo aplica |
-| `Style` | ficha de apresentação | organiza contribuições e define o fundo |
-| `Material` | material gráfico | define aparência, visibilidade e seleção por clique |
+| `Style` | ficha de apresentação | organiza contribuições, visibilidade, seleção por clique e fundo |
+| `Material` | material gráfico | define a aparência do conteúdo |
 | `Selection` | cursor de seleção | guarda os elementos clicados e pode ser compartilhado entre vistas |
 
 Uma vista aplica as contribuições de `vista.style` acima de
@@ -102,12 +102,12 @@ As regras de composição são simples:
    Para criar uma ficha com ajustes próprios, use
    `bim.Style(maquette, ghost, bim.Material(opacity=0.5))`.
 
-Um `Material` pode ajustar o conteúdo por elemento ou superfície:
+O comportamento e a aparência podem variar por elemento ou superfície:
 
-- `visible`: mostra ou esconde a parte atingida;
-- `selectable`: controla se um clique nessa parte seleciona o elemento;
-- `opacity`: opacidade que substitui a original;
-- `color`: cor uniforme sobre a aparência IFC.
+- `Style.visible`: mostra ou esconde a parte atingida;
+- `Style.selectable`: controla se um clique nessa parte seleciona o elemento;
+- `Material.opacity`: opacidade que substitui a original;
+- `Material.color`: cor uniforme sobre a aparência IFC.
 
 `background` define a cor de fundo da vista inteira.
 
@@ -147,7 +147,7 @@ Como os presets são objetos compartilhados, editar `bim.presets.ghost`
 altera todos os usos ainda vivos. Para uma variação local:
 
 ```python
-vista.style = bim.Material(bim.presets.ghost, opacity=0.6) @ paredes
+vista.style = bim.Style(bim.presets.ghost, bim.Material(opacity=0.6)) @ paredes
 ```
 
 ## 4. Explorando o IFC
@@ -184,7 +184,7 @@ modelo pode encontrar mais entidades do que a vista contém; isso é normal.
 - Usar elementos em `source` é útil para uma vista focada: reduz o
   universo percorrido, a memória e o trabalho de triângulo, além de deixar
   o enquadramento restrito àqueles elementos.
-- Use `Material(visible=False)` ou `ghost` para manter o conteúdo na vista
+- Use `Style(visible=False)` ou `ghost` para manter o conteúdo na vista
   e apenas mudar a aparência ou a visibilidade visual.
 
 ```python
@@ -324,7 +324,7 @@ cursor = bim.Selection(on_change=mostrar_selecao)
 ### Impedir o clique sem esconder
 
 ```python
-vista.style = bim.Material(selectable=False) @ paredes
+vista.style = bim.Style(selectable=False) @ paredes
 ```
 
 O clique atravessa essas paredes e pode selecionar o que está atrás. A
@@ -527,12 +527,12 @@ vista.style = bim.Style(*paleta, background="#0b1020")
 Use `ghost` para projetar o conjunto como uma silhueta leve. As paredes
 sobrepostas compartilham a mesma máscara. Para preservar os acabamentos
 e acumular transparência, use `bim.Material(opacity=0.25)`. Para clicar no
-contexto, use `bim.Material(bim.presets.ghost, selectable=True)`.
+contexto, use `bim.Style(bim.presets.ghost, selectable=True)`.
 
 ```python
 vista.style = (
     bim.presets.ghost @ paredes,
-    bim.Material(visible=False) @ modelo.by_type("IfcSite"),
+    bim.Style(visible=False) @ modelo.by_type("IfcSite"),
 )
 ```
 
@@ -585,7 +585,7 @@ if janelas and vidros:
 Em `appearance`, `resolved` inclui estilos e materiais. Com uma entidade
 `IfcSurfaceStyle`, compare `original` (cor e opacidade IFC) com `effective`
 (aparência enviada ao renderer). Para deixar o clique atravessar só os
-vidros, acrescente `bim.Material(selectable=False) @ janelas @ vidros` à tupla.
+vidros, acrescente `bim.Style(selectable=False) @ janelas @ vidros` à tupla.
 O mesmo recorte funciona com `visible=False` ou `opacity=0.5`.
 
 A consulta aceita o par indicado.
@@ -659,7 +659,7 @@ props = estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
 ```
 
 Use `Material` para propriedades por elemento ou superfície.
-Estenda `Style` para condições globais da vista.
+Estenda `Style` para comportamentos ou use `scope="view"` para condições globais.
 `Setting` oferece validação, herança e metadados `default` e `doc` somente leitura.
 Settings de uma subclasse são recebidos como palavras-chave na própria
 subclasse.

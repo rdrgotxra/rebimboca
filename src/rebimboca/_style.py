@@ -1,4 +1,4 @@
-"""Declare view conditions and ordered content compositions."""
+"""Compose materials and declare behavior and view conditions."""
 
 from . import _validate
 from ._definition import (
@@ -7,20 +7,32 @@ from ._definition import (
     _Definition,
     as_tuple,
 )
-from ._material import Material
+from ._material import DEFAULT_SELECTABLE, Material
 
+_FALLBACK_VISIBLE = True
 _FALLBACK_BACKGROUND = "white"
 
 
 class Style(_Definition):
-    """Compose graphical contributions and declare view conditions."""
+    """Compose sources and control visibility, picking and the view."""
 
-    __slots__ = ()
-    _domain = "view"
+    __slots__ = ("_view",)
+    _domains = ("content", "view")
     composition = Composition(Material, restrictions=True)
 
+    visible = Setting(
+        bool,
+        default=_FALLBACK_VISIBLE,
+        doc="Whether the targeted content is drawn.",
+    )
+    selectable = Setting(
+        bool,
+        default=DEFAULT_SELECTABLE,
+        doc="Whether the pointer may select the element.",
+    )
     background = Setting(
         _validate.color,
+        scope="view",
         default=_FALLBACK_BACKGROUND,
         doc="Background color for the view.",
     )
@@ -30,6 +42,8 @@ class Style(_Definition):
         *sources,
         name=None,
         description=None,
+        visible=None,
+        selectable=None,
         background=None,
         **extra,
     ):
@@ -37,6 +51,8 @@ class Style(_Definition):
             sources,
             name,
             description,
+            visible=visible,
+            selectable=selectable,
             background=background,
             **extra,
         )
