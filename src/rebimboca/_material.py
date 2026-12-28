@@ -77,7 +77,7 @@ class Material(_Definition):
 
     def __init__(
         self,
-        *sources,
+        *bases,
         name=None,
         description=None,
         color=None,
@@ -87,16 +87,16 @@ class Material(_Definition):
         side=None,
         **extra,
     ):
-        if len(sources) == 1 and isinstance(sources[0], str):
+        if len(bases) == 1 and isinstance(bases[0], str):
             if shading is not None:
                 raise TypeError("Duplicate shading")
-            shading, sources = sources[0], ()
-        validate_sources(sources, Material)
+            shading, bases = bases[0], ()
+        validate_sources(bases, Material)
         self._contextual = any(
-            isinstance(s, Restriction) or s._contextual for s in sources
+            isinstance(s, Restriction) or s._contextual for s in bases
         )
         super().__init__(
-            sources,
+            bases,
             name,
             description,
             color=color,

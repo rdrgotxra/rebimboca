@@ -2,7 +2,7 @@
 
 from ._definition import Setting
 from ._material import Material
-from ._style import Style
+from ._style import Display, Environment, Style
 
 __all__ = [
     "alert",
@@ -26,14 +26,13 @@ class _Ghost(Material):
     )
 
 
-default = Style(background="#e3e9ee")
-selected = Style(color="#ff9d00", opacity=1)
-highlight = Style(color="#ffb000")
-hidden = Style(visible=False)
-visible = Style(visible=True)
+default = Environment(background="#e3e9ee")
+selected = Display(color="#ff9d00", opacity=1)
+highlight = Display(color="#ffb000")
+hidden = Display(visible=False)
+visible = Display(visible=True)
 ghost = Style(
     _Ghost(color="#b6c2ce", screen_mask=True),
-    opacity=0.25,
-    selectable=False,
+    Display(opacity=0.25, selectable=False),
 )
-alert = Style(color="#ff6347")
+alert = Display(color="#ff6347")

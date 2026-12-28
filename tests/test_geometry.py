@@ -46,22 +46,22 @@ def test_only_presentation_requests_missing_included_geometry(calls):
     assert calls == [{wall}, {extra}]
 
 
-@pytest.mark.parametrize("mask", [bim.presets.hidden, bim.Style(opacity=0)])
+@pytest.mark.parametrize("mask", [bim.presets.hidden, bim.Display(opacity=0)])
 def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
     model, wall = _wall(0)
     other = model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
-    view = bim.View(source=model, style=mask)
+    view = bim.View(source=model, layers=mask)
     try:
         bim.selection.set(wall)
         view.render((64, 64))
         assert wall in view and wall in bim.selection()
         assert calls == []
-        view.style = mask @ wall
+        view.layers = mask @ wall
         view.render((64, 64))
         assert calls == [{other}]
-        del view.style
+        del view.layers
         view.render((64, 64))
         assert calls == [{other}, {wall}]
         view.render((64, 64))

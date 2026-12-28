@@ -25,10 +25,10 @@ for name in ("rebimboca._session", "rebimboca.console", "rebimboca.marimo",
     sys.modules[name] = None
 import rebimboca as bim
 from rendercanvas.offscreen import RenderCanvas
-view = bim.View(source=lambda: ["w"], style=bim.Style(color="red"))
+view = bim.View(source=lambda: ["w"], layers=bim.Display(color="red"))
 assert hasattr(view, "show")
 assert not hasattr(bim, "session")
-assert "red" in repr(view) and "red" in repr(view.style)
+assert "red" in repr(view) and "red" in repr(view.layers)
 panel = view.present(RenderCanvas(size=(32, 32)))
 bim.update(view)
 assert view.explain("w")["resolved"] == {"color": "red"}
@@ -74,14 +74,14 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
 def test_detached_study_participates_in_general_update_only():
     query = Mock(return_value=["w"])
     study = core.presets.hidden @ query
-    view = core.View(style=study)
-    del view.style
+    view = core.View(layers=study)
+    del view.layers
     query.return_value = ["door"]
     core.update(view)
     assert study.selection() == {"w"}
     core.update()
-    view.style = study
-    assert view.style.selection() == {"door"}
+    view.layers = study
+    assert view.layers.selection() == {"door"}
     assert query.call_count == 2
 
 
@@ -106,9 +106,9 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
     shared = (core.presets.ghost @ query).selection
     independent = Mock(return_value=["floor"])
     combined = (shared, independent)
-    paper = core.Style()
-    a = core.View(source=shared, style=paper)
-    b = core.View(source=combined, style=paper)
+    paper = core.Environment()
+    a = core.View(source=shared, layers=paper)
+    b = core.View(source=combined, layers=paper)
     other = core.View(source="door")
     ports = [Mock() for _ in range(3)]
     for view, port in zip((a, b, other), ports, strict=True):
@@ -148,12 +148,12 @@ def test_marimo_show_reuses_and_releases_widget(monkeypatch):
     from rebimboca import _viewport
 
     monkeypatch.setattr(_viewport, "RenderCanvas", AnywidgetRenderCanvas)
-    view = core.View(style=core.Style())
+    view = core.View(layers=core.Environment())
     try:
         canvas = view.show(size=(100, 80))
         assert isinstance(canvas, AnywidgetRenderCanvas)
         assert view.show() is canvas
-        view.style.background = "red"
+        view.layers.background = "red"
         first = next(iter(view._presentations))
         assert first._background.material.color_bottom_left == "red"
         canvas.close()

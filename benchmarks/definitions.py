@@ -18,7 +18,7 @@ class Surface:
 
 
 def measure(model, material):
-    view = bim.View(source=model.keys(), style=material)
+    view = bim.View(source=model.keys(), layers=material)
     palette = Palette()
     samples = []
     for _ in range(9):

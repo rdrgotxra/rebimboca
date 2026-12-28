@@ -6,11 +6,13 @@ from ._definition import Setting
 from ._material import Material
 from ._runtime import update
 from ._selection import Selection, selection
-from ._style import Style
+from ._style import Display, Environment, Style
 from ._view import View
 
 __all__ = [
     "Camera",
+    "Display",
+    "Environment",
     "Material",
     "Selection",
     "Setting",

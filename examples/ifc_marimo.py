@@ -35,14 +35,16 @@ def _(bim, mo, model):
     ]
     clay = bim.Material(color="#afbaca", shading="flat")
     glass = bim.Material(color="lightblue", opacity=0.3)
-    paper = bim.Style(clay, glass @ glazing, background="#f5f2ec")
+    paper = bim.Style(
+        clay, glass @ glazing, bim.Environment(background="#f5f2ec")
+    )
     walls = model.by_type("IfcWall")
     left = bim.View(
         source=model,
-        style=(paper, bim.presets.alert @ walls),
+        layers=(paper, bim.presets.alert @ walls),
         selection=cursor,
     )
-    right = bim.View(source=model, style=paper, selection=cursor)
+    right = bim.View(source=model, layers=paper, selection=cursor)
     return cursor, left, paper, picked, right, walls
 
 
@@ -66,7 +68,7 @@ def _(mo):
 
 @app.cell
 def _(bim, opacity, paper, right, walls):
-    right.style = (paper, bim.Style(opacity=opacity.value) @ walls)
+    right.layers = (paper, bim.Display(opacity=opacity.value) @ walls)
 
 
 @app.cell

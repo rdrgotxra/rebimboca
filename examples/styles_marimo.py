@@ -1,4 +1,4 @@
-"""Adjust a shared style background from a Marimo widget."""
+"""Adjust the environment background from a Marimo widget."""
 
 import marimo
 
@@ -17,8 +17,8 @@ def _():
 
 @app.cell
 def _(bim):
-    paper = bim.Style(background="white")
-    plan = bim.View(style=paper)
+    paper = bim.Environment(background="white")
+    plan = bim.View(layers=paper)
     plan.show()
     return paper, plan
 

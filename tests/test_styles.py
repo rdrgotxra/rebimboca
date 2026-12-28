@@ -14,9 +14,9 @@ from rebimboca.presets import hidden, visible
 
 
 def test_setting_scope_selects_element_or_view():
-    assert isinstance(bim.Style.color, Setting)
-    assert bim.Style.color.scope == "element"
-    assert bim.Style.background.scope == "view"
+    assert isinstance(bim.Display.color, Setting)
+    assert bim.Display.color.scope == "element"
+    assert bim.Environment.background.scope == "view"
     with pytest.raises(TypeError):
         Setting(int)
     with pytest.raises(ValueError, match="Expected 'element' or 'view'"):
@@ -24,7 +24,7 @@ def test_setting_scope_selects_element_or_view():
 
 
 def test_omitted_setting_leaves_subclass_property_untouched():
-    class Ink(bim.Style):
+    class Ink(bim.Display):
         @property
         def color(self):
             return "black"
@@ -35,7 +35,7 @@ def test_omitted_setting_leaves_subclass_property_untouched():
 
 
 def test_setting_domains_follow_subclass_overrides_and_live_values():
-    class Ink(bim.Style):
+    class Ink(bim.Display):
         width = Setting(int, "element")
         color = Setting(str, "view")
 
@@ -46,13 +46,13 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
     ink.width = 1
     assert ink.resolve("wall") == {"width": 1}
     assert ink.resolve() == {"color": "red", "width": 1}
-    assert bim.Style(ink).color is None
+    assert bim.Display(ink).color is None
     assert bim.Style(ink).resolve()["color"] == "red"
     assert Pen().resolve("wall") == {}
     assert ink.declared == {"color": "red", "width": 1}
     ink.width = 2
     assert ink.resolve("wall") == {"width": 2}
-    assert bim.Style(color="red").resolve("wall") == {"color": "red"}
+    assert bim.Display(color="red").resolve("wall") == {"color": "red"}
 
 
 @pytest.mark.parametrize(
@@ -60,15 +60,16 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
     ["visible", "selectable", "opacity", "color", "background"],
 )
 def test_none_restores_inheritance_on_construction_and_assignment(name):
-    base = bim.Style(
+    base = bim.Display(
         visible=False,
         selectable=False,
         opacity=0,
         color="red",
-        background="white",
     )
+    if name == "background":
+        base = bim.Environment(background="white")
     target = None if name == "background" else "wall"
-    style = bim.Style(base, **{name: None})
+    style = type(base)(base, **{name: None})
     assert style.declared == {}
     assert getattr(style, name) is None
     assert style.resolve(target)[name] is getattr(base, name)
@@ -84,8 +85,8 @@ def test_none_restores_inheritance_on_construction_and_assignment(name):
 
 
 def test_effect_stores_only_valid_local_declarations():
-    style = bim.Style()
-    assert isinstance(bim.Style.visible, Setting)
+    style = bim.Display()
+    assert isinstance(bim.Display.visible, Setting)
     assert style.visible is None
     assert style.resolve("wall") == {}
     style.visible = False
@@ -93,7 +94,7 @@ def test_effect_stores_only_valid_local_declarations():
         with pytest.raises(TypeError, match="visible expects bool"):
             style.visible = invalid
         with pytest.raises(TypeError, match="visible expects bool"):
-            bim.Style(visible=invalid)
+            bim.Display(visible=invalid)
         assert style.visible is False
     del style.visible
     del style.visible
@@ -102,9 +103,9 @@ def test_effect_stores_only_valid_local_declarations():
 
 
 def test_selectable_is_an_element_setting_with_boolean_values():
-    style = bim.Style(selectable=False)
-    assert isinstance(bim.Style.selectable, Setting)
-    assert bim.Style.selectable.scope == "element"
+    style = bim.Display(selectable=False)
+    assert isinstance(bim.Display.selectable, Setting)
+    assert bim.Display.selectable.scope == "element"
     assert style.resolve() == {"selectable": False}
     assert style.resolve("wall") == {"selectable": False}
     for invalid in (0, 1, "yes"):
@@ -117,8 +118,8 @@ def test_selectable_is_an_element_setting_with_boolean_values():
 
 
 def test_selectable_composes_by_scope_and_priority():
-    base = bim.Style(selectable=False)
-    doors = bim.Style(selectable=True) @ "door"
+    base = bim.Display(selectable=False)
+    doors = bim.Display(selectable=True) @ "door"
     study = bim.Style(base, doors)
     assert study.resolve("wall") == {"selectable": False}
     assert study.resolve("door") == {"selectable": True}
@@ -133,12 +134,12 @@ def test_settings_expose_scope_defaults_and_documentation():
     assert plain.has_default is False and plain.default is None
     explicit = Setting(object, "element", default=None)
     assert explicit.has_default is True and explicit.default is None
-    assert bim.Style.visible.name == "visible"
-    assert bim.Style.visible.default is True
-    assert bim.Style.selectable.default is True
-    assert bim.Style.background.default == "white"
-    assert bim.Style.opacity.default is None
-    assert "drawn" in bim.Style.visible.doc
+    assert bim.Display.visible.name == "visible"
+    assert bim.Display.visible.default is True
+    assert bim.Display.selectable.default is True
+    assert bim.Environment.background.default == "white"
+    assert bim.Display.opacity.default is None
+    assert "drawn" in bim.Display.visible.doc
     with pytest.raises(AttributeError):
         custom.default = 3
     with pytest.raises(AttributeError):
@@ -158,22 +159,22 @@ def test_settings_expose_scope_defaults_and_documentation():
 def test_custom_setting_names_cannot_shadow_style_api():
     with pytest.raises(TypeError, match="conflicts"):
 
-        class BadName(bim.Style):
+        class BadName(bim.Display):
             name = bim.Setting(str, "view")
 
     with pytest.raises(TypeError, match="conflicts"):
 
-        class BadMethod(bim.Style):
+        class BadMethod(bim.Display):
             resolve = bim.Setting(object, "element")
 
     with pytest.raises(TypeError, match="private"):
 
-        class BadPrivate(bim.Style):
+        class BadPrivate(bim.Display):
             _hidden = bim.Setting(bool, "view")
 
     with pytest.raises(TypeError, match="reserves 'material'"):
 
-        class BadFinish(bim.Style):
+        class BadFinish(bim.Display):
             material = bim.Setting(object, "element")
 
 
@@ -183,11 +184,11 @@ def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
         _runtime, "refresh", lambda affected, **kwargs: calls.append(affected)
     )
 
-    class Dynamic(bim.Style):
+    class Dynamic(bim.Display):
         computed = bim.Setting(object, "element")
 
     style = Dynamic()
-    view = bim.View(source="wall", style=style)
+    view = bim.View(source="wall", layers=style)
 
     def compute(view, element):
         return True
@@ -195,11 +196,11 @@ def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
     style.computed = compute
     style.computed = compute
     assert len(calls) == 1
-    assert view.style is style
+    assert view.layers is style
 
 
 def test_setting_handles_array_values_and_ambiguous_equality():
-    class Values(bim.Style):
+    class Values(bim.Display):
         value = bim.Setting(np.ndarray, "element")
 
     style = Values()
@@ -212,7 +213,7 @@ def test_setting_handles_array_values_and_ambiguous_equality():
         def __eq__(self, other):
             raise ValueError("ambiguous")
 
-    class Other(bim.Style):
+    class Other(bim.Display):
         value = bim.Setting(object, "element")
 
     other = Other()
@@ -222,12 +223,12 @@ def test_setting_handles_array_values_and_ambiguous_equality():
 
 
 def test_opacity_accepts_numpy_scalars():
-    assert bim.Style(opacity=np.float32(0.5)).opacity == pytest.approx(0.5)
-    assert bim.Style(opacity=np.int64(1)).opacity == 1
+    assert bim.Display(opacity=np.float32(0.5)).opacity == pytest.approx(0.5)
+    assert bim.Display(opacity=np.int64(1)).opacity == 1
 
 
 def test_third_party_style_declares_and_accepts_custom_settings():
-    class Review(bim.Style):
+    class Review(bim.Display):
         width = bim.Setting(int, "element", default=2, doc="Width in mm.")
         page = bim.Setting(str, "view")
 
@@ -246,7 +247,7 @@ def test_third_party_style_declares_and_accepts_custom_settings():
 
 
 def test_shadowed_setting_keyword_accepts_none():
-    class Width(bim.Style):
+    class Width(bim.Display):
         width = bim.Setting(int, "element")
 
     class HiddenWidth(Width):
@@ -263,11 +264,11 @@ def test_custom_callable_setting_is_data_not_evaluation():
         calls.append((view, element))
         return True
 
-    class Dynamic(bim.Style):
+    class Dynamic(bim.Display):
         computed = bim.Setting(object, "element", doc="Consumer evaluates.")
 
     dynamic = Dynamic(computed=compute)
-    view = bim.View(source="wall", style=dynamic)
+    view = bim.View(source="wall", layers=dynamic)
     assert view.resolve("wall") == {"computed": compute}
     report = view.explain("wall")
     assert report["presented"]["computed"] is compute
@@ -293,11 +294,11 @@ def test_unknown_public_attributes_and_foreign_operands_are_rejected():
 
 
 def test_composition_keeps_priority_and_live_sources():
-    base = bim.Style(color="red", opacity=0.4)
-    top = bim.Style(color="blue")
+    base = bim.Display(color="red", opacity=0.4)
+    top = bim.Display(color="blue")
     composed = bim.Style(base, top)
     assert isinstance(composed, bim.Style) and composed is not base
-    assert composed.name is None and composed.declared == {}
+    assert composed.name is None and not hasattr(composed, "declared")
     assert composed.resolve("wall") == {"color": "blue", "opacity": 0.4}
     base.opacity = 0.7
     assert composed.resolve("wall")["opacity"] == 0.7
@@ -307,8 +308,8 @@ def test_composition_keeps_priority_and_live_sources():
 
 
 def test_composition_accepts_restrictions_in_both_orders():
-    base = bim.Style(color="red")
-    top = bim.Style(color="blue")
+    base = bim.Display(color="red")
+    top = bim.Display(color="blue")
     rule = top @ "wall"
     left = bim.Style(base, rule)
     right = bim.Style(rule, base)
@@ -316,7 +317,7 @@ def test_composition_accepts_restrictions_in_both_orders():
     assert left.resolve("door") == {"color": "red"}
     assert right.resolve("wall") == {"color": "red"}
     assert right.resolve("door") == {"color": "red"}
-    assert (bim.Style(rule, bim.Style(opacity=0.5))).resolve("wall") == {
+    assert (bim.Style(rule, bim.Display(opacity=0.5))).resolve("wall") == {
         "color": "blue",
         "opacity": 0.5,
     }
@@ -331,19 +332,19 @@ def test_visual_composition_rejects_pipes():
 
 
 def test_composition_precedence_binds_restrictions_first():
-    base = bim.Style(color="red")
-    top = bim.Style(color="blue")
+    base = bim.Display(color="red")
+    top = bim.Display(color="blue")
     composed = bim.Style(base, top @ "wall")
     assert composed.resolve("wall") == {"color": "blue"}
     assert composed.resolve("door") == {"color": "red"}
 
 
 def test_composition_is_a_plain_style_for_subclasses():
-    class Ink(bim.Style):
+    class Ink(bim.Display):
         width = Setting(int, "element")
 
     ink = Ink(width=2, color="red")
-    composed = bim.Style(ink, bim.Style(opacity=0.3))
+    composed = bim.Style(ink, bim.Display(opacity=0.3))
     assert type(composed) is bim.Style
     assert composed.resolve("wall") == {
         "width": 2,
@@ -353,24 +354,26 @@ def test_composition_is_a_plain_style_for_subclasses():
 
 
 def test_composition_repr_preserves_explicit_groups():
-    base = bim.Style(name="Base", color="red")
+    base = bim.Display(name="Base", color="red")
     rule = bim.presets.highlight @ {"w1", "w2"}
-    study = bim.Style(bim.Style(base, bim.Style(opacity=0.3)), rule)
+    study = bim.Style(bim.Style(base, bim.Display(opacity=0.3)), rule)
     assert repr(study) == (
-        "Style(Style(Style(name='Base', color='red'), "
-        "Style(opacity=0.3)), Style(color='#ffb000') @ 2 elements)"
+        "Style(Style(Display(name='Base', color='red'), "
+        "Display(opacity=0.3)), Display(color='#ffb000') @ 2 elements)"
     )
 
 
 def test_style_constructor_accepts_positional_contributions():
-    base = bim.Style(color="red")
-    top = bim.Style(opacity=0.5)
-    assert bim.Style(base, top, base).sources == (base, top, base)
+    base = bim.Display(color="red")
+    top = bim.Display(opacity=0.5)
+    assert bim.Style(base, top, base).layers == (base, top, base)
     with pytest.raises(TypeError):
         bim.Style((base, top))
     with pytest.raises(TypeError):
         bim.Style(None)
-    local = bim.Style(base, top, color="blue")
+    with pytest.raises(TypeError, match="color"):
+        bim.Style(base, top, color="blue")
+    local = bim.Style(base, top, bim.Display(color="blue"))
     assert local.resolve("wall") == {
         "color": "blue",
         "opacity": 0.5,
@@ -386,9 +389,9 @@ def test_augmented_restriction_rebinds_without_changing_the_shared_style():
 
 
 def test_empty_specializations_are_independent_but_follow_the_source():
-    source = bim.Style(hidden, opacity=0.3)
-    a, b = bim.Style(source), bim.Style(source)
-    assert isinstance(a, bim.Style)
+    source = bim.Display(hidden, opacity=0.3)
+    a, b = bim.Display(source), bim.Display(source)
+    assert isinstance(a, bim.Display)
     assert a is not b and a is not source
     assert a.declared == {} and b.declared == {}
     assert a.opacity is a.visible is None
@@ -402,7 +405,7 @@ def test_empty_specializations_are_independent_but_follow_the_source():
 def test_restriction_keeps_the_original_style_without_copying_it():
     from rebimboca._definition import Restriction
 
-    class Ink(bim.Style):
+    class Ink(bim.Display):
         width = Setting(int, "element")
 
         def __copy__(self):
@@ -429,12 +432,14 @@ def test_restriction_keeps_the_original_style_without_copying_it():
 
 
 def test_only_explicit_restrictions_limit_local_declarations():
-    red = bim.Style(color="red")
+    red = bim.Display(color="red")
     walls = red @ "wall"
-    general = bim.Style(walls, opacity=0.5, background="blue")
-    local = bim.Style(red, opacity=0.5) @ "wall"
+    general = bim.Style(
+        walls, bim.Display(opacity=0.5), bim.Environment(background="blue")
+    )
+    local = bim.Display(red, opacity=0.5) @ "wall"
     assert not hasattr(general, "scope")
-    assert general.color is None
+    assert not hasattr(general, "color")
     assert general.resolve() == {"background": "blue", "opacity": 0.5}
     assert general.resolve("door") == {"opacity": 0.5}
     assert general.resolve("wall") == local.resolve("wall")
@@ -443,33 +448,38 @@ def test_only_explicit_restrictions_limit_local_declarations():
 
 
 def test_composed_reads_are_local_and_resolution_follows_sources():
-    base = bim.Style(color="red", background="white", opacity=0.7)
-    top = bim.Style(color="blue")
+    base = bim.Style(
+        bim.Display(color="red", opacity=0.7),
+        bim.Environment(background="white"),
+    )
+    top = bim.Display(color="blue")
     study = bim.Style(base, top, bim.presets.hidden @ "wall")
-    assert study.color is study.background is None
+    assert not hasattr(study, "color") and not hasattr(study, "background")
     assert study.resolve("wall")["color"] == "blue"
     assert study.resolve()["background"] == "white"
-    assert study.visible is None
+    assert not hasattr(study, "visible")
     assert study.resolve("wall")["visible"] is False
     del top.color
     assert study.resolve("wall")["color"] == "red"
-    study.opacity = 0.2
-    del study.opacity
-    assert study.opacity is None
+    top.opacity = 0.2
+    assert study.resolve("wall")["opacity"] == 0.2
+    del top.opacity
+    assert top.opacity is None
     assert study.resolve("wall")["opacity"] == 0.7
 
 
 def test_repeated_restrictions_share_one_style():
-    base = bim.Style(bim.Style(opacity=0.3))
+    override = bim.Display()
+    base = bim.Style(bim.Display(opacity=0.3), override)
     walls = base @ {"wall", "door"}
     repeated = walls @ "wall" @ "wall"
     assert repeated.style is walls.style is base
-    base.opacity = 0.7
+    override.opacity = 0.7
     assert repeated.resolve("door") == {}
     study = bim.Style(repeated)
-    assert study.opacity is None
+    assert not hasattr(study, "opacity")
     assert study.resolve("wall") == {"opacity": 0.7}
-    del base.opacity
+    del override.opacity
     assert repeated.resolve("wall") == {"opacity": 0.3}
 
 
@@ -487,28 +497,28 @@ def test_existing_selections_remain_linked_on_both_sides_of_intersection():
 
 
 def test_skipping_a_restriction_does_not_hide_a_shared_source():
-    red = bim.Style(color="red")
-    study = bim.Style(red, bim.Style(color="blue") @ "door", red @ "wall")
+    red = bim.Display(color="red")
+    study = bim.Style(red, bim.Display(color="blue") @ "door", red @ "wall")
     assert study.resolve("door") == {"color": "blue"}
     assert study.resolve("roof") == study.resolve("wall") == {"color": "red"}
 
 
 def test_specialization_accepts_only_named_declarations():
-    paper = bim.Style(opacity=0.3)
+    paper = bim.Display(opacity=0.3)
     with pytest.raises(TypeError):
         bim.Style(paper, "wall")
     for name in ("element", "opacty", "resolve", "_scope"):
         with pytest.raises(TypeError, match=name):
             bim.Style(paper, **{name: 1})
     with pytest.raises(ValueError, match="opacity"):
-        bim.Style(paper, opacity=2)
+        bim.Display(paper, opacity=2)
     assert paper.opacity == 0.3
 
 
 def test_successive_restrictions_include_later_local_declarations():
     walls = {"wall_1", "wall_2"}
     floor = {"wall_1", "door_1"}
-    visible = bim.Style(visible=True)
+    visible = bim.Display(visible=True)
     variants = (
         visible @ walls @ floor,
         visible @ floor @ walls,
@@ -524,7 +534,7 @@ def test_successive_restrictions_include_later_local_declarations():
 
 
 def test_rescoping_keeps_intermediate_scoped_style_live():
-    a = bim.Style(hidden) @ {"wall", "door"}
+    a = bim.Display(hidden) @ {"wall", "door"}
     study = a @ {"wall", "slab"}
     a.style.visible = True
     assert study.resolve("wall") == {"visible": True}
@@ -533,7 +543,7 @@ def test_rescoping_keeps_intermediate_scoped_style_live():
 
 
 def test_disjoint_scopes_stay_empty_after_specialization():
-    empty = bim.Style(visible, opacity=0) @ "wall" @ "door"
+    empty = bim.Display(visible, opacity=0) @ "wall" @ "door"
     assert empty.resolve("wall") == empty.resolve("door") == {}
     with pytest.raises(AttributeError):
         empty.background = "white"
@@ -542,7 +552,7 @@ def test_disjoint_scopes_stay_empty_after_specialization():
 def test_selection_is_captured_and_empty_selection_matches_nothing():
     source = ["wall"]
     selection = (key for key in source)
-    a = bim.Style(hidden) @ selection
+    a = bim.Display(hidden) @ selection
     source.append("door")
     a.style.visible = True
     assert list(selection) == []
@@ -564,7 +574,7 @@ def test_nested_selections_unite_before_scopes_intersect():
     assert scoped.selection() == frozenset({"w1", "w2", "d1", "d2"})
     detail = scoped @ ("w1", [["d2", "slab"]])
     assert detail.selection() == frozenset({"w1", "d2"})
-    with pytest.raises(TypeError, match="not Styles"):
+    with pytest.raises(TypeError, match="not representation layers"):
         hidden @ (doors, [bim.presets.ghost])
 
 
@@ -579,7 +589,7 @@ def test_styles_are_not_selection_targets():
         generated,
         [hidden @ "wall"],
     ):
-        with pytest.raises(TypeError, match="not Styles"):
+        with pytest.raises(TypeError, match="not representation layers"):
             bim.presets.ghost @ target
 
 
@@ -588,7 +598,7 @@ def test_ifc_entity_is_a_single_selection_element():
 
     model = ifc.file(schema="IFC4")
     wall = model.create_entity("IfcWall", Name="Z")
-    ghost = bim.Style(opacity=0.3)
+    ghost = bim.Display(opacity=0.3)
 
     assert (ghost @ wall).resolve(wall) == {"opacity": 0.3}
     assert (ghost @ wall).resolve(wall) == (ghost @ [wall]).resolve(wall)
@@ -607,47 +617,49 @@ def test_presets_share_local_edits_and_deletions(
     name, setting, original, custom
 ):
     preset = getattr(bim.presets, name)
-    assert isinstance(preset, bim.Style)
+    display = preset.layers[-1] if isinstance(preset, bim.Style) else preset
+    assert isinstance(display, bim.Display)
     assert not hasattr(bim, name)
-    a, b = bim.Style(preset), bim.Style(preset)
+    override = bim.Display()
+    a, b = bim.Style(preset, override), bim.Style(preset)
     assert a is not b
-    assert getattr(preset, setting) == original
+    assert getattr(display, setting) == original
     remaining = preset.resolve("wall")
     assert remaining.pop(setting) == original
     assert preset.resolve("wall") == {**remaining, setting: original}
     try:
-        setattr(a, setting, original)
-        setattr(preset, setting, custom)
+        setattr(override, setting, original)
+        setattr(display, setting, custom)
         assert a.resolve("wall") == {**remaining, setting: original}
         assert b.resolve("wall") == {**remaining, setting: custom}
-        delattr(a, setting)
+        delattr(override, setting)
         assert a.resolve("wall") == {**remaining, setting: custom}
-        delattr(preset, setting)
-        assert getattr(preset, setting) is None
+        delattr(display, setting)
+        assert getattr(display, setting) is None
         assert preset.resolve("wall") == remaining
         assert a.resolve("wall") == b.resolve("wall") == remaining
     finally:
-        setattr(preset, setting, original)
+        setattr(display, setting, original)
 
 
 def test_opacity_is_a_local_declaration_and_accepts_endpoints():
-    a = bim.Style()
+    a = bim.Display()
     assert a.opacity is None
     assert a.resolve("wall") == {}
     a.opacity = 0
     assert a.opacity == 0
-    assert bim.Style(opacity=1.0).opacity == 1.0
+    assert bim.Display(opacity=1.0).opacity == 1.0
     del a.opacity
     assert a.opacity is None
 
 
 @pytest.mark.parametrize("value", [True, False, "0.5"])
 def test_opacity_rejects_invalid_types(value):
-    style = bim.Style(opacity=0.3)
+    style = bim.Display(opacity=0.3)
     with pytest.raises(TypeError, match="opacity expects"):
         style.opacity = value
     with pytest.raises(TypeError, match="opacity expects"):
-        bim.Style(opacity=value)
+        bim.Display(opacity=value)
     assert style.opacity == 0.3
 
 
@@ -656,13 +668,13 @@ def test_opacity_rejects_invalid_types(value):
 )
 def test_opacity_rejects_invalid_range(value):
     with pytest.raises(ValueError, match="between 0 and 1"):
-        bim.Style(opacity=value)
+        bim.Display(opacity=value)
 
 
 def test_background_uses_native_color_validation_before_storage():
     from pygfx import Color
 
-    style = bim.Style(background=Color("white"))
+    style = bim.Environment(background=Color("white"))
     assert style.background == Color("white")
     style.background = (1, 0, 0)
     assert style.background == (1, 0, 0)
@@ -675,8 +687,8 @@ def test_background_uses_native_color_validation_before_storage():
 
 
 def test_only_the_receiving_styles_own_scope_limits_declarations():
-    base = bim.Style(background="white", opacity=0.3)
-    review = bim.Style(base, visible=True)
+    base = bim.Environment(background="white")
+    review = bim.Style(base, bim.Display(opacity=0.3, visible=True))
     scoped = review @ "wall"
     base.background = "blue"
     assert review.resolve() == {
@@ -684,7 +696,7 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
         "visible": True,
         "opacity": 0.3,
     }
-    review.background = "red"
+    base.background = "red"
     assert scoped.resolve() == {}
     assert scoped.resolve("wall") == {"visible": True, "opacity": 0.3}
     assert scoped.resolve("door") == {}
@@ -696,47 +708,54 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
 
 def test_style_repr_shows_effective_values_and_scope():
     assert repr(bim.Style()) == "Style()"
-    assert repr(bim.Style(background="ivory")) == "Style(background='ivory')"
-    assert repr(bim.Style(opacity=0.3)) == "Style(opacity=0.3)"
-    faint = bim.Style(opacity=0.3)
-    assert repr(bim.Style(faint)) == "Style(Style(opacity=0.3))"
-    assert repr(faint @ {"wall", "door"}) == "Style(opacity=0.3) @ 2 elements"
-    assert repr(faint @ "wall") == "Style(opacity=0.3) @ 1 element"
+    assert (
+        repr(bim.Environment(background="ivory"))
+        == "Environment(background='ivory')"
+    )
+    assert repr(bim.Display(opacity=0.3)) == "Display(opacity=0.3)"
+    faint = bim.Display(opacity=0.3)
+    assert repr(bim.Style(faint)) == "Style(Display(opacity=0.3))"
+    assert (
+        repr(faint @ {"wall", "door"}) == "Display(opacity=0.3) @ 2 elements"
+    )
+    assert repr(faint @ "wall") == "Display(opacity=0.3) @ 1 element"
 
 
 def test_source_and_scope_are_read_only_links():
-    paper = bim.Style(background="ivory")
-    faint = bim.Style(paper, opacity=0.1)
+    paper = bim.Environment(background="ivory")
+    faint = bim.Style(paper)
     walls = faint @ {"w1", "w2"}
-    assert faint.sources == (paper,) and paper.sources == ()
+    assert faint.layers == (paper,) and paper.bases == ()
     assert walls.selection() == frozenset({"w1", "w2"})
     with pytest.raises(AttributeError):
-        faint.sources = (paper,)
+        faint.layers = (paper,)
     with pytest.raises(AttributeError):
         walls.selection = bim.Selection()
 
 
 def test_reading_a_setting_returns_the_local_value():
-    paper = bim.Style(background="ivory")
-    faint = bim.Style(paper, opacity=0.1)
+    paper = bim.Display(color="ivory")
+    faint = bim.Display(paper, opacity=0.1)
     assert faint.opacity == 0.1
-    assert faint.background is None
-    assert faint.resolve()["background"] == "ivory"
+    assert faint.color is None
+    assert faint.resolve()["color"] == "ivory"
     assert faint.declared == {"opacity": 0.1}
-    assert paper.declared == {"background": "ivory"}
-    assert repr(faint) == "Style(Style(background='ivory'), opacity=0.1)"
+    assert paper.declared == {"color": "ivory"}
+    assert repr(faint) == "Display(Display(color='ivory'), opacity=0.1)"
 
 
 def test_view_wide_settings_do_not_cross_a_restriction():
-    paper = bim.Style(background="ivory")
-    restricted = paper @ {"wall"}
+    paper = bim.Environment(background="ivory")
+    with pytest.raises(TypeError, match="entire view"):
+        paper @ {"wall"}
+    restricted = bim.Style(paper) @ {"wall"}
     assert paper.background == "ivory"
-    assert restricted.style is paper
+    assert restricted.source.layers == (paper,)
     assert restricted.resolve() == {}
 
 
 def test_inherited_custom_settings_follow_view_and_element_scope():
-    class Ink(bim.Style):
+    class Ink(bim.Display):
         width = Setting(int, "element")
         paper_size = Setting(str, "view")
 
@@ -752,13 +771,13 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     ink.width = 2
     ink.paper_size = "A3"
     detail = Ink(ink) @ {"wall", "door"} @ "wall"
-    assert detail.style.sources == (ink,)
+    assert detail.style.bases == (ink,)
     assert ink.label == "cut"
     assert ink.resolve() == {"paper_size": "A3", "width": 2}
     assert detail.resolve() == {}
     with pytest.raises(AttributeError):
         detail.paper_size = "A4"
-    plan = bim.View(source=("wall", "door"), style=(ink, detail))
+    plan = bim.View(source=("wall", "door"), layers=(ink, detail))
     detail.style.width = 0
     assert plan.resolve("wall") == {"width": 0}
     assert plan.resolve("door") == {"width": 2}
@@ -768,7 +787,7 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
 
 
 def test_resolution_releases_dynamic_subclasses():
-    class Temporary(bim.Style):
+    class Temporary(bim.Display):
         width = Setting(int, "element")
 
     ref = weakref.ref(Temporary)
@@ -781,10 +800,11 @@ def test_resolution_releases_dynamic_subclasses():
 def test_constructor_validates_without_scanning_views(monkeypatch):
     calls = []
     monkeypatch.setattr(_runtime, "notify", lambda *args: calls.append(args))
-    paper = bim.Style(bim.Material(opacity=0.4), visible=True)
+    paper = bim.Display(visible=True)
+    bim.Style(bim.Material(opacity=0.4), paper)
     with pytest.raises(ValueError):
         bim.Material(opacity=2)
     assert not calls
     del paper.visible
     paper.visible = None
-    assert calls == [(paper, bim.Style.visible)]
+    assert calls == [(paper, bim.Display.visible)]

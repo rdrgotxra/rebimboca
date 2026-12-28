@@ -29,6 +29,9 @@ git diff "$a" "$b" -- tests
 
 ## Uma interação para seguir no código
 
+Para executar o exemplo nas duas revisões históricas, passe `style=`
+no lugar de `layers=` ao construir `review`.
+
 ```python
 import rebimboca as bim
 
@@ -37,7 +40,7 @@ walls = cursor & {"wall", "partition"}
 detail = bim.View(source=walls)
 review = bim.View(
     source=("wall", "door"),
-    style=bim.presets.hidden @ walls,
+    layers=bim.presets.hidden @ walls,
 )
 cursor.set("wall", "door")
 assert set(detail.source) == {"wall"}

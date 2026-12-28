@@ -51,16 +51,16 @@ def test_names_are_descriptive_and_weak():
 
 
 def test_views_keep_styles_alive():
-    ink = bim.Style(name="Ink", color="red")
+    ink = bim.Display(name="Ink", color="red")
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
-    a = bim.View(style=bim.Style(ink, bim.Style(rule)))
-    assert a.style.name is None
-    assert a.style.sources[0].name == "Ink"
+    a = bim.View(layers=bim.Style(ink, bim.Style(rule)))
+    assert a.layers.name is None
+    assert a.layers.layers[0].name == "Ink"
     assert "name='Ink'" in repr(a)
     del ink
-    assert a.style.sources[0].name == "Ink"
+    assert a.layers.layers[0].name == "Ink"
     ref = weakref.ref(a)
     del a
     gc.collect()
@@ -72,8 +72,8 @@ def test_discovery_does_not_rerun_queries():
     walls = query
     floor = bim.Selection()
     floor.set("w")
-    paper = bim.Style(name="Paper", color="gray")
-    a = bim.View(name="Plan", style=paper @ walls @ floor)
+    paper = bim.Display(name="Paper", color="gray")
+    a = bim.View(name="Plan", layers=paper @ walls @ floor)
     assert "Plan" in repr(a)
     query.assert_called_once_with()
     bim.update(a)
@@ -110,9 +110,9 @@ def test_console_exposes_only_bim_module():
 
 
 def test_name_is_local_metadata_and_cannot_be_reassigned():
-    paper = bim.Style(name="Paper", opacity=0.5)
+    paper = bim.Display(name="Paper", opacity=0.5)
     derived = bim.Style(paper)
-    view = bim.View(style=derived, source="wall")
+    view = bim.View(layers=derived, source="wall")
     assert derived.name is None
     assert paper.declared == view.resolve("wall") == {"opacity": 0.5}
     assert view.resolve() == {"background": bim.presets.default.background}
@@ -128,7 +128,7 @@ def test_description_is_optional_free_form_text():
     assert paper.description == text
     assert view.description == ""
     assert text not in repr(paper)
-    assert paper.declared == {} and paper.resolve() == {}
+    assert paper.layers == () and paper.resolve() == {}
     assert view.resolve() == bim.presets.default.resolve()
     paper.description = "Outra descrição."
     view.description = None

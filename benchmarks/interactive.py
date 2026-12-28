@@ -26,11 +26,11 @@ def measure(model, layout):
         canvas.draw()
         for n in (1, 10):
             rules = [
-                bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
+                bim.Display(color=(i / n, 0.5, 0.8)) @ members[i::n]
                 for i in range(n)
             ]
             base = tuple(rules)
-            view.style = base
+            view.layers = base
             canvas.draw()
             hits, ghosts = [], []
             for i in range(5):
@@ -41,10 +41,10 @@ def measure(model, layout):
                 bim.selection.set()
                 canvas.draw()
                 start = perf_counter()
-                view.style = (*base, presets.ghost @ members[i::10])
+                view.layers = (*base, presets.ghost @ members[i::10])
                 canvas.draw()
                 ghosts.append(round(1000 * (perf_counter() - start), 2))
-                view.style = base
+                view.layers = base
                 canvas.draw()
             results[n] = {"selection_ms": hits, "ghost_ms": ghosts}
     finally:

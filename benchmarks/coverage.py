@@ -31,10 +31,11 @@ def run():
     model, others = walls()
     view = bim.View(source=model, selection=bim.Selection())
     panel = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
-    paper = bim.Style(background="black", color="white")
+    background = bim.Environment(background="black")
+    paper = bim.Style(background, bim.Display(color="white"))
 
     def sample(*rules):
-        view.style = (paper, *rules)
+        view.layers = (paper, *rules)
         image = np.asarray(panel.canvas.draw())
         return image[80:120, 80:120, :3].copy()
 
@@ -47,7 +48,7 @@ def run():
         cases = {
             mode: bim.Material(blend=mode, opacity=0.25) for mode in modes
         }
-        cases["style"] = bim.Style(opacity=0.25)
+        cases["style"] = bim.Display(opacity=0.25)
         cases["ghost"] = bim.presets.ghost
         for name, rule in cases.items():
             one = sample(rule, bim.presets.hidden @ others)
@@ -73,7 +74,7 @@ def run():
                 },
             )
 
-        paper = bim.Style(background="black", selectable=False)
+        paper = bim.Style(background, bim.Display(selectable=False))
         first = next(iter(view.source - others))
         for depth in (False, True):
             red = masked("red", 0.1, depth)
@@ -85,8 +86,8 @@ def run():
             ):
                 # Test native depth policies separately.
                 sample(
-                    bim.Style(color="red") @ first,
-                    bim.Style(color="blue") @ others,
+                    bim.Display(color="red") @ first,
+                    bim.Display(color="blue") @ others,
                 )
                 for mesh in panel._layout.group.children:
                     element, _ = panel._layout.pick(mesh, 0, 0)
@@ -104,12 +105,12 @@ def run():
         for mode in ("blend", "weighted_blend"):
             paper = bim.Style(
                 bim.Material(opacity=0.4, blend=mode),
-                background="black",
+                background,
             )
             sample(
                 bim.presets.hidden @ others[1:],
-                bim.Style(color="red") @ first,
-                bim.Style(color="blue") @ others[0],
+                bim.Display(color="red") @ first,
+                bim.Display(color="blue") @ others[0],
             )
             meshes = panel._layout.group.children
             assert len(meshes) == 2

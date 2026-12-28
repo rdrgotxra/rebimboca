@@ -1,15 +1,29 @@
 """Declare interventions on elements and views."""
 
 from . import _validate
-from ._definition import Setting, _Definition, validate_sources
+from ._definition import Setting, _Contribution, _Definition, validate_sources
 from ._material import DEFAULT_SELECTABLE, Material
 
 _FALLBACK_VISIBLE = True
 _FALLBACK_BACKGROUND = "white"
 
 
-class Style(_Definition):
-    """Compose styles and finishes, then apply local settings."""
+class Style(_Contribution):
+    """Group layers into a reusable representation."""
+
+    __slots__ = ()
+
+    def __init__(self, *layers, name=None, description=None):
+        super().__init__(validate_layers(layers), name, description)
+
+    @property
+    def layers(self):
+        """Live contributions in application order."""
+        return self._sources
+
+
+class Display(_Definition):
+    """Control element visibility, picking and appearance overrides."""
 
     __slots__ = ()
 
@@ -35,6 +49,35 @@ class Style(_Definition):
         "element",
         doc="Uniform color replacing the IFC appearance.",
     )
+
+    def __init__(
+        self,
+        *bases,
+        name=None,
+        description=None,
+        visible=None,
+        selectable=None,
+        opacity=None,
+        color=None,
+        **extra,
+    ):
+        super().__init__(
+            validate_sources(bases, Display),
+            name,
+            description,
+            visible=visible,
+            selectable=selectable,
+            opacity=opacity,
+            color=color,
+            **extra,
+        )
+
+
+class Environment(_Definition):
+    """Set global conditions for the entire view."""
+
+    __slots__ = ()
+
     background = Setting(
         _validate.color,
         "view",
@@ -43,31 +86,20 @@ class Style(_Definition):
     )
 
     def __init__(
-        self,
-        *sources,
-        name=None,
-        description=None,
-        visible=None,
-        selectable=None,
-        opacity=None,
-        color=None,
-        background=None,
-        **extra,
+        self, *bases, name=None, description=None, background=None, **extra
     ):
-        validate_style(sources)
         super().__init__(
-            sources,
+            validate_sources(bases, Environment),
             name,
             description,
-            visible=visible,
-            selectable=selectable,
-            opacity=opacity,
-            color=color,
             background=background,
             **extra,
         )
 
+    def __matmul__(self, target):
+        raise TypeError("An Environment applies to the entire view")
 
-def validate_style(value):
+
+def validate_layers(value):
     """Accept the same contributions in a view and a composed style."""
-    return validate_sources(value, Style, Material)
+    return validate_sources(value, Style, Display, Environment, Material)

@@ -25,7 +25,7 @@ def _elements(selection, active):
         return
     if isinstance(selection, Contribution):
         raise TypeError(
-            "selection expects elements, not Styles, Materials or restrictions"
+            "selection expects elements, not representation layers"
         )
     if (
         _ifc.is_model(selection)

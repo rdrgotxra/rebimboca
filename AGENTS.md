@@ -5,9 +5,11 @@ skill in `.agents/skills/rebimboca/SKILL.md`. Read it directly if your
 client has no skill tool.
 
 For development, keep the public API small. Read ARCHITECTURE.md and
-CONTEXT.md. Keep shared declaration logic in _definition.py. Style
-and View.style accept styles, materials and restrictions in order.
-Material composes only materials and their restrictions.
+CONTEXT.md. Keep shared contribution and declaration logic in _definition.py.
+View.layers and Style(*layers) compose styles, definitions and restrictions
+in order. Style has no settings. Display, Environment and Material inherit
+only from bases of their own family. Environment is global and rejects @.
+Restricting a style skips global settings. Display overrides material appearance.
 Keep native material construction in _material.py. View composes the
 study and Presentation and Viewport display it.
 Preserve explicit selections and reevaluate linked queries on update.

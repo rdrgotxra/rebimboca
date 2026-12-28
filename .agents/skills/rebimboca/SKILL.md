@@ -15,14 +15,14 @@ description: >-
   vista. Um novo processo perde as referências e a seleção. Se houver várias
   vistas, identifique o alvo pelos nomes e pelo contexto. Pergunte se ainda
   houver ambiguidade. Conserve variáveis para vistas e estilos. Use
-  `print(vista)`, `print(vista.style)` e `vista.selection()` para verificar
+  `print(vista)`, `print(vista.layers)` e `vista.selection()` para verificar
   o estado. Outro processo não enxerga as variáveis do console.
   Ao criar uma vista ou estilo, use `description=` para registrar a intenção
   na língua da conversa. O rótulo `name=` é opcional.
 - **Marimo** — Use `import rebimboca as bim`. Crie a vista em uma célula
   estável e exiba `vista.show()` noutra célula que dependa só dela.
-  Alterações em `style` atualizam a apresentação aberta sem reexecutar
-  `show()`. A célula que lê o slider deve recompor `vista.style` a partir de
+  Alterações em `layers` atualizam a apresentação aberta sem reexecutar
+  `show()`. A célula que lê o slider deve recompor `vista.layers` a partir de
   uma base fixa, sem acumular composições. Para compartilhar
   cliques entre vistas e alimentar células, passe o mesmo
   `bim.Selection(on_change=set_picked)` usando um setter de
@@ -88,7 +88,9 @@ def _(mo):
 @app.cell
 def _(bim, model, opacity, vista):
     windows = model.by_type("IfcWindow")
-    vista.style = bim.Style(color="#ffd489", opacity=opacity.value) @ windows
+    vista.layers = (
+        bim.Display(color="#ffd489", opacity=opacity.value) @ windows
+    )
 
 
 if __name__ == "__main__":
@@ -173,20 +175,20 @@ abaixo usam o cursor da vista.
 - **Selecionar** — `vista.selection.set(*elementos)` substitui a seleção
   desse cursor; sem argumentos, limpa.
 - **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
-- **Editar um estilo** — `papel.background = "ivory"` altera o objeto
-  `Style` e todas as vistas que o referenciam.
-- **Variar um estilo** — use `bim.Style(base, background="ivory")`.
-  Se a base for uma tupla, use `bim.Style(*base, background="ivory")`.
-- **Compor um estudo** — `vista.style = base, regra` para uma base simples
-  ou `vista.style = (*base, regra)` para uma tupla.
-- **Substituir o estilo inteiro** — `vista.style = regra`.
-- **Limpar o estilo local** — `del vista.style` revela o padrão global.
+- **Editar um fundo** — `papel.background = "ivory"` altera o objeto
+  `Environment` e todas as vistas que o referenciam.
+- **Variar um estilo** — use `bim.Style(base, bim.Environment(background="ivory"))`.
+  Se a base for uma tupla, desempacote-a com `*base`.
+- **Compor um estudo** — `vista.layers = base, regra` para uma base simples
+  ou `vista.layers = (*base, regra)` para uma tupla.
+- **Substituir o estilo inteiro** — `vista.layers = regra`.
+- **Limpar o estilo local** — `del vista.layers` revela o padrão global.
 
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 Para impedir que o mouse selecione alguns elementos sem escondê-los, use
-`bim.Style(selectable=False) @ elementos` num estilo. O clique atravessa
+`bim.Display(selectable=False) @ elementos` num estilo. O clique atravessa
 para o que estiver atrás, e a seleção programática com `cursor.set(...)`
 continua válida. Estilos superiores podem restaurar `selectable=True`.
 
@@ -195,53 +197,55 @@ atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 
 ```python
 alvos = vista.selection()
-anterior = vista.style
-amarelo = bim.Style(color="yellow", opacity=0.5)
+anterior = vista.layers
+amarelo = bim.Display(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
 if anterior is None:
-    vista.style = regra
+    vista.layers = regra
 elif isinstance(anterior, tuple):
-    vista.style = (*anterior, regra)
+    vista.layers = (*anterior, regra)
 else:
-    vista.style = anterior, regra
+    vista.layers = anterior, regra
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
 `vista.selection.set()`. Se o usuário quiser manter a seleção, explique
-o realce. Para voltar ao estilo anterior, use `vista.style = anterior`.
+o realce. Para voltar ao estilo anterior, use `vista.layers = anterior`.
 Isso recupera a referência guardada, inclusive alterações posteriores no
 objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- `vista.style` e `bim.Style(*regras)` aceitam Styles, Materials e
-  restrições de ambos. A prioridade cresce de `bim.presets.default`
-  para `vista.style`.
-  `vista.style = a, b` aplica `b` depois de `a` e preserva a tupla.
-  Ela não possui settings. Com um único Style atribuído diretamente,
-  editar `vista.style.background` afeta quem compartilha esse estilo.
-  Use `None` ou `del vista.style` para remover todas as contribuições.
+- `vista.layers` e `bim.Style(*regras)` aceitam `Style`, `Display`,
+  `Material`, `Environment` e restrições. `Environment` é global e
+  rejeita `@`. A prioridade cresce de `bim.presets.default`
+  para `vista.layers`.
+  `vista.layers = a, b` aplica `b` depois de `a` e preserva a tupla.
+  `Style.layers` é uma tupla fixa. `Style` não possui settings nem
+  `declared`. As definições têm `bases` da própria família.
+  Use `None` ou `del vista.layers` para remover todas as contribuições.
   A última declaração aplicável vence por propriedade em cada domínio.
-  Em `bim.Style(a, b, opacity=0.5)`, a declaração
-  local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
-  declaração local. A leitura de `estilo.opacity` também é local.
+  Em `bim.Display(a, b, opacity=0.5)`, a declaração
+  local tem prioridade sobre as bases. `del display.opacity` remove só a
+  declaração local. A leitura de `display.opacity` também é local.
   Para incluir herança use `estilo.resolve(elemento)`. Consulte
   `estilo.resolve()` para declarações irrestritas, inclusive o fundo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
-  `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os
+  `regra.source is estilo` é verdadeiro. Editar suas camadas afeta todos os
   usos, inclusive outras vistas. Isso também vale para
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
 - Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
-  clique atravessável. Use `bim.Style(bim.presets.ghost, selectable=True)`
+  clique atravessável. Use `bim.Style(bim.presets.ghost, bim.Display(selectable=True))`
   para selecioná-lo. Para manter os acabamentos e permitir a acumulação
-  das superfícies, use `bim.Style(opacity=0.25)`.
+  das superfícies, use `bim.Display(opacity=0.25)`.
 - Para mudar apenas uma aplicação, substitua essa contribuição por
-  `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
+  `bim.Style(regra.source, bim.Display(color="red")) @ regra.selection`.
+  Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
 - Para esquemas próprios (extensão avançada de host/plugin; no uso comum
-  prefira `Style` e presets), subclasses de `Style` podem declarar
+  prefira `Style` e presets), subclasses de `Display` ou `Environment` podem declarar
   `bim.Setting(tipo, "element" | "view", default=..., doc=...)` e receber os
   valores como palavras-chave. Settings customizados só têm efeito quando um
   consumidor lê `resolve(elemento)`; a apresentação padrão interpreta apenas
@@ -249,13 +253,14 @@ objeto compartilhado.
   ausências. `resolve` devolve somente declarações e não executa callables de
   settings customizados.
   Para dados callable use `object` ou `collections.abc.Callable` como regra.
-- Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
-  `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
-  Restrições sucessivas fazem interseção. `background` vale para a vista
+- Em `bim.Style(a @ grupo, bim.Display(opacity=0.5))` a opacidade é geral.
+  Em `bim.Style(a, bim.Display(opacity=0.5)) @ grupo` vale só para o grupo.
+  Restrições sucessivas de `Style` e `Display` fazem interseção.
+  `background` vale para a vista
   inteira e não atravessa `@`.
 - Passe fontes posicionais antes das declarações nomeadas.
-  Para uma sequência de regras, use `bim.Style(*regras, background="ivory")`.
-- `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
+  Para uma sequência, use `bim.Style(*regras, bim.Environment(background="ivory"))`.
+- `bim.Display(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
   (veja a lista abaixo). Reserve `bim.Selection()` para seleções
@@ -318,15 +323,15 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
-   Use `vista.style = argila, vidro @ janelas @ vidros` ou
-   `bim.Style(argila, vidro @ janelas @ vidros, background="white")`.
+   Use `vista.layers = argila, vidro @ janelas @ vidros` ou
+   `bim.Style(argila, vidro @ janelas @ vidros, bim.Environment(background="white"))`.
    `Material(*fontes)` aceita apenas materiais e suas restrições.
    Para trocar fontes, recomponha a tupla ou o Style. As propriedades se
    combinam em ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
    `IfcMaterial` descreve a construção e não identifica faces. Para nomes
    exatos use `vidro @ "Vidro"`. Instâncias pygfx e funções intérpretes
    são rejeitadas. Cor e opacidade ausentes vêm do IFC.
-   `Style.color` e `Style.opacity` prevalecem sobre o acabamento. Use
+   `Display.color` e `Display.opacity` prevalecem sobre o acabamento. Use
    `.pygfx` só para obter uma instância independente de uma definição
    sem restrições. Edite a definição para propagar mudanças.
 5. Verifique a janela desktop quando usou `show()` — confirme processo e

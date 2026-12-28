@@ -89,6 +89,8 @@ class Setting:
         return self._doc
 
     def __set_name__(self, owner, name):
+        if not issubclass(owner, _Definition):
+            raise TypeError("Only specialized definitions accept settings")
         if name.startswith("_"):
             raise TypeError(f"Setting name cannot be private: {name!r}")
         if name == "material" and not owner._surface_scope:
@@ -154,14 +156,8 @@ def _declares_setting(cls, name):
     )
 
 
-class _Definition:
-    """Compose sources in order, then apply local declarations.
-
-    None leaves a setting undeclared. Assigning None is equivalent
-    to deleting it. Use resolve() to include inherited values. A
-    subclass may add domain settings with Setting descriptors and
-    accept them as constructor keywords.
-    """
+class _Contribution:
+    """Keep an ordered graph of shared layers and their metadata."""
 
     _surface_scope = False
 
@@ -171,30 +167,14 @@ class _Definition:
     __slots__ = (
         "__weakref__",
         "_description",
-        "_element",
         "_name",
         "_sources",
-        "_view",
     )
 
-    def __init__(self, sources, name, description, **settings):
+    def __init__(self, sources, name, description):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._sources = sources
-        self._element = {}
-        self._view = {}
-        for key, value in settings.items():
-            setting = _class_setting(type(self), key)
-            if setting is None:
-                if value is None and _declares_setting(type(self), key):
-                    continue
-                raise TypeError(
-                    f"{type(self).__name__}() got an unexpected keyword "
-                    f"argument {key!r}"
-                )
-            if value is not None:
-                # A new definition cannot have consumers yet.
-                setting._store(self, value)
 
     @property
     def name(self):
@@ -215,22 +195,12 @@ class _Definition:
 
         return describe_style(self)
 
-    @property
-    def declared(self):
-        """A copy of the local declarations on this definition."""
-        return self._element | self._view
-
-    @property
-    def sources(self):
-        """Live contributions in application order."""
-        return self._sources
-
     def __matmul__(self, target) -> Restriction:
         """Bind a definition to a live set without copying it."""
         return Restriction(self, (bind(target),))
 
     def _is_empty(self):
-        return not self._sources and not self._element and not self._view
+        return not self._sources
 
     def resolve(self, element=None):
         """Return applicable declarations without graphical defaults."""
@@ -243,11 +213,47 @@ class _Definition:
         return explain_definition(self, element, surface)
 
 
+class _Definition(_Contribution):
+    """Apply local settings over bases of the same family."""
+
+    __slots__ = ("_element", "_view")
+
+    def __init__(self, bases, name, description, **settings):
+        super().__init__(bases, name, description)
+        self._element = {}
+        self._view = {}
+        for key, value in settings.items():
+            setting = _class_setting(type(self), key)
+            if setting is None:
+                if value is None and _declares_setting(type(self), key):
+                    continue
+                raise TypeError(
+                    f"{type(self).__name__}() got an unexpected keyword "
+                    f"argument {key!r}"
+                )
+            if value is not None:
+                # A new definition cannot have consumers yet.
+                setting._store(self, value)
+
+    @property
+    def bases(self):
+        """Definitions and restrictions in application order."""
+        return self._sources
+
+    @property
+    def declared(self):
+        """A copy of the local declarations on this definition."""
+        return self._element | self._view
+
+    def _is_empty(self):
+        return not self._sources and not self._element and not self._view
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class Restriction:
     """Require each scope to match the current element or surface."""
 
-    source: _Definition
+    source: _Contribution
     selections: tuple[_Expression, ...]
 
     @property
@@ -291,7 +297,7 @@ class Restriction:
         return describe_style(self)
 
 
-Contribution = _Definition | Restriction
+Contribution = _Contribution | Restriction
 
 
 def as_tuple(value):
@@ -308,8 +314,8 @@ def validate_sources(value, *families):
     """Check flat contributions without replacing the caller's tuple."""
     for item in as_tuple(value):
         if not isinstance(source_of(item), families):
-            names = " or ".join(cls.__name__ for cls in families)
-            raise TypeError(f"Expected a {names} or its restriction")
+            names = ", ".join(cls.__name__ for cls in families)
+            raise TypeError(f"Invalid contribution. Expected: {names}")
     return value
 
 
@@ -368,6 +374,10 @@ def resolve(
         else:
             pending.extend(node._sources)
 
+        if not isinstance(node, _Definition):
+            visited.add(node)
+            continue
+
         if view_only:
             values = node._view
         elif element is None and surface is None:
@@ -389,7 +399,7 @@ def resolve(
 
 
 class _Dependencies(NamedTuple):
-    definitions: set[_Definition]
+    definitions: set[_Contribution]
     scopes: set[_Expression]
     style_scopes: set[_Expression]
 
@@ -407,8 +417,8 @@ def dependencies(sources):
             if not item.source._surface_scope:
                 style_scopes.update(item.selections)
             item = item.source
-        if not isinstance(item, _Definition) or item in definitions:
+        if not isinstance(item, _Contribution) or item in definitions:
             continue
         definitions.add(item)
-        pending.extend(item.sources)
+        pending.extend(item._sources)
     return _Dependencies(definitions, scopes, style_scopes)

@@ -1,14 +1,17 @@
 # Composição de estilos e acabamentos
 
-`View.style` e `Style(*sources)` aceitam a mesma sequência de estilos,
-materiais e restrições. Para migrar `Style(material=m)`, use `Style(m)`
-ou `view.style = m`. Para uma tupla, `Style(*regras)` preserva a ordem.
-`Style.material` saiu. Para mudar a estrutura, reatribua `view.style`;
-para ajustar um acabamento compartilhado, edite o próprio material.
-`Material(*sources)` continua aceitando só materiais e suas restrições.
+`View.layers` substitui `View.style`. A vista e `Style(*layers)` aceitam
+a mesma sequência de contribuições. `Style.layers` é uma tupla fixa.
+`Style` agrupa camadas, sem settings nem `declared`. Para mudar a
+estrutura, reatribua `view.layers`. Para editar uma camada compartilhada,
+altere a definição correspondente.
+
+`Display`, `Material` e `Environment` têm `bases` da própria família e
+declarações locais em `declared`. `Environment` é global e rejeita `@`.
+O fundo de um estilo restrito a elementos fica fora da resolução global.
 
 O resultado de `resolve(element)` preserva a chave `material` para os
-acabamentos ainda pendentes. A cor e a opacidade do estilo prevalecem
+acabamentos ainda pendentes. A cor e a opacidade de `Display` prevalecem
 sobre as propriedades materiais independentemente da ordem entre famílias.
 
 # Resultados capturados e expressões
@@ -48,7 +51,7 @@ limites. As branches citadas no histórico foram arquivadas em tags
 dos materiais pygfx. Cada apresentação conserva sua própria `Palette`.
 A inspeção e o desenho consultam a mesma função `appearance`. A criação
 de um recurso gráfico continua sob demanda. `selectable` pertence a
-`Style`, que compartilha o padrão com a resolução do picking.
+`Display`, que compartilha o padrão com a resolução do picking.
 
 `_definition.dependencies` percorre as fontes de cada definição.
 Assim o módulo de materiais pode descobrir restrições sem importar
@@ -133,7 +136,7 @@ O método `View._representation` prepara o quadro compartilhado entre
 canvases. Consultas individuais são independentes desse quadro.
 As declarações continuam autoritativas. Veja [o guia](ARCHITECTURE.md)
 e o teste `test_two_canvases_share_one_resolution_per_edit_burst`.
-Mantivemos `selectable` em Style e a distribuição livre por elemento.
+`Display.selectable` permite controlar a seleção por elemento.
 Não há registro global de fontes, persistência ou mudança de blend.
 A resolução de variantes de superfície continua local à apresentação.
 
@@ -152,7 +155,7 @@ custou extensibilidade. Consultas vinculadas com @ continuam válidas.
 O cache por vista é uma decisão separada. Dois canvases podem compartilhar
 a preparação do quadro. Na revisão c3cb213, até uma consulta por resolve()
 preenchia _state. Em Python 3.15.2, uma View sem canvas com source=range(20000)
-e Style(visible=True, opacity=0.4) reteve 20 mil entradas. Iniciando
+e Display(visible=True, opacity=0.4) reteve 20 mil entradas. Iniciando
 tracemalloc após criar a vista, chamando resolve(e) para cada e em
 view.source e executando gc.collect(), a memória Python ainda rastreada
 foi 4.269.848 bytes contra zero em codex. Isso exclui o custo inicial da
@@ -161,7 +164,7 @@ ensaio, restaram zero bytes rastreados e _frame continuou vazio.
 Consultas repetidas pagam o custo de resolver novamente. O ganho de
 compartilhamento entre canvases permanece na preparação do quadro.
 
-A função _material.appearance combina acabamento IFC, Material e Style.
+A função _material.appearance combina acabamento IFC, Material e Display.
 A paleta e a explicação por IfcSurfaceStyle usam esse mesmo resultado.
 Em benchmarks/coverage.py, inverter a ordem de desenho de duas paredes
 mudou o resultado de blend e preservou o de weighted_blend. Isso não
@@ -194,10 +197,10 @@ import rebimboca as bim
 arch = ifc.open("architecture.ifc")
 walls = arch.by_type("IfcWall")
 doors = arch.by_type("IfcDoor")
-paper = bim.Style(background="ivory")
+paper = bim.Environment(background="ivory")
 context = bim.presets.ghost @ walls
 review = bim.View(source=arch, name="Revisão")
-review.style = (
+review.layers = (
     paper,
     context,
     # bim.presets.highlight @ doors,
@@ -222,18 +225,18 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
   permite atualizar consumidores sem manter vistas abandonadas vivas.
 - **Composição visual por barra vertical saiu.** A árvore binária acidental
   exigia achatamento para inspeção. Style(a, b, c) guarda referências
-  diretas e admite declarações locais. Style(a, Style(b, c)) preserva o
+  diretas às camadas. Style(a, Style(b, c)) preserva o
   agrupamento intencional. Fontes são posicionais. O operador de união
   continua válido para seleções.
 - **A tupla pertence ao usuário.** Ao receber `rules = paper, context`,
-  `review.style = rules` preserva `review.style is rules`. A tupla não
-  possui settings. Já `review.style = paper` permite editar o próprio
+  `review.layers = rules` preserva `review.layers is rules`. A tupla não
+  possui settings. Já `review.layers = paper` permite editar o próprio
   paper através da vista, afetando todos os seus consumidores. Para uma
-  variação editável, use `bim.Style(*rules, background="white")`.
+  variação, use `bim.Style(*rules, bim.Environment(background="white"))`.
   None e del removem a atribuição. Uma tupla vazia preserva a forma e
   deixa valer o padrão. Listas e tuplas aninhadas são rejeitadas.
-- **A restrição continua distinta.** `paper @ walls` produz Restriction
-  imutável. O Style referenciado continua editável. Restrições sucessivas
+- **A restrição continua distinta.** `display @ walls` produz Restriction
+  imutável. O Display referenciado continua editável. Restrições sucessivas
   intersectam os alcances. Não há isolamento automático. Um fundo global
   não se aplica através de uma restrição por elemento.
 - **Selection aparece pouco por intenção.** Coleções fixam os membros
@@ -245,10 +248,10 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
 
 ## O experimento de definições
 
-`Style` organiza a vista e as intervenções por elemento. `Material`
-descreve a superfície. Ambos admitem fontes posicionais, declarações
-locais, `del`, `None`, `@`, `resolve` e `explain`. Para distribuir
-materiais, use as fontes da vista ou do estilo.
+`Display` descreve as intervenções por elemento. `Material` descreve a
+superfície. Ambos admitem bases posicionais, declarações locais, `del`,
+`None`, `@`, `resolve` e `explain`. Para distribuir materiais, use as
+camadas da vista ou do estilo.
 
 ```python
 flat = bim.Material(shading="flat")
@@ -268,7 +271,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
   até conhecer a superfície. As funções de seleção após `@`
   continuam válidas. Funções intérpretes e instâncias nativas saíram.
 - A cor e a opacidade IFC são preservadas individualmente até que um
-  material as substitua. As intervenções de Style prevalecem sobre ele.
+  material as substitua. As intervenções de Display prevalecem sobre ele.
   `view.explain(e, surface=s)["appearance"]` relata as declarações sem
   verificar a existência geométrica do par nem calcular a cor do pixel.
 - Mudanças de contrato incluem `Style.resolve()` com todas as decisões
@@ -279,7 +282,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
 
 ## Caminho da informação
 
-1. Em _definition.py, Setting valida as declarações de Style e Material.
+1. Em _definition.py, Setting valida declarações de Display, Environment e Material.
    Ler um atributo ausente devolve None. Atribuir None ou usar del
    remove a declaração. Setting._store também serve ao construtor, sem
    emitir avisos na criação. resolve percorre primeiro as contribuições
@@ -317,7 +320,7 @@ assert finishes.resolve("window", surface="frame") == {"shading": "flat"}
 
 ## Ghost e transparência
 
-O antigo ghost equivalia a Style(opacity=0.3). Uma pilha de superfícies
+O antigo ghost equivalia a Display(opacity=0.3). Uma pilha de superfícies
 ganhava peso visual com a profundidade. Para um contexto de referência,
 queríamos preservar a leitura do objeto principal mesmo em modelos densos.
 
@@ -329,8 +332,8 @@ O teste de profundidade respeita o primeiro plano opaco. O contexto não
 escreve profundidade e permite clicar através dele. Um ghost selecionável
 usa o mecanismo de picking auxiliar já existente.
 
-- `bim.Style(bim.presets.ghost, selectable=True)` permite clicar no contexto.
-- `bim.Style(opacity=0.25)` mantém os acabamentos e admite acumulação.
+- `bim.Style(bim.presets.ghost, bim.Display(selectable=True))` permite clicar no contexto.
+- `bim.Display(opacity=0.25)` mantém os acabamentos e admite acumulação.
   O caminho padrão translúcido continua usando weighted_blend. A exatidão
   física do vidro permanece aberta.
 - A máscara pode ficar aparente conforme a resolução. Silhuetas perdem
@@ -371,7 +374,7 @@ nem garante o mesmo acabamento em toda tela.
   ou de toda a representação. Nenhum desses casos é equivalente a apagar
   uma declaração que ainda tem fontes.
 - A máscara de contexto com cores diferentes ainda exige testes de
-  profundidade e picking. `Style.opacity` mantém a substituição individual.
+  profundidade e picking. `Display.opacity` mantém a substituição individual.
   Não há teto acumulado geral nem renderização intermediária por grupo.
 - Qual produto se beneficia primeiro de PBR e texturas? É possível testar
   materiais nativos fora da biblioteca antes de ampliar `Material`. Não inferir de um

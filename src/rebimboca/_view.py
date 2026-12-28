@@ -41,9 +41,9 @@ class _ViewSource(_Source):
 
 
 class View:
-    """Compose styles and materials in order over the shared default.
+    """Compose layers in order over the shared default.
 
-    The style starts at None. Assigning None or deleting it restores
+    Layers start at None. Assigning None or deleting them restores
     the contributions below it. Selection feedback applies last,
     only during presentation.
     """
@@ -56,12 +56,12 @@ class View:
         "_description",
         "_frame",
         "_geometry",
+        "_local_layers",
         "_name",
         "_presentations",
         "_selection",
         "_source",
         "_source_inputs",
-        "_style",
         "_style_inputs",
     )
 
@@ -72,7 +72,7 @@ class View:
         description=None,
         selection=None,
         source=None,
-        style=None,
+        layers=None,
         camera=None,
     ):
         self._frame = None
@@ -89,27 +89,27 @@ class View:
         self._source_inputs = inputs((self._source,))
         self._content = self._source._snapshot()
         self._geometry = GeometrySource(self._content)
-        self._style = _style.validate_style(style)
+        self._local_layers = _style.validate_layers(layers)
         self._bind_layers()
         _runtime._live_views.add(self)
 
     @property
-    def style(self):
-        """A style, material, restriction, flat tuple, or None."""
-        return self._style
+    def layers(self):
+        """A contribution, a flat tuple of contributions, or None."""
+        return self._local_layers
 
-    @style.setter
-    def style(self, value):
-        previous = self._style
-        current = _style.validate_style(value)
+    @layers.setter
+    def layers(self, value):
+        previous = self._local_layers
+        current = _style.validate_layers(value)
         if previous is current:
             return
-        self._style = current
-        self._style_changed(previous, current)
+        self._local_layers = current
+        self._layers_changed(previous, current)
 
-    @style.deleter
-    def style(self):
-        self.style = None
+    @layers.deleter
+    def layers(self):
+        self.layers = None
 
     @property
     def camera(self):
@@ -180,7 +180,7 @@ class View:
             port.reset_framing()
 
     def _layers(self):
-        return (presets.default, *as_tuple(self._style))
+        return (presets.default, *as_tuple(self._local_layers))
 
     def _groups(self):
         """Return the element groups this view observes."""
@@ -198,7 +198,7 @@ class View:
             return ()
         return (("selection", presets.selected),)
 
-    def _style_changed(self, previous, value):
+    def _layers_changed(self, previous, value):
         self._bind_layers()
         layers = (*as_tuple(previous), *as_tuple(value))
         if any(not layer._is_empty() for layer in layers):

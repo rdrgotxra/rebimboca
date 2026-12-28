@@ -1,7 +1,7 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import Restriction, as_tuple, resolve, source_of
+from ._definition import Restriction, _Definition, as_tuple, resolve, source_of
 from ._material import Material, appearance
 
 
@@ -16,10 +16,11 @@ def describe_style(item, depth=4):
         return label
     if depth <= 0:
         return "..."
-    values = [describe_style(source, depth - 1) for source in item.sources]
+    values = [describe_style(source, depth - 1) for source in item._sources]
     if item.name is not None:
         values.append(f"name={item.name!r}")
-    values.extend(f"{k}={v!r}" for k, v in item.declared.items())
+    if isinstance(item, _Definition):
+        values.extend(f"{k}={v!r}" for k, v in item.declared.items())
     return f"{type(item).__name__}({', '.join(values)})"
 
 
@@ -28,7 +29,7 @@ def describe_view(view):
     name = f"name={view.name!r}, " if view.name is not None else ""
     return (
         f"View({name}source={len(view._content)}, "
-        f"style={view.style!r}, "
+        f"layers={view.layers!r}, "
         f"open={bool(view._presentations)})"
     )
 

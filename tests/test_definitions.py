@@ -16,7 +16,56 @@ from rebimboca._material import Palette
 from .test_material import _two_parts
 
 
-@pytest.mark.parametrize("kind", [bim.Style, bim.Material])
+@pytest.mark.parametrize(
+    "family", [bim.Display, bim.Environment, bim.Material]
+)
+def test_specialization_keeps_bases_in_one_family(family):
+    base = family()
+    child = family(base)
+    assert child.bases == (base,)
+    assert child.declared == {}
+    with pytest.raises(AttributeError):
+        child.bases = ()
+    for other in (bim.Style, bim.Display, bim.Environment, bim.Material):
+        if other is family:
+            continue
+        with pytest.raises(TypeError, match=family.__name__):
+            family(other())
+        if other is not bim.Environment:
+            with pytest.raises(TypeError, match=family.__name__):
+                family(other() @ "wall")
+
+
+def test_style_only_groups_layers_and_view_keeps_their_identity():
+    background = bim.Environment(background="ivory")
+    clay = bim.Material(color="white")
+    red = bim.Display(color="red")
+    maquette = bim.Style(clay, background, name="Maquette")
+    layers = maquette, red @ "wall"
+    view = bim.View(source=["wall", "door"], layers=layers)
+    assert view.layers is layers
+    assert view.resolve("wall") == {"color": "red", "material": clay}
+    assert view.resolve("door") == {"material": clay}
+    frame = view._representation()
+    background.background = "black"
+    assert view._representation() is frame
+    assert view.resolve() == {"background": "black"}
+    view.layers = bim.Style(*layers)
+    assert view.layers.layers == layers
+    assert view.explain("wall")["decisions"]["color"][0]["definition"] is red
+    assert not hasattr(view, "style")
+    assert not hasattr(maquette, "bases")
+    with pytest.raises(TypeError, match="style"):
+        bim.View(style=maquette)
+    with pytest.raises(TypeError, match="background"):
+        bim.Style(background="white")
+    with pytest.raises(TypeError, match="specialized definitions"):
+
+        class BadStyle(bim.Style):
+            width = bim.Setting(int, "element")
+
+
+@pytest.mark.parametrize("kind", [bim.Display, bim.Material])
 def test_ordered_sources_keep_all_decisions(kind):
     first = kind(color="red", opacity=0.2)
     second = kind(color="blue")
@@ -47,8 +96,10 @@ def test_validation_separates_domains_and_keeps_extensions():
     finish = Finish(grain=4)
     assert bim.Material(finish).resolve() == {"grain": 4}
     rule = finish @ "wall"
-    assert bim.Style(rule).sources == (rule,)
-    assert bim.View(style=rule).style is rule
+    assert bim.Style(rule).layers == (rule,)
+    assert bim.Material(rule).bases == (rule,)
+    assert not hasattr(bim.Style(), "sources")
+    assert bim.View(layers=rule).layers is rule
     with pytest.raises(TypeError):
         bim.Material(bim.Style())
     with pytest.raises(TypeError):
@@ -68,21 +119,22 @@ def test_mixed_layers_transfer_to_style_without_changing_the_render():
     cursor = bim.Selection()
     clay = bim.Material(color="ivory", opacity=1)
     glass = bim.Material(color="cyan", opacity=0.3)
-    highlight = bim.Style(color="tomato")
+    highlight = bim.Display(color="tomato")
     rule = glass @ wall @ blue
     layers = clay, highlight @ cursor, rule
-    view = bim.View(source=model, style=layers, selection=bim.Selection())
-    assert view.style is layers
-    study = bim.Style(*layers, background="linen")
-    assert study.sources == layers
-    assert study.declared == {"background": "linen"}
+    view = bim.View(source=model, layers=layers, selection=bim.Selection())
+    assert view.layers is layers
+    paper = bim.Environment(background="linen")
+    study = bim.Style(*layers, paper)
+    assert study.layers == (*layers, paper)
+    assert not hasattr(study, "declared")
     assert view.resolve() == bim.presets.default.resolve()
     assert view.resolve(wall) == {"material": (clay, rule)}
     palette = Palette()
     before = palette.resolve(*view._representation())
     assert before[wall, red].material.color == gfx.Color("ivory")
     assert before[wall, blue].material.color == gfx.Color("cyan")
-    view.style = study
+    view.layers = study
     assert view.resolve() == {"background": "linen"}
     assert palette.resolve(*view._representation()) == before
     cursor.set(wall)
@@ -98,8 +150,11 @@ def test_mixed_layers_transfer_to_style_without_changing_the_render():
 def test_material_order_under_style_scopes_and_repeated_finishes():
     clay = bim.Material(color="ivory")
     glass = bim.Material(color="blue")
-    nested = bim.Style(glass @ "glazing", background="white") @ "window"
-    view = bim.View(source=["window", "door"], style=(clay, nested))
+    nested = (
+        bim.Style(glass @ "glazing", bim.Environment(background="white"))
+        @ "window"
+    )
+    view = bim.View(source=["window", "door"], layers=(clay, nested))
 
     def color(element, surface):
         return view.explain(element, surface=surface)["appearance"]["resolved"]
@@ -108,9 +163,9 @@ def test_material_order_under_style_scopes_and_repeated_finishes():
     assert color("window", "glazing") == glass.declared
     assert color("window", "frame") == clay.declared
     assert color("door", "glazing") == clay.declared
-    view.style = clay, nested, clay
+    view.layers = clay, nested, clay
     assert color("window", "glazing") == clay.declared
-    view.style = clay @ "frame", glass, clay @ "glazing"
+    view.layers = clay @ "frame", glass, clay @ "glazing"
     assert color("window", "frame") == glass.declared
     assert color("window", "glazing") == clay.declared
 
@@ -121,10 +176,10 @@ def test_surface_rules_do_not_leak_into_style_or_selection_feedback():
     material = bim.Material(color="red", opacity=0)
     view = bim.View(
         source=["first", "second", "third"],
-        style=material,
+        layers=material,
         selection=cursor,
     )
-    assert view.style is material
+    assert view.layers is material
     assert view.resolve("first") == {"material": material}
     for element, props in view._visible().items():
         assert props == view.explain(element)["presented"]
@@ -138,9 +193,9 @@ def test_frame_matches_point_reads_across_overlapping_style_scopes():
     scope = bim.Selection()
     cursor.set("a", "b", "e")
     finish = bim.Material(color="blue") @ "glazing"
-    study = bim.Style(finish, opacity=0.6)
-    layers = study @ scope, bim.Style(selectable=False) @ {"a", "c"}
-    view = bim.View(source=list("abcdef"), style=layers, selection=cursor)
+    study = bim.Style(finish, bim.Display(opacity=0.6))
+    layers = study @ scope, bim.Display(selectable=False) @ {"a", "c"}
+    view = bim.View(source=list("abcdef"), layers=layers, selection=cursor)
     for targets in ("abcd", "cdef", ""):
         scope.set(*targets)
         visible, _ = view._representation()
@@ -180,7 +235,7 @@ def test_federated_surface_identity_and_unmatched_ifc_fallback():
     assert red.id() == same_id.id()
     green = bim.Material(color="lime")
     paper = bim.Style(green @ red)
-    view = bim.View(source=(a, b), style=paper)
+    view = bim.View(source=(a, b), layers=paper)
     parts = Palette().resolve(view._visible(), view._geometry.shapes())
     assert parts[wall, red].material.color == gfx.Color("lime")
     assert parts[wall, blue].material.color == gfx.Color("blue")
@@ -195,9 +250,9 @@ def test_surface_composition_is_independent_of_style_overrides():
     glass = bim.Material(color="cyan", opacity=0.3, blend="blend")
     rules = clay, wood @ red, glass @ wall @ blue
     paper = bim.Style(*rules)
-    assert paper.sources == rules
-    assert paper.declared == {}
-    view = bim.View(source=model, style=paper)
+    assert paper.layers == rules
+    assert not hasattr(paper, "declared")
+    view = bim.View(source=model, layers=paper)
     palette = Palette()
     shapes = view._geometry.shapes()
 
@@ -209,18 +264,18 @@ def test_surface_composition_is_independent_of_style_overrides():
     window = original[wall, blue].material
     assert window.flat_shading and window.alpha_mode == "blend"
     assert window.opacity == pytest.approx(0.3)
-    view.style = bim.Material(*rules)
+    view.layers = bim.Material(*rules)
     assert parts() == original
-    view.style = rules
-    assert view.style is rules
+    view.layers = rules
+    assert view.layers is rules
     assert parts() == original
     paper = bim.Style(*rules[:2])
     study = bim.Style(rules[2])
-    view.style = paper, study
+    view.layers = paper, study
     assert parts() == original
-    orange = bim.Style(color="orange", opacity=0.2)
+    orange = bim.Display(color="orange", opacity=0.2)
     for layers in [(orange, paper, study), (paper, study, orange)]:
-        view.style = layers
+        view.layers = layers
         mesh = parts()[wall, blue].material
         assert mesh.color == gfx.Color("orange")
         assert mesh.opacity == pytest.approx(0.2)
@@ -243,7 +298,7 @@ def test_diamond_rebinds_once_without_tessellating(monkeypatch):
     left = bim.Material(shared, color="blue")
     right = bim.Material(shared, color="green")
     finishes = bim.Material(left, right @ red)
-    view = bim.View(source=model, style=bim.Style(finishes))
+    view = bim.View(source=model, layers=bim.Style(finishes))
     panel = view.present(RenderCanvas(size=(120, 100)))
     try:
         before = np.asarray(panel.canvas.draw()).copy()
@@ -257,7 +312,7 @@ def test_diamond_rebinds_once_without_tessellating(monkeypatch):
         update.assert_called_once()
         assert not np.array_equal(before, panel.canvas.draw())
         assert geometry == {m.geometry for m in panel._layout.group.children}
-        view.style = bim.Material(color="yellow")
+        view.layers = bim.Material(color="yellow")
         update.reset_mock()
         shared.opacity = 0.4
         update.assert_not_called()
@@ -266,7 +321,7 @@ def test_diamond_rebinds_once_without_tessellating(monkeypatch):
         del finishes
         gc.collect()
         assert ref() is None
-        del view.style
+        del view.layers
         assert view.resolve(wall) == {}
     finally:
         panel.close()
@@ -278,7 +333,7 @@ def test_live_scopes_attach_only_until_replacement():
     blue = bim.Material(color="blue")
     rule = blue @ focus @ red
     material = bim.Material(rule)
-    view = bim.View(source=model, style=material)
+    view = bim.View(source=model, layers=material)
     assert blue in view._dependencies.definitions
     assert focus in view._groups()
     panel = view.present(RenderCanvas(size=(100, 100)))
@@ -289,7 +344,7 @@ def test_live_scopes_attach_only_until_replacement():
             m.material.color == gfx.Color("blue")
             for m in panel._layout.group.children
         )
-        view.style = bim.Material(shading="flat")
+        view.layers = bim.Material(shading="flat")
         panel.canvas.draw()
         assert blue not in view._dependencies.definitions
         assert focus not in view._groups()
@@ -306,7 +361,7 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
     green = bim.Material(color="lime")
     rule = green @ targets.copy @ red
     paper = bim.Style(rule)
-    view = bim.View(source=model, style=paper)
+    view = bim.View(source=model, layers=paper)
     panel = view.present(RenderCanvas(size=(100, 100)))
 
     def colors():
@@ -323,7 +378,7 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
         bim.update(paper)
         assert colors()[second, red] == tuple(gfx.Color("lime"))
         assert colors()[wall, red] == tuple(gfx.Color("red"))
-        view.style = None
+        view.layers = None
         panel.canvas.draw()
         assert all(group not in view._groups() for group in rule.selections)
         assert green not in view._dependencies.definitions
@@ -335,8 +390,8 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
 def test_partial_finishes_preserve_undeclared_ifc_properties():
     model, wall, red, blue = _two_parts()
     finish = bim.Material(shading="flat")
-    paper = bim.Style(finish)
-    view = bim.View(source=model, style=paper)
+    paper = bim.Display()
+    view = bim.View(source=model, layers=bim.Style(finish, paper))
     palette = Palette()
 
     def get(surface):
@@ -372,11 +427,11 @@ def test_shared_definitions_release_views_and_detach_after_change():
             if shared in v._dependencies.definitions
         }
 
-    views = [bim.View(style=paper) for _ in range(2)]
+    views = [bim.View(layers=paper) for _ in range(2)]
     panels = [v.present(RenderCanvas(size=(64, 64))) for v in views]
     try:
         assert consumers() == set(views)
-        views[0].style = None
+        views[0].layers = None
         assert consumers() == {views[1]}
         panels[1].view = views[0]
         ref = weakref.ref(views.pop())
@@ -389,7 +444,7 @@ def test_shared_definitions_release_views_and_detach_after_change():
 
 
 def test_surface_is_only_a_target_for_material_rules():
-    style = bim.Style(color="red") @ "glass"
+    style = bim.Display(color="red") @ "glass"
     finish = bim.Material(color="blue") @ "glass"
     assert style.resolve("wall", surface="glass") == {}
     assert finish.resolve("wall", surface="glass") == {"color": "blue"}
@@ -397,8 +452,8 @@ def test_surface_is_only_a_target_for_material_rules():
 
 def test_two_canvases_share_one_resolution_per_edit_burst(monkeypatch):
     model, wall, _, _ = _two_parts()
-    paper = bim.Style(color="red")
-    view = bim.View(source=model, style=paper)
+    paper = bim.Display(color="red")
+    view = bim.View(source=model, layers=paper)
     a, b = [view.present(RenderCanvas(size=(80, 80))) for _ in range(2)]
     try:
         original = bim.View._visible
@@ -441,15 +496,15 @@ def test_surface_names_are_exact_and_can_be_narrowed_by_element():
     assert rule.resolve(red) == finish.declared
     assert rule.resolve(wall) == rule.resolve(construction) == {}
     assert rule.resolve(wall, surface=blue) == {}
-    assert (bim.Style(visible=False) @ red.Name).resolve(wall) == {}
+    assert (bim.Display(visible=False) @ red.Name).resolve(wall) == {}
     paper = bim.Style(rule)
-    view = bim.View(source=(model, other), style=paper)
+    view = bim.View(source=(model, other), layers=paper)
     palette = Palette()
     parts = palette.resolve(*view._representation())
     assert parts[wall, red].material is parts[second, same].material
     assert parts[wall, red].material.color == gfx.Color("lime")
     assert parts[wall, blue].material.color == gfx.Color("blue")
-    view.style = rule @ wall
+    view.layers = rule @ wall
     parts = palette.resolve(*view._representation())
     assert parts[second, same].material.color == gfx.Color("red")
     assert view.explain(wall, surface=red)["appearance"]["resolved"] == (
@@ -460,8 +515,8 @@ def test_surface_names_are_exact_and_can_be_narrowed_by_element():
 def test_explain_uses_the_same_finish_as_the_palette():
     model, wall, red, _ = _two_parts()
     glass = bim.Material(color="blue", opacity=0.3, blend="blend")
-    paper = bim.Style(glass @ red, color="orange")
-    view = bim.View(source=model, style=paper)
+    paper = bim.Style(glass @ red, bim.Display(color="orange"))
+    view = bim.View(source=model, layers=paper)
     report = view.explain(wall, surface=red)["appearance"]
     assert report["original"]["opacity"] == pytest.approx(0.8)
     assert report["resolved"]["color"] == "blue"
@@ -473,7 +528,7 @@ def test_explain_uses_the_same_finish_as_the_palette():
     assert gfx.Color(effective["color"]) == mesh.color
     assert effective["opacity"] == pytest.approx(mesh.opacity)
     assert effective["blend"] == mesh.alpha_mode
-    view.style = bim.presets.ghost
+    view.layers = bim.presets.ghost
     ghost = view.explain(wall, surface=red)["appearance"]["effective"]
     assert ghost["shading"] == "unlit"
     assert ghost["blend"] == "screen_bayer"
@@ -485,6 +540,6 @@ def test_mixed_material_scope_keeps_fixed_elements_when_cursor_is_empty():
     focus = bim.Selection()
     finish = bim.Material(color="lime")
     paper = bim.Style(finish @ (wall, focus))
-    view = bim.View(source=model, style=paper)
+    view = bim.View(source=model, layers=paper)
     parts = Palette().resolve(*view._representation())
     assert parts[wall, red].material.color == gfx.Color("lime")

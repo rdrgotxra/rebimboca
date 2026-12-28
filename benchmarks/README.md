@@ -15,12 +15,14 @@ compara pares de relatórios com os prefixos fixos `C20` e `ISS`, seguindo
 a convenção `<prefixo>-interactive.json`, `<prefixo>-by-surface.json` e
 `<prefixo>-batched.json`.
 
-`materials.py` alterna materiais e tuplas de regras em `view.style`.
+`materials.py` alterna materiais e tuplas de regras em `view.layers`.
 `assignment_ms` mede a atribuição e `switch_ms` inclui o
 desenho adiado. O ensaio de profundidade de `coverage.py` instala materiais
 nativos diretamente nos meshes de teste, fora da composição da vista.
 `definitions.py` invalida o estado derivado antes de cada amostra para
-incluir a resolução. Os números abaixo são históricos.
+incluir a resolução. Os números abaixo são históricos. As sondas mantêm
+a chave `style` nos JSON para comparar os resultados anteriores com
+os de `Display` em `view.layers`.
 
 A [comparação das arquiteturas de reatividade](COMPARISON.md) explica
 como os ensaios de seleção levaram ao [teste com quatro vistas](#quatro-vistas-ifc).
@@ -93,7 +95,7 @@ próprio material sem iluminação. Compare cada linha consigo mesma.
 | weighted_blend | 152 | 219 | não |
 | dither | 150,22 | 149,45 | não |
 | bayer | 117 | 117 | sim |
-| Style.opacity | 152 | 219 | não |
+| Style.opacity (hoje Display.opacity) | 152 | 219 | não |
 | ghost | 137 | 137 | sim |
 
 A [documentação de transparência do pygfx](https://docs.pygfx.org/stable/transparency.html)
@@ -116,13 +118,13 @@ Não foi introduzida uma passagem intermediária de composição.
 ## Descoberta de vistas interessadas
 
 Execute `poetry run python benchmarks/reactivity.py` na raiz. Para
-repetir a linha de base com o mesmo script, use uma cópia temporária
-dos fontes anteriores no caminho de importação.
+repetir a linha de base, use a sonda compatível com a API anterior.
 
 ```bash
 base=$(mktemp -d)
 git archive e0330ec src | tar -x -C "$base"
-PYTHONPATH="$base/src" poetry run python benchmarks/reactivity.py
+git show a69b579:benchmarks/reactivity.py > "$base/reactivity.py"
+PYTHONPATH="$base/src" poetry run python "$base/reactivity.py"
 ```
 
 Em [reactivity.json](results/reactivity.json), `reverse` corresponde
@@ -163,7 +165,8 @@ fixada com taskset para os dois processos. Para reproduzir na raiz:
 base=$(mktemp -d)
 git archive de835cc src | tar -x -C "$base"
 py=$(poetry env info -p)/bin/python
-PYTHONPATH="$base/src" taskset -c 2 "$py" benchmarks/selections.py
+git show a69b579:benchmarks/selections.py > "$base/selections.py"
+PYTHONPATH="$base/src" taskset -c 2 "$py" "$base/selections.py"
 PYTHONPATH=src taskset -c 2 "$py" benchmarks/selections.py
 ```
 
@@ -212,7 +215,8 @@ model="$HOME/Documents/examples_ifc/ISSUE_021_Mini Project.ifc"
 for rev in 3887282 8452982 8452982 3887282; do
     dst=$(mktemp -d)
     git archive "$rev" src | tar -x -C "$dst"
-    PYTHONPATH="$dst/src" "$py" benchmarks/session_ifc.py "$model" --offscreen
+    git show a69b579:benchmarks/session_ifc.py > "$dst/session_ifc.py"
+    PYTHONPATH="$dst/src" "$py" "$dst/session_ifc.py" "$model" --offscreen
 done
 ```
 
