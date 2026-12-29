@@ -411,6 +411,15 @@ usa sua paleta para os recursos gráficos por superfície.
 `bim.update()` explícito mantém a sincronização imediata para comunicar
 erros de extração ao chamador.
 
+**Limite de `view_only`.** Hoje, toda edição ou substituição de `Environment`
+preserva o quadro porque só altera o fundo e as luzes. Antes de introduzir
+sombras, verifique se a mudança exige atualizar os objetos que projetam ou
+recebem sombras, os materiais, o picking ou a geometria. Se exigir, revise
+os dois pontos de entrada (`_runtime.notify` e `View.environment`) e os
+consumidores (`View._invalidate` e `Presentation.update`). Teste tanto a
+edição compartilhada quanto a troca e a remoção do ambiente. Preserve a
+reutilização de malhas para as mudanças simples de iluminação.
+
 Uma atribuição idêntica de material dispensa o redesenho.
 
 Cada vista mantém dois conjuntos em `_dependencies`. Para descobrir quem
@@ -714,7 +723,9 @@ Com um `IfcSurfaceStyle`, `original` mostra os valores IFC e
 `effective` mostra a aparência enviada ao renderer antes da iluminação.
 `_Appearance` também é a chave da paleta. Campos inativos recebem `None`:
 os parâmetros Phong em `model="unlit"`, a espessura fora do wireframe e
-a cor de emissão com intensidade zero. As declarações ficam disponíveis
+a cor de emissão inativa. O Phong usa intensidade padrão 1, com preto
+como cor inicial. Preto em qualquer formato aceito e intensidade zero
+compartilham a mesma chave de emissão `(None, 0)`. As declarações ficam disponíveis
 para a próxima edição. `ghost` declara `model="unlit"`; `screen_bayer`
 é uma política de cobertura interna, independente do modelo de luz.
 `_make` constrói o material nativo somente se a variante faltar no cache.

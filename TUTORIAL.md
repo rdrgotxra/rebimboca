@@ -119,11 +119,11 @@ apagar as luzes e alternar entre emissão própria e uma cor uniforme:
 cena = bim.Environment(
     background="black", ambient_intensity=0, sun_intensity=0
 )
-acabamento = bim.Material(
-    color="ivory", emissive="tomato", emissive_intensity=1
-)
+acabamento = bim.Material(color="ivory", emissive="tomato")
 vista.environment = cena
 vista.style = acabamento
+acabamento.emissive_intensity = 0  # Apaga, preservando a cor de emissão
+del acabamento.emissive_intensity  # Volta à intensidade padrão 1
 acabamento.model = "unlit"  # Marfim, mesmo no escuro
 acabamento.wireframe = True  # Triângulos da geometria IFC
 acabamento.wireframe = False

@@ -81,6 +81,34 @@ def test_inactive_settings_survive_without_fragmenting_palette():
     assert not detail.pygfx.pick_write
 
 
+def test_black_and_disabled_emission_share_the_original_palette_entry():
+    model, wall, red, _ = _two_parts()
+    paint = bim.Material()
+    view = bim.View(source=model, style=paint)
+    palette = Palette()
+
+    def native():
+        return palette.resolve(*view._representation())[wall, red].material
+
+    original = native()
+    assert bim.Material.emissive_intensity.default == 1
+    assert paint.resolve() == {}
+    paint.emissive_intensity = 4
+    for black in ("black", "#000", (0, 0, 0), gfx.Color("black")):
+        paint.emissive = black
+        assert native() is original
+        assert paint.emissive_intensity == 4
+    paint.emissive_intensity = 0
+    paint.emissive = "red"
+    assert native() is original
+    report = view.explain(wall, surface=red)["appearance"]
+    assert report["resolved"]["emissive"] == "red"
+    assert report["effective"]["emissive"] is None
+    del paint.emissive_intensity
+    assert native().emissive_intensity == 1
+    assert native().emissive == "red"
+
+
 def test_live_lighting_emission_and_wireframe_pixels():
     model, _ = _cylinder()
     paint = bim.Material(color="gray")
@@ -113,9 +141,12 @@ def test_live_lighting_emission_and_wireframe_pixels():
         assert mesh.material is native
         scene.sun_intensity = 0
         paint.emissive = "lime"
+        glowing = draw()
+        assert glowing[..., 1].sum() > dark[..., 1].sum()
+        paint.emissive_intensity = 0
         np.testing.assert_array_equal(draw(), dark)
-        paint.emissive_intensity = 1
-        assert draw()[..., 1].sum() > dark[..., 1].sum()
+        del paint.emissive_intensity
+        np.testing.assert_array_equal(draw(), glowing)
         paint.model = "unlit"
         solid = draw()
         scene.ambient_intensity = 3

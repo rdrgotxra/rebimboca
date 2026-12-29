@@ -179,7 +179,8 @@ abaixo usam o cursor da vista.
   O vetor aponta para o sol. `sun_intensity=0` desliga a luz direcional.
 - **Inspecionar a triangulação** — `bim.Material(model="unlit", wireframe=True)`.
   O modelo padrão `"phong"` admite `specular`, `shininess`, `emissive` e
-  `emissive_intensity` (zero por padrão).
+  `emissive_intensity` (1 por padrão). `bim.Material(emissive="red")`
+  já emite; intensidade zero desliga a emissão e preserva a cor.
 - **Preservar cores ao selecionar** — `bim.Behavior(highlightable=False)`
   desliga apenas o realce automático.
 - **Editar o ambiente** — `papel.background = "ivory"` afeta todas as vistas

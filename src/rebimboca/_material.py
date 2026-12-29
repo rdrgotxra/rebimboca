@@ -55,41 +55,62 @@ class Material(_Content, _Definition):
 
     opacity = Setting(
         _validate.opacity,
-        doc="Opacity of the targeted content.",
+        doc="Opacity from 0 to 1. Defaults to IFC opacity, otherwise 1.",
     )
     color = Setting(
         _validate.color,
-        doc="Uniform color replacing the IFC appearance.",
+        doc="Override the IFC color with a string, tuple or pygfx Color.",
     )
     model = Setting(
-        _model, default="phong", doc="Lighting model: phong or unlit."
+        _model,
+        default="phong",
+        doc="Lighting model: 'phong' (default) or 'unlit'.",
     )
     shading = Setting(
-        _shading, default="smooth", doc="Smooth or flat Phong normals."
+        _shading,
+        default="smooth",
+        doc="Phong normals: 'smooth' (default) or 'flat'.",
     )
-    blend = Setting(_blend)
-    side = Setting(_side, default="both")
+    blend = Setting(
+        _blend,
+        doc="Blend mode: 'auto', 'solid', 'blend', 'weighted_blend', "
+        "'dither' or 'bayer'. Defaults to 'weighted_blend' for translucent "
+        "surfaces and 'auto' otherwise.",
+    )
+    side = Setting(
+        _side,
+        default="both",
+        doc="Faces to draw: 'front', 'back' or 'both' (default).",
+    )
     shininess = Setting(
         _validate.at_least("shininess"),
         default=30,
-        doc="Phong highlight exponent.",
+        doc="Nonnegative Phong highlight exponent (default: 30).",
     )
     specular = Setting(
-        _validate.color, default="#494949", doc="Phong highlight color."
+        _validate.color,
+        default="#494949",
+        doc="Phong highlight color (default: #494949).",
     )
     emissive = Setting(
-        _validate.color, default="black", doc="Phong emission color."
+        _validate.color,
+        default="black",
+        doc="Phong emission color (default: black, no emission).",
     )
     emissive_intensity = Setting(
         _validate.at_least("emissive_intensity"),
-        default=0,
-        doc="Phong emission strength.",
+        default=1,
+        doc="Nonnegative Phong emission (default: 1). Zero disables it.",
     )
-    wireframe = Setting(bool, default=False, doc="Draw triangle edges only.")
+    wireframe = Setting(
+        bool,
+        default=False,
+        doc="Draw triangle edges only (bool, default False).",
+    )
     wireframe_thickness = Setting(
         _validate.at_least("wireframe_thickness", 0.01),
         default=1,
-        doc="Triangle edge width in logical pixels.",
+        doc="Wireframe width in logical pixels (minimum: 0.01, default: 1).",
     )
 
     def __init__(
@@ -163,6 +184,21 @@ def _color_key(color):
     return color if isinstance(color, (str, tuple)) else tuple(color)
 
 
+def _emission(props):
+    """Share one inactive Phong variant for black and zero strength."""
+    color = props.get("emissive", Material.emissive.default)
+    strength = props.get(
+        "emissive_intensity", Material.emissive_intensity.default
+    )
+    if not strength or color == "black":
+        return None, 0
+    from pygfx import Color
+
+    if not any(Color(color).rgb):
+        return None, 0
+    return _color_key(color), strength
+
+
 def appearance(props, original):
     """Fill undeclared properties from IFC and renderer defaults."""
     color, opacity = original
@@ -173,11 +209,7 @@ def appearance(props, original):
     model = props.get("model", Material.model.default)
     lit = model == "phong"
     wire = props.get("wireframe", Material.wireframe.default)
-    emission = (
-        props.get("emissive_intensity", Material.emissive_intensity.default)
-        if lit
-        else None
-    )
+    emissive, emission = _emission(props) if lit else (None, None)
     return _Appearance(
         color,
         opacity,
@@ -194,9 +226,7 @@ def appearance(props, original):
         _color_key(props.get("specular", Material.specular.default))
         if lit
         else None,
-        _color_key(props.get("emissive", Material.emissive.default))
-        if emission
-        else None,
+        emissive,
         emission,
     )
 

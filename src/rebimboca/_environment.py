@@ -5,6 +5,10 @@ from math import hypot
 from . import _validate
 from ._definition import Composition, Setting, _Definition, resolve
 
+_GLOBAL_ONLY = (
+    "Environment applies to the entire view. Assign it to view.environment."
+)
+
 
 def _direction(value):
     if isinstance(value, (str, bytes)):
@@ -28,28 +32,35 @@ class Environment(_Definition):
     __slots__ = ()
     composition = Composition()
     background = Setting(
-        _validate.color, default="white", doc="Scene background."
+        _validate.color,
+        default="white",
+        doc="Background color. A view inherits presets.default (#e3e9ee).",
     )
     ambient_color = Setting(
-        _validate.color, default="white", doc="Ambient light color."
+        _validate.color,
+        default="white",
+        doc="Ambient light color (default: white).",
     )
     ambient_intensity = Setting(
         _validate.at_least("ambient_intensity"),
         default=1.4,
-        doc="Ambient light strength.",
+        doc="Nonnegative ambient strength (default: 1.4). Zero disables it.",
     )
     sun_color = Setting(
-        _validate.color, default="white", doc="Directional light color."
+        _validate.color,
+        default="white",
+        doc="Directional light color (default: white).",
     )
     sun_intensity = Setting(
         _validate.at_least("sun_intensity"),
         default=2,
-        doc="Directional light strength.",
+        doc="Nonnegative sun strength (default: 2). Zero disables it.",
     )
     sun_direction = Setting(
         _direction,
         default=_direction((3, -4, 8)),
-        doc="Unit vector from the scene toward the sun in world coordinates.",
+        doc="Nonzero world vector toward the sun, normalized on assignment. "
+        "Default: normalized (3, -4, 8).",
     )
 
     def __init__(
@@ -77,6 +88,9 @@ class Environment(_Definition):
             sun_direction=sun_direction,
             **extra,
         )
+
+    def __matmul__(self, target):
+        raise TypeError(_GLOBAL_ONLY)
 
     def resolve(self):
         """Resolve local and inherited scene conditions."""

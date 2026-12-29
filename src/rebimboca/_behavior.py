@@ -8,10 +8,19 @@ class Behavior(_Content, _Definition):
 
     __slots__ = ()
     composition = Composition()
-    visible = Setting(bool, default=True, doc="Whether content is drawn.")
-    selectable = Setting(bool, default=True, doc="Allow pointer selection.")
+    visible = Setting(
+        bool,
+        default=True,
+        doc="Whether content is drawn (bool, default True).",
+    )
+    selectable = Setting(
+        bool, default=True, doc="Allow pointer selection (bool, default True)."
+    )
     highlightable = Setting(
-        bool, default=True, doc="Apply automatic selection feedback."
+        bool,
+        default=True,
+        doc="Apply automatic selection feedback (bool, default True). "
+        "Explicit cursor rules still apply when False.",
     )
 
     def __init__(

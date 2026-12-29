@@ -5,7 +5,14 @@ from weakref import WeakSet, ref
 from . import _ifc, _runtime, _style, _validate, presets
 from ._behavior import Behavior
 from ._camera import Camera
-from ._definition import _values, _walk, as_tuple, dependencies, resolve
+from ._definition import (
+    _Content,
+    _values,
+    _walk,
+    as_tuple,
+    dependencies,
+    resolve,
+)
 from ._environment import Environment
 from ._ifc import GeometrySource
 from ._selection import Selection, _Source, evaluating_queries, inputs
@@ -111,8 +118,13 @@ def _validate_camera(value):
 
 
 def _validate_environment(value):
+    if isinstance(value, _Content):
+        raise TypeError(
+            f"{type(value).__name__} belongs to view.style. "
+            "Expected an Environment or None for view.environment."
+        )
     if value is not None and not isinstance(value, Environment):
-        raise TypeError("Expected an Environment or None")
+        raise TypeError("Expected an Environment or None for view.environment")
     return value
 
 

@@ -67,6 +67,8 @@ class Setting:
         self.rule = rule
         self._default = default
         self._doc = doc
+        if doc:
+            self.__doc__ = doc
 
     @property
     def default(self):
@@ -181,6 +183,10 @@ class Composition:
         for item in items:
             source = source_of(item) if self.restrictions else item
             if not isinstance(source, self.families):
+                from ._environment import _GLOBAL_ONLY, Environment
+
+                if isinstance(source, Environment):
+                    raise TypeError(_GLOBAL_ONLY)
                 names = " or ".join(cls.__name__ for cls in self.families)
                 if isinstance(item, tuple):
                     owner = self.families[0].__name__

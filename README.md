@@ -126,7 +126,7 @@ tinta.wireframe_thickness = 2
 | `Environment.sun_direction` | `(3, -4, 8)` normalizado | Direção da cena para o sol; Z positivo fica acima |
 | `Material.model` | `"phong"` | `"unlit"` usa a cor sem iluminação |
 | `Material.shininess`, `specular` | `30`, `"#494949"` | Concentração e cor do brilho Phong |
-| `Material.emissive`, `emissive_intensity` | `"black"`, `0` | Emissão Phong; não ilumina outros elementos |
+| `Material.emissive`, `emissive_intensity` | `"black"`, `1` | Emissão Phong; não ilumina outros elementos |
 | `Material.wireframe`, `wireframe_thickness` | `False`, `1` | Mostra só a triangulação, incluindo diagonais; espessura em pixels |
 | `Behavior.highlightable` | `True` | Permite o realce automático do cursor |
 
@@ -135,6 +135,25 @@ mínima é `0.01`. A direção deve ter três componentes e comprimento não nul
 Com `model="unlit"`, as declarações Phong ficam guardadas. Volte a
 `"phong"` para recuperar o efeito. O mesmo vale para a espessura ao
 reativar a malha. `resolve()` mostra declarações, sem preencher os padrões.
+
+Para emitir luz própria mesmo com as luzes da cena apagadas, basta definir
+a cor. O preto padrão conserva a aparência inicial.
+
+```python
+sinal = bim.Material(emissive="red")
+vista.style = sinal @ paredes
+sinal.emissive_intensity = 0  # Apaga sem perder a cor
+del sinal.emissive_intensity  # Recupera a intensidade herdada ou 1
+```
+
+No console, `help(bim.Material)` lista os parâmetros e `help(bim.Material.blend)`
+mostra os modos de composição. Para investigar um resultado:
+
+| Consulta | O que mostra |
+|---|---|
+| `sinal.emissive` | Declaração local ou `None` |
+| `sinal.resolve()` | Declarações locais e herdadas, inclusive as inativas |
+| `vista.explain(elemento, surface=superficie)["appearance"]["effective"]` | Aparência usada no desenho para um `IfcSurfaceStyle`, com padrões e realce aplicáveis |
 
 ## Composição
 
