@@ -4,8 +4,66 @@ import pytest
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
+from rebimboca import _runtime
+from rebimboca._definition import Composition
 
 from .test_ifc import _wall
+
+
+@pytest.mark.parametrize(
+    "key, family",
+    [
+        ("style", bim.Style),
+        ("material", bim.Material),
+        ("behavior", bim.Behavior),
+        ("environment", bim.Environment),
+    ],
+)
+def test_descriptors_share_rules_but_only_views_allow_replacement(key, family):
+    local = getattr(bim.View, key)
+    fixed_key = "composition" if key == "style" else key
+    fixed = getattr(bim.Style, fixed_key)
+    for descriptor in (local, fixed):
+        assert isinstance(descriptor, Composition)
+        assert descriptor.family is family
+        assert descriptor.restrictions is (family is not bim.Environment)
+        assert family.__name__ in descriptor.__doc__
+    assert local.replaceable and not fixed.replaceable
+    with pytest.raises(AttributeError, match="read-only"):
+        delattr(bim.Style(), fixed_key)
+
+
+def test_replacement_rebinds_before_notifying_once(monkeypatch):
+    class Paint(bim.Material):
+        def __eq__(self, other):
+            raise AssertionError("Shared definitions compare by identity")
+
+        __hash__ = object.__hash__
+
+    class Plan(bim.View):
+        pass
+
+    events = []
+
+    def observe(views, *, view_only=False):
+        (view,) = views
+        events.append((view._dependencies.definitions.copy(), view_only))
+
+    monkeypatch.setattr(_runtime, "refresh", observe)
+    first, second = Paint(color="red"), Paint(color="red")
+    plan = Plan(material=first)
+    plan.material = (first,)
+    with pytest.raises(TypeError):
+        plan.material += (bim.Behavior(),)
+    assert not events
+    plan.material = second
+    assert len(events) == 1
+    definitions, scene_only = events[0]
+    assert second in definitions and first not in definitions
+    assert not scene_only
+    plan.environment += (bim.Environment(shadows=True),)
+    del plan.environment
+    assert [scene for _, scene in events] == [False, True, True]
 
 
 @pytest.mark.parametrize(

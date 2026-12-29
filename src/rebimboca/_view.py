@@ -2,18 +2,23 @@
 
 from weakref import WeakSet, ref
 
-from . import _ifc, _runtime, _style, _validate, presets
+from . import _ifc, _runtime, _validate, presets
 from ._behavior import Behavior
 from ._camera import Camera
 from ._definition import (
+    Composition,
     _values,
     _walk,
+    channels,
     dependencies,
     resolve,
 )
+from ._environment import Environment
 from ._ifc import GeometrySource
+from ._material import Material
 from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
+from ._style import Style
 
 
 def _is_visible(props):
@@ -114,30 +119,6 @@ def _validate_camera(value):
     return value
 
 
-def _channel(name):
-    def get(view):
-        return view._channels[name]
-
-    def set_items(view, value):
-        items = _style.channel(name, value)
-        previous = view._channels[name]
-        if items == previous:
-            return
-        view._channels[name] = items
-        view._bind_layers()
-        if name == "environment":
-            _runtime.refresh((view,), view_only=True)
-        elif any(not item._is_empty() for item in previous + items):
-            _runtime.refresh((view,))
-
-    return property(
-        get,
-        set_items,
-        lambda view: set_items(view, None),
-        f"Ordered tuple of {_style.families[name].__name__} sources.",
-    )
-
-
 class _ViewSource(_Source):
     """A source that reuses its view's confirmed content."""
 
@@ -192,10 +173,13 @@ class View:
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._camera = _validate_camera(camera)
-        self._channels = {
-            "style": _style.channel("style", style),
-            **_style.channels(material, behavior, environment),
-        }
+        self._channels = channels(
+            type(self),
+            style=style,
+            material=material,
+            behavior=behavior,
+            environment=environment,
+        )
         if selection is None:
             selection = default_selection
         if not isinstance(selection, Selection):
@@ -209,10 +193,17 @@ class View:
         self._bind_layers()
         _runtime._live_views.add(self)
 
-    style = _channel("style")
-    material = _channel("material")
-    behavior = _channel("behavior")
-    environment = _channel("environment")
+    style = Composition(Style, restrictions=True, replaceable=True)
+    material = Composition(Material, restrictions=True, replaceable=True)
+    behavior = Composition(Behavior, restrictions=True, replaceable=True)
+    environment = Composition(Environment, replaceable=True)
+
+    def _composition_changed(self, channel, previous, items):
+        self._bind_layers()
+        if channel.family is Environment:
+            _runtime.refresh((self,), view_only=True)
+        elif any(not item._is_empty() for item in previous + items):
+            _runtime.refresh((self,))
 
     @property
     def camera(self):

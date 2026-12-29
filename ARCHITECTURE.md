@@ -156,6 +156,33 @@ posicionais, inclusive os restritos. Os canais `material`, `behavior` e
 as quatro sequências são fixas. Na vista, `view.style` guarda as bases e os
 três canais locais podem ser substituídos independentemente delas.
 
+### O contrato de `Composition`
+
+O descritor interno `Composition` valida tanto as bases posicionais quanto
+os canais nomeados. Sem família explícita, a classe que declara o descritor
+define a família das bases. `Material`, `Behavior` e `Environment` usam
+`composition = Composition()`. Em `Style` e `View`, leia os contratos assim:
+
+| Entrada | `Style` (fixa) | `View` (substituível) |
+|---|---|---|
+| Estilos | `composition = Composition(restrictions=True)` | `style = Composition(Style, restrictions=True, replaceable=True)` |
+| Acabamento | `material = Composition(Material, restrictions=True)` | `material = Composition(Material, restrictions=True, replaceable=True)` |
+| Participação | `behavior = Composition(Behavior, restrictions=True)` | `behavior = Composition(Behavior, restrictions=True, replaceable=True)` |
+| Ambiente | `environment = Composition(Environment)` | `environment = Composition(Environment, replaceable=True)` |
+
+`channels()` valida as entradas dos construtores sem notificar observadores.
+Na edição de uma vista, o descritor valida a sequência inteira antes da
+troca. Reatribuir as mesmas referências na mesma ordem preserva os vínculos.
+`del` equivale a atribuir `None`. A vista recebe `_composition_changed` uma
+vez por troca, refaz os vínculos e escolhe o caminho da atualização gráfica.
+O descritor não conhece a janela nem o renderizador.
+
+Os canais descrevem quais fontes a composição aceita. A precedência e a
+distinção entre conteúdo e ambiente permanecem em `Style` e `View`. Declarar
+um descritor adicional por si só não inclui a família na resolução.
+
+### Resolução de conteúdo e ambiente
+
 O mesmo `_walk` segue as fontes de conteúdo ou de ambiente de cada `Style`,
 preservando caminhos em `explain`. A consulta global começa em `presets.default`,
 segue os estilos e termina em `view.environment`. Um estilo com ambiente,

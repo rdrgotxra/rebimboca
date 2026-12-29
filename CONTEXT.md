@@ -1,5 +1,12 @@
 # Composição de estilos e acabamentos
 
+Na experiência `feature/declarative-composition`, `Composition` declara
+a família, a aceitação de restrições e a possibilidade de substituir as
+fontes. `Style` e `View` compartilham validação e normalização. A política
+de atualização permanece na vista. Veja
+[o contrato interno](ARCHITECTURE.md#o-contrato-de-composition) e
+[os testes de canais](tests/test_channels.py).
+
 `View` aceita `style`, `material`, `behavior` e `environment`. Cada canal
 lê uma tupla homogênea de referências. `Style(*estilos)` guarda as bases em
 `composition` e os ajustes locais em `material`, `behavior` e `environment`.

@@ -1,38 +1,9 @@
 """Group reusable content and scene conditions."""
 
 from ._behavior import Behavior
-from ._definition import Composition, _Content, _Node, as_tuple, source_of
+from ._definition import Composition, _Content, _Node, channels
 from ._environment import Environment
 from ._material import Material
-
-
-def channel(name, value, owner="view"):
-    """Validate a channel and preserve the supplied references."""
-    items = as_tuple(value)
-    family = families[name]
-    for item in items:
-        source = source_of(item)
-        if not isinstance(source, family) or (
-            family is Environment and source is not item
-        ):
-            if owner == "Style":
-                raise TypeError(
-                    f"Style({name}=...) expects {family.__name__} "
-                    "or a flat tuple of that family."
-                )
-            hint = next(
-                (
-                    f" Use view.{key}."
-                    for key, cls in families.items()
-                    if isinstance(source, cls)
-                ),
-                "",
-            )
-            raise TypeError(
-                f"Expected {family.__name__} or a flat tuple of "
-                f"{family.__name__} in view.{name}.{hint}"
-            )
-    return items
 
 
 class Style(_Content, _Node):
@@ -40,6 +11,9 @@ class Style(_Content, _Node):
 
     __slots__ = ("_channels", "_content_sources", "_scene_sources")
     composition = Composition(restrictions=True)
+    material = Composition(Material, restrictions=True)
+    behavior = Composition(Behavior, restrictions=True)
+    environment = Composition(Environment)
 
     def __init__(
         self,
@@ -57,7 +31,10 @@ class Style(_Content, _Node):
         if extra:
             self._unknown(next(iter(extra)))
         self._channels = channels(
-            material, behavior, environment, owner="Style"
+            type(self),
+            material=material,
+            behavior=behavior,
+            environment=environment,
         )
         self._content_sources = styles + self.material + self.behavior
         self._scene_sources = (
@@ -72,21 +49,6 @@ class Style(_Content, _Node):
     def _is_empty(self):
         return not self._content_sources and not self.environment
 
-    @property
-    def material(self):
-        """Direct material contributions in source order."""
-        return self._channels["material"]
-
-    @property
-    def behavior(self):
-        """Direct behavior contributions in source order."""
-        return self._channels["behavior"]
-
-    @property
-    def environment(self):
-        """Direct environment contributions in source order."""
-        return self._channels["environment"]
-
     def __matmul__(self, target):
         if self._scene_sources:
             raise TypeError(
@@ -94,20 +56,3 @@ class Style(_Content, _Node):
                 "Apply @ to its content instead."
             )
         return super().__matmul__(target)
-
-
-families = {
-    "style": Style,
-    "material": Material,
-    "behavior": Behavior,
-    "environment": Environment,
-}
-
-
-def channels(material, behavior, environment, *, owner="view"):
-    """Normalize constructor arguments in precedence order."""
-    return {
-        "material": channel("material", material, owner),
-        "behavior": channel("behavior", behavior, owner),
-        "environment": channel("environment", environment, owner),
-    }

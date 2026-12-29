@@ -168,49 +168,111 @@ def _setting_hint(cls, name):
 
 
 class Composition:
-    """Keep positional sources within the owning family."""
+    """Declare a homogeneous tuple of shared sources.
 
-    def __init__(self, *, restrictions=False):
+    Positional composition defaults to the declaring family. Named
+    channels specify a family and may opt into live replacement.
+    """
+
+    def __init__(self, family=None, *, restrictions=False, replaceable=False):
+        self.family = family
         self.restrictions = restrictions
+        self.replaceable = replaceable
 
     def __set_name__(self, owner, name):
-        self.family = owner
+        self.name = name
+        self.owner = owner
+        self.positional = self.family is None
+        if self.positional:
+            self.family = owner
+        self.__doc__ = f"Ordered tuple of {self.family.__name__} sources."
 
-    def validate(self, items):
+    def validate(self, value):
+        items = as_tuple(value)
         for item in items:
             source = source_of(item) if self.restrictions else item
-            if isinstance(source, self.family):
-                continue
-            name = self.family.__name__
-            if isinstance(item, tuple):
-                raise TypeError(
-                    f"Expected individual {name} sources. "
-                    f"Use {name}(*sources) to unpack a tuple."
-                )
-            if self.restrictions and isinstance(source, _Definition):
-                family = type(source).composition.family.__name__
-                raise TypeError(
-                    f"Expected Style as a positional source. "
-                    f"Use Style({family.lower()}=...) for {family}."
-                )
-            if isinstance(item, Restriction) and not self.restrictions:
-                key = type(item.source).composition.family.__name__.lower()
-                raise TypeError(
-                    f"Expected unrestricted {name} sources. "
-                    f"Use Style({key}={key} @ targets)."
-                )
-            from ._environment import _GLOBAL_ONLY, Environment
-
-            if isinstance(source, Environment):
-                raise TypeError(_GLOBAL_ONLY)
-            raise TypeError(f"Expected {name} in composition")
+            if not isinstance(source, self.family):
+                raise TypeError(_composition_error(self, item))
         return items
 
     def __get__(self, instance, owner=None):
-        return self if instance is None else instance._composition
+        if instance is None:
+            return self
+        if self.positional:
+            return instance._composition
+        return instance._channels[self.name]
 
     def __set__(self, instance, value):
-        raise AttributeError("composition is read-only")
+        if not self.replaceable:
+            raise AttributeError(f"{self.name} is read-only")
+        items = self.validate(value)
+        previous = instance._channels[self.name]
+        if items is previous or (
+            len(items) == len(previous)
+            and all(a is b for a, b in zip(items, previous, strict=True))
+        ):
+            return
+        instance._channels[self.name] = items
+        instance._composition_changed(self, previous, items)
+
+    def __delete__(self, instance):
+        self.__set__(instance, None)
+
+
+def _composition_error(channel, item):
+    """Explain how to move a misplaced contribution to its channel."""
+    name = channel.family.__name__
+    source = source_of(item)
+    family = (
+        type(source).composition.family.__name__
+        if isinstance(source, _Node)
+        else None
+    )
+    if not channel.positional:
+        owner = channel.owner.__name__
+        if not channel.replaceable:
+            return (
+                f"{owner}({channel.name}=...) expects {name} "
+                "or a flat tuple of that family."
+            )
+        hint = ""
+        if family:
+            suggested = family.lower()
+            if hasattr(channel.owner, suggested):
+                hint = f" Use {owner.lower()}.{suggested}."
+        return (
+            f"Expected {name} or a flat tuple of {name} "
+            f"in {owner.lower()}.{channel.name}.{hint}"
+        )
+    if isinstance(item, tuple):
+        return (
+            f"Expected individual {name} sources. "
+            f"Use {name}(*sources) to unpack a tuple."
+        )
+    if channel.restrictions and isinstance(source, _Definition):
+        return (
+            f"Expected Style as a positional source. "
+            f"Use Style({family.lower()}=...) for {family}."
+        )
+    if isinstance(item, Restriction) and not channel.restrictions:
+        key = family.lower()
+        return (
+            f"Expected unrestricted {name} sources. "
+            f"Use Style({key}={key} @ targets)."
+        )
+    from ._environment import _GLOBAL_ONLY, Environment
+
+    if isinstance(source, Environment):
+        return _GLOBAL_ONLY
+    return f"Expected {name} in composition"
+
+
+def channels(owner, **values):
+    """Validate initial channels before attaching observers."""
+    return {
+        key: getattr(owner, key).validate(value)
+        for key, value in values.items()
+    }
 
 
 class _Node:
