@@ -161,11 +161,8 @@ study = bim.Style(base, walls, name="Study", background="ivory")
 assert study.composition == (base, walls)
 assert study.background == "ivory"
 assert study.declared == {"background": "ivory"}
-assert study.resolve() == {
-    "background": "ivory",
-    "color": "gray",
-    "opacity": 0.6,
-}
+assert study.resolve() == {"background": "ivory"}
+assert study.resolve("wall") == base.resolve()
 assert study.resolve("wall")["color"] == "gray"
 ```
 
@@ -178,7 +175,8 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 | `style.background` | `_declared` | Declaração para a vista inteira |
 | `visible`, `selectable`, `color`, `opacity` | `_declared` | Declarações de conteúdo, aplicáveis também por superfície |
 | `style.declared` | `_declared.copy()` | Uma cópia rasa das declarações locais |
-| `style.resolve()` | Resultado transitório | Todas as declarações irrestritas, inclusive o fundo |
+| `style.resolve()` | Resultado transitório | Condições globais locais e herdadas |
+| `material.resolve()` | Resultado transitório | Propriedades gráficas locais e herdadas |
 | `style.resolve(element, surface=s)` | Resultado transitório | Conteúdo conjunto de estilos e materiais para o par |
 | `rule = style @ elements` | `rule.source`, `rule.selection` | Par imutável com referências vivas |
 | `rule @ other` | Nova restrição | Mesma definição e todos os vínculos em `selections` |
@@ -219,6 +217,16 @@ para `Material` e `"view"` para `Style`. O filtro de domínio vale só para
 as declarações locais: a resolução de conteúdo atravessa os estilos para
 encontrar os materiais. Sob `@`, todos os globais são ignorados. Restringir
 um estilo que só possui globais é válido e não produz efeito.
+
+Ao propor um novo Setting, identifique onde ele é consumido. Uma
+propriedade da apresentação de cada ocorrência, inclusive sua participação
+no desenho ou no picking, pertence a `Material`. Condições da vista inteira
+pertencem a `Style`. Geração de geometria, transformações e anotações
+exigem examinar suas próprias dependências antes de escolher uma família.
+Mantenha os parâmetros nativos explícitos nos construtores para preservar
+as sugestões do editor e `help()`. As dicas de erro consultam os próprios
+descriptors das famílias.
+
 Omissão do default e default explícito igual a
 None são distinguíveis por `has_default`. O default é metadado para quem
 consome o resultado. A apresentação precisa saber usar uma nova propriedade.
@@ -845,7 +853,7 @@ __init__ → _definition, _view, _style, _selection, _runtime, _camera, _materia
 presets → _style, _material, _definition
 _style → _definition, _material, _validate
 _material → _definition, _ifc, _validate, pygfx (sob demanda)
-_definition → _ifc, _selection, _validate, _runtime e _inspect (sob demanda)
+_definition → _ifc, _selection, _validate; sob demanda: _runtime, _inspect, _material e _style
 _view → _definition, _material, _style, _selection, _camera, _ifc, _runtime, _validate, presets
       → _inspect, _viewport, _presentation  (sob demanda)
 _runtime → _definition, _selection, _ifc, _view

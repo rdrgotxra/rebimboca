@@ -325,12 +325,7 @@ class View:
         """Resolve view or content settings without cursor feedback."""
         if element is not None and element not in self:
             return {"visible": False}
-        return resolve(
-            self._layers(),
-            element,
-            surface,
-            view_only=element is None and surface is None,
-        )
+        return resolve(self._layers(), element, surface)
 
     def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""

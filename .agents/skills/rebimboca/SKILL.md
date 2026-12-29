@@ -228,7 +228,8 @@ objeto compartilhado.
   aparência, visibilidade e seleção por clique. Em `m = bim.Material(base,
   opacity=0.5)`, a declaração local vence. `del m.opacity` restaura a herança.
   Para incluir herança use `estilo.resolve(elemento)`. Consulte
-  `estilo.resolve()` para declarações irrestritas, inclusive o fundo.
+  `estilo.resolve()` para os globais e `material.resolve()` para a
+  apresentação do material com herança.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.source is estilo` é verdadeiro. Editar `estilo` afeta todos os
   usos, inclusive outras vistas. Isso também vale para

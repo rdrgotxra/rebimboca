@@ -145,6 +145,20 @@ def _declares_setting(cls, name):
     )
 
 
+def _setting_hint(cls, name):
+    """Suggest the owner of a misplaced built-in setting."""
+    from ._material import Material
+    from ._style import Style
+
+    for family in (Material, Style):
+        if not issubclass(cls, family) and _class_setting(family, name):
+            return (
+                f"{name!r} belongs to {family.__name__}. "
+                f"Use bim.{family.__name__}({name}=...) in the composition."
+            )
+    return None
+
+
 class Composition:
     """Declare the families accepted alongside the owning family."""
 
@@ -160,9 +174,16 @@ class Composition:
             source = source_of(item) if self.restrictions else item
             if not isinstance(source, self.families):
                 names = " or ".join(cls.__name__ for cls in self.families)
+                if isinstance(item, tuple):
+                    owner = self.families[0].__name__
+                    raise TypeError(
+                        f"Expected individual {names} sources. "
+                        f"Use {owner}(*sources) to unpack a tuple."
+                    )
                 if isinstance(item, Restriction) and not self.restrictions:
                     raise TypeError(
-                        f"Expected unrestricted {names} in composition"
+                        f"Expected unrestricted {names} sources. "
+                        "Use Style(material @ targets) to distribute them."
                     )
                 raise TypeError(f"Expected {names} in composition")
         return items
@@ -207,6 +228,8 @@ class _Definition:
             if setting is None:
                 if value is None and _declares_setting(type(self), key):
                     continue
+                if hint := _setting_hint(type(self), key):
+                    raise TypeError(hint)
                 raise TypeError(
                     f"{type(self).__name__}() got an unexpected keyword "
                     f"argument {key!r}"
@@ -214,6 +237,16 @@ class _Definition:
             if value is not None:
                 # A new definition cannot have consumers yet.
                 setting._store(self, value)
+
+    def __setattr__(self, name, value):
+        try:
+            super().__setattr__(name, value)
+        except AttributeError:
+            if any(name in vars(base) for base in type(self).__mro__):
+                raise
+            if hint := _setting_hint(type(self), name):
+                raise AttributeError(hint) from None
+            raise
 
     @property
     def name(self):
@@ -244,11 +277,11 @@ class _Definition:
         return Restriction(self, (bind(target),))
 
     def _is_empty(self):
-        return not self._composition and not self.declared
+        return not self._composition and not self._declared
 
     def resolve(self, element=None, *, surface=None):
-        """Resolve local and inherited declarations for this target."""
-        return resolve((self,), element, surface)
+        """Resolve the definition's own domain or a target's content."""
+        return resolve((self,), element, surface, domain=self._domain)
 
     def explain(self, element=None, *, surface=None):
         """Trace the winning and shadowed declarations."""
@@ -335,12 +368,9 @@ def _walk(sources, matches, *, paths=False, possible=None):
         )
 
 
-def resolve(
-    sources, element=None, surface=None, *, view_only=False, trace=None
-):
+def resolve(sources, element=None, surface=None, *, domain="view", trace=None):
     """Resolve one point without expanding live selections."""
     if element is None and surface is None:
-        domain = "view" if view_only else None
         return _values(sources, None, domain=domain, trace=trace)
     name = _ifc.surface_name(element if surface is None else surface)
     targets = tuple(x for x in (element, surface, name) if x is not None)
@@ -353,7 +383,7 @@ def _values(sources, matches, *, domain="content", trace=None):
     for node, index, path, _ in _walk(
         sources, matches, paths=trace is not None
     ):
-        if domain is not None and node._domain != domain:
+        if node._domain != domain:
             continue
         values = node._declared
         if trace is not None:

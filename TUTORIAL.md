@@ -358,8 +358,9 @@ print(vista.explain(parede))
 `vista.resolve(parede)` reúne propriedades de estilos e materiais sem o
 realce automático. Para incluir regras de uma superfície, use
 `vista.resolve(parede, surface=superficie)`. `vista.resolve()` consulta só
-os globais. Já `estudo.resolve()` em um `Style` inclui todas as declarações
-irrestritas, inclusive as de conteúdo.
+os globais, assim como `estudo.resolve()` em um `Style`. Para consultar a
+apresentação de uma parede use `estudo.resolve(parede)`. Já `vidro.resolve()`
+em um `Material` inclui suas declarações locais e herdadas.
 
 Em `vista.explain(parede)`, compare `resolved` com `presented` para ver o
 efeito da seleção. Em `decisions`, a primeira entrada de cada propriedade

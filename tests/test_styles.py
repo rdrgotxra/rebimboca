@@ -48,7 +48,7 @@ def test_setting_domains_follow_subclass_overrides_and_live_values():
     assert ink.resolve("wall") == {"width": 1, "color": "red"}
     assert ink.resolve() == {"color": "red", "width": 1}
     assert bim.Material(ink).color is None
-    assert bim.Style(ink).resolve()["color"] == "red"
+    assert bim.Style(ink).resolve("wall")["color"] == "red"
     assert Pen().resolve("wall") == {}
     assert ink.declared == {"color": "red", "width": 1}
     ink.width = 2
@@ -434,7 +434,7 @@ def test_only_explicit_restrictions_limit_local_declarations():
     local = bim.Style(red, bim.Material(opacity=0.5)) @ "wall"
     assert not hasattr(general, "scope")
     assert not hasattr(general, "color")
-    assert general.resolve() == {"background": "blue", "opacity": 0.5}
+    assert general.resolve() == {"background": "blue"}
     assert general.resolve("door") == {"opacity": 0.5}
     assert general.resolve("wall") == local.resolve("wall")
     assert local.resolve("door") == {}
@@ -680,11 +680,8 @@ def test_only_the_receiving_styles_own_scope_limits_declarations():
     review = bim.Style(base, bim.Material(visible=True))
     scoped = review @ "wall"
     base.background = "blue"
-    assert review.resolve() == {
-        "background": "blue",
-        "visible": True,
-        "opacity": 0.3,
-    }
+    assert review.resolve() == {"background": "blue"}
+    assert review.resolve("wall") == {"visible": True, "opacity": 0.3}
     review.background = "red"
     assert scoped.resolve() == {}
     assert scoped.resolve("wall") == {"visible": True, "opacity": 0.3}
@@ -786,7 +783,8 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     detail = Ink(ink) @ {"wall", "door"} @ "wall"
     assert detail.source.composition == (ink,)
     assert ink.label == "cut"
-    assert paper.resolve() == {"paper_size": "A3", "width": 2}
+    assert paper.resolve() == {"paper_size": "A3"}
+    assert paper.resolve("wall") == {"width": 2}
     assert detail.resolve() == {}
     with pytest.raises(AttributeError):
         detail.paper_size = "A4"

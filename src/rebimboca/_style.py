@@ -13,7 +13,11 @@ _FALLBACK_BACKGROUND = "white"
 
 
 class Style(_Definition):
-    """Compose graphical contributions and declare view conditions."""
+    """Organize materials, styles and restrictions in application order.
+
+    Assign global conditions such as background here. Use a Material
+    for content. Restricting a style with @ skips all view conditions.
+    """
 
     __slots__ = ()
     _domain = "view"

@@ -41,7 +41,11 @@ def _side(value):
 
 
 class Material(_Definition):
-    """Define content appearance, visibility and picking."""
+    """Define content appearance, visibility and picking.
+
+    Specialize unrestricted materials with local overrides. Apply the
+    result to a target with @ or distribute it in a Style.
+    """
 
     __slots__ = ()
     _domain = "content"
@@ -99,7 +103,11 @@ class Material(_Definition):
 
     @property
     def pygfx(self):
-        """An independent native snapshot without an IFC model."""
+        """An independent native snapshot on an opaque white base.
+
+        Picking defaults to off outside a view. A view uses visibility
+        to decide which occurrences to draw.
+        """
         effective = appearance(
             {"selectable": False} | self.resolve(), ("white", 1)
         )

@@ -16,6 +16,72 @@ from rebimboca._material import Palette
 from .test_material import _two_parts
 
 
+@pytest.mark.parametrize(
+    ("family", "key", "owner"),
+    [(bim.Style, "color", "Material"), (bim.Material, "background", "Style")],
+)
+def test_misplaced_setting_suggests_the_right_constructor(family, key, owner):
+    hint = rf"{key!r} belongs to {owner}.*bim\.{owner}\({key}="
+    with pytest.raises(TypeError, match=hint):
+        family(**{key: "red"})
+    with pytest.raises(AttributeError, match=hint):
+        setattr(family(), key, "red")
+
+
+def test_constructor_hints_and_custom_attributes():
+    finish = bim.Material()
+    with pytest.raises(TypeError, match=r"Style\(\*sources\)"):
+        bim.Style((finish,))
+    with pytest.raises(TypeError, match=r"Style\(material @ targets\)"):
+        bim.Material(finish @ "wall")
+
+    class Paper(bim.Style):
+        color = bim.Setting(str)
+
+    paper = Paper(finish, color="blue")
+    paper.color = "red"
+    finish.color = "green"
+    assert paper.resolve() == {"color": "red"}
+    assert paper.resolve("wall") == {"color": "green"}
+
+
+def test_style_and_view_trace_only_the_requested_domain():
+    base = bim.Material(color="red", opacity=0.5)
+    finish = bim.Material(base, color="blue")
+    paper = bim.Style(background="ivory")
+    study = bim.Style(paper, finish, bim.presets.hidden @ "door")
+    view = bim.View(source=["wall", "door"], style=study)
+    assert finish.resolve() == {"color": "blue", "opacity": 0.5}
+    assert finish.explain()["resolved"] == finish.resolve()
+    assert study.resolve() == view.resolve() == paper.declared
+    assert study.explain()["resolved"] == study.resolve()
+    assert set(study.explain()["decisions"]) == {"background"}
+    for target in view.source:
+        assert study.resolve(target) == view.resolve(target)
+        assert study.explain(target)["resolved"] == view.resolve(target)
+    assert study.resolve("wall") == finish.resolve()
+    assert study.resolve("door") == finish.resolve() | {"visible": False}
+
+
+def test_grouping_and_distribution_preserve_content_and_shared_edits():
+    paint = bim.Material(color="red")
+    glass = bim.Material(color="blue", opacity=0.3)
+    rule = glass @ "Glass"
+    group = bim.Style(paint, rule, background="white")
+    flat = bim.Style(paint @ "a", rule @ "a")
+    nested = bim.Style(bim.Style(paint), bim.Style(rule)) @ "a"
+    for color in ["blue", "lime"]:
+        glass.color = color
+        for element in ("a", "b"):
+            for surface in ("Glass", "Frame"):
+                expected = flat.resolve(element, surface=surface)
+                assert nested.resolve(element, surface=surface) == expected
+                assert (group @ "a").resolve(
+                    element, surface=surface
+                ) == expected
+        assert nested.resolve("a", surface="Glass")["color"] == color
+
+
 def test_ordered_sources_keep_all_decisions():
     first = bim.Material(color="red", opacity=0.2)
     second = bim.Material(color="blue")

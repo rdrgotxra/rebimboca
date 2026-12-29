@@ -18,8 +18,9 @@ locais depois das fontes. Assim, trocar a ordem entre um estilo e um
 material pode mudar a cor sem mudar o sombreamento.
 
 `resolve(element, surface=...)` consulta o conteúdo conjunto sem realce.
-`view.resolve()` consulta os globais e `style.resolve()` inclui todas as
-declarações irrestritas. Em `explain`, `decisions` reúne as contribuições
+`view.resolve()` e `style.resolve()` consultam os globais.
+`material.resolve()` inclui a herança do material.
+Em `explain`, `decisions` reúne as contribuições
 por propriedade. Cada entrada identifica `definition` e o caminho completo
 em `path`, mesmo quando uma fonte aparece várias vezes.
 

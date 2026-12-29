@@ -53,13 +53,13 @@ class _Trace:
             )
 
 
-def _trace(layers, element, surface, *, view_only=False):
+def _trace(layers, element, surface, *, domain="view"):
     trace = _Trace(layers)
     settings = resolve(
         [root for _, root in layers],
         element,
         surface,
-        view_only=view_only,
+        domain=domain,
         trace=trace,
     )
     report = {"resolved": settings, "decisions": trace.decisions}
@@ -77,7 +77,7 @@ def _trace(layers, element, surface, *, view_only=False):
 def explain_definition(item, element, surface):
     source = item.source if isinstance(item, Restriction) else item
     layer = "material" if isinstance(source, Material) else "style"
-    return _trace(((layer, item),), element, surface)
+    return _trace(((layer, item),), element, surface, domain=source._domain)
 
 
 def explain(view, element, surface):
@@ -97,7 +97,7 @@ def explain(view, element, surface):
     ]
     layers.extend(view._feedback(element, resolved))
     global_view = element is None and surface is None
-    report = _trace(layers, element, surface, view_only=global_view)
+    report = _trace(layers, element, surface)
     return {
         "content": "view" if global_view else "included",
         "resolved": resolved,

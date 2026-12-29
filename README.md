@@ -46,19 +46,29 @@ import rebimboca as bim
 modelo = ifc.open("projeto.ifc")
 vista = bim.View(source=modelo, name="Arquitetura")
 vista.show()
+paredes = modelo.by_type("IfcWall")
 ```
 
-As paredes ficam translúcidas. Experimente trocar o destaque com a
-janela aberta.
+Com a janela aberta, guarde uma referência para editar a apresentação
+das paredes sem remontar o estudo. Experimente uma linha de cada vez.
 
 ```python
-vista.style = bim.Material(color="tomato") @ paredes
+existente = bim.Material(color="tomato")
+vista.style = existente @ paredes
+existente.opacity = 0.4
+existente.selectable = False
+existente.visible = False
+existente.visible = True
+del existente.opacity
 del vista.style
 ```
 
-`Material` define a aparência gráfica do conteúdo e se um clique pode
-selecioná-lo. `Style` organiza as contribuições e define condições da
-vista, como o fundo. `View` associa essa representação ao conteúdo.
+`Material` é uma definição gráfica editável. Pode representar um acabamento,
+uma categoria de análise ou uma intervenção como impedir o clique.
+`@` delimita onde aplicar. `Style` organiza essas aplicações em um estudo
+reutilizável e pode definir condições da vista, como o fundo. `View` associa
+o estudo ao conteúdo. O material gráfico é independente do `IfcMaterial`
+construtivo do modelo.
 
 ## Aparência inicial
 
@@ -96,9 +106,10 @@ ajustes.background = "black"  # Local, porque ajustes é seu
 
 A leitura de um atributo mostra apenas a declaração local.
 Se `filho = bim.Style(papel)`, então `filho.background` vale `None`,
-enquanto `filho.resolve()` inclui o fundo herdado e todas as propriedades
-sem restrição. `filho.resolve(elemento)` avalia também as restrições e
-omite o fundo. `vista.resolve()` continua mostrando só a vista inteira.
+enquanto `filho.resolve()` inclui o fundo herdado. Sem alvo, `Style` e
+`View` resolvem apenas condições globais. A vista inclui também seu padrão.
+`filho.resolve(elemento)` reúne as propriedades de conteúdo aplicáveis.
+`material.resolve()` reúne as propriedades locais e herdadas do material.
 
 `None` significa ausência de declaração local. `bim.Style(papel, background=None)`
 herda o fundo de `papel`. Depois da criação, `estilo.background = None` equivale a
@@ -142,8 +153,16 @@ assert azul.declared == {"color": "steelblue"}
 fachada = bim.Style(argila, azul @ janelas, background="ivory")
 ```
 
-A última declaração aplicável vence por propriedade, seja de `Style`
-ou de `Material`. Em `bim.Style(argila, vidro)`, o vidro fornece a cor e
+A última declaração aplicável vence por propriedade:
+
+```python
+porcelana = bim.Material(color="ivory", shading="flat")
+alerta = bim.presets.alert @ paredes
+vista.style = porcelana, alerta  # Paredes em alerta
+vista.style = alerta, porcelana  # Paredes em marfim
+```
+
+O sombreamento continua plano em ambos os casos. Em `bim.Style(argila, vidro)`, o vidro fornece a cor e
 a opacidade e a argila fornece `shading`. Em `bim.Style(vidro, argila)`,
 a argila fornece as três. Declarações locais vêm depois das fontes.
 Comente uma linha para retirar uma intervenção.
@@ -204,10 +223,16 @@ propriedades do padrão e do estilo, sem o realce do cursor.
 
 ## Contexto e transparência
 
+`default` é um `Style`. Os presets de conteúdo são materiais: `ghost`,
+`hidden`, `visible`, `highlight`, `alert` e `selected`. Para especializar
+um deles, passe-o como fonte de `Material`. As outras vistas continuam
+usando o preset original.
+
 ```python
 ghost = bim.presets.ghost
 vista.style = ghost @ entorno
-vista.style = bim.Material(ghost, selectable=True) @ entorno
+interativo = bim.Material(ghost, opacity=0.5, selectable=True)
+vista.style = interativo @ entorno
 vista.style = bim.Material(opacity=0.25) @ entorno
 ```
 
@@ -535,7 +560,11 @@ Inverta a ordem para obter vermelho com a mesma opacidade do vidro.
 A opacidade ainda pode acumular entre superfícies. Para um contexto de
 cobertura uniforme, veja `bim.presets.ghost` e os [experimentos](benchmarks/README.md).
 
-`argila.pygfx` constrói uma cópia gráfica independente a cada leitura.
+`argila.pygfx` constrói uma prévia nativa independente a cada leitura.
+Sem IFC, a base é branca e opaca. Na prévia, a escrita de picking fica
+desligada por padrão; na vista, a seleção por clique fica ligada.
+`selectable` explícito vale nos dois casos. A vista aplica `visible`
+ao decidir quais partes desenhar.
 Na migração de `Style(material=m)`, use `Style(m)` ou atribua
 `m` diretamente à vista. Para uma tupla use `Style(*regras)`. Converta
 uma tabela de acabamentos em `tuple(m @ s for s, m in tabela.items())`. Instâncias

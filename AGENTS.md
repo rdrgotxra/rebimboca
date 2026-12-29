@@ -15,6 +15,8 @@ For each property the last applicable declaration wins across families,
 with local values after sources. Each @ must match the element, surface
 or exact IfcSurfaceStyle name. Restricted styles skip globals.
 Resolve content per element and optional surface without selection feedback.
+Without a target, Style and View resolve globals; Material resolves its own
+and inherited content. Keep explain consistent with these queries.
 Keep explain decisions together with full paths and definition references.
 Keep native material construction in _material.py. View composes the
 study and Presentation and Viewport display it.
