@@ -71,7 +71,7 @@ def test_optional_selection_shares_one_initial_query_and_each_update():
     frozen = bim.presets.hidden @ walls()
     assert rule.selection is walls
     assert walls() is a.source()
-    assert b.style.selection is walls
+    assert b.style[0].selection is walls
     assert "wall" in walls
     query.assert_called_once_with()
 
@@ -79,7 +79,7 @@ def test_optional_selection_shares_one_initial_query_and_each_update():
     bim.update()
     assert query.call_count == 2
     assert walls() is a.source()
-    assert b.style.selection is walls
+    assert b.style[0].selection is walls
     assert walls() == {"door"}
     assert rule.resolve("door") == bim.presets.ghost.resolve("door")
     assert frozen.selection() == {"wall"}
@@ -201,12 +201,14 @@ def test_active_selection_preserves_identity_across_clicks_and_updates():
         bim.selection.set("door")
         bim.update()
         assert bim.selection is active
-        assert active() is view.source() is other.style.selection()
+        assert active() is view.source() is other.style[0].selection()
         assert fixed == {"wall"}
         assert "door" in active and "wall" not in active
         assert rule.resolve("door") == bim.presets.ghost.resolve("door")
         bim.selection.set()
-        assert not active() and not view.source and not other.style.selection()
+        assert (
+            not active() and not view.source and not other.style[0].selection()
+        )
     finally:
         bim.selection.set()
 
@@ -222,7 +224,7 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         combined = mixed.selections[0] & mixed.selections[1]
         view = bim.View(source=bim.selection)
         other = bim.View(
-            source=query, style=bim.presets.hidden @ bim.selection
+            source=query, behavior=bim.presets.hidden @ bim.selection
         )
         query.reset_mock()
         bim.selection.set("b", "c")
@@ -351,7 +353,9 @@ def test_intersection_can_grow_again_and_survives_specialization():
     left, right = ["a"], ["b"]
     parent = bim.presets.ghost @ (lambda: left)
     child = parent @ (lambda: right)
-    specialized = bim.Style(child, bim.Material(opacity=0.5)) @ (lambda: right)
+    specialized = bim.Style(child, material=bim.Material(opacity=0.5)) @ (
+        lambda: right
+    )
     assert not child.resolve("b")
     left.append("b")
     bim.update(child, specialized)
@@ -384,11 +388,11 @@ def test_failure_does_not_publish_partial_results_or_invalidate_geometry():
     fail = True
     with pytest.raises(ValueError, match="invalid study"):
         bim.update()
-    assert "b" not in view.source and "b" not in view.style.selection()
+    assert "b" not in view.source and "b" not in view.style[0].selection()
     assert view._geometry.shapes()[wall] is shape
     fail = False
     bim.update()
-    assert "b" in view.source and "b" in view.style.selection()
+    assert "b" in view.source and "b" in view.style[0].selection()
 
 
 def test_replacing_equal_snapshots_releases_queries():
@@ -414,7 +418,7 @@ def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
     model, wall = _wall(0)
     other, column = _wall(1)
     keys = []
-    view = bim.View(source=other, style=bim.presets.hidden @ (lambda: keys))
+    view = bim.View(source=other, behavior=bim.presets.hidden @ (lambda: keys))
     both = bim.View(source=(model, other))
     before = both._geometry.shapes()
     first_port = view.show()
@@ -476,7 +480,7 @@ def test_offscreen_update_reuses_shared_shapes_and_defers_closed_files(
     a, wall = _wall(0)
     b, other = _wall(4)
     hidden = []
-    first = bim.View(source=a, style=bim.presets.hidden @ (lambda: hidden))
+    first = bim.View(source=a, behavior=bim.presets.hidden @ (lambda: hidden))
     second = bim.View(source=wall)
     closed = bim.View(source=b)
     try:
@@ -509,7 +513,7 @@ def test_bound_method_runs_once_and_its_generator_is_shared():
 
     query = Query()
     style = bim.presets.hidden @ query.walls
-    view = bim.View(source=query.walls, style=style)
+    view = bim.View(source=query.walls, behavior=style)
     query.calls = 0
     bim.update()
     assert query.calls == 1
@@ -549,7 +553,7 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
     a = bim.View(source=query)
     b = bim.View(style=bim.presets.ghost @ query)
     rule = bim.presets.hidden @ query @ ["door"]
-    c = bim.View(source=["door"], style=rule)
+    c = bim.View(source=["door"], behavior=rule)
     fixed = bim.View(source=query())
     independent = bim.View(source=other)
     detached = bim.presets.ghost @ query
@@ -560,11 +564,14 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
     query.assert_called_once_with()
     other.assert_called_once_with()
     assert (
-        a.source() == b.style.selection() == detached.selection() == {"door"}
+        a.source()
+        == b.style[0].selection()
+        == detached.selection()
+        == {"door"}
     )
     assert c.resolve("door") == {"visible": False}
     assert fixed.source() == {"wall"} and independent.source() == {"floor"}
-    del c.style
+    del c.behavior
     assert c.resolve("door") == {}
 
 
@@ -672,7 +679,7 @@ def test_unchanged_scope_preserves_unrelated_geometry_and_framing():
     target = bim.View(source=group)
     consumer = bim.View(
         source=(wall, group & {wall}),
-        style=bim.presets.hidden @ (group & {wall}),
+        behavior=bim.presets.hidden @ (group & {wall}),
     )
     peer = bim.View(source=model)
     port = Mock()
@@ -727,8 +734,8 @@ def test_style_change_on_peer_redraws_without_clearing_its_model():
     model, wall = _wall(0)
     items = []
     rule = bim.presets.hidden @ items.copy
-    target = bim.View(style=rule)
-    peer = bim.View(source=model, style=rule)
+    target = bim.View(behavior=rule)
+    peer = bim.View(source=model, behavior=rule)
     port = Mock()
     peer._presentations.add(port)
     shape = peer._geometry.shapes()[wall]

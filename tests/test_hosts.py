@@ -25,10 +25,10 @@ for name in ("rebimboca._session", "rebimboca.console", "rebimboca.marimo",
     sys.modules[name] = None
 import rebimboca as bim
 from rendercanvas.offscreen import RenderCanvas
-view = bim.View(source=lambda: ["w"], style=bim.Material(color="red"))
+view = bim.View(source=lambda: ["w"], material=bim.Material(color="red"))
 assert hasattr(view, "show")
 assert not hasattr(bim, "session")
-assert "red" in repr(view) and "red" in repr(view.style)
+assert "red" in repr(view) and "red" in repr(view.material)
 panel = view.present(RenderCanvas(size=(32, 32)))
 bim.update(view)
 assert view.explain("w")["resolved"] == {"color": "red"}
@@ -74,14 +74,14 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
 def test_detached_study_participates_in_general_update_only():
     query = Mock(return_value=["w"])
     study = core.presets.hidden @ query
-    view = core.View(style=study)
-    del view.style
+    view = core.View(behavior=study)
+    del view.behavior
     query.return_value = ["door"]
     core.update(view)
     assert study.selection() == {"w"}
     core.update()
-    view.style = study
-    assert view.style.selection() == {"door"}
+    view.behavior = study
+    assert view.behavior[0].selection() == {"door"}
     assert query.call_count == 2
 
 
@@ -153,7 +153,7 @@ def test_marimo_show_reuses_and_releases_widget(monkeypatch):
         canvas = view.show(size=(100, 80))
         assert isinstance(canvas, AnywidgetRenderCanvas)
         assert view.show() is canvas
-        view.environment.background = "red"
+        view.environment[0].background = "red"
         first = next(iter(view._presentations))
         assert first._background.material.color_bottom_left == "red"
         canvas.close()

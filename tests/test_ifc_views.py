@@ -49,9 +49,9 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
         info = port._renderer.get_pick_info((w / 2, h / 2))
         assert info["world_object"] is remote
         if mode == "hide_all":
-            view.style = bim.presets.hidden
+            view.behavior = bim.presets.hidden
             port._canvas.draw()
-        view.style = bim.presets.hidden @ wall
+        view.behavior = bim.presets.hidden @ wall
         isolated = np.asarray(port._canvas.draw())
         np.testing.assert_allclose(camera.local.rotation, rotation)
         assert camera.zoom == 1.25
@@ -150,10 +150,10 @@ def test_mixed_sources_and_updated_membership():
 
 def test_membership_is_independent_of_visual_properties():
     paper = bim.Material(color="blue")
-    plan = bim.View(source="w", style=bim.Style(paper) @ "w")
+    plan = bim.View(source="w", style=bim.Style(material=paper) @ "w")
     assert "w" in plan
     assert plan.resolve("w") == {"color": "blue"}
-    plan.style = bim.presets.hidden
+    plan.style = bim.Style(behavior=bim.presets.hidden)
     assert "w" in plan
     assert "d" not in plan.source
     assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
@@ -193,13 +193,13 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
                 viewport.canvas.draw()
                 (mesh,) = viewport._layout.group.children
                 assert tuple(mesh.material.color) == (0, 1, 1, 1)
-            right.style = bim.Material(color="red", opacity=0.4)
+            right.material = bim.Material(color="red", opacity=0.4)
             assert right.resolve(wall) == {"color": "red", "opacity": 0.4}
             (mesh,) = b._layout.group.children
             b.canvas.draw()
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
             assert mesh.material.opacity == 1
-            left.style = bim.Material(color="red") @ bim.selection
+            left.material = bim.Material(color="red") @ bim.selection
             assert left.resolve(wall) == {"color": "red"}
             (mesh,) = a._layout.group.children
             a.canvas.draw()
@@ -213,13 +213,15 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         assert tuple(mesh.material.color) == (1, 0, 0, 1)
         assert mesh.material.opacity == pytest.approx(0.4)
         assert left.resolve(wall) == {}
+        del right.material
         right.style = bim.presets.ghost
         b.canvas.draw()
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.25)
-        right.style = bim.presets.hidden
+        right.behavior = bim.presets.hidden
         b.canvas.draw()
         assert not b._layout.group.children
+        del right.behavior
         del right.style
         matrix = np.eye(4)
         matrix[0, 3] = 100
@@ -250,7 +252,7 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         return triangulate(model, elements, **kwargs)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
-    view = bim.View(source=model, style=bim.Material(color="red"))
+    view = bim.View(source=model, material=bim.Material(color="red"))
     assert not calls
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
@@ -260,11 +262,11 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         finally:
             view.close()
     image = view.render((160, 120))
-    base = view.style
-    view.style = (base, bim.Material(color="blue") @ wall)
+    base = view.material
+    view.material += (bim.Material(color="blue") @ wall,)
     study = view.render((160, 120))
     assert study[60, 80, 2] > study[60, 80, 0]
-    view.style = base
+    view.material = base
     np.testing.assert_array_equal(image, view.render((160, 120)))
     assert image.shape == (120, 160, 4)
     assert image[60, 80, 0] > image[60, 80, 1]
@@ -363,7 +365,10 @@ def test_resolution_visits_shared_sources_once():
     parent = bim.Material(opacity=0)
     parent._declared = Traced(parent._declared)
     child = bim.Material(parent, opacity=0.7) @ "wall"
-    view = bim.View(source="wall", style=(parent, child, bim.presets.hidden))
+    view = bim.View(
+        source="wall",
+        style=bim.Style(material=(parent, child), behavior=bim.presets.hidden),
+    )
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.source.opacity
     calls.clear()

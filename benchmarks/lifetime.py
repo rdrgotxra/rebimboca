@@ -95,7 +95,7 @@ def measure(model):
         patch.object(_viewport.loop, "run", lambda: None),
     ):
         a = timed("create", lambda: bim.View(source=model))
-        base = bim.Material(color="white", opacity=1)
+        base = bim.Style(material=bim.Material(color="white", opacity=1))
         a.style = base
         b = bim.View()
         try:
@@ -110,7 +110,7 @@ def measure(model):
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
             def ghost():
-                a.style = (base, bim.presets.ghost @ subset)
+                a.style = base, bim.presets.ghost @ subset
                 image = np.asarray(_viewport._windows[a]._canvas.draw())
                 a.style = base
                 return image

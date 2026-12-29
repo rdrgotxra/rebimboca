@@ -2,21 +2,23 @@
 
 from weakref import WeakSet, ref
 
-from . import _ifc, _runtime, _style, _validate, presets
+from . import _ifc, _runtime, _validate, presets
 from ._behavior import Behavior
 from ._camera import Camera
 from ._definition import (
-    _Content,
+    Composition,
     _values,
     _walk,
-    as_tuple,
+    channels,
     dependencies,
     resolve,
 )
 from ._environment import Environment
 from ._ifc import GeometrySource
+from ._material import Material
 from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
+from ._style import Style
 
 
 def _is_visible(props):
@@ -117,17 +119,6 @@ def _validate_camera(value):
     return value
 
 
-def _validate_environment(value):
-    if isinstance(value, _Content):
-        raise TypeError(
-            f"{type(value).__name__} belongs to view.style. "
-            "Expected an Environment or None for view.environment."
-        )
-    if value is not None and not isinstance(value, Environment):
-        raise TypeError("Expected an Environment or None for view.environment")
-    return value
-
-
 class _ViewSource(_Source):
     """A source that reuses its view's confirmed content."""
 
@@ -151,10 +142,10 @@ class View:
     __slots__ = (
         "__weakref__",
         "_camera",
+        "_channels",
         "_content",
         "_dependencies",
         "_description",
-        "_environment",
         "_frame",
         "_geometry",
         "_name",
@@ -162,7 +153,6 @@ class View:
         "_selection",
         "_source",
         "_source_inputs",
-        "_style",
         "_style_inputs",
     )
 
@@ -174,6 +164,8 @@ class View:
         selection=None,
         source=None,
         style=None,
+        material=None,
+        behavior=None,
         environment=None,
         camera=None,
     ):
@@ -181,7 +173,13 @@ class View:
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._camera = _validate_camera(camera)
-        self._environment = _validate_environment(environment)
+        self._channels = channels(
+            type(self),
+            style=style,
+            material=material,
+            behavior=behavior,
+            environment=environment,
+        )
         if selection is None:
             selection = default_selection
         if not isinstance(selection, Selection):
@@ -192,44 +190,20 @@ class View:
         self._source_inputs = inputs((self._source,))
         self._content = self._source._snapshot()
         self._geometry = GeometrySource(self._content)
-        self._style = _style.validate_style(style)
         self._bind_layers()
         _runtime._live_views.add(self)
 
-    @property
-    def style(self):
-        """One content contribution, a flat tuple of them, or None."""
-        return self._style
+    style = Composition(Style, restrictions=True, replaceable=True)
+    material = Composition(Material, restrictions=True, replaceable=True)
+    behavior = Composition(Behavior, restrictions=True, replaceable=True)
+    environment = Composition(Environment, replaceable=True)
 
-    @style.setter
-    def style(self, value):
-        previous = self._style
-        current = _style.validate_style(value)
-        if previous is current:
-            return
-        self._style = current
-        self._style_changed(previous, current)
-
-    @style.deleter
-    def style(self):
-        self.style = None
-
-    @property
-    def environment(self):
-        """Scene conditions, or None for shared defaults."""
-        return self._environment
-
-    @environment.setter
-    def environment(self, value):
-        if value is self._environment:
-            return
-        self._environment = _validate_environment(value)
+    def _composition_changed(self, channel, previous, items):
         self._bind_layers()
-        _runtime.refresh((self,), view_only=True)
-
-    @environment.deleter
-    def environment(self):
-        self.environment = None
+        if channel.family is Environment:
+            _runtime.refresh((self,), view_only=True)
+        elif any(not item._is_empty() for item in previous + items):
+            _runtime.refresh((self,))
 
     @property
     def camera(self):
@@ -300,12 +274,10 @@ class View:
             port.reset_framing()
 
     def _layers(self):
-        return as_tuple(self._style)
+        return self.style + self.material + self.behavior
 
     def _environments(self):
-        if self._environment is None:
-            return (presets.default,)
-        return presets.default, self._environment
+        return (presets.default, *self.style, *self.environment)
 
     def _groups(self):
         """Return the element groups this view observes."""
@@ -324,12 +296,6 @@ class View:
         ):
             return ()
         return (("selection", presets.selected),)
-
-    def _style_changed(self, previous, value):
-        self._bind_layers()
-        layers = (*as_tuple(previous), *as_tuple(value))
-        if any(not layer._is_empty() for layer in layers):
-            _runtime.refresh((self,))
 
     def _rebind(self, current, *, external=False):
         """Commit source membership and geometry as a pair."""
@@ -372,7 +338,7 @@ class View:
     def resolve(self, element=None, *, surface=None):
         """Resolve view or content settings without cursor feedback."""
         if element is None and surface is None:
-            return resolve(self._environments())
+            return resolve(self._environments(), scene=True)
         if element is not None and element not in self:
             return {"visible": False}
         return resolve(self._layers(), element, surface)
@@ -450,7 +416,12 @@ class View:
 
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
-        roots = [*self._layers(), presets.selected, *self._environments()]
+        roots = [
+            *self._layers(),
+            presets.selected,
+            presets.default,
+            *self.environment,
+        ]
         self._dependencies = dependencies(roots)
         self._style_inputs = inputs(self._dependencies.scopes)
 

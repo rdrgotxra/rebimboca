@@ -35,20 +35,23 @@ def _(bim, mo, model):
     ]
     clay = bim.Material(color="#afbaca", shading="flat")
     glass = bim.Material(color="lightblue", opacity=0.3)
-    paper = bim.Style(clay, glass @ glazing)
     scene = bim.Environment(background="#f5f2ec")
+    paper = bim.Style(material=(clay, glass @ glazing), environment=scene)
     walls = model.by_type("IfcWall")
     left = bim.View(
         source=model,
-        style=(paper, bim.presets.alert @ walls),
-        environment=scene,
+        style=paper,
+        material=bim.presets.alert @ walls,
         selection=cursor,
     )
     finish = bim.Material()
     interaction = bim.Behavior()
-    study = bim.Style(finish, interaction) @ walls
     right = bim.View(
-        source=model, style=(paper, study), environment=scene, selection=cursor
+        source=model,
+        style=paper,
+        material=finish @ walls,
+        behavior=interaction @ walls,
+        selection=cursor,
     )
     return cursor, finish, interaction, left, paper, picked, right, scene
 

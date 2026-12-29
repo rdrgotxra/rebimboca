@@ -1,10 +1,17 @@
 # Composição de estilos e acabamentos
 
-`View.style` e `Style(*sources)` aceitam estilos, materiais, comportamentos
-e suas restrições. `Style` preserva a ordem e as referências sem declarar
-Settings. `Material` define aparência; `Behavior`, visibilidade e clique.
-`View.environment` recebe um `Environment` especializado sobre o ambiente
-padrão. Cada família declarativa herda apenas fontes da própria família.
+Na experiência `feature/declarative-composition`, `Composition` declara
+a família, a aceitação de restrições e a possibilidade de substituir as
+fontes. `Style` e `View` compartilham validação e normalização. A política
+de atualização permanece na vista. Veja
+[o contrato interno](ARCHITECTURE.md#o-contrato-de-composition) e
+[os testes de canais](tests/test_channels.py).
+
+`View` aceita `style`, `material`, `behavior` e `environment`. Cada canal
+lê uma tupla homogênea de referências. `Style(*estilos)` guarda as bases em
+`composition` e os ajustes locais em `material`, `behavior` e `environment`.
+Na vista, os ajustes locais sobrevivem à troca de estilo. O ambiente é global
+e impede restringir o estilo que o contém. Cada família declarativa herda apenas fontes da própria família.
 A última
 declaração aplicável vence por propriedade entre famílias, com os valores
 locais depois das fontes. Assim, trocar a ordem entre um estilo e um
@@ -240,7 +247,7 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
   continua válido para seleções.
 - **A tupla pertence ao usuário.** Ao receber `rules = base, context`,
   `review.style = rules` preserva `review.style is rules`. Para uma
-  variação editável, use `bim.Style(*rules, bim.Material(opacity=0.5))`.
+  variação editável, use `bim.Style(*rules, material=bim.Material(opacity=0.5))`.
   None e del removem a atribuição. Uma tupla vazia preserva a forma e
   deixa valer o padrão. Listas e tuplas aninhadas são rejeitadas.
 - **A restrição continua distinta.** `regra = base @ walls` cria uma
@@ -256,14 +263,13 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
 ## O experimento de definições
 
 `Style` distribui as intervenções no conteúdo. Edite as definições de
-aparência e comportamento que o compõem. `Environment` é independente:
-remover o estilo preserva o ambiente, e vice-versa.
+aparência e comportamento que o compõem. Remover o estilo preserva o ambiente local da vista; remover o ambiente local revela o herdado.
 
 ```python
 flat = bim.Material(shading="flat")
 glass = bim.Material(color="lightblue", opacity=0.3)
 rule = glass @ "window" @ "glazing"
-paper = bim.Style(flat, rule)
+paper = bim.Style(material=(flat, rule))
 pane = paper.explain("window", surface="glazing")["appearance"]
 frame = paper.explain("window", surface="frame")["appearance"]
 assert pane["resolved"]["opacity"] == 0.3
@@ -338,7 +344,7 @@ O teste de profundidade respeita o primeiro plano opaco. O contexto não
 escreve profundidade e permite clicar através dele. Um ghost selecionável
 usa o mecanismo de picking auxiliar já existente.
 
-- `bim.Style(bim.presets.ghost, bim.Behavior(selectable=True))` permite clicar no contexto.
+- `bim.Style(bim.presets.ghost, behavior=bim.Behavior(selectable=True))` permite clicar no contexto.
 - `bim.Material(opacity=0.25)` mantém os acabamentos e admite acumulação.
   O caminho padrão translúcido continua usando weighted_blend. A exatidão
   física do vidro permanece aberta.

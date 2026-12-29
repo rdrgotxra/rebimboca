@@ -159,9 +159,7 @@ def _setting_hint(cls, name):
 
     for family in (Material, Behavior, Environment):
         if not issubclass(cls, family) and _class_setting(family, name):
-            location = (
-                "view.environment" if family is Environment else "view.style"
-            )
+            location = f"view.{family.__name__.lower()}"
             return (
                 f"{name!r} belongs to {family.__name__}. "
                 f"Use bim.{family.__name__}({name}=...) in {location}."
@@ -170,44 +168,116 @@ def _setting_hint(cls, name):
 
 
 class Composition:
-    """Declare the families accepted alongside the owning family."""
+    """Declare a homogeneous tuple of shared sources.
 
-    def __init__(self, *additional, restrictions=False):
-        self.families = additional
+    Positional sources are fixed and belong to the declaring family.
+    Only named channels with an explicit family may be replaced.
+    """
+
+    def __init__(self, family=None, *, restrictions=False, replaceable=False):
+        if replaceable and family is None:
+            raise TypeError(
+                "replaceable=True requires an explicit family. "
+                "Positional composition is read-only."
+            )
+        self.family = family
         self.restrictions = restrictions
+        self.replaceable = replaceable
 
     def __set_name__(self, owner, name):
-        self.families = (owner, *self.families)
+        self.name = name
+        self.owner = owner
+        self.positional = self.family is None
+        if self.positional:
+            self.family = owner
+        self.__doc__ = f"Ordered tuple of {self.family.__name__} sources."
 
-    def validate(self, items):
+    def validate(self, value):
+        items = as_tuple(value)
         for item in items:
             source = source_of(item) if self.restrictions else item
-            if not isinstance(source, self.families):
-                from ._environment import _GLOBAL_ONLY, Environment
-
-                if isinstance(source, Environment):
-                    raise TypeError(_GLOBAL_ONLY)
-                names = " or ".join(cls.__name__ for cls in self.families)
-                if isinstance(item, tuple):
-                    owner = self.families[0].__name__
-                    raise TypeError(
-                        f"Expected individual {names} sources. "
-                        f"Use {owner}(*sources) to unpack a tuple."
-                    )
-                if isinstance(item, Restriction) and not self.restrictions:
-                    source = type(item.source).__name__.lower()
-                    raise TypeError(
-                        f"Expected unrestricted {names} sources. "
-                        f"Use Style({source} @ targets) to distribute them."
-                    )
-                raise TypeError(f"Expected {names} in composition")
+            if not isinstance(source, self.family):
+                raise TypeError(_composition_error(self, item))
         return items
 
     def __get__(self, instance, owner=None):
-        return self if instance is None else instance._composition
+        if instance is None:
+            return self
+        if self.positional:
+            return instance._composition
+        return instance._channels[self.name]
 
     def __set__(self, instance, value):
-        raise AttributeError("composition is read-only")
+        if not self.replaceable:
+            raise AttributeError(f"{self.name} is read-only")
+        items = self.validate(value)
+        previous = instance._channels[self.name]
+        if items is previous or (
+            len(items) == len(previous)
+            and all(a is b for a, b in zip(items, previous, strict=True))
+        ):
+            return
+        instance._channels[self.name] = items
+        instance._composition_changed(self, previous, items)
+
+    def __delete__(self, instance):
+        self.__set__(instance, None)
+
+
+def _composition_error(channel, item):
+    """Explain how to move a misplaced contribution to its channel."""
+    name = channel.family.__name__
+    source = source_of(item)
+    family = (
+        type(source).composition.family.__name__
+        if isinstance(source, _Node)
+        else None
+    )
+    if not channel.positional:
+        owner = channel.owner.__name__
+        if not channel.replaceable:
+            return (
+                f"{owner}({channel.name}=...) expects {name} "
+                "or a flat tuple of that family."
+            )
+        hint = ""
+        if family:
+            suggested = family.lower()
+            if hasattr(channel.owner, suggested):
+                hint = f" Use {owner.lower()}.{suggested}."
+        return (
+            f"Expected {name} or a flat tuple of {name} "
+            f"in {owner.lower()}.{channel.name}.{hint}"
+        )
+    if isinstance(item, tuple):
+        return (
+            f"Expected individual {name} sources. "
+            f"Use {name}(*sources) to unpack a tuple."
+        )
+    if channel.restrictions and isinstance(source, _Definition):
+        return (
+            f"Expected Style as a positional source. "
+            f"Use Style({family.lower()}=...) for {family}."
+        )
+    if isinstance(item, Restriction) and not channel.restrictions:
+        key = family.lower()
+        return (
+            f"Expected unrestricted {name} sources. "
+            f"Use Style({key}={key} @ targets)."
+        )
+    from ._environment import _GLOBAL_ONLY, Environment
+
+    if isinstance(source, Environment):
+        return _GLOBAL_ONLY
+    return f"Expected {name} in composition"
+
+
+def channels(owner, **values):
+    """Validate initial channels before attaching observers."""
+    return {
+        key: getattr(owner, key).validate(value)
+        for key, value in values.items()
+    }
 
 
 class _Node:
@@ -348,7 +418,7 @@ def source_of(item):
     return item.source if isinstance(item, Restriction) else item
 
 
-def _walk(sources, matches, *, paths=False, possible=None):
+def _walk(sources, matches, *, paths=False, possible=None, scene=False):
     """Visit local declarations before their sources, last layer first.
 
     Without a target, skip entire restricted subtrees. Inspection
@@ -374,25 +444,28 @@ def _walk(sources, matches, *, paths=False, possible=None):
             visited.add(key)
         if isinstance(node, _Definition):
             yield node, index, path, conditional
-        pending.extend(
-            (s, index, path, conditional) for s in node._composition
+        children = (
+            node._composition
+            if isinstance(node, _Definition)
+            else (node._scene_sources if scene else node._content_sources)
         )
+        pending.extend((s, index, path, conditional) for s in children)
 
 
-def resolve(sources, element=None, surface=None, *, trace=None):
+def resolve(sources, element=None, surface=None, *, trace=None, scene=False):
     """Resolve one point without expanding live selections."""
     if element is None and surface is None:
-        return _values(sources, None, trace=trace)
+        return _values(sources, None, trace=trace, scene=scene)
     name = _ifc.surface_name(element if surface is None else surface)
     targets = tuple(x for x in (element, surface, name) if x is not None)
     return _values(sources, lambda scope: scope._matches(targets), trace=trace)
 
 
-def _values(sources, matches, *, trace=None):
+def _values(sources, matches, *, trace=None, scene=False):
     """Keep the first applicable value per property across families."""
     result = {}
     for node, index, path, _ in _walk(
-        sources, matches, paths=trace is not None
+        sources, matches, paths=trace is not None, scene=scene
     ):
         values = node._declared
         if trace is not None:
@@ -420,5 +493,9 @@ def dependencies(sources):
         if not isinstance(item, _Node) or item in definitions:
             continue
         definitions.add(item)
-        pending.extend(item._composition)
+        if isinstance(item, _Definition):
+            pending.extend(item._composition)
+        else:
+            pending.extend(item._content_sources)
+            pending.extend(item.environment)
     return _Dependencies(definitions, scopes)

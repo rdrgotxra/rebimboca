@@ -8,9 +8,11 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
     scene = bim.Environment(background="ivory")
     red = bim.Material(color="red")
     rule = red @ "w"
-    top = bim.Style(rule) @ ["w", "d"]
+    top = bim.Style(material=rule) @ ["w", "d"]
     view = bim.View(
-        environment=scene, source=["w", "d", "x"], style=(base, top)
+        environment=scene,
+        source=["w", "d", "x"],
+        style=bim.Style(bim.Style(material=base), top),
     )
     assert view.explain()["decisions"]["background"][0]["definition"] is scene
     assert view.explain("x")["content"] == "included"
@@ -30,7 +32,7 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
             "style",
             "style",
         ]
-        assert choices[1]["path"] == (top, rule)
+        assert choices[1]["path"] == (view.style[0], top, rule)
         assert choices[1]["definition"] is red
         red.opacity = 0
         assert view.explain("w")["presented"]["color"] == "red"
@@ -40,17 +42,17 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
 
 def test_explain_reports_selectable_declarations():
     study = bim.Behavior(selectable=False) @ "wall"
-    view = bim.View(source="wall", style=study)
+    view = bim.View(source="wall", behavior=study)
     report = view.explain("wall")
     assert report["presented"]["selectable"] is False
-    assert report["decisions"]["selectable"][0]["layer"] == "style"
+    assert report["decisions"]["selectable"][0]["layer"] == "behavior"
 
 
 def test_shared_material_layer_has_two_paths_but_one_contribution():
     clay = bim.Material(color="ivory")
     glass = bim.Material(opacity=0.3)
-    paper = bim.Style(clay)
-    study = bim.Style(paper, bim.Style(glass), paper @ "wall")
+    paper = bim.Style(material=clay)
+    study = bim.Style(paper, bim.Style(material=glass), paper @ "wall")
     report = study.explain("wall")
     assert report["resolved"] == study.resolve("wall")
     assert report["appearance"]["resolved"] == {

@@ -10,7 +10,7 @@ from .test_ifc import _wall
 def test_environment_changes_reuse_prepared_content():
     model, wall = _wall(0)
     behavior = bim.Behavior(selectable=False)
-    study = bim.Style(bim.Material(color="lime"), behavior)
+    study = bim.Style(material=bim.Material(color="lime"), behavior=behavior)
     view = bim.View(source=model, style=study)
     frame = view._representation()
     scene = bim.Environment(background="white")
@@ -21,7 +21,7 @@ def test_environment_changes_reuse_prepared_content():
     del view.environment
     assert view._representation() is frame
     assert view.resolve() == bim.presets.default.resolve()
-    assert view.style is study
+    assert view.style == (study,)
     behavior.selectable = True
     assert view._representation() is not frame
     assert view.resolve(wall) == {"selectable": True, "color": "lime"}
@@ -29,21 +29,21 @@ def test_environment_changes_reuse_prepared_content():
 
 def test_invalid_replacements_preserve_both_bindings():
     scene = bim.Environment(background="ivory")
-    study = bim.Style(bim.Behavior(visible=False))
+    study = bim.Style(behavior=bim.Behavior(visible=False))
     view = bim.View(style=study, environment=scene)
     with pytest.raises(TypeError):
         view.environment = study
     with pytest.raises(TypeError):
         view.style = scene
-    assert view.environment is scene and view.style is study
+    assert view.environment == (scene,) and view.style == (study,)
 
 
 def test_shared_working_style_and_explicit_view_variation():
     finish = bim.Material(opacity=0.6)
     paper = bim.Environment(background="ivory")
-    left = bim.View(source="wall", style=finish, environment=paper)
-    right = bim.View(source="wall", style=finish, environment=paper)
-    assert left.environment is right.environment is paper
+    left = bim.View(source="wall", material=finish, environment=paper)
+    right = bim.View(source="wall", material=finish, environment=paper)
+    assert left.environment[0] is right.environment[0] is paper
 
     left.environment = bim.Environment(paper, background="white")
     paper.background = "gray"
@@ -68,15 +68,16 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     red = bim.Material(color="red")
     existing = red @ walls
     supports = red @ column
-    study = bim.Style(existing, supports)
+    study = bim.Style(material=(existing, supports))
     paper = bim.Environment(background="ivory")
     left = bim.View(source=(model, other), style=study, environment=paper)
     right = bim.View(source=(model, other), style=study, environment=paper)
 
     translucent = (
-        bim.Style(red, bim.Material(opacity=0.5)) @ existing.selection
+        bim.Style(material=(red, bim.Material(opacity=0.5)))
+        @ existing.selection
     )
-    left.style = (translucent, supports)
+    left.style = bim.Style(translucent, material=supports)
     assert left.resolve(wall) == {"color": "red", "opacity": 0.5}
     assert right.resolve(wall) == {"color": "red"}
     assert left.resolve(column) == right.resolve(column) == {"color": "red"}
@@ -88,7 +89,7 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     assert right.resolve(extra) == {"color": "orange"}
     assert left.resolve(column) == right.resolve(column) == {"color": "orange"}
 
-    left.style = supports
+    left.style = bim.Style(material=supports)
     assert left.resolve(wall) == {}
     assert left.resolve(column) == {"color": "orange"}
     left.style = study

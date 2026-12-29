@@ -42,7 +42,7 @@ compara pares de relatórios com os prefixos fixos `C20` e `ISS`, seguindo
 a convenção `<prefixo>-interactive.json`, `<prefixo>-by-surface.json` e
 `<prefixo>-batched.json`.
 
-`materials.py` alterna materiais e tuplas de regras em `view.style`.
+`materials.py` alterna materiais e tuplas de regras em `view.material`.
 `assignment_ms` mede a atribuição e `switch_ms` inclui o
 desenho adiado. O ensaio de profundidade de `coverage.py` instala materiais
 nativos diretamente nos meshes de teste, fora da composição da vista.

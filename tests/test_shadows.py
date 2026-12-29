@@ -59,7 +59,10 @@ def test_sun_cast_and_receive_change_pixels_without_reframing(origin):
     view = bim.View(
         source=models,
         environment=sun,
-        style=(bim.Material(color="white"), cast @ caster, receive @ receiver),
+        style=bim.Style(
+            material=bim.Material(color="white"),
+            behavior=(cast @ caster, receive @ receiver),
+        ),
     )
     panel = _panel(view)
     try:
@@ -103,10 +106,12 @@ def test_surface_rules_split_only_active_batches_and_preserve_picking():
     view = bim.View(
         source=model,
         environment=scene,
-        style=(
-            bim.Material(color="white", opacity=0.5),
-            bim.Behavior(cast_shadow=True) @ blue,
-            behavior @ wall @ red,
+        style=bim.Style(
+            material=bim.Material(color="white", opacity=0.5),
+            behavior=(
+                bim.Behavior(cast_shadow=True) @ blue,
+                behavior @ wall @ red,
+            ),
         ),
     )
     panel = Presentation(view, canvas=RenderCanvas(), key=by_material)
@@ -160,7 +165,9 @@ def test_auto_cast_uses_ifc_and_explicit_opacity_before_feedback():
     paint = bim.Material()
     override = bim.Behavior()
     view = bim.View(
-        source=model, selection=cursor, style=(paint, override @ glass)
+        source=model,
+        selection=cursor,
+        style=bim.Style(material=paint, behavior=override @ glass),
     )
     palette = Palette()
 
@@ -194,7 +201,10 @@ def test_translucent_wall_passes_sun_until_explicitly_overridden():
     view = bim.View(
         source=models,
         environment=scene,
-        style=(bim.Material(opacity=0.25) @ caster, rule @ caster),
+        style=bim.Style(
+            material=bim.Material(opacity=0.25) @ caster,
+            behavior=rule @ caster,
+        ),
     )
     panel = _panel(view)
     try:
@@ -211,7 +221,9 @@ def test_shadow_bounds_follow_occurrences_not_materials(monkeypatch):
     models, caster, _ = _walls()
     paint = bim.Material()
     view = bim.View(
-        source=models, environment=bim.Environment(shadows=True), style=paint
+        source=models,
+        environment=bim.Environment(shadows=True),
+        material=paint,
     )
     measured = []
     original = _presentation.bounds
@@ -226,13 +238,13 @@ def test_shadow_bounds_follow_occurrences_not_materials(monkeypatch):
         _image(panel)
         paint.color = "red"
         _image(panel)
-        view.style = paint, bim.Behavior(cast_shadow=False) @ caster
+        view.behavior = bim.Behavior(cast_shadow=False) @ caster
         _image(panel)
         assert measured == [2]
-        view.style = paint, bim.presets.hidden @ caster
+        view.behavior = bim.presets.hidden @ caster
         _image(panel)
         assert measured == [2, 1]
-        view.style = paint
+        del view.behavior
         _image(panel)
         assert measured == [2, 1, 2]
         bim.update(models[0])

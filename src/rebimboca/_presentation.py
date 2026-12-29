@@ -411,8 +411,8 @@ class Presentation:
             if self._apply_environment(view):
                 self._canvas.request_draw()
             return
-        if view is not self._view:
-            self._apply_environment(view)
+        # Replacing a style can also replace inherited scene conditions.
+        self._apply_environment(view)
         self._bind_camera(view.camera)
         if view is not self._view or _runtime.updating():
             self._sync(view)

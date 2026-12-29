@@ -26,7 +26,7 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
 ```text
                          DEFINIÇÕES
   arquivo, elementos, função ──► View.source
-  Style, Material, Behavior, regra, tupla ► View.style
+  Style ► View.style; Material ► View.material; Behavior ► View.behavior
   Selection ───────────────────► View.selection ◄──────────┐
   Camera opcional ─────────────► View.camera              │
                                   │                       │
@@ -92,10 +92,10 @@ red = bim.Material(color="red")
 walls = red @ {"wall"}
 cursor = bim.Selection()
 rules = base, walls
-plan = bim.View(source=["wall", "door"], style=rules, selection=cursor)
-detail = bim.View(source=cursor, style=base, selection=cursor)
+plan = bim.View(source=["wall", "door"], material=rules, selection=cursor)
+detail = bim.View(source=cursor, material=base, selection=cursor)
 
-assert plan.style is rules
+assert plan.material is rules
 assert plan.resolve("wall") == {"color": "red", "opacity": 0.6}
 assert plan.resolve("door") == {"color": "gray", "opacity": 0.6}
 assert detail.source() == frozenset()
@@ -107,8 +107,8 @@ report = plan.explain("wall")
 assert report["presented"]["color"] == bim.presets.selected.color
 assert [d["layer"] for d in report["decisions"]["color"]] == [
     "selection",
-    "style",
-    "style",
+    "material",
+    "material",
 ]
 
 cursor.set()
@@ -122,9 +122,9 @@ setas. Ao terminar o exemplo, apague somente a entrada `color` de `red`.
 O vínculo entre a restrição e o estilo continua existindo.
 
 ```text
-plan.style ─► (base, walls) ─► walls.source ─► red
+plan.material ─► (base, walls) ─► walls.source ─► red
                 │              walls.selection() = {"wall"}
-detail.style ───┘
+detail.material ───┘
 plan.selection ───┐
 detail.selection ─┼─► cursor ─► frozenset atual
 _ViewSource ──────┘  (detail.source)
@@ -150,16 +150,50 @@ por `Setting`. `Material`, `Behavior` e `Environment` só herdam fontes
 irrestritas da própria família. `_Content` oferece `@` e consultas por alvo
 a `Material`, `Behavior`, `Style` e `Restriction`.
 
-`Style` é um `_Node` sem declarações. `Composition(Material, Behavior,
-restrictions=True)` aceita também outros estilos. `View.style` reutiliza a
-mesma validação. `View.environment` recebe um `Environment` ou `None`.
-A separação das fontes dispensa filtros de domínio no resolvedor.
+`Style` é um `_Node` sem Settings. `composition` guarda apenas os estilos
+posicionais, inclusive os restritos. Os canais `material`, `behavior` e
+`environment` guardam as tuplas locais, aplicadas após as bases. Em `Style`,
+as quatro sequências são fixas. Na vista, `view.style` guarda as bases e os
+três canais locais podem ser substituídos independentemente delas.
+
+### O contrato de `Composition`
+
+O descritor interno `Composition` valida tanto as bases posicionais quanto
+os canais nomeados. Sem família explícita, a classe que declara o descritor
+define a família das bases. `Material`, `Behavior` e `Environment` usam
+`composition = Composition()`. Em `Style` e `View`, leia os contratos assim:
+
+| Entrada | `Style` (fixa) | `View` (substituível) |
+|---|---|---|
+| Estilos | `composition = Composition(restrictions=True)` | `style = Composition(Style, restrictions=True, replaceable=True)` |
+| Acabamento | `material = Composition(Material, restrictions=True)` | `material = Composition(Material, restrictions=True, replaceable=True)` |
+| Participação | `behavior = Composition(Behavior, restrictions=True)` | `behavior = Composition(Behavior, restrictions=True, replaceable=True)` |
+| Ambiente | `environment = Composition(Environment)` | `environment = Composition(Environment, replaceable=True)` |
+
+`channels()` valida as entradas dos construtores sem notificar observadores.
+Na edição de uma vista, o descritor valida a sequência inteira antes da
+troca. Reatribuir as mesmas referências na mesma ordem preserva os vínculos.
+`del` equivale a atribuir `None`. A vista recebe `_composition_changed` uma
+vez por troca, refaz os vínculos e escolhe o caminho da atualização gráfica.
+O descritor não conhece a janela nem o renderizador.
+
+Os canais descrevem quais fontes a composição aceita. A precedência e a
+distinção entre conteúdo e ambiente permanecem em `Style` e `View`. Declarar
+um descritor adicional por si só não inclui a família na resolução.
+
+### Resolução de conteúdo e ambiente
+
+O mesmo `_walk` segue as fontes de conteúdo ou de ambiente de cada `Style`,
+preservando caminhos em `explain`. A consulta global começa em `presets.default`,
+segue os estilos e termina em `view.environment`. Um estilo com ambiente,
+mesmo aninhado, rejeita `@`. As fontes fixas permitem verificar isso na criação.
 
 ```python
-study = bim.Style(base, walls, name="Study")
+study = bim.Style(material=(base, walls), name="Study")
 scene = bim.Environment(background="ivory")
 plan.environment = scene
-assert study.composition == (base, walls)
+assert study.composition == ()
+assert study.material == (base, walls)
 assert plan.resolve() == scene.declared == {"background": "ivory"}
 assert study.resolve() == base.resolve()
 assert study.resolve("wall") == base.resolve()
@@ -182,7 +216,7 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 | `rule @ other` | Nova restrição | Mesma definição e todos os vínculos em `selections` |
 | `rule.resolve(element)` | Mesmo resolvedor | Fora do alcance, devolve um dicionário vazio |
 
-O alcance de `@` importa. Em `Style(base @ walls_set, Material(opacity=0.4))`, a
+O alcance de `@` importa. Em `Style(material=(base @ walls_set, Material(opacity=0.4)))`, a
 opacidade vale para todos. Em `Material(base, opacity=0.4) @ walls_set`,
 toda a intervenção fica restrita. O ambiente não aceita `@`.
 
@@ -243,7 +277,7 @@ Há dois percursos com finalidades distintas:
   vazias e regras fora do alcance atual. Cada definição entra uma vez nas
   dependências da vista. Todos os alvos de `@` contam para a invalidação.
 - `_walk` visita apenas as contribuições aplicáveis. Teste o alcance
-  antes de descartar uma definição repetida: em `Style(red, red @ doors)`,
+  antes de descartar uma definição repetida: em `Style(material=(red, red @ doors))`,
   uma parede recebe a primeira contribuição mesmo se falhar na segunda.
 
 `explain` registra em `decisions` cada caminho completo, inclusive os de
@@ -254,7 +288,7 @@ declarou o valor. O desenho dispensa esse registro.
 ### View como ponto de encontro
 
 A assinatura é `View(*, name=None, description=None, selection=None,
-source=None, style=None, environment=None, camera=None)`. Consulte
+source=None, style=None, material=None, behavior=None, environment=None, camera=None)`. Consulte
 [_view.py](src/rebimboca/_view.py) e [_inspect.py](src/rebimboca/_inspect.py).
 
 | Operação | Consequência |
@@ -262,11 +296,11 @@ source=None, style=None, environment=None, camera=None)`. Consulte
 | `view.source = value` | Vincula uma definição e, se o conjunto mudou, refaz a ligação geométrica |
 | `view.source` | Expressão da vista. Os operadores aumentados substituem essa expressão sem editar o cursor |
 | `view.source()`, `element in view` | Leem o conjunto atual antes da visibilidade. `del view.source` esvazia a vista |
-| `view.style = a` | Guarda a referência ao estilo, material, comportamento ou restrição. Editar uma definição afeta seus demais usos |
-| `view.style = a, b` | Guarda a própria tupla. Ela não recebe settings. Para ajustes locais use `Style(a, b, ...)` |
-| `del view.style` | Remove as intervenções e preserva o ambiente |
-| `view.environment = scene` | Sobrepõe o ambiente a `presets.default` sem reconstruir o conteúdo |
-| `del view.environment` | Restaura o ambiente padrão e preserva o estilo |
+| `view.style = a, b` | Compõe estilos de referência em ordem, preservando ajustes locais |
+| `view.material`, `view.behavior` | Ajustes locais de aparência e participação por alvo |
+| `view.environment = scene` | Sobrepõe o ambiente aos estilos sem reconstruir o conteúdo |
+| `del view.environment` | Volta ao ambiente herdado dos estilos e de `presets.default` |
+| `del view.style` | Remove só os estilos de referência |
 | `view.selection` | Cursor escolhido na criação. Pode ser modificado, mas não substituído |
 | `view.camera` | Câmera explícita ou None. Atribuir None ou apagar restaura a câmera livre de cada apresentação |
 | `view.name`, `view.description` | Rótulo fixo usado no título e descrição editável |
@@ -537,7 +571,7 @@ import ifcopenshell as ifc
 model = ifc.open("architecture.ifc")
 walls = model.by_type("IfcWall")
 facade = bim.View(source=walls, name="Fachada")
-facade.style = bim.Material(color="ivory")
+facade.material = bim.Material(color="ivory")
 image = facade.render(size=(640, 480))
 assert image.shape == (480, 640, 4)
 ```
@@ -659,7 +693,7 @@ Qual material vai desenhar cada superfície dessa parede?
 |---|---|---|
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
-| `View.style`, `Style.composition` | Distribuir acabamentos e intervenções | Estilos, materiais, comportamentos e restrições em ordem |
+| `Style.composition` | Distribuir acabamentos e intervenções | Estilos de referência em ordem |
 | `bim.Material` | Compor propriedades parciais | Aparência |
 | `bim.Behavior` | Controlar a participação | Visibilidade e seleção por clique |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
@@ -670,9 +704,11 @@ Qual material vai desenhar cada superfície dessa parede?
 clay = bim.Material(shading="flat", color="ivory")
 glass = bim.Material(color="blue", opacity=0.3)
 rule = glass @ {"window"} @ {"glazing"}
-paper = bim.Style(clay, rule)
+paper = bim.Style(material=(clay, rule))
 analysis = bim.Material(color="orange", opacity=0.6)
-example = bim.View(source=["window"], style=(analysis, paper))
+example = bim.View(
+    source=["window"], style=(bim.Style(material=analysis), paper)
+)
 report = example.explain("window", surface="glazing")
 assert report["appearance"]["resolved"] == {
     "color": "blue",
@@ -681,7 +717,7 @@ assert report["appearance"]["resolved"] == {
 }
 assert report["presented"] == example.resolve("window", surface="glazing")
 assert report["decisions"]["color"][0]["definition"] is glass
-example.style = paper, analysis
+example.style = bim.Style(paper, material=analysis)
 assert example.resolve("window", surface="glazing") == {
     "color": "orange",
     "opacity": 0.6,
@@ -761,7 +797,7 @@ a introspecção de construtores e as dependências descobertas no desenho.
 | `selected` | Realce automático `#ff9d00`, opacidade 1 |
 | `ghost` | Material uniforme sem iluminação, opacidade 0,25, clique atravessável |
 
-`Style(presets.ghost, Behavior(selectable=True))` cria uma variação. Editar o próprio
+`Style(presets.ghost, behavior=Behavior(selectable=True))` cria uma variação. Editar o próprio
 preset afeta todos os usos. Aplicar apenas uma cor por cima de ghost
 preserva as outras propriedades, inclusive a passagem do clique.
 
