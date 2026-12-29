@@ -298,7 +298,8 @@ assert frame["resolved"] == {"shading": "flat"}
    derivados e suas entradas continuam em _selection.py.
    Editar uma definição compartilhada notifica cada vista interessada uma vez.
    `resolve` ignora o realce. A apresentação aplica o realce por último
-   às partes visíveis. `explain` mostra decisões e caminhos,
+   às partes visíveis com `highlightable=True`. Isso independe do picking
+   e de regras explícitas sobre o cursor. `explain` mostra decisões e caminhos,
    sem prever a cor final do pixel.
 3. _selection.py acompanha conjuntos e consultas. _runtime.py coordena
    atualização e redesenho. Use bim.update(consulta) para renovar vínculos,

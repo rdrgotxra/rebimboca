@@ -10,12 +10,16 @@ class Behavior(_Content, _Definition):
     composition = Composition()
     visible = Setting(bool, default=True, doc="Whether content is drawn.")
     selectable = Setting(bool, default=True, doc="Allow pointer selection.")
+    highlightable = Setting(
+        bool, default=True, doc="Apply automatic selection feedback."
+    )
 
     def __init__(
         self,
         *sources,
         visible=None,
         selectable=None,
+        highlightable=None,
         name=None,
         description=None,
         **extra,
@@ -26,5 +30,6 @@ class Behavior(_Content, _Definition):
             description,
             visible=visible,
             selectable=selectable,
+            highlightable=highlightable,
             **extra,
         )

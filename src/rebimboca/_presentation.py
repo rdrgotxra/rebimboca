@@ -13,10 +13,6 @@ from ._meshes import CELL_SIZE, Layout, bounds, by_surface
 from ._view import View
 
 
-def _background_color(view):
-    return view.resolve().get("background", Environment.background.default)
-
-
 def render(view, size):
     """Draw a temporary presentation without a desktop window."""
     from rendercanvas.offscreen import RenderCanvas as Offscreen
@@ -73,7 +69,11 @@ class Presentation:
     def __init__(self, view, *, canvas, key=by_surface):
         self._view = view
         self._scene = gfx.Scene()
-        self._background = gfx.Background.from_color(_background_color(view))
+        self._background = gfx.Background.from_color("black")
+        self._ambient = gfx.AmbientLight()
+        self._sun = gfx.DirectionalLight()
+        self._environment = None
+        self._apply_environment(view)
         self._layout = Layout(key=key)
         self._palette = Palette()
         self._pending = False
@@ -84,14 +84,12 @@ class Presentation:
         self._external_camera = None
         self._proxy_camera = None
         self._syncing_camera = False
-        sun = gfx.DirectionalLight(intensity=2)
-        sun.local.position = (3, -4, 8)
         self._scene.add(
             self._background,
             self._layout.group,
             self._layout.pick_group,
-            gfx.AmbientLight(intensity=1.4),
-            sun,
+            self._ambient,
+            self._sun,
         )
         self._canvas = canvas
         self._down = None
@@ -138,6 +136,7 @@ class Presentation:
             self._needs_fit = needs_fit
             self._bind_camera(previous_external)
             self._camera.set_state(camera_state)
+            self._apply_environment(previous)
             self.update(previous)
             raise
         previous._detach(self)
@@ -328,17 +327,40 @@ class Presentation:
             group.local.position = (0, 0, 0)
             pick_group.local.position = (0, 0, 0)
 
+    def _apply_environment(self, view):
+        """Update the lights and background without touching meshes."""
+        props = view.resolve()
+        values = tuple(
+            props.get(setting.name, setting.default)
+            for setting in (
+                Environment.background,
+                Environment.ambient_color,
+                Environment.ambient_intensity,
+                Environment.sun_color,
+                Environment.sun_intensity,
+                Environment.sun_direction,
+            )
+        )
+        if self._environment == values:
+            return False
+        background, ambient, fill, sun, strength, direction = values
+        self._background.material.set_colors(background)
+        self._ambient.color = ambient
+        self._ambient.intensity = fill
+        self._sun.color = sun
+        self._sun.intensity = strength
+        self._sun.local.position = direction
+        self._environment = values
+        return True
+
     def update(self, view, *, view_only=False):
         """Coalesce visual edits until the next draw."""
-        color = _background_color(view)
-        material = self._background.material
-        changed = gfx.Color(color) != material.color_bottom_left
-        if changed:
-            material.set_colors(color)
         if view_only:
-            if changed:
+            if self._apply_environment(view):
                 self._canvas.request_draw()
             return
+        if view is not self._view:
+            self._apply_environment(view)
         self._bind_camera(view.camera)
         if view is not self._view or _runtime.updating():
             self._sync(view)

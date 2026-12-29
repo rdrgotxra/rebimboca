@@ -103,6 +103,39 @@ remover uma declaração existente.
 assim como as chamadas sem argumento. Para consultar um elemento, passe-o
 explicitamente.
 
+## Luz, acabamento e malha
+
+Experimente com a janela aberta:
+
+```python
+sol = bim.Environment(ambient_intensity=0.5, sun_direction=(3, -4, 8))
+tinta = bim.Material(color="ivory", opacity=1, shininess=80, specular="white")
+clique = bim.Behavior(highlightable=False)
+vista.environment = sol
+vista.style = bim.Style(tinta, clique)
+sol.sun_direction = (-3, 4, 2)
+tinta.model = "unlit"
+tinta.wireframe = True
+tinta.wireframe_thickness = 2
+```
+
+| Setting | Padrão de desenho | Efeito |
+|---|---|---|
+| `Environment.ambient_color`, `ambient_intensity` | `"white"`, `1.4` | Luz ambiente uniforme |
+| `Environment.sun_color`, `sun_intensity` | `"white"`, `2` | Luz direcional sem sombras projetadas |
+| `Environment.sun_direction` | `(3, -4, 8)` normalizado | Direção da cena para o sol; Z positivo fica acima |
+| `Material.model` | `"phong"` | `"unlit"` usa a cor sem iluminação |
+| `Material.shininess`, `specular` | `30`, `"#494949"` | Concentração e cor do brilho Phong |
+| `Material.emissive`, `emissive_intensity` | `"black"`, `0` | Emissão Phong; não ilumina outros elementos |
+| `Material.wireframe`, `wireframe_thickness` | `False`, `1` | Mostra só a triangulação, incluindo diagonais; espessura em pixels |
+| `Behavior.highlightable` | `True` | Permite o realce automático do cursor |
+
+Intensidades e `shininess` aceitam valores finitos não negativos. A espessura
+mínima é `0.01`. A direção deve ter três componentes e comprimento não nulo.
+Com `model="unlit"`, as declarações Phong ficam guardadas. Volte a
+`"phong"` para recuperar o efeito. O mesmo vale para a espessura ao
+reativar a malha. `resolve()` mostra declarações, sem preencher os padrões.
+
 ## Composição
 
 `vista.style` aceita `Style`, `Material`, `Behavior`, suas restrições ou uma
@@ -232,7 +265,10 @@ simula vidro nem ordena camadas translúcidas de cores diferentes.
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
 elementos e clique no fundo para limpar. As vistas usam `bim.selection` como
-cursor padrão. A cor do realce prevalece sobre a do estilo.
+cursor padrão. A cor do realce prevalece sobre a do estilo quando habilitado.
+Use `bim.Behavior(highlightable=False)` para preservar as cores de uma análise
+ao clicar. A seleção e as regras explícitas com `@ vista.selection` continuam
+ativas. Essa opção também pode ser restrita a uma superfície.
 
 ```python
 bim.presets.selected.color = "cyan"
@@ -340,9 +376,9 @@ ou pelo OrbitController. Remover a câmera (`vista.camera = None` ou
 
 No [exemplo Marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
 e execute `poetry run marimo edit examples/ifc_marimo.py`. As duas vistas
-compartilham o ambiente e a seleção. À direita, ajuste a opacidade das
-paredes (`Material`) e experimente ocultá-las ou desativar o clique
-(`Behavior`). Os controles editam as mesmas referências sem recriar o
+compartilham o sol e a seleção. À direita, ajuste a opacidade, a malha e a
+iluminação das paredes (`Material`). Experimente desativar o realce e
+manter o clique (`Behavior`). Os controles editam as mesmas referências sem recriar o
 estilo. Feche as apresentações antes de substituir a célula que as criou.
 
 ## Compor o conteúdo da vista
@@ -530,7 +566,8 @@ A consulta aceita o par sem triangular para verificar se a superfície pertence
 ao elemento. O resultado descreve as propriedades enviadas ao renderer,
 antes de iluminação e sobreposição de pixels.
 
-`Behavior` aceita `visible` e `selectable`. `Material` aceita `color`, `opacity`, `shading` (`smooth` ou `flat`),
+Além dos [ajustes de luz e malha](#luz-acabamento-e-malha), `Behavior` aceita
+`visible` e `selectable`. `Material` aceita `color`, `opacity`, `shading` (`smooth` ou `flat`),
 `side` (`front`, `back` ou `both`) e `blend` (`auto`, `solid`, `blend`,
 `weighted_blend`, `dither` ou `bayer`). A cor e a opacidade ausentes vêm da superfície
 IFC. Assim, `bim.Material(shading="flat")` mantém o vidro translúcido.

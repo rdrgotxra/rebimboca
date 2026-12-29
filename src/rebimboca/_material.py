@@ -11,7 +11,11 @@ from . import _ifc, _validate
 from ._behavior import Behavior
 from ._definition import Composition, Setting, _Content, _Definition
 
-DEFAULT_SHADING = "smooth"
+
+def _model(value):
+    if value not in ("phong", "unlit"):
+        raise ValueError("Expected 'phong' or 'unlit' model")
+    return value
 
 
 def _shading(value):
@@ -57,9 +61,36 @@ class Material(_Content, _Definition):
         _validate.color,
         doc="Uniform color replacing the IFC appearance.",
     )
-    shading = Setting(_shading)
+    model = Setting(
+        _model, default="phong", doc="Lighting model: phong or unlit."
+    )
+    shading = Setting(
+        _shading, default="smooth", doc="Smooth or flat Phong normals."
+    )
     blend = Setting(_blend)
-    side = Setting(_side)
+    side = Setting(_side, default="both")
+    shininess = Setting(
+        _validate.at_least("shininess"),
+        default=30,
+        doc="Phong highlight exponent.",
+    )
+    specular = Setting(
+        _validate.color, default="#494949", doc="Phong highlight color."
+    )
+    emissive = Setting(
+        _validate.color, default="black", doc="Phong emission color."
+    )
+    emissive_intensity = Setting(
+        _validate.at_least("emissive_intensity"),
+        default=0,
+        doc="Phong emission strength.",
+    )
+    wireframe = Setting(bool, default=False, doc="Draw triangle edges only.")
+    wireframe_thickness = Setting(
+        _validate.at_least("wireframe_thickness", 0.01),
+        default=1,
+        doc="Triangle edge width in logical pixels.",
+    )
 
     def __init__(
         self,
@@ -68,9 +99,16 @@ class Material(_Content, _Definition):
         description=None,
         color=None,
         opacity=None,
+        model=None,
         shading=None,
         blend=None,
         side=None,
+        shininess=None,
+        specular=None,
+        emissive=None,
+        emissive_intensity=None,
+        wireframe=None,
+        wireframe_thickness=None,
         **extra,
     ):
         super().__init__(
@@ -79,9 +117,16 @@ class Material(_Content, _Definition):
             description,
             color=color,
             opacity=opacity,
+            model=model,
             shading=shading,
             blend=blend,
             side=side,
+            shininess=shininess,
+            specular=specular,
+            emissive=emissive,
+            emissive_intensity=emissive_intensity,
+            wireframe=wireframe,
+            wireframe_thickness=wireframe_thickness,
             **extra,
         )
 
@@ -95,34 +140,64 @@ class Material(_Content, _Definition):
         effective = appearance(
             self.resolve() | {"selectable": False}, ("white", 1)
         )
-        return _make(*effective)
+        return _make(effective)
 
 
 class _Appearance(NamedTuple):
     color: str | tuple
     opacity: float
     selectable: bool
-    shading: str
+    model: str
     blend: str
     side: str
+    wireframe: bool
+    wireframe_thickness: float | None
+    shading: str | None
+    shininess: float | None
+    specular: str | tuple | None
+    emissive: str | tuple | None
+    emissive_intensity: float | None
+
+
+def _color_key(color):
+    return color if isinstance(color, (str, tuple)) else tuple(color)
 
 
 def appearance(props, original):
     """Fill undeclared properties from IFC and renderer defaults."""
     color, opacity = original
-    color = props.get("color", color)
-    if not isinstance(color, (str, tuple)):
-        color = tuple(color)
+    color = _color_key(props.get("color", color))
     opacity = props.get("opacity", opacity)
     blend = "weighted_blend" if opacity < 1 else "auto"
     masked = props.get("screen_mask", False)
+    model = props.get("model", Material.model.default)
+    lit = model == "phong"
+    wire = props.get("wireframe", Material.wireframe.default)
+    emission = (
+        props.get("emissive_intensity", Material.emissive_intensity.default)
+        if lit
+        else None
+    )
     return _Appearance(
         color,
         opacity,
         props.get("selectable", Behavior.selectable.default),
-        "unlit" if masked else props.get("shading", DEFAULT_SHADING),
+        model,
         "screen_bayer" if masked else props.get("blend", blend),
-        props.get("side", "both"),
+        props.get("side", Material.side.default),
+        wire,
+        props.get("wireframe_thickness", Material.wireframe_thickness.default)
+        if wire
+        else None,
+        props.get("shading", Material.shading.default) if lit else None,
+        props.get("shininess", Material.shininess.default) if lit else None,
+        _color_key(props.get("specular", Material.specular.default))
+        if lit
+        else None,
+        _color_key(props.get("emissive", Material.emissive.default))
+        if emission
+        else None,
+        emission,
     )
 
 
@@ -160,7 +235,7 @@ class Palette:
                     originals[surface] = _ifc.surface_appearance(surface)
                 key = appearance(props, originals[surface])
                 if key not in self._materials:
-                    self._materials[key] = _make(*key)
+                    self._materials[key] = _make(key)
                     if len(self._materials) > _CACHE_LIMIT:
                         self._materials.pop(next(iter(self._materials)))
                 parts[element, surface] = Part(
@@ -169,15 +244,21 @@ class Palette:
         return parts
 
 
-def _make(color, opacity, selectable, shading, blend, side):
+def _make(key):
     import pygfx as gfx
 
-    if blend == "screen_bayer":
+    options = {
+        "color": key.color,
+        "opacity": key.opacity,
+        "side": key.side,
+        "pick_write": key.selectable,
+        "wireframe": key.wireframe,
+    }
+    if key.wireframe:
+        options["wireframe_thickness"] = key.wireframe_thickness
+    if key.blend == "screen_bayer":
         # Shared screen samples keep overlapping context layers light.
-        return gfx.MeshBasicMaterial(
-            color=color,
-            opacity=opacity,
-            side=side,
+        options.update(
             alpha_config={
                 "method": "stochastic",
                 "pattern": "bayer",
@@ -185,13 +266,19 @@ def _make(color, opacity, selectable, shading, blend, side):
             },
             render_queue=2700,
             depth_write=False,
-            pick_write=selectable,
         )
-    return gfx.MeshPhongMaterial(
-        color=color,
-        opacity=opacity,
-        alpha_mode=blend,
-        flat_shading=shading == "flat",
-        side=side,
-        pick_write=selectable,
+    else:
+        options["alpha_mode"] = key.blend
+    if key.model == "unlit":
+        return gfx.MeshBasicMaterial(**options)
+    material = gfx.MeshPhongMaterial(
+        **options,
+        flat_shading=key.shading == "flat",
+        shininess=key.shininess,
+        specular=key.specular,
+        emissive=key.emissive
+        if key.emissive is not None
+        else Material.emissive.default,
     )
+    material.emissive_intensity = key.emissive_intensity
+    return material

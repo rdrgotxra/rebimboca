@@ -175,6 +175,13 @@ abaixo usam o cursor da vista.
 - **Selecionar** — `vista.selection.set(*elementos)` substitui a seleção
   desse cursor; sem argumentos, limpa.
 - **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
+- **Iluminar** — `vista.environment = bim.Environment(sun_direction=(3, -4, 8), ambient_intensity=1.4)`.
+  O vetor aponta para o sol. `sun_intensity=0` desliga a luz direcional.
+- **Inspecionar a triangulação** — `bim.Material(model="unlit", wireframe=True)`.
+  O modelo padrão `"phong"` admite `specular`, `shininess`, `emissive` e
+  `emissive_intensity` (zero por padrão).
+- **Preservar cores ao selecionar** — `bim.Behavior(highlightable=False)`
+  desliga apenas o realce automático.
 - **Editar o ambiente** — `papel.background = "ivory"` afeta todas as vistas
   que herdam o fundo de `papel`.
 - **Variar o ambiente** — `vista.environment = bim.Environment(papel, background="white")`.

@@ -248,7 +248,9 @@ class Layout:
         side = getattr(material, "side", "both")
         planes = tuple(getattr(material, "clipping_planes", ()))
         mode = getattr(material, "clipping_mode", "ANY")
-        key = (side, planes, mode)
+        wire = material.wireframe
+        width = material.wireframe_thickness if wire else 1
+        key = (side, planes, mode, wire, width)
         proxy = self._pick_materials.get(key)
         if proxy is None:
             # Zero-opacity blending leaves color unchanged while depth
@@ -260,6 +262,8 @@ class Layout:
                 depth_write=True,
                 pick_write=True,
                 side=side,
+                wireframe=wire,
+                wireframe_thickness=width,
                 clipping_planes=planes,
                 clipping_mode=mode,
             )

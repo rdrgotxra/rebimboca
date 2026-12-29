@@ -63,7 +63,7 @@ nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 | `View` | O que estou estudando? | Fonte, estilo, ambiente, cursor e câmera opcional |
 | `Style` | Como organizar o conteúdo? | Fontes ordenadas, sem Settings |
 | `Environment` | Em que ambiente? | Fundo e outras condições globais |
-| `Behavior` | Como o conteúdo participa? | Visibilidade e seleção por clique |
+| `Behavior` | Como o conteúdo participa? | Visibilidade, clique e realce automático |
 | `Setting` | Como declarar uma propriedade numa subclasse? | Descriptor com validação e notificação |
 | `Selection` | Quais elementos podem mudar por interação? | Cursor mutável e callback opcional |
 | `selection` | Qual cursor as vistas usam por padrão? | Uma instância compartilhada de Selection |
@@ -402,8 +402,9 @@ canvas, tanto para edições visuais quanto para atualizações explícitas.
 
 Em `scene.background = "ivory"`, as vistas que usam `scene` recebem a notificação
 mesmo se outra contribuição vencer. `Presentation.update(view_only=True)`
-compara o fundo efetivo com o já aplicado. Esse caminho dispensa a
-reconstrução de meshes. Uma edição visual invalida a vista e marca as
+compara o fundo e a iluminação efetivos com os já aplicados. Se mudaram,
+atualiza os mesmos objetos da cena e solicita desenho sem reconstruir
+meshes. Uma edição de conteúdo invalida a vista e marca as
 apresentações como pendentes. No próximo desenho, o primeiro canvas
 recalcula a representação. Os demais reutilizam o resultado. Cada apresentação
 usa sua paleta para os recursos gráficos por superfície.
@@ -711,13 +712,16 @@ materiais. Na vista, esse campo acompanha `presented`, inclusive o realce;
 o `resolved` da raiz continua sem realce automático.
 Com um `IfcSurfaceStyle`, `original` mostra os valores IFC e
 `effective` mostra a aparência enviada ao renderer antes da iluminação.
-Para ghost, `unlit` e `screen_bayer` descrevem a política efetiva
-e não são opções de entrada do construtor Material.
+`_Appearance` também é a chave da paleta. Campos inativos recebem `None`:
+os parâmetros Phong em `model="unlit"`, a espessura fora do wireframe e
+a cor de emissão com intensidade zero. As declarações ficam disponíveis
+para a próxima edição. `ghost` declara `model="unlit"`; `screen_bayer`
+é uma política de cobertura interna, independente do modelo de luz.
 `_make` constrói o material nativo somente se a variante faltar no cache.
 
 O preset `ghost` agrupa `Behavior(selectable=False)` e uma especialização
-privada de `Material` com `screen_mask=True`. A fábrica usa um material sem iluminação
-com cobertura Bayer. As declarações comuns geram Phong. `clay.pygfx`
+privada de `Material` com `screen_mask=True`. `MeshBasicMaterial` desenha
+o modelo sem iluminação e `MeshPhongMaterial` o modelo padrão. `clay.pygfx`
 constrói uma prévia independente sem IFC. Atribuir funções e
 materiais nativos ao estilo deixou de ser suportado. Isso eliminou
 a introspecção de construtores e as dependências descobertas no desenho.

@@ -19,6 +19,10 @@ def _is_visible(props):
     )
 
 
+def _highlightable(props):
+    return props.get("highlightable", Behavior.highlightable.default)
+
+
 def _surface_scopes(scopes):
     """Exclude conditions that can only match IFC products."""
     return {
@@ -83,7 +87,7 @@ class _Group:
         props = _values(self.layers, matched.__contains__)
         if not _is_visible(props):
             return None
-        if not self.selected:
+        if not self.selected or not _highlightable(props):
             return props
         props.update(_values((presets.selected,), matched.__contains__))
         return props if _is_visible(props) else None
@@ -301,7 +305,11 @@ class View:
 
     def _feedback(self, element, resolved):
         """Return feedback layers that apply above content, in order."""
-        if not _is_visible(resolved) or element not in self.selection():
+        if (
+            not _is_visible(resolved)
+            or not _highlightable(resolved)
+            or element not in self.selection()
+        ):
             return ()
         return (("selection", presets.selected),)
 

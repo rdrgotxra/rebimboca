@@ -50,7 +50,7 @@ def _(bim, mo, model):
     right = bim.View(
         source=model, style=(paper, study), environment=scene, selection=cursor
     )
-    return cursor, finish, interaction, left, paper, picked, right
+    return cursor, finish, interaction, left, paper, picked, right, scene
 
 
 @app.cell
@@ -68,24 +68,53 @@ def _(mo):
     selectable = mo.ui.checkbox(
         value=True, label="Permitir clique nas paredes"
     )
+    highlight = mo.ui.checkbox(value=True, label="Realçar seleção")
+    wire = mo.ui.checkbox(label="Triangulação")
+    unlit = mo.ui.checkbox(label="Cor sem iluminação")
+    sun = mo.ui.slider(0, 5, step=0.1, value=2, label="Sol nas duas vistas")
     clear = mo.ui.run_button(label="Limpar seleção")
     refresh = mo.ui.run_button(label="Atualizar IFC")
     close = mo.ui.run_button(label="Fechar vistas")
     mo.vstack(
         [
             mo.md("**Paredes na vista da direita**"),
-            mo.hstack([opacity, visible, selectable]),
+            mo.hstack([opacity, wire, unlit]),
+            mo.hstack([visible, selectable, highlight]),
+            sun,
             mo.hstack([clear, refresh, close]),
         ]
     )
-    return clear, close, opacity, refresh, selectable, visible
+    return (
+        clear,
+        close,
+        highlight,
+        opacity,
+        refresh,
+        selectable,
+        sun,
+        unlit,
+        visible,
+        wire,
+    )
 
 
 @app.cell
-def _(finish, interaction, opacity, selectable, visible):
+def _(finish, opacity, unlit, wire):
     finish.opacity = opacity.value
+    finish.wireframe = wire.value
+    finish.model = "unlit" if unlit.value else None
+
+
+@app.cell
+def _(highlight, interaction, selectable, visible):
     interaction.visible = visible.value
     interaction.selectable = selectable.value
+    interaction.highlightable = highlight.value
+
+
+@app.cell
+def _(scene, sun):
+    scene.sun_intensity = sun.value
 
 
 @app.cell

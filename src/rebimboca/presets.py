@@ -31,7 +31,7 @@ highlight = Material(color="#ffb000")
 hidden = Behavior(visible=False)
 visible = Behavior(visible=True)
 ghost = Style(
-    _Ghost(color="#b6c2ce", screen_mask=True, opacity=0.25),
+    _Ghost(color="#b6c2ce", model="unlit", screen_mask=True, opacity=0.25),
     Behavior(selectable=False),
 )
 alert = Material(color="#ff6347")

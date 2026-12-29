@@ -104,14 +104,32 @@ As regras de composição são simples:
    Para criar uma ficha com ajustes próprios, use
    `bim.Style(maquette, ghost, bim.Material(opacity=0.5))`.
 
-Use `Behavior` para as duas primeiras propriedades e `Material` para as demais:
+Use `Behavior` para as três primeiras propriedades e `Material` para as demais:
 
 - `visible`: mostra ou esconde a parte atingida;
 - `selectable`: controla se um clique nessa parte seleciona o elemento;
+- `highlightable`: permite o realce automático sem alterar a seleção;
 - `opacity`: opacidade que substitui a original;
 - `color`: cor uniforme sobre a aparência IFC.
 
-`background` define a cor de fundo da vista inteira.
+`Environment` define o fundo e as luzes da vista inteira. Experimente
+apagar as luzes e alternar entre emissão própria e uma cor uniforme:
+
+```python
+cena = bim.Environment(
+    background="black", ambient_intensity=0, sun_intensity=0
+)
+acabamento = bim.Material(
+    color="ivory", emissive="tomato", emissive_intensity=1
+)
+vista.environment = cena
+vista.style = acabamento
+acabamento.model = "unlit"  # Marfim, mesmo no escuro
+acabamento.wireframe = True  # Triângulos da geometria IFC
+acabamento.wireframe = False
+del acabamento.model  # Phong volta a usar a emissão
+del vista.environment
+```
 
 Para experimentar um acabamento, use `Material` diretamente na vista.
 É possível combinar materiais, estilos e restrições na mesma ordem em

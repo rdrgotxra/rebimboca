@@ -586,7 +586,8 @@ def test_explain_uses_the_same_finish_as_the_palette():
     assert effective["blend"] == mesh.alpha_mode
     view.style = bim.presets.ghost
     ghost = view.explain(wall, surface=red)["appearance"]["effective"]
-    assert ghost["shading"] == "unlit"
+    assert ghost["model"] == "unlit"
+    assert ghost["shading"] is None
     assert ghost["blend"] == "screen_bayer"
     assert not ghost["selectable"]
 
