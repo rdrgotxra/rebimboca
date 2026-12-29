@@ -35,7 +35,7 @@ description: >-
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com a biblioteca disponível como `bim`. Use `bim.View(source=modelo)`.
+  console com `bim` e `ifc` já importados. Use `bim.View(source=modelo)`.
   `vista.show()` abre ou reutiliza a janela. Em um script comum, a chamada
   bloqueia até a janela fechar. Confira a janela pelo título
   `Rebimboca - <name>` e pelo processo; fechar a janela encerra `show()` com
@@ -88,7 +88,9 @@ def _(mo):
 @app.cell
 def _(bim, model, opacity, vista):
     windows = model.by_type("IfcWindow")
-    vista.style = bim.Style(color="#ffd489", opacity=opacity.value) @ windows
+    vista.style = (
+        bim.Material(color="#ffd489", opacity=opacity.value) @ windows
+    )
 
 
 if __name__ == "__main__":
@@ -186,7 +188,7 @@ Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 Para impedir que o mouse selecione alguns elementos sem escondê-los, use
-`bim.Style(selectable=False) @ elementos` num estilo. O clique atravessa
+`bim.Material(selectable=False) @ elementos` num estilo. O clique atravessa
 para o que estiver atrás, e a seleção programática com `cursor.set(...)`
 continua válida. Estilos superiores podem restaurar `selectable=True`.
 
@@ -196,7 +198,7 @@ atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 ```python
 alvos = vista.selection()
 anterior = vista.style
-amarelo = bim.Style(color="yellow", opacity=0.5)
+amarelo = bim.Material(color="yellow", opacity=0.5)
 regra = amarelo @ alvos
 if anterior is None:
     vista.style = regra
@@ -214,50 +216,68 @@ objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- A prioridade cresce de `bim.presets.default` para `vista.style`.
+- `vista.style` e `bim.Style(*regras)` aceitam Styles, Materials e
+  restrições de ambos. A prioridade cresce de `bim.presets.default`
+  para `vista.style`.
   `vista.style = a, b` aplica `b` depois de `a` e preserva a tupla.
   Ela não possui settings. Com um único Style atribuído diretamente,
   editar `vista.style.background` afeta quem compartilha esse estilo.
   Use `None` ou `del vista.style` para remover todas as contribuições.
-  A última declaração aplicável vence por propriedade.
-  Em `bim.Style(a, b, opacity=0.5)`, a declaração
-  local tem prioridade sobre as fontes. `del estilo.opacity` remove só a
-  declaração local. A leitura de `estilo.opacity` também é local.
+  A última declaração aplicável vence por propriedade entre estilos e materiais.
+  `Style` declara globais e organiza contribuições. `Material` declara
+  aparência, visibilidade e seleção por clique. Em `m = bim.Material(base,
+  opacity=0.5)`, a declaração local vence. `del m.opacity` restaura a herança.
   Para incluir herança use `estilo.resolve(elemento)`. Consulte
   `estilo.resolve()` para declarações irrestritas, inclusive o fundo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
-  `regra.style is estilo` é verdadeiro. Editar `estilo` afeta todos os
+  `regra.source is estilo` é verdadeiro. Editar `estilo` afeta todos os
   usos, inclusive outras vistas. Isso também vale para
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
 - Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
-  clique atravessável. Use `bim.Style(bim.presets.ghost, selectable=True)`
+  clique atravessável. Use `bim.Material(bim.presets.ghost, selectable=True)`
   para selecioná-lo. Para manter os acabamentos e permitir a acumulação
-  das superfícies, use `bim.Style(opacity=0.25)`.
-- Para mudar apenas uma aplicação, substitua essa contribuição por
-  `bim.Style(regra.style, color="red") @ regra.selection`. Recomponha o estudo
+  das superfícies, use `bim.Material(opacity=0.25)`.
+- Para mudar apenas uma aplicação com um alvo, substitua essa contribuição por
+  `bim.Style(regra.source, bim.Material(color="red")) @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
-- Para esquemas próprios (extensão avançada de host/plugin; no uso comum
-  prefira `Style` e presets), subclasses de `Style` podem declarar
-  `bim.Setting(tipo, "element" | "view", default=..., doc=...)` e receber os
+- Para extensões, subclasses de `Style` e `Material` podem declarar
+  `bim.Setting(tipo, default=..., doc=...)`. A família define o domínio
+  da declaração. Os construtores recebem os
   valores como palavras-chave. Settings customizados só têm efeito quando um
-  consumidor lê `resolve(elemento)`; a apresentação padrão interpreta apenas
+  consumidor lê `vista.resolve(elemento, surface=superficie)` ou `vista.resolve()`; a apresentação padrão interpreta apenas
   os nativos. `default`/`doc` são metadados somente leitura e não preenchem
   ausências. `resolve` devolve somente declarações e não executa callables de
   settings customizados.
   Para dados callable use `object` ou `collections.abc.Callable` como regra.
-- Em `bim.Style(a @ grupo, opacity=0.5)` a opacidade é geral. Em
-  `bim.Style(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
-  Restrições sucessivas fazem interseção. `background` vale para a vista
+- Em `bim.Style(a @ grupo, bim.Material(opacity=0.5))` a opacidade é geral. Em
+  `bim.Material(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
+  Para as duas famílias, cada `@` deve encontrar o elemento, a superfície
+  ou o nome exato de um `IfcSurfaceStyle`. `visible`, `selectable` e
+  `opacity` também podem variar por superfície. `background` vale para a vista
   inteira e não atravessa `@`.
 - Passe fontes posicionais antes das declarações nomeadas.
   Para uma sequência de regras, use `bim.Style(*regras, background="ivory")`.
-- `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.
+- `bim.Material(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
   (veja a lista abaixo). Reserve `bim.Selection()` para seleções
   interativas.
+
+## Compor o conteúdo
+
+Use `vista.source - terreno` diretamente, inclusive para uma tupla de
+entidades IFC. Aplique uma regra com `material @ (vista.source - terreno)`
+ou crie outra vista com essa expressão. Use `vista.source()` para capturar
+os membros e comparar conjuntos. `vista.source -= terreno` altera apenas
+a fonte da vista. `vista.selection -= terreno` altera o cursor compartilhado.
+
+Para excluir do modelo a seleção atual use
+`vista.source = modelo - vista.selection()`. Para excluir do recorte
+existente use `vista.source -= vista.selection()`. Os parênteses capturam
+a seleção, permitindo limpar o cursor sem desfazer a exclusão. Omita-os
+somente se a exclusão precisar acompanhar a seleção.
 
 ## Escolher quando atualizar
 
@@ -269,8 +289,9 @@ Em `source` e `@`, a forma de passar o alvo determina o vínculo.
   cursor.
 - **Função sem argumentos** — `lambda: modelo.by_type("IfcWall")`: muda
   na criação e em `bim.update(vista)`.
-- **Seleção da restrição** — `regra.selection`: reutiliza o vínculo da
-  restrição; `regra.selection()` lê o resultado atual.
+- **Seleções da restrição** — `regra.selections` preserva cada vínculo.
+  Com um único alvo, `regra.selection` dá acesso a ele e `regra.selection()`
+  lê os membros atuais.
 
 Passe a função diretamente. Use `bim.update(consulta)` para reavaliar as entradas
 que a incluem. Cada uso direto avalia a função na criação. Durante uma
@@ -291,24 +312,29 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 1. Confira `elemento in vista`. Um estilo não recoloca elementos excluídos.
 2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
    investigar um elemento. Em `decisions`, a primeira contribuição de cada
-   propriedade vence. Verifique `layer`, `path` e `style`. Antes de editar
+   propriedade vence entre estilos e materiais. Cada entrada mostra `layer`,
+   `definition`, `value` e o caminho completo em `path`. Antes de editar
    um estilo compartilhado, confira as outras vistas conhecidas que
    podem ser afetadas. Chave ausente em
    `resolve` significa "não declarado", não valor padrão:
-   `{"color": "#3c5782"}` sem `opacity` mantém o alpha original da
-   superfície IFC; sem `material`, vale a aparência IFC resolvida pelo
-   renderizador.
+   `{"color": "#3c5782"}` sem `opacity` mantém a opacidade do
+   acabamento ou, na ausência dela, a da superfície IFC.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
-   `Style.material` aceita uma definição ou tupla como
-   `argila, vidro @ janelas @ vidros`. As propriedades se combinam em
-   ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
+   Use `vista.style = argila, vidro @ janelas @ vidros` ou
+   `bim.Style(argila, vidro @ janelas @ vidros, background="white")`.
+   `Material(*fontes)` aceita apenas materiais irrestritos. A tupla
+   `composition` preserva as referências em `Style` e `Material`.
+   Para trocar fontes, recomponha a tupla ou o Style. As propriedades se
+   combinam em ordem. Selecione entidades `IfcSurfaceStyle` do arquivo correto.
    `IfcMaterial` descreve a construção e não identifica faces. Para nomes
    exatos use `vidro @ "Vidro"`. Instâncias pygfx e funções intérpretes
    são rejeitadas. Cor e opacidade ausentes vêm do IFC.
-   `Style.color` e `Style.opacity` prevalecem sobre o acabamento. Use
-   `.pygfx` só para obter uma instância independente de uma definição
+   `appearance["resolved"]` reúne as duas famílias com o realce aplicável.
+   Com `IfcSurfaceStyle`, compare `original` e `effective`. Para sombreamento
+   plano, use `bim.Material(shading="flat")`. Use `.pygfx` só para obter
+   uma instância independente de uma definição
    sem restrições. Edite a definição para propagar mudanças.
 5. Verifique a janela desktop quando usou `show()` — confirme processo e
    título ou captura; não deduza a janela a partir de `render()`. Informe
@@ -317,7 +343,8 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 
 Para auditar as declarações de cor no conteúdo da vista, inclusive em
 elementos ocultos por estilo, use o exemplo abaixo. A consulta verifica
-a presença de uma cor explícita antes do realce interativo.
+a presença de uma cor explícita antes do realce interativo. Para auditar
+regras por superfície, inclua `surface=superficie` na consulta.
 
 ```python
 included = [element for element in vista.source if element in vista]

@@ -54,7 +54,7 @@ def test_selection_algebra_combines_two_live_cursors():
 
 def test_selection_algebra_composes_as_a_live_style_target():
     cursor = bim.Selection()
-    style = bim.Style(color="red") @ (cursor & {"wall", "door"})
+    style = bim.Material(color="red") @ (cursor & {"wall", "door"})
     view = bim.View(source=("wall", "door", "roof"), style=style)
     assert view.resolve("wall") == {}
     cursor.set("wall")
@@ -93,7 +93,7 @@ def test_augmented_assignment_updates_view_cursor():
     local = bim.View(
         source=["wall", "door"],
         selection=cursor,
-        style=bim.Style(color="blue") @ cursor,
+        style=bim.Material(color="blue") @ cursor,
     )
     local.selection |= ["wall"]
     assert local.selection is cursor
@@ -148,13 +148,13 @@ def test_equivalent_source_replacement_tracks_only_new_inputs():
     right.set("wall", "beam")
     assert view._representation() is frame
     right.set("door")
-    assert view.source == {"door"}
+    assert view.source() == {"door"}
     assert view._representation() is not frame
 
 
 def test_source_and_callback_observe_published_expression_once(monkeypatch):
     observations = []
-    cursor = bim.Selection(on_change=lambda _: observations.append(a.source))
+    cursor = bim.Selection(on_change=lambda _: observations.append(a.source()))
     expr = cursor - {"roof"}
     a = bim.View(source=expr)
     b = bim.View(source=expr)
@@ -168,7 +168,7 @@ def test_source_and_callback_observe_published_expression_once(monkeypatch):
     monkeypatch.setattr(expr, "_operation", counted)
     cursor.set("door", "roof")
     assert observations == [{"door"}]
-    assert a.source == b.source == {"door"}
+    assert a.source() == b.source() == {"door"}
     assert calls == [{"door", "roof"}]
 
 
@@ -255,7 +255,7 @@ def test_feedback_survives_unchanged_scope():
 def test_surface_change_outside_view_content_invalidates_frame():
     cursor = bim.Selection()
     glass = bim.Material(color="blue")
-    rule = bim.Style(material=glass @ (cursor & {"glass"}))
+    rule = bim.Style(glass @ (cursor & {"glass"}))
     view = bim.View(source="window", style=rule)
     frame = view._representation()
     cursor.set("glass")
@@ -273,3 +273,58 @@ def test_deep_restriction_matches_full_membership_after_edit():
     assert scope() == {"wall"}
     assert view.resolve("wall")["visible"] is False
     assert set(view._representation()[0]) == {"door"}
+
+
+def test_frozen_exclusion_keeps_model_live_and_cursor_independent():
+    from .test_ifc import _wall
+
+    model, wall = _wall(0)
+    cursor = bim.Selection()
+    cursor.set(wall)
+    view = bim.View()
+    view.source = model - cursor()
+    live = bim.View(source=model - cursor)
+    cursor.set()
+    assert not view.source
+    assert live.source() == {wall}
+
+    extra = model.create_entity("IfcWall", Representation=wall.Representation)
+    bim.update(model)
+    assert view.source() == {extra}
+    assert live.source() == {wall, extra}
+    assert (model & view.source())() == {extra}
+    assert (view.source() | model)() == {wall, extra}
+    assert (view.source() - model)() == set()
+    assert view.source() - extra == set()
+
+
+def test_snapshots_compose_across_consumers_without_releasing_members():
+    changes = []
+    cursor = bim.Selection(on_change=changes.append)
+    cursor.set("wall", "terrain")
+    source = bim.View(source=cursor).source
+    rule = bim.presets.hidden @ (cursor & ["wall", "terrain"])
+    snapshots = [cursor(), source(), rule.selection(), changes[0]]
+    cursor.set("other")
+    for fixed in snapshots:
+        assert isinstance(fixed, frozenset)
+        assert fixed - "terrain" == {"wall"}
+        assert ("wall", "door") - fixed == {"door"}
+        assert (fixed & ["wall"]) | ("door",) == {"wall", "door"}
+        assert (e for e in ["wall"]) & fixed == {"wall"}
+        assert (fixed | cursor)() == {"wall", "terrain", "other"}
+        assert (cursor - fixed)() == {"other"}
+        assert hash(fixed) == hash(frozenset(fixed))
+
+
+def test_snapshot_keeps_queries_and_nested_expressions_live():
+    items = ["roof"]
+    cursor = bim.Selection()
+    captured = cursor()
+    rule = captured | (items.copy, cursor, "wall")
+    assert rule() == {"wall", "roof"}
+    cursor.set("door")
+    items.clear()
+    bim.update(rule)
+    assert rule() == {"wall", "door"}
+    assert not captured

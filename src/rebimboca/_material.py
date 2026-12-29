@@ -1,4 +1,4 @@
-"""Declare surface finishes and build shared pygfx materials."""
+"""Declare content presentation and build shared pygfx materials."""
 
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -8,15 +8,9 @@ if TYPE_CHECKING:
     from ._geometry import Occurrence
 
 from . import _ifc, _validate
-from ._definition import (
-    Restriction,
-    Setting,
-    _Definition,
-    as_tuple,
-    dependencies,
-    resolve,
-)
+from ._definition import Composition, Setting, _Definition
 
+DEFAULT_VISIBLE = True
 DEFAULT_SELECTABLE = True
 DEFAULT_SHADING = "smooth"
 
@@ -47,38 +41,41 @@ def _side(value):
 
 
 class Material(_Definition):
-    """Compose partial surface properties in application order."""
+    """Define content appearance, visibility and picking."""
 
-    _surface_scope = True
+    __slots__ = ()
+    _domain = "content"
+    composition = Composition()
 
-    __slots__ = ("_contextual",)
-
-    color = Setting(
-        _validate.color,
-        "element",
+    visible = Setting(
+        bool,
+        default=DEFAULT_VISIBLE,
+        doc="Whether the targeted content is drawn.",
+    )
+    selectable = Setting(
+        bool,
+        default=DEFAULT_SELECTABLE,
+        doc="Whether the pointer may select the element.",
     )
     opacity = Setting(
         _validate.opacity,
-        "element",
+        doc="Opacity of the targeted content.",
     )
-    shading = Setting(
-        _shading,
-        "element",
+    color = Setting(
+        _validate.color,
+        doc="Uniform color replacing the IFC appearance.",
     )
-    blend = Setting(
-        _blend,
-        "element",
-    )
-    side = Setting(
-        _side,
-        "element",
-    )
+    shading = Setting(_shading)
+    blend = Setting(_blend)
+    side = Setting(_side)
 
     def __init__(
         self,
         *sources,
         name=None,
         description=None,
+        visible=None,
+        selectable=None,
         color=None,
         opacity=None,
         shading=None,
@@ -86,18 +83,12 @@ class Material(_Definition):
         side=None,
         **extra,
     ):
-        if len(sources) == 1 and isinstance(sources[0], str):
-            if shading is not None:
-                raise TypeError("Duplicate shading")
-            shading, sources = sources[0], ()
-        Material._validate_sources(sources)
-        self._contextual = any(
-            isinstance(s, Restriction) or s._contextual for s in sources
-        )
         super().__init__(
             sources,
             name,
             description,
+            visible=visible,
+            selectable=selectable,
             color=color,
             opacity=opacity,
             shading=shading,
@@ -106,21 +97,11 @@ class Material(_Definition):
             **extra,
         )
 
-    def _targets(self, element, surface):
-        name = _ifc.surface_name(element if surface is None else surface)
-        return element, surface, name
-
-    def resolve(self, element=None, *, surface=None):
-        """Resolve a single target or an element and surface pair."""
-        return resolve((self,), element, surface=surface)
-
     @property
     def pygfx(self):
-        """A native snapshot for an unconditionally defined material."""
-        if self._contextual:
-            raise ValueError("A contextual material needs a surface")
+        """An independent native snapshot without an IFC model."""
         effective = appearance(
-            self.resolve(), {"selectable": False}, ("white", 1)
+            {"selectable": False} | self.resolve(), ("white", 1)
         )
         return _make(*effective)
 
@@ -134,22 +115,22 @@ class _Appearance(NamedTuple):
     side: str
 
 
-def appearance(finish, props, original):
-    """Apply material properties over IFC, then style overrides."""
+def appearance(props, original):
+    """Fill undeclared properties from IFC and renderer defaults."""
     color, opacity = original
-    color = props.get("color", finish.get("color", color))
+    color = props.get("color", color)
     if not isinstance(color, (str, tuple)):
         color = tuple(color)
-    opacity = props.get("opacity", finish.get("opacity", opacity))
+    opacity = props.get("opacity", opacity)
     blend = "weighted_blend" if opacity < 1 else "auto"
-    masked = finish.get("screen_mask", False)
+    masked = props.get("screen_mask", False)
     return _Appearance(
         color,
         opacity,
         props.get("selectable", DEFAULT_SELECTABLE),
-        "unlit" if masked else finish.get("shading", DEFAULT_SHADING),
-        "screen_bayer" if masked else finish.get("blend", blend),
-        finish.get("side", "both"),
+        "unlit" if masked else props.get("shading", DEFAULT_SHADING),
+        "screen_bayer" if masked else props.get("blend", blend),
+        props.get("side", "both"),
     )
 
 
@@ -173,17 +154,19 @@ class Palette:
         """Reuse matching appearances within a presentation."""
         originals = {}
         parts = {}
-        finishes = _finishes(shapes.keys())
         for element, shape in shapes.items():
             if shape is None:
                 continue
-            props = visible[element]
-            rules = as_tuple(props.get("material"))
+            group = visible.get(element)
+            if group is None:
+                continue
             for surface, occurrence in shape.items():
+                props = group.for_surface(surface)
+                if props is None:
+                    continue
                 if surface not in originals:
                     originals[surface] = _ifc.surface_appearance(surface)
-                finish = finishes(rules, element, surface)
-                key = appearance(finish, props, originals[surface])
+                key = appearance(props, originals[surface])
                 if key not in self._materials:
                     self._materials[key] = _make(*key)
                     if len(self._materials) > _CACHE_LIMIT:
@@ -192,35 +175,6 @@ class Palette:
                     occurrence, self._materials[key]
                 )
         return parts
-
-
-def _finishes(elements):
-    """Reuse answers within one draw when only the surface matters."""
-    tables = {}
-    snapshots = {}
-
-    def lookup(rules, element, surface):
-        if not rules:
-            return {}
-        if rules not in tables:
-            scopes = dependencies(rules).scopes
-            by_element = any(
-                not elements.isdisjoint(scope._snapshot(snapshots))
-                for scope in scopes
-            )
-            tables[rules] = None if by_element else {}
-        table = tables[rules]
-        if table is None:
-            return resolve(
-                rules, element, surface=surface, snapshots=snapshots
-            )
-        if surface not in table:
-            table[surface] = resolve(
-                rules, surface=surface, snapshots=snapshots
-            )
-        return table[surface]
-
-    return lookup
 
 
 def _make(color, opacity, selectable, shading, blend, side):

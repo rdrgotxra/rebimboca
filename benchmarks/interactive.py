@@ -26,7 +26,7 @@ def measure(model, layout):
         canvas.draw()
         for n in (1, 10):
             rules = [
-                bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
+                bim.Material(color=(i / n, 0.5, 0.8)) @ members[i::n]
                 for i in range(n)
             ]
             base = tuple(rules)

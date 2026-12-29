@@ -122,7 +122,7 @@ def test_independent_cursors_and_cross_cursor_intersection():
     assert b.explain("w")["presented"] == {}
     assert not c.resolve("w")
     second.set("w")
-    assert c.resolve("w") == bim.presets.ghost.declared
+    assert c.resolve("w") == bim.presets.ghost.resolve("w")
     first.set()
     assert not c.resolve("w") and second() == {"w"}
     query.assert_called_once_with()
@@ -217,11 +217,11 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
 
         click_at()
         assert bim.selection() == {front}
-        view.style = bim.Style(selectable=False) @ front
+        view.style = bim.Material(selectable=False) @ front
         bim.selection.set()
         click_at()
         assert bim.selection() == {back}
-        view.style = bim.Style(selectable=False)
+        view.style = bim.Material(selectable=False)
         click_at()
         assert not bim.selection()
         bim.selection.set(front)
@@ -245,7 +245,7 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
     matrix = np.eye(4)
     matrix[:3, 3] = (0, -1.5, 1)
     geometry.edit_object_placement(model, product=back, matrix=matrix)
-    view = bim.View(source=model, style=bim.Style(opacity=0.4))
+    view = bim.View(source=model, style=bim.Material(opacity=0.4))
     try:
         view.show()
         port = _viewport._windows[view]
@@ -266,8 +266,8 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
         assert bim.selection() == {front}
         bim.selection.set()
         view.style = (
-            bim.Style(opacity=0.4, selectable=False) @ front,
-            bim.Style(opacity=0.4) @ back,
+            bim.Material(opacity=0.4, selectable=False) @ front,
+            bim.Material(opacity=0.4) @ back,
         )
         port._canvas.draw()
         click(port._renderer, x, y)
@@ -332,7 +332,7 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         walls.append(wall)
 
     ghost = bim.presets.ghost
-    ink = bim.Style(background="black", color="red")
+    ink = bim.Style(bim.Material(color="red"), background="black")
     cursor = bim.Selection()
     view = bim.View(source=model, selection=cursor)
     port = Presentation(view, canvas=RenderCanvas(size=(200, 200)), key=layout)
@@ -364,7 +364,7 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         click(port._renderer, 100, 100)
         assert cursor() == {walls[-1]}
         cursor.set()
-        draw(paper, context, ink @ walls[-1], bim.Style(selectable=True))
+        draw(paper, context, ink @ walls[-1], bim.Material(selectable=True))
         click(port._renderer, 100, 100)
         assert cursor() == {front}
     finally:

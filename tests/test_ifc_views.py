@@ -139,17 +139,17 @@ def test_mixed_sources_and_updated_membership():
     bim.update(a)
     assert extra not in view
     view.source = a, b, "survey"
-    assert view.source == {wall, column, extra, "survey"}
+    assert view.source() == {wall, column, extra, "survey"}
     extra.Representation = None
     bim.update(a)
-    assert view.source == {wall, column, "survey"}
+    assert view.source() == {wall, column, "survey"}
     del view.source
     bim.update(a)
     assert not view.source
 
 
 def test_membership_is_independent_of_visual_properties():
-    paper = bim.Style(color="blue")
+    paper = bim.Material(color="blue")
     plan = bim.View(source="w", style=bim.Style(paper) @ "w")
     assert "w" in plan
     assert plan.resolve("w") == {"color": "blue"}
@@ -193,13 +193,13 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
                 viewport.canvas.draw()
                 (mesh,) = viewport._layout.group.children
                 assert tuple(mesh.material.color) == (0, 1, 1, 1)
-            right.style = bim.Style(color="red", opacity=0.4)
+            right.style = bim.Material(color="red", opacity=0.4)
             assert right.resolve(wall) == {"color": "red", "opacity": 0.4}
             (mesh,) = b._layout.group.children
             b.canvas.draw()
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
             assert mesh.material.opacity == 1
-            left.style = bim.Style(color="red") @ bim.selection
+            left.style = bim.Material(color="red") @ bim.selection
             assert left.resolve(wall) == {"color": "red"}
             (mesh,) = a._layout.group.children
             a.canvas.draw()
@@ -250,7 +250,7 @@ def test_render_is_independent_of_open_windows(monkeypatch):
         return triangulate(model, elements, **kwargs)
 
     monkeypatch.setattr(_ifc, "triangulate", record)
-    view = bim.View(source=model, style=bim.Style(color="red"))
+    view = bim.View(source=model, style=bim.Material(color="red"))
     assert not calls
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
@@ -261,7 +261,7 @@ def test_render_is_independent_of_open_windows(monkeypatch):
             view.close()
     image = view.render((160, 120))
     base = view.style
-    view.style = (base, bim.Style(color="blue") @ wall)
+    view.style = (base, bim.Material(color="blue") @ wall)
     study = view.render((160, 120))
     assert study[60, 80, 2] > study[60, 80, 0]
     view.style = base
@@ -346,7 +346,7 @@ def test_equal_source_can_change_its_origin():
         view.source = (extra, bim.presets.hidden)
     wall.Representation = None
     bim.update(model)
-    assert view.source == {wall, extra}
+    assert view.source() == {wall, extra}
     del view.source
     bim.update(model)
     assert not view.source
@@ -360,12 +360,12 @@ def test_resolution_visits_shared_sources_once():
             calls.append(Traced)
             return super().items()
 
-    parent = bim.Style(visible=False, opacity=0)
-    parent._element = Traced(parent._element)
-    child = bim.Style(parent, opacity=0.7) @ "wall"
+    parent = bim.Material(visible=False, opacity=0)
+    parent._declared = Traced(parent._declared)
+    child = bim.Material(parent, opacity=0.7) @ "wall"
     view = bim.View(source="wall", style=(parent, child))
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
-    del child.style.opacity
+    del child.source.opacity
     calls.clear()
     assert view.resolve("wall") == {"visible": False, "opacity": 0}
     assert calls == [Traced]

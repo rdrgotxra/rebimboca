@@ -12,24 +12,20 @@ from ._selection import (
     query_groups,
     renew_models,
 )
-from ._style import Style
 
 _current = local()
 _live_views = WeakSet()
 
 
-def notify(definition, setting):
+def notify(definition):
     """Find consumers from the dependencies each view already holds."""
     affected = [
         view
         for view in _live_views
         if definition in view._dependencies.definitions
     ]
-    if isinstance(definition, Style) and setting.name == "material":
-        for view in affected:
-            view._bind_layers()
     if affected:
-        refresh(affected, view_only=setting.scope == "view")
+        refresh(affected, view_only=definition._domain == "view")
 
 
 def updating():
@@ -49,8 +45,8 @@ def select(selection, elements):
 
     # Only changed members can enter or leave a scope. Share both
     # projections across views for the duration of this edit.
-    before = {selection: previous & delta}
-    after = {selection: current & delta}
+    before = {selection: previous.intersection(delta)}
+    after = {selection: current.intersection(delta)}
 
     def scope_changed(scope):
         old = scope._read(before, targets=delta)

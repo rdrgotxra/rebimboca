@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from . import _validate
+from . import _ifc, _validate
 from ._selection import _Expression, bind
 
 _MISSING = object()
@@ -24,7 +24,7 @@ def _same_value(left, right):
 
 
 class Setting:
-    """Describe one typed declaration with an element or view scope.
+    """Describe one typed declaration for a view or its content.
 
     ``rule`` is a type checked with isinstance, or a validator returning
     the accepted value. Stored callables are data: resolution returns
@@ -36,13 +36,10 @@ class Setting:
     def __init__(
         self,
         rule,
-        scope,
         *,
         default=_MISSING,
         doc=None,
     ):
-        if scope not in ("element", "view"):
-            raise ValueError(f"Expected 'element' or 'view', got {scope!r}")
         if not isinstance(rule, type) and not callable(rule):
             raise TypeError("Setting rule must be a type or callable")
         if rule is callable:
@@ -68,10 +65,8 @@ class Setting:
                 f"default expects {rule.__name__} for this Setting"
             )
         self.rule = rule
-        self.scope = scope
         self._default = default
         self._doc = doc
-        self.storage = f"_{scope}"
 
     @property
     def default(self):
@@ -105,7 +100,7 @@ class Setting:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        return getattr(instance, self.storage).get(self.name)
+        return instance._declared.get(self.name)
 
     def _validate(self, value):
         if not isinstance(self.rule, type):
@@ -116,7 +111,7 @@ class Setting:
 
     def _store(self, instance, value):
         """Store a valid declaration and report changes."""
-        values = getattr(instance, self.storage)
+        values = instance._declared
         if value is None:
             return values.pop(self.name, _MISSING) is not _MISSING
         value = self._validate(value)
@@ -128,7 +123,7 @@ class Setting:
         if self._store(instance, value):
             from ._runtime import notify
 
-            notify(instance, self)
+            notify(instance)
 
     def __delete__(self, instance):
         self.__set__(instance, None)
@@ -150,6 +145,35 @@ def _declares_setting(cls, name):
     )
 
 
+class Composition:
+    """Declare the families accepted alongside the owning family."""
+
+    def __init__(self, *additional, restrictions=False):
+        self.families = additional
+        self.restrictions = restrictions
+
+    def __set_name__(self, owner, name):
+        self.families = (owner, *self.families)
+
+    def validate(self, items):
+        for item in items:
+            source = source_of(item) if self.restrictions else item
+            if not isinstance(source, self.families):
+                names = " or ".join(cls.__name__ for cls in self.families)
+                if isinstance(item, Restriction) and not self.restrictions:
+                    raise TypeError(
+                        f"Expected unrestricted {names} in composition"
+                    )
+                raise TypeError(f"Expected {names} in composition")
+        return items
+
+    def __get__(self, instance, owner=None):
+        return self if instance is None else instance._composition
+
+    def __set__(self, instance, value):
+        raise AttributeError("composition is read-only")
+
+
 class _Definition:
     """Compose sources in order, then apply local declarations.
 
@@ -159,36 +183,25 @@ class _Definition:
     accept them as constructor keywords.
     """
 
-    _surface_scope = False
-
-    def _targets(self, element, surface):
-        return (element,)
-
     __slots__ = (
         "__weakref__",
+        "_composition",
+        "_declared",
         "_description",
-        "_element",
         "_name",
-        "_sources",
-        "_view",
     )
 
-    @classmethod
-    def _validate_sources(cls, value):
-        """Accept this family of definitions and preserve tuples."""
-        for item in as_tuple(value):
-            if not isinstance(source_of(item), cls):
-                raise TypeError(
-                    f"Expected a {cls.__name__} or its restriction"
-                )
-        return value
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for base in cls.__bases__:
+            if hasattr(base, "_domain") and cls._domain != base._domain:
+                raise TypeError("A subclass cannot change its family domain")
 
     def __init__(self, sources, name, description, **settings):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
-        self._sources = sources
-        self._element = {}
-        self._view = {}
+        self._composition = type(self).composition.validate(sources)
+        self._declared = {}
         for key, value in settings.items():
             setting = _class_setting(type(self), key)
             if setting is None:
@@ -224,30 +237,18 @@ class _Definition:
     @property
     def declared(self):
         """A copy of the local declarations on this definition."""
-        return self._element | self._view
-
-    @property
-    def sources(self):
-        """Live contributions in application order."""
-        return self._sources
+        return self._declared.copy()
 
     def __matmul__(self, target) -> Restriction:
         """Bind a definition to a live set without copying it."""
         return Restriction(self, (bind(target),))
 
     def _is_empty(self):
-        return not self._sources and not self._element and not self._view
+        return not self._composition and not self.declared
 
-    def _direct_dependencies(self):
-        return self.sources
-
-    def _collect(self, result, values):
-        for name, value in values.items():
-            result.setdefault(name, value)
-
-    def resolve(self, element=None):
-        """Return applicable declarations without graphical defaults."""
-        return resolve((self,), element)
+    def resolve(self, element=None, *, surface=None):
+        """Resolve local and inherited declarations for this target."""
+        return resolve((self,), element, surface)
 
     def explain(self, element=None, *, surface=None):
         """Trace the winning and shadowed declarations."""
@@ -270,23 +271,15 @@ class Restriction:
             raise AttributeError("Multiple scopes: use .selections")
         return self.selections[0]
 
-    @property
-    def style(self):
-        """The original definition, retained for style callers."""
-        return self.source
-
     def _is_empty(self):
         return False
 
     def __matmul__(self, target):
-        bound = bind(target)
-        if self.source._surface_scope:
-            # A window and its finish may satisfy separate scopes.
-            return Restriction(self.source, (*self.selections, bound))
-        return Restriction(self.source, (self.selection & bound,))
+        # A window and its finish may satisfy separate conditions.
+        return Restriction(self.source, (*self.selections, bind(target)))
 
     def resolve(self, element=None, *, surface=None):
-        return resolve((self,), element, surface=surface)
+        return resolve((self,), element, surface)
 
     def explain(self, element=None, *, surface=None):
         from ._inspect import explain_definition
@@ -312,64 +305,61 @@ def source_of(item):
     return item.source if isinstance(item, Restriction) else item
 
 
-def resolve(
-    sources,
-    element=None,
-    *,
-    surface=None,
-    snapshots=None,
-    view_only=False,
-    trace=None,
-):
-    """Collect each node once, optionally recording every path."""
-    result = {}
-    paths = trace is not None
-    pending = (
-        [(s, i, ()) for i, s in enumerate(sources)] if paths else list(sources)
-    )
+def _walk(sources, matches, *, paths=False, possible=None):
+    """Visit local declarations before their sources, last layer first.
+
+    Without a target, skip entire restricted subtrees. Inspection
+    preserves each path through a shared definition. Before tessellation
+    a surface may still satisfy a condition that the element missed.
+    """
+    pending = [(s, i, (), False) for i, s in enumerate(sources)]
     visited = set()
-    targets = None
     while pending:
-        if paths:
-            item, index, parent = pending.pop()
-            path = parent + (item,)
-        else:
-            item = pending.pop()
-        if isinstance(item, Restriction):
-            if view_only:
+        item, index, parent, conditional = pending.pop()
+        path = parent + (item,) if paths else ()
+        if isinstance(item, Restriction) and (
+            matches is None or not all(map(matches, item.selections))
+        ):
+            if possible is None or not possible.issuperset(item.selections):
                 continue
-            if targets is None:
-                targets = item.source._targets(element, surface)
-            if not all(
-                group._matches(targets, snapshots) for group in item.selections
-            ):
+            conditional = True
+        node = source_of(item)
+        if not paths:
+            key = node, conditional
+            if key in visited:
                 continue
-            node = item.source
-        else:
-            node = item
+            visited.add(key)
+        yield node, index, path, conditional
+        pending.extend(
+            (s, index, path, conditional) for s in node._composition
+        )
 
-        # Inspection visits every path, even after a shared definition
-        # has contributed its values through a higher-priority path.
-        if paths:
-            pending.extend((s, index, path) for s in node._sources)
-        elif node in visited:
+
+def resolve(
+    sources, element=None, surface=None, *, view_only=False, trace=None
+):
+    """Resolve one point without expanding live selections."""
+    if element is None and surface is None:
+        domain = "view" if view_only else None
+        return _values(sources, None, domain=domain, trace=trace)
+    name = _ifc.surface_name(element if surface is None else surface)
+    targets = tuple(x for x in (element, surface, name) if x is not None)
+    return _values(sources, lambda scope: scope._matches(targets), trace=trace)
+
+
+def _values(sources, matches, *, domain="content", trace=None):
+    """Keep the first applicable value per property across families."""
+    result = {}
+    for node, index, path, _ in _walk(
+        sources, matches, paths=trace is not None
+    ):
+        if domain is not None and node._domain != domain:
             continue
-        else:
-            pending.extend(node._sources)
-
-        if view_only:
-            values = node._view
-        elif element is None and surface is None:
-            values = node.declared
-        else:
-            values = node._element
-        if paths:
+        values = node._declared
+        if trace is not None:
             trace(index, path, node, values)
-            if node in visited:
-                continue
-        visited.add(node)
-        if values:
-            node._collect(result, values)
+        for name, value in values.items():
+            result.setdefault(name, value)
     return result
 
 
@@ -391,5 +381,5 @@ def dependencies(sources):
         if not isinstance(item, _Definition) or item in definitions:
             continue
         definitions.add(item)
-        pending.extend(item._direct_dependencies())
+        pending.extend(item._composition)
     return _Dependencies(definitions, scopes)

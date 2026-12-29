@@ -20,20 +20,18 @@ class _Ghost(Material):
 
     __slots__ = ()
 
-    screen_mask = Setting(
-        bool,
-        "element",
-    )
+    screen_mask = Setting(bool)
 
 
 default = Style(background="#e3e9ee")
-selected = Style(color="#ff9d00", opacity=1)
-highlight = Style(color="#ffb000")
-hidden = Style(visible=False)
-visible = Style(visible=True)
-ghost = Style(
-    material=_Ghost(color="#b6c2ce", screen_mask=True),
+selected = Material(color="#ff9d00", opacity=1)
+highlight = Material(color="#ffb000")
+hidden = Material(visible=False)
+visible = Material(visible=True)
+ghost = _Ghost(
+    color="#b6c2ce",
+    screen_mask=True,
     opacity=0.25,
     selectable=False,
 )
-alert = Style(color="#ff6347")
+alert = Material(color="#ff6347")

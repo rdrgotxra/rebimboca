@@ -22,7 +22,7 @@ class Port:
 
 
 def measure(count, width, sharing, strategy):
-    edit = bim.Style(opacity=0.5)
+    edit = bim.Material(opacity=0.5)
     shared = {"one": 1, "half": (count + 1) // 2, "all": count}[sharing]
     layers = [bim.Style() for _ in range(width)]
     ports = [Port() for _ in range(count)]

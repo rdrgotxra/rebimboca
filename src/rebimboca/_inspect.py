@@ -1,7 +1,7 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import Restriction, as_tuple, resolve, source_of
+from ._definition import Restriction, resolve
 from ._material import Material, appearance
 
 
@@ -16,7 +16,7 @@ def describe_style(item, depth=4):
         return label
     if depth <= 0:
         return "..."
-    values = [describe_style(source, depth - 1) for source in item.sources]
+    values = [describe_style(source, depth - 1) for source in item.composition]
     if item.name is not None:
         values.append(f"name={item.name!r}")
     values.extend(f"{k}={v!r}" for k, v in item.declared.items())
@@ -33,56 +33,51 @@ def describe_view(view):
     )
 
 
-def _trace(layers, element, surface=None, *, view_only=False):
-    """Resolve in application order and record paths by priority."""
-    decisions = {}
+class _Trace:
+    """Record every path, including shadowed declarations."""
 
-    def record(index, path, node, values):
+    def __init__(self, layers):
+        self.layers = layers
+        self.decisions = {}
+
+    def __call__(self, index, path, node, values):
+        layer = self.layers[index][0]
         for key, value in values.items():
-            decisions.setdefault(key, []).append(
+            self.decisions.setdefault(key, []).append(
                 {
-                    "layer": layers[index][0],
+                    "layer": layer,
                     "definition": node,
-                    "style": node,
                     "path": path,
                     "value": value,
                 }
             )
 
-    resolved = resolve(
+
+def _trace(layers, element, surface, *, view_only=False):
+    trace = _Trace(layers)
+    settings = resolve(
         [root for _, root in layers],
         element,
-        surface=surface,
+        surface,
         view_only=view_only,
-        trace=record,
+        trace=trace,
     )
-    return {"resolved": resolved, "decisions": decisions}
-
-
-def _appearance(props, element, surface):
-    rules = as_tuple(props.get("material"))
-    report = _trace([("material", rule) for rule in rules], element, surface)
+    report = {"resolved": settings, "decisions": trace.decisions}
+    details = report.copy()
     if _ifc.is_entity(surface) and surface.is_a("IfcSurfaceStyle"):
         original = _ifc.surface_appearance(surface)
-        report["original"] = dict(
+        details["original"] = dict(
             zip(("color", "opacity"), original, strict=True)
         )
-        report["effective"] = appearance(
-            report["resolved"], props, original
-        )._asdict()
+        details["effective"] = appearance(settings, original)._asdict()
+    report["appearance"] = details
     return report
 
 
 def explain_definition(item, element, surface):
-    material = isinstance(source_of(item), Material)
-    layer = "material" if material else "style"
-    target = surface if material else None
-    report = _trace(((layer, item),), element, target)
-    if not material:
-        report["appearance"] = _appearance(
-            report["resolved"], element, surface
-        )
-    return report
+    source = item.source if isinstance(item, Restriction) else item
+    layer = "material" if isinstance(source, Material) else "style"
+    return _trace(((layer, item),), element, surface)
 
 
 def explain(view, element, surface):
@@ -95,18 +90,17 @@ def explain(view, element, surface):
             "decisions": {},
         }
 
-    resolved = view.resolve(element)
+    resolved = view.resolve(element, surface=surface)
     layers = [
         ("default" if i == 0 else "style", item)
         for i, item in enumerate(view._layers())
     ]
     layers.extend(view._feedback(element, resolved))
-    report = _trace(layers, element, view_only=element is None)
-    presented = report["resolved"]
+    global_view = element is None and surface is None
+    report = _trace(layers, element, surface, view_only=global_view)
     return {
-        "content": "view" if element is None else "included",
+        "content": "view" if global_view else "included",
         "resolved": resolved,
-        "presented": presented,
-        "decisions": report["decisions"],
-        "appearance": _appearance(presented, element, surface),
+        "presented": report.pop("resolved"),
+        **report,
     }

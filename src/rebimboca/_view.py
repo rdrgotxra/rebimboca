@@ -1,20 +1,101 @@
 """Keep an architectural view independent of its presentation."""
 
-from weakref import WeakSet
+from weakref import WeakSet, ref
 
-from . import _runtime, _style, _validate, presets
+from . import _ifc, _runtime, _style, _validate, presets
 from ._camera import Camera
-from ._definition import as_tuple, dependencies, resolve
+from ._definition import _values, _walk, as_tuple, dependencies, resolve
 from ._ifc import GeometrySource
-from ._selection import Selection, bind, evaluating_queries, inputs
+from ._material import DEFAULT_VISIBLE
+from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
 
 
 def _is_visible(props):
-    return (
-        props.get("visible", _style._FALLBACK_VISIBLE)
-        and props.get("opacity") != 0
+    return props.get("visible", DEFAULT_VISIBLE) and props.get("opacity") != 0
+
+
+def _surface_scopes(scopes):
+    """Exclude conditions that can only match IFC products."""
+    return {
+        scope
+        for scope, targets in scopes.items()
+        if any(
+            not _ifc.is_entity(t) or t.is_a("IfcSurfaceStyle") for t in targets
+        )
+    }
+
+
+def _can_reveal(layers, matched, possible):
+    """Keep hidden elements if a surface could still reveal them."""
+    if not possible:
+        return False
+    decided = set()
+    candidates = _walk(
+        layers, matched.__contains__, possible=matched | possible
     )
+    for node, _, _, conditional in candidates:
+        if node._domain != "content":
+            continue
+        for key in ("visible", "opacity"):
+            if key in decided or key not in node._declared:
+                continue
+            # A possible positive value can beat an earlier veto.
+            # Only a definite veto rules out every surface.
+            if node._declared[key]:
+                decided.add(key)
+            elif not conditional:
+                return False
+    return True
+
+
+def _surface_matches(scopes):
+    """Share surface matches across all element groups in a frame."""
+    cache = {}
+
+    def lookup(surface):
+        if surface not in cache:
+            name = _ifc.surface_name(surface)
+            cache[surface] = frozenset(
+                scope
+                for scope, targets in scopes.items()
+                if surface in targets or (name is not None and name in targets)
+            )
+        return cache[surface]
+
+    return lookup
+
+
+class _Group:
+    """Share decisions for elements matching the same scopes."""
+
+    def __init__(self, layers, matched, surfaces, selected):
+        self.layers = layers
+        self.matched = matched
+        self.surfaces = surfaces
+        self.selected = selected
+        self.settings = self._present(matched)
+        self.cache = {}
+
+    def _present(self, matched):
+        props = _values(self.layers, matched.__contains__)
+        if not _is_visible(props):
+            return None
+        if not self.selected:
+            return props
+        props.update(_values((presets.selected,), matched.__contains__))
+        return props if _is_visible(props) else None
+
+    def for_surface(self, surface):
+        """Add scopes matched by surface identity or its IFC name."""
+        if surface is None or self.surfaces is None:
+            return self.settings
+        scopes = self.surfaces(surface)
+        if not scopes:
+            return self.settings
+        if scopes not in self.cache:
+            self.cache[scopes] = self._present(self.matched | scopes)
+        return self.cache[scopes]
 
 
 def _validate_camera(value):
@@ -23,8 +104,25 @@ def _validate_camera(value):
     return value
 
 
+class _ViewSource(_Source):
+    """A source that reuses its view's confirmed content."""
+
+    def __init__(self, view, value):
+        super().__init__(value)
+        self._owner = ref(view)
+
+    def __call__(self):
+        view = self._owner()
+        if view is None or view.source is not self or evaluating_queries():
+            return super().__call__()
+        return view._content
+
+    def __contains__(self, element):
+        return element in self()
+
+
 class View:
-    """Compose styles in order over the shared default.
+    """Compose styles and materials in order over the shared default.
 
     The style starts at None. Assigning None or deleting it restores
     the contributions below it. Selection feedback applies last,
@@ -68,23 +166,23 @@ class View:
             raise TypeError("Expected a Selection")
         self._selection = selection
         self._presentations = WeakSet()
-        self._source = bind(source)
+        self._source = _ViewSource(self, source)
         self._source_inputs = inputs((self._source,))
         self._content = self._source._snapshot()
         self._geometry = GeometrySource(self._content)
-        self._style = _style.Style._validate_sources(style)
+        self._style = _style.validate_style(style)
         self._bind_layers()
         _runtime._live_views.add(self)
 
     @property
     def style(self):
-        """A style, restriction, tuple of contributions, or None."""
+        """A style, material, restriction, flat tuple, or None."""
         return self._style
 
     @style.setter
     def style(self, value):
         previous = self._style
-        current = _style.Style._validate_sources(value)
+        current = _style.validate_style(value)
         if previous is current:
             return
         self._style = current
@@ -114,15 +212,14 @@ class View:
 
     @property
     def source(self):
-        """The current source snapshot; assignment binds a new set."""
-        # A query can read pending inputs before publication.
-        if evaluating_queries():
-            return self._source()
-        return self._content
+        """The live source. Call it for a frozen snapshot."""
+        return self._source
 
     @source.setter
     def source(self, value):
-        source = bind(value)
+        if value is self._source:
+            return
+        source = _ViewSource(self, value)
         current = source._snapshot()
         self._source = source
         self._source_inputs = inputs((source,))
@@ -174,11 +271,9 @@ class View:
             *self._style_inputs,
         )
 
-    def _feedback(self, element, resolved, selected=None):
+    def _feedback(self, element, resolved):
         """Return feedback layers that apply above content, in order."""
-        if selected is None:
-            selected = self.selection()
-        if not _is_visible(resolved) or element not in selected:
+        if not _is_visible(resolved) or element not in self.selection():
             return ()
         return (("selection", presets.selected),)
 
@@ -207,7 +302,7 @@ class View:
             return True
 
         # Appearance and incremental changes preserve the camera.
-        if self.selection in changed and not delta.isdisjoint(self.source):
+        if self.selection in changed and not delta.isdisjoint(self._content):
             return True
         if changed.isdisjoint(self._style_inputs):
             return False
@@ -226,11 +321,16 @@ class View:
         """Return whether the element belongs to the view's content."""
         return element in self.source
 
-    def resolve(self, element=None):
-        """Resolve the composition without cursor feedback."""
+    def resolve(self, element=None, *, surface=None):
+        """Resolve view or content settings without cursor feedback."""
         if element is not None and element not in self:
             return {"visible": False}
-        return resolve(self._layers(), element, view_only=element is None)
+        return resolve(
+            self._layers(),
+            element,
+            surface,
+            view_only=element is None and surface is None,
+        )
 
     def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""
@@ -256,21 +356,39 @@ class View:
         return self._frame
 
     def _visible(self):
-        """Resolve visibility before requesting triangles."""
+        """Discard only elements known to be hidden before meshing."""
         visible = {}
         layers = self._layers()
         snapshots = {}
         selected = self.selection()
-        for element in self.source:
-            props = resolve(layers, element, snapshots=snapshots)
-            if not _is_visible(props):
-                continue
-            for _, feedback in self._feedback(element, props, selected):
-                props = resolve(
-                    (*layers, feedback), element, snapshots=snapshots
+        scopes = {}
+        members = []
+        for scope in self._dependencies.scopes:
+            targets = scope._snapshot(snapshots)
+            if targets:
+                scopes[scope] = targets
+                if not self._content.isdisjoint(targets):
+                    members.append((scope, targets))
+        surfaces = _surface_matches(scopes) if scopes else None
+        groups = {}
+        possible = None
+        matched = ()
+        for element in self._content:
+            if members:
+                matched = tuple(
+                    s for s, targets in members if element in targets
                 )
-            if _is_visible(props):
-                visible[element] = props
+            key = matched, element in selected
+            if key not in groups:
+                group = _Group(layers, frozenset(matched), surfaces, key[1])
+                if group.settings is None:
+                    if possible is None:
+                        possible = _surface_scopes(scopes)
+                    if not _can_reveal(layers, group.matched, possible):
+                        group = None
+                groups[key] = group
+            if groups[key] is not None:
+                visible[element] = groups[key]
         return visible
 
     def render(self, size=(800, 600)):
