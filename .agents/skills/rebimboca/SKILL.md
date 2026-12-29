@@ -88,7 +88,7 @@ def _(mo):
 @app.cell
 def _(bim, model, opacity, vista):
     windows = model.by_type("IfcWindow")
-    vista.style = (
+    vista.material = (
         bim.Material(color="#ffd489", opacity=opacity.value) @ windows
     )
 
@@ -191,10 +191,9 @@ abaixo usam o cursor da vista.
 - **Editar o ambiente** — `papel.background = "ivory"` afeta todas as vistas
   que herdam o fundo de `papel`.
 - **Variar o ambiente** — `vista.environment = bim.Environment(papel, background="white")`.
-- **Compor um estudo** — `vista.style = base, regra` para uma base simples
-  ou `vista.style = (*base, regra)` para uma tupla.
-- **Substituir o estilo inteiro** — `vista.style = regra`.
-- **Limpar o estilo local** — `del vista.style` preserva o ambiente.
+- **Compor um estudo** — `vista.style = bim.Style(base, regra)`.
+- **Ajustar localmente** — `vista.material = tinta @ grupo` ou `vista.behavior = regra`.
+- **Remover o ajuste** — `del vista.material` ou `del vista.behavior`.
 
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
@@ -209,32 +208,26 @@ atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 
 ```python
 alvos = vista.selection()
-anterior = vista.style
-amarelo = bim.Material(color="yellow", opacity=0.5)
-regra = amarelo @ alvos
-if anterior is None:
-    vista.style = regra
-elif isinstance(anterior, tuple):
-    vista.style = (*anterior, regra)
-else:
-    vista.style = anterior, regra
+anterior = vista.material
+vista.material += (bim.Material(color="yellow", opacity=0.5) @ alvos,)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
 `vista.selection.set()`. Se o usuário quiser manter a seleção, explique
-o realce. Para voltar ao estilo anterior, use `vista.style = anterior`.
+o realce. Para voltar ao estilo anterior, use `vista.material = anterior`.
 Isso recupera a referência guardada, inclusive alterações posteriores no
 objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- `vista.style` e `bim.Style(*regras)` aceitam `Style`, `Material`, `Behavior`
-  e suas restrições. A última declaração aplicável vence por propriedade.
+- `style`, `material`, `behavior` e `environment` leem tuplas homogêneas.
+  `bim.Style(*regras)` aceita famílias misturadas. Os ajustes locais da vista
+  sobrevivem à troca de estilo. Estilos com ambiente rejeitam `@`.
   `Style` só organiza fontes. Edite a aparência no material e a visibilidade
   e o clique no comportamento. `del m.opacity` restaura a herança.
   `estilo.resolve()` reúne conteúdo irrestrito e `estilo.resolve(elemento)`
   inclui regras aplicáveis. `vista.resolve()` consulta o ambiente efetivo.
-  `Environment` não aceita `@`. `del vista.environment` restaura `presets.default`.
+  `Environment` não aceita `@`. `del vista.environment` restaura o ambiente herdado.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.source is estilo` é verdadeiro. Editar as fontes de `estilo` afeta todos os
   usos, inclusive outras vistas. Isso também vale para
@@ -328,7 +321,7 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
-   Use `vista.style = argila, vidro @ janelas @ vidros` ou
+   Use `vista.material = argila, vidro @ janelas @ vidros` ou
    `bim.Style(argila, vidro @ janelas @ vidros)`.
    `Material(*fontes)` aceita apenas materiais irrestritos. A tupla
    `composition` preserva as referências em `Style` e `Material`.

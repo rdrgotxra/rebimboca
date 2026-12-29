@@ -60,7 +60,7 @@ def test_inactive_settings_survive_without_fragmenting_palette():
         emissive_intensity=2,
         wireframe_thickness=3,
     )
-    view = bim.View(source=model, style=(paint, detail @ red))
+    view = bim.View(source=model, material=(paint, detail @ red))
     palette = Palette()
     parts = palette.resolve(*view._representation())
     unlit = parts[wall, red].material
@@ -84,7 +84,7 @@ def test_inactive_settings_survive_without_fragmenting_palette():
 def test_black_and_disabled_emission_share_the_original_palette_entry():
     model, wall, red, _ = _two_parts()
     paint = bim.Material()
-    view = bim.View(source=model, style=paint)
+    view = bim.View(source=model, material=paint)
     palette = Palette()
 
     def native():
@@ -115,7 +115,7 @@ def test_live_lighting_emission_and_wireframe_pixels():
     scene = bim.Environment(
         background="black", ambient_intensity=0, sun_intensity=0
     )
-    view = bim.View(source=model, style=paint, environment=scene)
+    view = bim.View(source=model, material=paint, environment=scene)
     port = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
 
     def draw():
@@ -170,7 +170,9 @@ def test_highlight_is_independent_of_click_and_explicit_cursor_rules():
     view = bim.View(
         source=model,
         selection=cursor,
-        style=(manual, behavior @ red, bim.Behavior(selectable=False) @ blue),
+        style=bim.Style(
+            manual, behavior @ red, bim.Behavior(selectable=False) @ blue
+        ),
     )
     cursor.set(wall)
     parts = Palette().resolve(*view._representation())

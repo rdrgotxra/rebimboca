@@ -41,13 +41,13 @@ def test_environment_errors_point_to_the_correct_view_property():
     with pytest.raises(TypeError, match=r"entire view.*view\.environment"):
         scene @ "wall"
     with pytest.raises(TypeError, match=r"view\.environment"):
-        bim.Style(scene)
-    with pytest.raises(TypeError, match=r"view\.environment"):
-        view.style = bim.Material(), scene
+        view.style = scene
+    with pytest.raises(TypeError, match="Environment"):
+        bim.Style(bim.Material(), scene) @ "wall"
     for item in (bim.Material(), bim.Style(), bim.Behavior() @ "wall"):
-        with pytest.raises(TypeError, match=r"view\.style.*Environment"):
+        with pytest.raises(TypeError, match=r"Environment.*view\.environment"):
             view.environment = item
-    assert view.environment is scene and view.style is None
+    assert view.environment == (scene,) and view.style == ()
 
 
 def test_view_title_uses_name(monkeypatch):
@@ -95,11 +95,11 @@ def test_views_keep_styles_alive():
     walls.set("w")
     rule = ink @ walls
     a = bim.View(style=bim.Style(ink, bim.Style(rule)))
-    assert a.style.name is None
-    assert a.style.composition[0].name == "Ink"
+    assert a.style[0].name is None
+    assert a.style[0].composition[0].name == "Ink"
     assert "name='Ink'" in repr(a)
     del ink
-    assert a.style.composition[0].name == "Ink"
+    assert a.style[0].composition[0].name == "Ink"
     ref = weakref.ref(a)
     del a
     gc.collect()
@@ -112,7 +112,7 @@ def test_discovery_does_not_rerun_queries():
     floor = bim.Selection()
     floor.set("w")
     paper = bim.Material(name="Paper", color="gray")
-    a = bim.View(name="Plan", style=paper @ walls @ floor)
+    a = bim.View(name="Plan", material=paper @ walls @ floor)
     assert "Plan" in repr(a)
     query.assert_called_once_with()
     bim.update(a)

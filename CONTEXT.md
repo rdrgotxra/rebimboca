@@ -1,10 +1,10 @@
 # Composição de estilos e acabamentos
 
-`View.style` e `Style(*sources)` aceitam estilos, materiais, comportamentos
-e suas restrições. `Style` preserva a ordem e as referências sem declarar
-Settings. `Material` define aparência; `Behavior`, visibilidade e clique.
-`View.environment` recebe um `Environment` especializado sobre o ambiente
-padrão. Cada família declarativa herda apenas fontes da própria família.
+`View` e `Style` aceitam `style`, `material`, `behavior` e `environment`.
+Cada canal lê uma tupla homogênea de referências. `Style` também aceita
+fontes posicionais mistas, aplicadas primeiro. Na vista os ajustes locais
+sobrevivem à troca de estilo. O ambiente é global e impede restringir o
+estilo que o contém. Cada família declarativa herda apenas fontes da própria família.
 A última
 declaração aplicável vence por propriedade entre famílias, com os valores
 locais depois das fontes. Assim, trocar a ordem entre um estilo e um

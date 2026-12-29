@@ -35,7 +35,7 @@ def test_nested_order_and_local_overrides_are_per_property():
     override = bim.Material(opacity=0.5)
     paper = bim.Style(base, bim.Style(finish @ red), override)
     glass = bim.Material(opacity=0.7)
-    view = bim.View(source=model, style=(paper, glass @ red))
+    view = bim.View(source=model, style=bim.Style(paper, glass @ red))
     palette = Palette()
     pairs = [(wall, red), (wall, blue)]
     assert finish.resolve(wall, surface=red) == {
@@ -79,7 +79,9 @@ def test_federated_scopes_match_every_restriction_on_the_pair(definition):
     rule = definition(opacity=0.6) @ b @ "Glass" @ other
     view = bim.View(
         source=(a, b),
-        style=(bim.Material(color="white", opacity=1), tint, rule, local),
+        style=bim.Style(
+            bim.Material(color="white", opacity=1), tint, rule, local
+        ),
     )
     expected = {
         (a, red): ("lime", 0.4),
@@ -113,7 +115,7 @@ def test_live_scopes_on_shared_surfaces_and_unstyled_geometry(definition):
     study = bim.Style(accent @ (targets | "Glass")) @ (wall, peer, plain)
     view = bim.View(
         source=(model, plain_model),
-        style=(bim.Material(color="white", opacity=1), study),
+        style=bim.Style(bim.Material(color="white", opacity=1), study),
     )
     pairs = [(e, s) for e in (wall, peer) for s in (red, blue)]
     pairs.append((plain, None))
@@ -136,7 +138,7 @@ def test_visibility_picking_and_selection_follow_each_surface(layout):
     view = bim.View(
         source=model,
         selection=cursor,
-        style=(
+        style=bim.Style(
             bim.Material(color="white", opacity=0),
             restore @ red,
             bim.Material(opacity=0.5) @ blue,

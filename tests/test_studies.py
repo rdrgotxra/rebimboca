@@ -21,7 +21,7 @@ def test_environment_changes_reuse_prepared_content():
     del view.environment
     assert view._representation() is frame
     assert view.resolve() == bim.presets.default.resolve()
-    assert view.style is study
+    assert view.style == (study,)
     behavior.selectable = True
     assert view._representation() is not frame
     assert view.resolve(wall) == {"selectable": True, "color": "lime"}
@@ -35,15 +35,15 @@ def test_invalid_replacements_preserve_both_bindings():
         view.environment = study
     with pytest.raises(TypeError):
         view.style = scene
-    assert view.environment is scene and view.style is study
+    assert view.environment == (scene,) and view.style == (study,)
 
 
 def test_shared_working_style_and_explicit_view_variation():
     finish = bim.Material(opacity=0.6)
     paper = bim.Environment(background="ivory")
-    left = bim.View(source="wall", style=finish, environment=paper)
-    right = bim.View(source="wall", style=finish, environment=paper)
-    assert left.environment is right.environment is paper
+    left = bim.View(source="wall", material=finish, environment=paper)
+    right = bim.View(source="wall", material=finish, environment=paper)
+    assert left.environment[0] is right.environment[0] is paper
 
     left.environment = bim.Environment(paper, background="white")
     paper.background = "gray"
@@ -76,7 +76,7 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     translucent = (
         bim.Style(red, bim.Material(opacity=0.5)) @ existing.selection
     )
-    left.style = (translucent, supports)
+    left.style = bim.Style(translucent, supports)
     assert left.resolve(wall) == {"color": "red", "opacity": 0.5}
     assert right.resolve(wall) == {"color": "red"}
     assert left.resolve(column) == right.resolve(column) == {"color": "red"}
@@ -88,7 +88,7 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
     assert right.resolve(extra) == {"color": "orange"}
     assert left.resolve(column) == right.resolve(column) == {"color": "orange"}
 
-    left.style = supports
+    left.style = bim.Style(supports)
     assert left.resolve(wall) == {}
     assert left.resolve(column) == {"color": "orange"}
     left.style = study

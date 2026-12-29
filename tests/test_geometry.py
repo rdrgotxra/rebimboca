@@ -52,13 +52,13 @@ def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
     other = model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
-    view = bim.View(source=model, style=mask)
+    view = bim.View(source=model, style=bim.Style(mask))
     try:
         bim.selection.set(wall)
         view.render((64, 64))
         assert wall in view and wall in bim.selection()
         assert calls == []
-        view.style = mask @ wall
+        view.style = bim.Style(mask) @ wall
         view.render((64, 64))
         assert calls == [{other}]
         del view.style
@@ -74,14 +74,14 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
     model, wall = _wall(0)
     other = model.create_entity("IfcWall", Representation=wall.Representation)
     view = bim.View(
-        source=model, style=(bim.presets.hidden, bim.presets.visible @ wall)
+        source=model, behavior=(bim.presets.hidden, bim.presets.visible @ wall)
     )
     view._representation()
     assert calls == [{wall}]
     candidate = bim.presets.visible @ "glass"
-    view.style = candidate, bim.presets.hidden
+    view.behavior = candidate, bim.presets.hidden
     assert not view._visible()
-    view.style = bim.presets.hidden, candidate @ other
+    view.behavior = bim.presets.hidden, candidate @ other
     assert set(view._visible()) == {other}
 
 
@@ -91,7 +91,8 @@ def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
     for _ in range(32):
         shared = bim.Style(shared, shared)
     view = bim.View(
-        source="wall", style=(shared, bim.presets.hidden, shared @ "glass")
+        source="wall",
+        style=bim.Style(shared, bim.presets.hidden, shared @ "glass"),
     )
     group = view._visible()["wall"]
     assert group.for_surface("frame") == ({"visible": False}, None)

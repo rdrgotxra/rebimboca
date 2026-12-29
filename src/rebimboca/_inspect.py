@@ -27,15 +27,12 @@ def describe_style(item, depth=4):
 def describe_view(view):
     """Summarize the definition without evaluating user queries."""
     name = f"name={view.name!r}, " if view.name is not None else ""
-    environment = (
-        f"environment={view.environment!r}, "
-        if view.environment is not None
-        else ""
+    channels = "".join(
+        f"{key}={items!r}, " for key, items in view._channels.items() if items
     )
     return (
         f"View({name}source={len(view._content)}, "
-        f"style={view.style!r}, "
-        f"{environment}open={bool(view._presentations)})"
+        f"{channels}open={bool(view._presentations)})"
     )
 
 
@@ -59,13 +56,14 @@ class _Trace:
             )
 
 
-def _trace(layers, element, surface):
+def _trace(layers, element, surface, *, scene=False):
     trace = _Trace(layers)
     settings = resolve(
         [root for _, root in layers],
         element,
         surface,
         trace=trace,
+        scene=scene,
     )
     report = {"resolved": settings, "decisions": trace.decisions}
     details = report.copy()
@@ -96,11 +94,17 @@ def explain(view, element, surface):
         }
 
     global_view = element is None and surface is None
+    names = (
+        ("style", "environment")
+        if global_view
+        else ("style", "material", "behavior")
+    )
+    layers = [(key, item) for key in names for item in getattr(view, key)]
     if global_view:
-        layers = list(zip(("default", "environment"), view._environments()))
-    else:
-        layers = [("style", item) for item in view._layers()]
-    report = _trace(layers, element, surface)
+        from . import presets
+
+        layers.insert(0, ("default", presets.default))
+    report = _trace(layers, element, surface, scene=global_view)
     resolved = report["resolved"]
     if not global_view and (feedback := view._feedback(element, resolved)):
         report = _trace([*layers, *feedback], element, surface)

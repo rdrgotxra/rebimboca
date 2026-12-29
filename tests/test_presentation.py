@@ -155,7 +155,7 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
         np.testing.assert_array_equal(initial, b.canvas.draw())
         view.close()
         assert a.view is None and not b.canvas.get_closed()
-        peer.environment.background = "red"
+        peer.environment[0].background = "red"
         assert b._background.material.color_bottom_left == "red"
         b.close()
         assert not peer._presentations
@@ -219,11 +219,11 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
 
         click_at()
         assert bim.selection() == {front}
-        view.style = bim.Behavior(selectable=False) @ front
+        view.behavior = bim.Behavior(selectable=False) @ front
         bim.selection.set()
         click_at()
         assert bim.selection() == {back}
-        view.style = bim.Behavior(selectable=False)
+        view.behavior = bim.Behavior(selectable=False)
         click_at()
         assert not bim.selection()
         bim.selection.set(front)
@@ -247,7 +247,7 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
     matrix = np.eye(4)
     matrix[:3, 3] = (0, -1.5, 1)
     geometry.edit_object_placement(model, product=back, matrix=matrix)
-    view = bim.View(source=model, style=bim.Material(opacity=0.4))
+    view = bim.View(source=model, material=bim.Material(opacity=0.4))
     try:
         view.show()
         port = _viewport._windows[view]
@@ -267,7 +267,7 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
         click(port._renderer, x, y)
         assert bim.selection() == {front}
         bim.selection.set()
-        view.style = (
+        view.style = bim.Style(
             bim.Style(
                 bim.Material(opacity=0.4), bim.Behavior(selectable=False)
             )
@@ -347,7 +347,7 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         )
 
         def draw(*layers):
-            view.style = layers
+            view.style = bim.Style(*layers)
             return np.asarray(port.canvas.draw()).copy()
 
         view.environment = bim.Environment(background="black")

@@ -184,7 +184,7 @@ def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
         computed = bim.Setting(object)
 
     style = Dynamic()
-    view = bim.View(source="wall", style=style)
+    view = bim.View(source="wall", material=style)
 
     def compute(view, element):
         return True
@@ -192,7 +192,7 @@ def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
     style.computed = compute
     style.computed = compute
     assert len(calls) == 1
-    assert view.style is style
+    assert view.material == (style,)
 
 
 def test_setting_handles_array_values_and_ambiguous_equality():
@@ -263,7 +263,7 @@ def test_custom_callable_setting_is_data_not_evaluation():
         computed = bim.Setting(object, doc="Consumer evaluates.")
 
     dynamic = Dynamic(computed=compute)
-    view = bim.View(source="wall", style=dynamic)
+    view = bim.View(source="wall", material=dynamic)
     assert view.resolve("wall") == {"computed": compute}
     report = view.explain("wall")
     assert report["presented"]["computed"] is compute
@@ -722,7 +722,7 @@ def test_environment_cannot_be_distributed_or_used_as_content():
     with pytest.raises(TypeError):
         paper @ "wall"
     with pytest.raises(TypeError):
-        bim.Style(paper)
+        bim.Style(paper) @ "wall"
     with pytest.raises(TypeError):
         bim.View(style=paper)
     with pytest.raises(TypeError):
@@ -787,7 +787,9 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
     with pytest.raises(AttributeError):
         detail.paper_size = "A4"
     plan = bim.View(
-        source=("wall", "door"), style=(ink, detail), environment=paper
+        source=("wall", "door"),
+        style=bim.Style(ink, detail),
+        environment=paper,
     )
     assert plan.resolve()["paper_size"] == "A3"
     detail.source.width = 0

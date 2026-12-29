@@ -10,7 +10,7 @@ import rebimboca as bim
 
 
 def test_membership_is_independent_of_visibility():
-    view = bim.View(source="wall", style=bim.presets.hidden)
+    view = bim.View(source="wall", behavior=bim.presets.hidden)
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
@@ -87,7 +87,7 @@ def test_python_selections_do_not_import_ifcopenshell():
 
 
 def test_empty_source_represents_nothing():
-    view = bim.View(style=bim.presets.visible)
+    view = bim.View(behavior=bim.presets.visible)
     assert view.resolve("w1") == {"visible": False}
 
 
@@ -208,9 +208,9 @@ def test_material_can_exclude_ifc_terrain_from_view_source():
     terrain = tuple(model.by_type("IfcSite"))
     view = bim.View(source=[wall, site])
     white = bim.Material(color="white")
-    view.style = white @ (view.source - terrain)
-    assert view.style.resolve(wall) == {"color": "white"}
-    assert view.style.resolve(site) == {}
+    view.material = white @ (view.source - terrain)
+    assert view.material[0].resolve(wall) == {"color": "white"}
+    assert view.material[0].resolve(site) == {}
     assert (view.source - site)() == {wall}
     assert (view.source - model.by_type("IfcSite"))() == {wall}
 

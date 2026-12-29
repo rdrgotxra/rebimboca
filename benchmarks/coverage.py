@@ -35,7 +35,7 @@ def run():
     paper = bim.Material(color="white")
 
     def sample(*rules):
-        view.style = (paper, *rules)
+        view.style = bim.Style(paper, *rules)
         image = np.asarray(panel.canvas.draw())
         return image[80:120, 80:120, :3].copy()
 

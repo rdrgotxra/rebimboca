@@ -159,9 +159,7 @@ def _setting_hint(cls, name):
 
     for family in (Material, Behavior, Environment):
         if not issubclass(cls, family) and _class_setting(family, name):
-            location = (
-                "view.environment" if family is Environment else "view.style"
-            )
+            location = f"view.{family.__name__.lower()}"
             return (
                 f"{name!r} belongs to {family.__name__}. "
                 f"Use bim.{family.__name__}({name}=...) in {location}."
@@ -348,7 +346,7 @@ def source_of(item):
     return item.source if isinstance(item, Restriction) else item
 
 
-def _walk(sources, matches, *, paths=False, possible=None):
+def _walk(sources, matches, *, paths=False, possible=None, scene=False):
     """Visit local declarations before their sources, last layer first.
 
     Without a target, skip entire restricted subtrees. Inspection
@@ -374,25 +372,28 @@ def _walk(sources, matches, *, paths=False, possible=None):
             visited.add(key)
         if isinstance(node, _Definition):
             yield node, index, path, conditional
-        pending.extend(
-            (s, index, path, conditional) for s in node._composition
+        children = (
+            node._composition
+            if isinstance(node, _Definition)
+            else (node._scene_sources if scene else node._content_sources)
         )
+        pending.extend((s, index, path, conditional) for s in children)
 
 
-def resolve(sources, element=None, surface=None, *, trace=None):
+def resolve(sources, element=None, surface=None, *, trace=None, scene=False):
     """Resolve one point without expanding live selections."""
     if element is None and surface is None:
-        return _values(sources, None, trace=trace)
+        return _values(sources, None, trace=trace, scene=scene)
     name = _ifc.surface_name(element if surface is None else surface)
     targets = tuple(x for x in (element, surface, name) if x is not None)
     return _values(sources, lambda scope: scope._matches(targets), trace=trace)
 
 
-def _values(sources, matches, *, trace=None):
+def _values(sources, matches, *, trace=None, scene=False):
     """Keep the first applicable value per property across families."""
     result = {}
     for node, index, path, _ in _walk(
-        sources, matches, paths=trace is not None
+        sources, matches, paths=trace is not None, scene=scene
     ):
         values = node._declared
         if trace is not None:

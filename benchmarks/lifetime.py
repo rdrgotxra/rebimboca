@@ -96,7 +96,7 @@ def measure(model):
     ):
         a = timed("create", lambda: bim.View(source=model))
         base = bim.Material(color="white", opacity=1)
-        a.style = base
+        a.style = bim.Style(base)
         b = bim.View()
         try:
             timed("first", lambda: draw(a))
@@ -105,14 +105,14 @@ def measure(model):
             assert port._layout.key is by_material
             assert len(port._layout.group.children) == 1
             timed("assign", lambda: setattr(b, "source", model))
-            b.style = base
+            b.material = base
             timed("second", lambda: draw(b))
             subset = sorted(a.source, key=lambda e: e.id())[::10]
 
             def ghost():
-                a.style = (base, bim.presets.ghost @ subset)
+                a.style = bim.Style(base, bim.presets.ghost @ subset)
                 image = np.asarray(_viewport._windows[a]._canvas.draw())
-                a.style = base
+                a.style = bim.Style(base)
                 return image
 
             timed("ghost", ghost)
