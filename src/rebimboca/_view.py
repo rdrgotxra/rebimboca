@@ -87,25 +87,25 @@ class _Group:
         self.matched = matched
         self.surfaces = surfaces
         self.selected = selected
-        self.settings = self._present(matched)
+        self.base = self._present(matched)
         self.cache = {}
 
     def _present(self, matched):
         props = _values(self.layers, matched.__contains__)
         if not _is_visible(props):
-            return None
+            return props, None
         if not self.selected or not _highlightable(props):
-            return props
-        props.update(_values((presets.selected,), matched.__contains__))
-        return props if _is_visible(props) else None
+            return props, props
+        presented = props | _values((presets.selected,), matched.__contains__)
+        return props, presented if _is_visible(presented) else None
 
-    def for_surface(self, surface):
-        """Add scopes matched by surface identity or its IFC name."""
+    def for_surface(self, surface=None):
+        """Keep selection feedback separate from the shadow caster."""
         if surface is None or self.surfaces is None:
-            return self.settings
+            return self.base
         scopes = self.surfaces(surface)
         if not scopes:
-            return self.settings
+            return self.base
         if scopes not in self.cache:
             self.cache[scopes] = self._present(self.matched | scopes)
         return self.cache[scopes]
@@ -426,7 +426,7 @@ class View:
             key = matched, element in selected
             if key not in groups:
                 group = _Group(layers, frozenset(matched), surfaces, key[1])
-                if group.settings is None:
+                if group.base[1] is None:
                     if possible is None:
                         possible = _surface_scopes(scopes)
                     if not _can_reveal(layers, group.matched, possible):

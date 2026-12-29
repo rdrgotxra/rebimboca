@@ -24,8 +24,8 @@ class Behavior(_Content, _Definition):
     )
     cast_shadow = Setting(
         bool,
-        default=True,
-        doc="Cast a solid shadow when enabled (bool, default True).",
+        doc="Override shadow casting (bool). By default only opaque "
+        "surfaces cast, using opacity before selection feedback.",
     )
     receive_shadow = Setting(
         bool,

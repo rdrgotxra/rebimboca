@@ -32,7 +32,7 @@ def test_desktop_loop_and_native_close(monkeypatch):
 
     runs = []
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
-    monkeypatch.setattr(_presentation, "ShadowRenderer", lambda canvas: None)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(
         _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
     )
@@ -72,7 +72,7 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     from rebimboca import _presentation, _viewport
 
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
-    monkeypatch.setattr(_presentation, "ShadowRenderer", lambda canvas: None)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
     paper = bim.Environment(background="blue")
     review = bim.Environment(paper)
@@ -115,7 +115,7 @@ def test_failed_redraw_request_closes_reused_viewport_and_allows_retry(
     from rebimboca import _presentation, _viewport
 
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
-    monkeypatch.setattr(_presentation, "ShadowRenderer", lambda canvas: None)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
     view = bim.View()
     try:
@@ -149,7 +149,7 @@ def test_notebook_returns_widget_without_running_another_loop():
             raise AssertionError("Notebook owns its loop")
 
         _viewport.loop.run = unexpected_run
-        _presentation.ShadowRenderer = lambda canvas: None
+        _presentation.gfx.WgpuRenderer = lambda canvas: None
 
         async def main():
             paper = bim.Environment()

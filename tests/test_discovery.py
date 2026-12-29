@@ -66,7 +66,7 @@ def test_view_title_uses_name(monkeypatch):
 
     monkeypatch.setattr(_viewport, "RenderCanvas", Canvas)
     monkeypatch.setattr(_viewport.loop, "run", lambda: None)
-    monkeypatch.setattr(_presentation, "ShadowRenderer", lambda canvas: None)
+    monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     view = bim.View(name="East")
     try:
         view.show()

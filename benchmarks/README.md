@@ -8,7 +8,34 @@ poetry run python benchmarks/materials.py <ifc> Batched
 poetry run python benchmarks/materials.py <ifc> BySurface
 poetry run python benchmarks/interactive.py <ifc> <report.json>
 poetry run python benchmarks/lifetime.py --walls 400
+poetry run python benchmarks/shadows.py <ifc>
 ```
+
+`shadows.py` alterna a cor de uma maquete opaca e a direção do sol
+com e sem sombras, em 400 × 300 pixels. A mediana inclui atribuição,
+desenho e leitura dos pixels. Cada série descarta duas amostras e usa
+as oito seguintes. A abertura do modelo e a tesselação inicial ficam
+fora do tempo medido. Compare revisões na mesma máquina, com o mesmo IFC.
+
+### Consolidação de iluminação e sombras
+
+Medições locais com pygfx 0.18.0, Intel Graphics MTL e Vulkan. A base
+`b93bef8` usa mapas privados de 2048; a revisão usa o mapa nativo de
+1024, reaproveita os limites das ocorrências visíveis e resolve a aparência
+uma vez por par de grupo e superfície. Medianas em ms, uma execução por
+revisão. Os valores refletem o conjunto das mudanças.
+
+| Modelo | Cor sem sombras | Cor com sombras | Direção solar com sombras |
+|---|---:|---:|---:|
+| C20-Institute-Var-2, 702 elementos | 13,28 → 11,47 | 20,30 → 12,40 | 7,49 → 6,93 |
+| `benchmarks.lifetime.building(5000)`, 1 malha instanciada | 26,49 → 17,75 | 43,39 → 18,35 | 5,60 → 5,46 |
+
+Em outra comparação, renderizamos C20 e FM_ARC_DigitalHub em 1200 × 900,
+com aparência IFC, intensidade ambiente 0,32, sol 3 e direções `(3, -4, 2)`
+e `(-5, -3, 1)`. Excluímos da projeção as superfícies translúcidas.
+Entre 1024 e 2048, de 121 a 583 pixels por imagem tiveram diferença
+absoluta média RGB acima de 20 em 255. Nessas quatro vistas gerais, o mapa
+nativo bastou. O resultado não mede a precisão de detalhes em vistas próximas.
 
 `compare.py` usa `resource` e foi escrito para Linux. `summary.py`
 compara pares de relatórios com os prefixos fixos `C20` e `ISS`, seguindo

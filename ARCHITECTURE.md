@@ -416,18 +416,23 @@ preservam `View._representation()`. Em cada apresentação, alternar `shadows`
 agenda `_sync` para reagrupar as ocorrências conforme `cast_shadow` e
 `receive_shadow`. Os flags pertencem à malha e ficam fora da chave de
 material. Proxies de picking não projetam sombras. Desligar sombras permite
-voltar a agrupar superfícies com a mesma aparência. Luz, resolução e bias
+voltar a agrupar superfícies com a mesma aparência. Luz e bias
 dispensam o reagrupamento.
 
 A câmera ortográfica do sol cobre uma esfera em torno dos limites visíveis.
 O alvo acompanha a origem local e o deslocamento temporário da câmera.
 Sem projetores, receptores Phong ou intensidade solar, o passe fica inativo.
-O pygfx 0.18 usa uma textura compartilhada de 1024 pixels por lado.
-[_shadows.py](src/rebimboca/_shadows.py) isola a adaptação privada de
-`_render_recording`: a apresentação fornece a mesma textura local para
-escrever e amostrar profundidade e restaura a referência original ao final.
-Ao atualizar o pygfx, verifique a API de resolução e execute
-[os testes de sombras](tests/test_shadows.py) com duas apresentações.
+O mapa é o nativo do pygfx 0.18, de 1024 pixels por lado. A apresentação
+reutiliza os limites enquanto o conjunto de `Occurrence` visíveis for
+o mesmo. A nova tesselação substitui essas referências, mesmo quando
+os identificadores IFC permanecem iguais.
+
+Em cada preparação, `Palette` reutiliza a variante por grupo de regras e
+superfície. O grupo preserva as declarações antes e depois do realce.
+A decisão de projetar vem da primeira: `cast_shadow` explícito prevalece;
+na ausência, a opacidade do material ou IFC e o alfa da cor devem ser 1.
+Assim a opacidade do realce não muda a insolação ao selecionar um vidro.
+Veja [os testes de sombras](tests/test_shadows.py).
 
 Uma atribuição idêntica de material dispensa o redesenho.
 

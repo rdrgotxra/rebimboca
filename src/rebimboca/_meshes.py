@@ -36,12 +36,6 @@ def bounds(parts):
     return low, high
 
 
-def _center(parts):
-    """Center the visible bounds without merging vertex arrays."""
-    low, high = bounds(parts)
-    return (low + high) / 2
-
-
 def _combine(members, origin):
     """Pack triangles and record the exclusive face end per element."""
     size = sum(len(o.geometry.positions) for o in members.values())
@@ -182,11 +176,12 @@ class Layout:
         self._proxies = {}
         self._pick_materials = {}
 
-    def update(self, parts, *, reframe=False):
+    def update(self, parts, *, reframe=False, extent=None):
         """Reconcile the plan with the meshes already on screen."""
         moved = False
         if parts and (self.origin is None or reframe):
-            origin = _center(parts)
+            low, high = bounds(parts) if extent is None else extent
+            origin = (low + high) / 2
             moved = not np.array_equal(origin, self.origin)
             self.origin = origin
 

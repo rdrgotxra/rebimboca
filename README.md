@@ -165,34 +165,36 @@ vista.environment = sol
 paredes = modelo.by_type("IfcWall")
 participacao = bim.Behavior()
 vista.style = bim.Material(color="ivory", opacity=1), participacao @ paredes
-participacao.cast_shadow = (
-    False  # As paredes deixam de sombrear outras superfícies
-)
+participacao.cast_shadow = False  # Desliga a projeção das paredes
 participacao.receive_shadow = False  # Deixam também de receber sombras
 del participacao.cast_shadow  # Voltam a projetar
-sol.shadow_resolution = 1024
 sol.shadows = False
 ```
 
 | Setting | Padrão | Efeito |
 |---|---|---|
 | `Environment.shadows` | `False` | Ativa as sombras da luz direcional |
-| `Environment.shadow_resolution` | `2048` | Lado do mapa em pixels: 256, 512, 1024, 2048 ou 4096 |
 | `Environment.shadow_bias` | `0.0001` | Deslocamento de profundidade normalizado, não negativo |
-| `Behavior.cast_shadow` | `True` | Projeta a sombra da geometria visível |
+| `Behavior.cast_shadow` | Automático | Só superfícies opacas projetam sombra por padrão |
 | `Behavior.receive_shadow` | `True` | Recebe sombras nas superfícies Phong |
 
-O mapa cobre o conjunto visível. Aumentar a resolução melhora o detalhe
-e consome mais memória gráfica. Se surgirem manchas, aumente `shadow_bias`
+O mapa nativo do pygfx 0.18 cobre o conjunto visível com 1024 × 1024 pixels.
+Se surgirem manchas, aumente `shadow_bias`
 aos poucos. Valores altos podem separar a sombra da base do objeto.
 Confira se há uma superfície para receber a sombra: a vista não cria piso.
 
 O sol precisa estar ligado. A luz ambiente permanece uniforme.
 Superfícies `unlit` podem projetar sombras, mas não recebem iluminação.
-Transparência e `wireframe` projetam a silhueta sólida dos triângulos.
-Para deixar o sol passar por vidros, acrescente ao estilo
-`bim.Behavior(cast_shadow=False) @ "Vidro"`, usando o nome exato do
-acabamento IFC. O preset `ghost` já desativa a projeção.
+A opacidade vem do IFC ou de `Material.opacity` quando declarado. Uma cor
+com canal alfa menor que 1 também deixa o sol passar. O realce automático
+da seleção preserva a sombra original. Para forçar uma sombra sólida, use
+`bim.Behavior(cast_shadow=True) @ "Vidro"` com o nome exato do acabamento.
+`del participacao.cast_shadow` restaura a herança ou a decisão automática.
+O preset `ghost` desativa a projeção explicitamente. O modo `wireframe`
+projeta a silhueta dos triângulos quando a projeção está ativa.
+
+Este é um estudo visual: a sombra é binária, sem transmissão parcial
+pelo vidro. A direção solar é manual, sem cálculo de posição por data e local.
 
 ## Composição
 

@@ -16,7 +16,8 @@ apenas o conteúdo irrestrito.
 `material.resolve()` inclui a herança do material.
 Valores inativos continuam declarados. A intensidade de emissão Phong
 vale 1 por padrão; preto ou intensidade zero desativam a emissão.
-Sombras solares são opcionais. Ao alterná-las, cada apresentação revê
+Sombras solares usam o mapa nativo do pygfx. Só superfícies opacas projetam
+por padrão, antes do realce. Ao alternar sombras, cada apresentação revê
 seus lotes sem invalidar o quadro da vista. Confira o limite de `view_only` na seção
 [Uma alteração visual](ARCHITECTURE.md#uma-alteração-visual).
 Em `explain`, `decisions` reúne as contribuições
@@ -330,7 +331,7 @@ ganhava peso visual com a profundidade. Para um contexto de referência,
 queríamos preservar a leitura do objeto principal mesmo em modelos densos.
 
 Em presets.py, ghost combina um material uniforme sem iluminação com
-opacity=0.25 e Behavior(selectable=False). O material pygfx é criado sob
+opacity=0.25 e Behavior(selectable=False, cast_shadow=False). O material pygfx é criado sob
 demanda. A máscara Bayer usa a mesma coordenada de tela em todos os meshes.
 Com a mesma cor e cobertura, os fragmentos cobrem as mesmas amostras.
 O teste de profundidade respeita o primeiro plano opaco. O contexto não

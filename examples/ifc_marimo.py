@@ -31,7 +31,7 @@ def _(bim, mo, model):
     glazing = [
         s
         for s in surfaces
-        if any(key in (s.Name or "").lower() for key in ("glass", "vidro"))
+        if any(key in (s.Name or "").lower() for key in ("glas", "vidro"))
     ]
     clay = bim.Material(color="#afbaca", shading="flat")
     glass = bim.Material(color="lightblue", opacity=0.3)
@@ -73,7 +73,11 @@ def _(mo):
     unlit = mo.ui.checkbox(label="Cor sem iluminação")
     sun = mo.ui.slider(0, 5, step=0.1, value=2, label="Sol nas duas vistas")
     shadows = mo.ui.checkbox(label="Sombras nas duas vistas")
-    cast = mo.ui.checkbox(value=True, label="Projetar sombra")
+    cast = mo.ui.dropdown(
+        ["Automático", "Sim", "Não"],
+        value="Automático",
+        label="Projetar sombra",
+    )
     receive = mo.ui.checkbox(value=True, label="Receber sombra")
     clear = mo.ui.run_button(label="Limpar seleção")
     refresh = mo.ui.run_button(label="Atualizar IFC")
@@ -117,7 +121,7 @@ def _(cast, highlight, interaction, receive, selectable, visible):
     interaction.visible = visible.value
     interaction.selectable = selectable.value
     interaction.highlightable = highlight.value
-    interaction.cast_shadow = cast.value
+    interaction.cast_shadow = {"Sim": True, "Não": False}.get(cast.value)
     interaction.receive_shadow = receive.value
 
 

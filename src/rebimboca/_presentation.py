@@ -10,7 +10,6 @@ from . import _runtime
 from ._environment import Environment
 from ._material import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
-from ._shadows import ShadowRenderer
 from ._view import View
 
 
@@ -80,6 +79,8 @@ class Presentation:
         self._palette = Palette()
         self._needs_fit = True
         self._fitted_bounds = None
+        self._shadow_members = None
+        self._shadow_bounds = None
         self._free_camera = gfx.OrthographicCamera()
         self._camera = self._free_camera
         self._external_camera = None
@@ -95,7 +96,7 @@ class Presentation:
         self._canvas = canvas
         self._down = None
         try:
-            self._renderer = ShadowRenderer(self._canvas)
+            self._renderer = gfx.WgpuRenderer(self._canvas)
             self._canvas.add_event_handler(self._release, "close")
             self._controller = None
             self._bind_camera(view.camera)
@@ -260,14 +261,26 @@ class Presentation:
         """Fit again when the entire scene has been invalidated."""
         self._needs_fit = True
 
+    def _extent(self, parts, fit, shadows):
+        """Reuse bounds across finish edits and changes in batching."""
+        if not shadows or not parts:
+            self._shadow_members = self._shadow_bounds = None
+            return bounds(parts) if fit and parts else None
+        # A new placement or tessellation replaces the Occurrence.
+        members = frozenset(part.occurrence for part in parts.values())
+        if members != self._shadow_members:
+            self._shadow_bounds = bounds(parts)
+            self._shadow_members = members
+        return self._shadow_bounds
+
     def _sync(self, view):
         visible, shapes = view._representation()
         shadows = self._environment["shadows"]
         parts = self._palette.resolve(visible, shapes, shadows=shadows)
         fit = self._needs_fit and self._external_camera is None
-        if (fit or shadows) and parts:
-            low, high = bounds(parts)
+        extent = self._extent(parts, fit, shadows)
         if fit and parts:
+            low, high = extent
             if self._fitted_bounds is not None:
                 previous = self._fitted_bounds
                 same = np.allclose(low, previous[0]) and np.allclose(
@@ -276,7 +289,7 @@ class Presentation:
                 fit = not same
             if fit:
                 self._fitted_bounds = low.copy(), high.copy()
-        self._layout.update(parts, reframe=fit)
+        self._layout.update(parts, reframe=fit, extent=extent)
         meshes = self._layout.group.children
         self._shadow_pass = (
             shadows
@@ -284,6 +297,7 @@ class Presentation:
             and any(m.receive_shadow for m in meshes)
         )
         if self._shadow_pass:
+            low, high = extent
             self._shadow_center = (low + high) / 2 - self._layout.origin
             # A sphere around the visible bounds also fits rotated sun
             # directions. Allow a margin for depth filtering at the rim.
@@ -340,9 +354,6 @@ class Presentation:
             self._sun.local.position = (
                 center + self._direction * self._shadow_span
             )
-            self._renderer.shadow_resolution = self._environment[
-                "shadow_resolution"
-            ]
         else:
             self._sun.target.local.position = (0, 0, 0)
             self._sun.local.position = self._direction
@@ -374,7 +385,6 @@ class Presentation:
                 Environment.sun_intensity,
                 Environment.sun_direction,
                 Environment.shadows,
-                Environment.shadow_resolution,
                 Environment.shadow_bias,
             )
         }
@@ -429,6 +439,5 @@ class Presentation:
         self._view._detach(self)
         self._view = None
         self._layout.clear()
-        if getattr(self, "_renderer", None) is not None:
-            self._renderer.release_shadows()
+        self._shadow_members = self._shadow_bounds = None
         self._palette = None

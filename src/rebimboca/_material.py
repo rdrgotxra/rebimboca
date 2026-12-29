@@ -231,6 +231,19 @@ def appearance(props, original):
     )
 
 
+def _casts(props, original):
+    """Use IFC opacity unless overridden, before automatic feedback."""
+    if "cast_shadow" in props:
+        return props["cast_shadow"]
+    if props.get("opacity", original[1]) < 1:
+        return False
+    if "color" not in props:
+        return True
+    from pygfx import Color
+
+    return Color(props["color"]).a >= 1
+
+
 class Part(NamedTuple):
     """One visible occurrence with its resolved graphical material."""
 
@@ -252,6 +265,7 @@ class Palette:
     def resolve(self, visible, shapes, *, shadows=False):
         """Reuse matching appearances within a presentation."""
         originals = {}
+        variants = {}
         parts = {}
         for element, shape in shapes.items():
             if shape is None:
@@ -260,28 +274,37 @@ class Palette:
             if group is None:
                 continue
             for surface, occurrence in shape.items():
-                props = group.for_surface(surface)
-                if props is None:
-                    continue
-                if surface not in originals:
-                    originals[surface] = _ifc.surface_appearance(surface)
-                key = appearance(props, originals[surface])
-                if key not in self._materials:
-                    self._materials[key] = _make(key)
-                    if len(self._materials) > _CACHE_LIMIT:
-                        self._materials.pop(next(iter(self._materials)))
-                parts[element, surface] = Part(
-                    occurrence,
-                    self._materials[key],
-                    shadows
-                    and props.get("cast_shadow", Behavior.cast_shadow.default),
-                    shadows
-                    and key.model == "phong"
-                    and props.get(
-                        "receive_shadow", Behavior.receive_shadow.default
-                    ),
-                )
+                pair = group, surface
+                if pair not in variants:
+                    base, presented = group.for_surface(surface)
+                    if presented is None:
+                        variants[pair] = None
+                    else:
+                        if surface not in originals:
+                            originals[surface] = _ifc.surface_appearance(
+                                surface
+                            )
+                        variants[pair] = self._variant(
+                            base, presented, originals[surface], shadows
+                        )
+                variant = variants[pair]
+                if variant is not None:
+                    parts[element, surface] = Part(occurrence, *variant)
         return parts
+
+    def _variant(self, base, presented, original, shadows):
+        key = appearance(presented, original)
+        if key not in self._materials:
+            self._materials[key] = _make(key)
+            if len(self._materials) > _CACHE_LIMIT:
+                self._materials.pop(next(iter(self._materials)))
+        return (
+            self._materials[key],
+            shadows and _casts(base, original),
+            shadows
+            and key.model == "phong"
+            and base.get("receive_shadow", Behavior.receive_shadow.default),
+        )
 
 
 def _make(key):

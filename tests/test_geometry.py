@@ -94,8 +94,8 @@ def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
         source="wall", style=(shared, bim.presets.hidden, shared @ "glass")
     )
     group = view._visible()["wall"]
-    assert group.for_surface("frame") is None
-    assert group.for_surface("glass") == {"visible": True}
+    assert group.for_surface("frame") == ({"visible": False}, None)
+    assert group.for_surface("glass") == ({"visible": True}, {"visible": True})
 
 
 def test_last_interested_view_releases_the_store():

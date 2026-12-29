@@ -20,7 +20,10 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
         bim.selection.set("w")
         report = view.explain("w")
         assert report["resolved"] == view.resolve("w")
-        assert report["presented"] == view._visible()["w"].settings
+        assert view._visible()["w"].for_surface() == (
+            report["resolved"],
+            report["presented"],
+        )
         choices = report["decisions"]["color"]
         assert [item["layer"] for item in choices] == [
             "selection",

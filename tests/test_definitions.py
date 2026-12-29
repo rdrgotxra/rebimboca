@@ -247,12 +247,12 @@ def test_frame_matches_point_reads_across_overlapping_style_scopes():
         visible, _ = view._representation()
         assert visible.keys() == view.source()
         for item, result in visible.items():
-            report = view.explain(item)
-            assert result.settings == report["presented"]
-            assert (
-                result.for_surface("glazing")
-                == view.explain(item, surface="glazing")["presented"]
-            )
+            for surface in (None, "glazing"):
+                report = view.explain(item, surface=surface)
+                assert result.for_surface(surface) == (
+                    report["resolved"],
+                    report["presented"],
+                )
 
 
 def test_restrictions_match_element_and_surface_and_keep_queries_live():
@@ -607,5 +607,8 @@ def test_partial_element_rule_preserves_surface_reuse():
     view = bim.View(source=("first", "second", "third"), style=rule)
     groups = view._visible()
     assert groups["second"] is groups["third"]
-    assert groups["second"].for_surface("glass") == {}
-    assert groups["first"].for_surface("glass") == {"color": "red"}
+    assert groups["second"].for_surface("glass") == ({}, {})
+    assert groups["first"].for_surface("glass") == (
+        {"color": "red"},
+        {"color": "red"},
+    )
