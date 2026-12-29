@@ -1,7 +1,28 @@
 """Validate values shared by several public classes."""
 
+from math import isfinite
 from numbers import Real
 from re import fullmatch
+
+
+def finite(value, name):
+    """Accept finite real numbers, excluding booleans."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise TypeError(f"{name} expects a real number, excluding bool")
+    if not isfinite(value):
+        raise ValueError(f"{name} must be finite")
+    return value
+
+
+def at_least(name, minimum=0):
+    """Build a numeric validator with an inclusive lower bound."""
+
+    def validate(value):
+        if finite(value, name) < minimum:
+            raise ValueError(f"{name} must be at least {minimum}")
+        return float(value)
+
+    return validate
 
 
 def opacity(value):

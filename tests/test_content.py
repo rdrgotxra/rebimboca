@@ -101,7 +101,7 @@ def test_source_limits_the_universe():
 def test_content_does_not_affect_view_wide_resolution():
     view = bim.View(
         source={"w1"},
-        style=bim.Style(background="ivory"),
+        environment=bim.Environment(background="ivory"),
     )
     assert view.resolve() == {"background": "ivory"}
 

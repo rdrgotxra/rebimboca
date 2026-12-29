@@ -7,14 +7,10 @@ import numpy as np
 import pygfx as gfx
 
 from . import _runtime
+from ._environment import Environment
 from ._material import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
-from ._style import _FALLBACK_BACKGROUND
 from ._view import View
-
-
-def _background_color(view):
-    return view.resolve().get("background", _FALLBACK_BACKGROUND)
 
 
 def render(view, size):
@@ -73,25 +69,29 @@ class Presentation:
     def __init__(self, view, *, canvas, key=by_surface):
         self._view = view
         self._scene = gfx.Scene()
-        self._background = gfx.Background.from_color(_background_color(view))
+        self._background = gfx.Background.from_color("black")
+        self._ambient = gfx.AmbientLight()
+        self._sun = gfx.DirectionalLight()
+        self._pending = False
+        self._environment = None
+        self._apply_environment(view)
         self._layout = Layout(key=key)
         self._palette = Palette()
-        self._pending = False
         self._needs_fit = True
         self._fitted_bounds = None
+        self._shadow_members = None
+        self._shadow_bounds = None
         self._free_camera = gfx.OrthographicCamera()
         self._camera = self._free_camera
         self._external_camera = None
         self._proxy_camera = None
         self._syncing_camera = False
-        sun = gfx.DirectionalLight(intensity=2)
-        sun.local.position = (3, -4, 8)
         self._scene.add(
             self._background,
             self._layout.group,
             self._layout.pick_group,
-            gfx.AmbientLight(intensity=1.4),
-            sun,
+            self._ambient,
+            self._sun,
         )
         self._canvas = canvas
         self._down = None
@@ -138,6 +138,7 @@ class Presentation:
             self._needs_fit = needs_fit
             self._bind_camera(previous_external)
             self._camera.set_state(camera_state)
+            self._apply_environment(previous)
             self.update(previous)
             raise
         previous._detach(self)
@@ -260,12 +261,26 @@ class Presentation:
         """Fit again when the entire scene has been invalidated."""
         self._needs_fit = True
 
+    def _extent(self, parts, fit, shadows):
+        """Reuse bounds across finish edits and changes in batching."""
+        if not shadows or not parts:
+            self._shadow_members = self._shadow_bounds = None
+            return bounds(parts) if fit and parts else None
+        # A new placement or tessellation replaces the Occurrence.
+        members = frozenset(part.occurrence for part in parts.values())
+        if members != self._shadow_members:
+            self._shadow_bounds = bounds(parts)
+            self._shadow_members = members
+        return self._shadow_bounds
+
     def _sync(self, view):
         visible, shapes = view._representation()
-        parts = self._palette.resolve(visible, shapes)
+        shadows = self._environment["shadows"]
+        parts = self._palette.resolve(visible, shapes, shadows=shadows)
         fit = self._needs_fit and self._external_camera is None
+        extent = self._extent(parts, fit, shadows)
         if fit and parts:
-            low, high = bounds(parts)
+            low, high = extent
             if self._fitted_bounds is not None:
                 previous = self._fitted_bounds
                 same = np.allclose(low, previous[0]) and np.allclose(
@@ -274,7 +289,23 @@ class Presentation:
                 fit = not same
             if fit:
                 self._fitted_bounds = low.copy(), high.copy()
-        self._layout.update(parts, reframe=fit)
+        self._layout.update(parts, reframe=fit, extent=extent)
+        meshes = self._layout.group.children
+        self._shadow_pass = (
+            shadows
+            and any(m.cast_shadow for m in meshes)
+            and any(m.receive_shadow for m in meshes)
+        )
+        if self._shadow_pass:
+            low, high = extent
+            self._shadow_center = (low + high) / 2 - self._layout.origin
+            # A sphere around the visible bounds also fits rotated sun
+            # directions. Allow a margin for depth filtering at the rim.
+            span = max(float(np.linalg.norm(high - low)) * 1.05, 0.01)
+            self._shadow_span = span
+            camera = self._sun.shadow.camera
+            camera.width = camera.height = span
+            camera.depth_range = (span * 0.45, span * 1.55)
         if self._external_camera is not None:
             self._sync_external_camera()
         # Pickable colors are written only by pickable batches, but
@@ -313,7 +344,20 @@ class Presentation:
         # Keep the controller and picking in the original scene frame.
         camera = self._camera
         offset = camera.local.position.copy()
-        if max(abs(offset)) < CELL_SIZE / 2:
+        shift = max(abs(offset)) >= CELL_SIZE / 2
+        self._sun.cast_shadow = self._shadow_pass and self._sun.intensity > 0
+        if self._sun.cast_shadow:
+            center = (
+                self._shadow_center - offset if shift else self._shadow_center
+            )
+            self._sun.target.local.position = center
+            self._sun.local.position = (
+                center + self._direction * self._shadow_span
+            )
+        else:
+            self._sun.target.local.position = (0, 0, 0)
+            self._sun.local.position = self._direction
+        if not shift:
             self._renderer.render(self._scene, camera)
             return
         group = self._layout.group
@@ -328,17 +372,47 @@ class Presentation:
             group.local.position = (0, 0, 0)
             pick_group.local.position = (0, 0, 0)
 
+    def _apply_environment(self, view):
+        """Only a shadow toggle can change how surfaces are batched."""
+        props = view.resolve()
+        values = {
+            setting.name: props.get(setting.name, setting.default)
+            for setting in (
+                Environment.background,
+                Environment.ambient_color,
+                Environment.ambient_intensity,
+                Environment.sun_color,
+                Environment.sun_intensity,
+                Environment.sun_direction,
+                Environment.shadows,
+                Environment.shadow_bias,
+            )
+        }
+        if self._environment == values:
+            return False
+        if (
+            self._environment
+            and self._environment["shadows"] != values["shadows"]
+        ):
+            self._pending = True
+        self._sun.shadow.bias = values["shadow_bias"]
+        self._background.material.set_colors(values["background"])
+        self._ambient.color = values["ambient_color"]
+        self._ambient.intensity = values["ambient_intensity"]
+        self._sun.color = values["sun_color"]
+        self._sun.intensity = values["sun_intensity"]
+        self._direction = np.asarray(values["sun_direction"])
+        self._environment = values
+        return True
+
     def update(self, view, *, view_only=False):
         """Coalesce visual edits until the next draw."""
-        color = _background_color(view)
-        material = self._background.material
-        changed = gfx.Color(color) != material.color_bottom_left
-        if changed:
-            material.set_colors(color)
         if view_only:
-            if changed:
+            if self._apply_environment(view):
                 self._canvas.request_draw()
             return
+        if view is not self._view:
+            self._apply_environment(view)
         self._bind_camera(view.camera)
         if view is not self._view or _runtime.updating():
             self._sync(view)
@@ -365,4 +439,5 @@ class Presentation:
         self._view._detach(self)
         self._view = None
         self._layout.clear()
+        self._shadow_members = self._shadow_bounds = None
         self._palette = None

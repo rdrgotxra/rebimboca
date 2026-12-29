@@ -86,7 +86,7 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
 
 
 def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
-    reveal = bim.Material(visible=True)
+    reveal = bim.Behavior(visible=True)
     shared = bim.Style(reveal @ "glass", reveal)
     for _ in range(32):
         shared = bim.Style(shared, shared)
@@ -94,8 +94,8 @@ def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
         source="wall", style=(shared, bim.presets.hidden, shared @ "glass")
     )
     group = view._visible()["wall"]
-    assert group.for_surface("frame") is None
-    assert group.for_surface("glass") == {"visible": True}
+    assert group.for_surface("frame") == ({"visible": False}, None)
+    assert group.for_surface("glass") == ({"visible": True}, {"visible": True})
 
 
 def test_last_interested_view_releases_the_store():

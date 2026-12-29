@@ -106,9 +106,9 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
     shared = (core.presets.ghost @ query).selection
     independent = Mock(return_value=["floor"])
     combined = (shared, independent)
-    paper = core.Style()
-    a = core.View(source=shared, style=paper)
-    b = core.View(source=combined, style=paper)
+    paper = core.Environment()
+    a = core.View(source=shared, environment=paper)
+    b = core.View(source=combined, environment=paper)
     other = core.View(source="door")
     ports = [Mock() for _ in range(3)]
     for view, port in zip((a, b, other), ports, strict=True):
@@ -148,12 +148,12 @@ def test_marimo_show_reuses_and_releases_widget(monkeypatch):
     from rebimboca import _viewport
 
     monkeypatch.setattr(_viewport, "RenderCanvas", AnywidgetRenderCanvas)
-    view = core.View(style=core.Style())
+    view = core.View(environment=core.Environment())
     try:
         canvas = view.show(size=(100, 80))
         assert isinstance(canvas, AnywidgetRenderCanvas)
         assert view.show() is canvas
-        view.style.background = "red"
+        view.environment.background = "red"
         first = next(iter(view._presentations))
         assert first._background.material.color_bottom_left == "red"
         canvas.close()

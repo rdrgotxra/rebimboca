@@ -36,12 +36,6 @@ def bounds(parts):
     return low, high
 
 
-def _center(parts):
-    """Center the visible bounds without merging vertex arrays."""
-    low, high = bounds(parts)
-    return (low + high) / 2
-
-
 def _combine(members, origin):
     """Pack triangles and record the exclusive face end per element."""
     size = sum(len(o.geometry.positions) for o in members.values())
@@ -121,19 +115,29 @@ def _batches(parts, region, key):
     instances = _instanced_geometries(parts, region)
     batches = {}
     for part in region:
-        item = parts[part].occurrence
+        entry = parts[part]
+        item = entry.occurrence
         repeated = item.geometry if item.geometry in instances else None
-        group = key(part, parts[part].material), repeated
+        group = (
+            key(part, entry.material),
+            repeated,
+            entry.cast_shadow,
+            entry.receive_shadow,
+        )
         if group not in batches:
-            batches[group] = _Group(parts[part].material, {})
+            batches[group] = _Group(
+                entry.material, {}, entry.cast_shadow, entry.receive_shadow
+            )
         batches[group].members[part] = item
-    for (_, repeated), batch in batches.items():
+    for (_, repeated, _, _), batch in batches.items():
         yield repeated, batch
 
 
 class _Group(NamedTuple):
     material: gfx.MeshAbstractMaterial
     members: dict
+    cast_shadow: bool
+    receive_shadow: bool
 
 
 class GroupKey(NamedTuple):
@@ -172,11 +176,12 @@ class Layout:
         self._proxies = {}
         self._pick_materials = {}
 
-    def update(self, parts, *, reframe=False):
+    def update(self, parts, *, reframe=False, extent=None):
         """Reconcile the plan with the meshes already on screen."""
         moved = False
         if parts and (self.origin is None or reframe):
-            origin = _center(parts)
+            low, high = bounds(parts) if extent is None else extent
+            origin = (low + high) / 2
             moved = not np.array_equal(origin, self.origin)
             self.origin = origin
 
@@ -187,12 +192,14 @@ class Layout:
             self.group.remove(mesh)
             del self._ranges[mesh]
 
-        for key, (material, members) in groups.items():
+        for key, (material, members, cast, receive) in groups.items():
             batch = self._batches.get(key)
             mesh = batch.mesh if batch else None
             if batch and not moved and batch.members == members:
                 if mesh.material is not material:
                     mesh.material = material
+                mesh.cast_shadow = cast
+                mesh.receive_shadow = receive
                 self._sync_proxy(mesh, material)
                 continue
 
@@ -212,6 +219,8 @@ class Layout:
                 )
                 ends = None
             mesh.local.position = offset
+            mesh.cast_shadow = cast
+            mesh.receive_shadow = receive
             self._batches[key] = _Batch(mesh, members)
             if mesh.parent is None:
                 self.group.add(mesh)
@@ -248,7 +257,9 @@ class Layout:
         side = getattr(material, "side", "both")
         planes = tuple(getattr(material, "clipping_planes", ()))
         mode = getattr(material, "clipping_mode", "ANY")
-        key = (side, planes, mode)
+        wire = material.wireframe
+        width = material.wireframe_thickness if wire else 1
+        key = (side, planes, mode, wire, width)
         proxy = self._pick_materials.get(key)
         if proxy is None:
             # Zero-opacity blending leaves color unchanged while depth
@@ -260,6 +271,8 @@ class Layout:
                 depth_write=True,
                 pick_write=True,
                 side=side,
+                wireframe=wire,
+                wireframe_thickness=width,
                 clipping_planes=planes,
                 clipping_mode=mode,
             )

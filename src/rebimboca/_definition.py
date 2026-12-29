@@ -67,6 +67,8 @@ class Setting:
         self.rule = rule
         self._default = default
         self._doc = doc
+        if doc:
+            self.__doc__ = doc
 
     @property
     def default(self):
@@ -94,6 +96,10 @@ class Setting:
                 continue
             raise TypeError(
                 f"Setting {name!r} conflicts with {base.__name__}.{name}"
+            )
+        if not issubclass(owner, _Definition):
+            raise TypeError(
+                "Style only groups sources and cannot declare settings"
             )
         self.name = name
 
@@ -147,14 +153,18 @@ def _declares_setting(cls, name):
 
 def _setting_hint(cls, name):
     """Suggest the owner of a misplaced built-in setting."""
+    from ._behavior import Behavior
+    from ._environment import Environment
     from ._material import Material
-    from ._style import Style
 
-    for family in (Material, Style):
+    for family in (Material, Behavior, Environment):
         if not issubclass(cls, family) and _class_setting(family, name):
+            location = (
+                "view.environment" if family is Environment else "view.style"
+            )
             return (
                 f"{name!r} belongs to {family.__name__}. "
-                f"Use bim.{family.__name__}({name}=...) in the composition."
+                f"Use bim.{family.__name__}({name}=...) in {location}."
             )
     return None
 
@@ -173,6 +183,10 @@ class Composition:
         for item in items:
             source = source_of(item) if self.restrictions else item
             if not isinstance(source, self.families):
+                from ._environment import _GLOBAL_ONLY, Environment
+
+                if isinstance(source, Environment):
+                    raise TypeError(_GLOBAL_ONLY)
                 names = " or ".join(cls.__name__ for cls in self.families)
                 if isinstance(item, tuple):
                     owner = self.families[0].__name__
@@ -181,9 +195,10 @@ class Composition:
                         f"Use {owner}(*sources) to unpack a tuple."
                     )
                 if isinstance(item, Restriction) and not self.restrictions:
+                    source = type(item.source).__name__.lower()
                     raise TypeError(
                         f"Expected unrestricted {names} sources. "
-                        "Use Style(material @ targets) to distribute them."
+                        f"Use Style({source} @ targets) to distribute them."
                     )
                 raise TypeError(f"Expected {names} in composition")
         return items
@@ -195,48 +210,23 @@ class Composition:
         raise AttributeError("composition is read-only")
 
 
-class _Definition:
-    """Compose sources in order, then apply local declarations.
+class _Node:
+    """Keep the identity and fixed sources of a composition."""
 
-    None leaves a setting undeclared. Assigning None is equivalent
-    to deleting it. Use resolve() to include inherited values. A
-    subclass may add domain settings with Setting descriptors and
-    accept them as constructor keywords.
-    """
+    __slots__ = ("__weakref__", "_composition", "_description", "_name")
 
-    __slots__ = (
-        "__weakref__",
-        "_composition",
-        "_declared",
-        "_description",
-        "_name",
-    )
-
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
-        for base in cls.__bases__:
-            if hasattr(base, "_domain") and cls._domain != base._domain:
-                raise TypeError("A subclass cannot change its family domain")
-
-    def __init__(self, sources, name, description, **settings):
+    def __init__(self, sources, name, description):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._composition = type(self).composition.validate(sources)
-        self._declared = {}
-        for key, value in settings.items():
-            setting = _class_setting(type(self), key)
-            if setting is None:
-                if value is None and _declares_setting(type(self), key):
-                    continue
-                if hint := _setting_hint(type(self), key):
-                    raise TypeError(hint)
-                raise TypeError(
-                    f"{type(self).__name__}() got an unexpected keyword "
-                    f"argument {key!r}"
-                )
-            if value is not None:
-                # A new definition cannot have consumers yet.
-                setting._store(self, value)
+
+    def _unknown(self, key):
+        hint = _setting_hint(type(self), key)
+        raise TypeError(
+            hint
+            or f"{type(self).__name__}() got an unexpected keyword "
+            f"argument {key!r}"
+        )
 
     def __setattr__(self, name, value):
         try:
@@ -267,21 +257,49 @@ class _Definition:
 
         return describe_style(self)
 
+    def _is_empty(self):
+        return not self._composition
+
+
+class _Definition(_Node):
+    """Add editable declarations to a homogeneous composition."""
+
+    __slots__ = ("_declared",)
+
+    def __init__(self, sources, name, description, **settings):
+        super().__init__(sources, name, description)
+        self._declared = {}
+        for key, value in settings.items():
+            setting = _class_setting(type(self), key)
+            if setting is None:
+                if value is None and _declares_setting(type(self), key):
+                    continue
+                self._unknown(key)
+            if value is not None:
+                # A new definition cannot have consumers yet.
+                setting._store(self, value)
+
     @property
     def declared(self):
         """A copy of the local declarations on this definition."""
         return self._declared.copy()
 
+    def _is_empty(self):
+        return not self._composition and not self._declared
+
+
+class _Content:
+    """Resolve and restrict a graphical contribution."""
+
+    __slots__ = ()
+
     def __matmul__(self, target) -> Restriction:
         """Bind a definition to a live set without copying it."""
         return Restriction(self, (bind(target),))
 
-    def _is_empty(self):
-        return not self._composition and not self._declared
-
     def resolve(self, element=None, *, surface=None):
-        """Resolve the definition's own domain or a target's content."""
-        return resolve((self,), element, surface, domain=self._domain)
+        """Resolve unrestricted content or a specific target."""
+        return resolve((self,), element, surface)
 
     def explain(self, element=None, *, surface=None):
         """Trace the winning and shadowed declarations."""
@@ -291,10 +309,10 @@ class _Definition:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class Restriction:
+class Restriction(_Content):
     """Require each scope to match the current element or surface."""
 
-    source: _Definition
+    source: _Content
     selections: tuple[_Expression, ...]
 
     @property
@@ -311,21 +329,13 @@ class Restriction:
         # A window and its finish may satisfy separate conditions.
         return Restriction(self.source, (*self.selections, bind(target)))
 
-    def resolve(self, element=None, *, surface=None):
-        return resolve((self,), element, surface)
-
-    def explain(self, element=None, *, surface=None):
-        from ._inspect import explain_definition
-
-        return explain_definition(self, element, surface)
-
     def __repr__(self):
         from ._inspect import describe_style
 
         return describe_style(self)
 
 
-Contribution = _Definition | Restriction
+Contribution = _Node | Restriction
 
 
 def as_tuple(value):
@@ -362,29 +372,28 @@ def _walk(sources, matches, *, paths=False, possible=None):
             if key in visited:
                 continue
             visited.add(key)
-        yield node, index, path, conditional
+        if isinstance(node, _Definition):
+            yield node, index, path, conditional
         pending.extend(
             (s, index, path, conditional) for s in node._composition
         )
 
 
-def resolve(sources, element=None, surface=None, *, domain="view", trace=None):
+def resolve(sources, element=None, surface=None, *, trace=None):
     """Resolve one point without expanding live selections."""
     if element is None and surface is None:
-        return _values(sources, None, domain=domain, trace=trace)
+        return _values(sources, None, trace=trace)
     name = _ifc.surface_name(element if surface is None else surface)
     targets = tuple(x for x in (element, surface, name) if x is not None)
     return _values(sources, lambda scope: scope._matches(targets), trace=trace)
 
 
-def _values(sources, matches, *, domain="content", trace=None):
+def _values(sources, matches, *, trace=None):
     """Keep the first applicable value per property across families."""
     result = {}
     for node, index, path, _ in _walk(
         sources, matches, paths=trace is not None
     ):
-        if node._domain != domain:
-            continue
         values = node._declared
         if trace is not None:
             trace(index, path, node, values)
@@ -394,7 +403,7 @@ def _values(sources, matches, *, domain="content", trace=None):
 
 
 class _Dependencies(NamedTuple):
-    definitions: set[_Definition]
+    definitions: set[_Node]
     scopes: set[_Expression]
 
 
@@ -408,7 +417,7 @@ def dependencies(sources):
         if isinstance(item, Restriction):
             scopes.update(item.selections)
             item = item.source
-        if not isinstance(item, _Definition) or item in definitions:
+        if not isinstance(item, _Node) or item in definitions:
             continue
         definitions.add(item)
         pending.extend(item._composition)

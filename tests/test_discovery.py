@@ -1,6 +1,8 @@
 """Check view descriptions and definition lifetimes."""
 
 import gc
+import inspect
+import pydoc
 import weakref
 from unittest.mock import Mock
 
@@ -9,6 +11,43 @@ import pytest
 
 import rebimboca as bim
 from rebimboca import __main__
+
+
+@pytest.mark.parametrize(
+    "family", [bim.Material, bim.Behavior, bim.Environment]
+)
+def test_native_settings_are_explicit_and_documented(family):
+    params = inspect.signature(family).parameters
+    settings = {
+        name: value
+        for name, value in vars(family).items()
+        if isinstance(value, bim.Setting)
+    }
+    keywords = {
+        name
+        for name, param in params.items()
+        if param.kind is inspect.Parameter.KEYWORD_ONLY
+    }
+    assert keywords - {"name", "description"} == settings.keys()
+    help_text = pydoc.plain(pydoc.render_doc(family))
+    for name, setting in settings.items():
+        assert params[name].default is None
+        assert setting.doc and setting.doc in help_text
+
+
+def test_environment_errors_point_to_the_correct_view_property():
+    scene = bim.Environment()
+    view = bim.View(environment=scene)
+    with pytest.raises(TypeError, match=r"entire view.*view\.environment"):
+        scene @ "wall"
+    with pytest.raises(TypeError, match=r"view\.environment"):
+        bim.Style(scene)
+    with pytest.raises(TypeError, match=r"view\.environment"):
+        view.style = bim.Material(), scene
+    for item in (bim.Material(), bim.Style(), bim.Behavior() @ "wall"):
+        with pytest.raises(TypeError, match=r"view\.style.*Environment"):
+            view.environment = item
+    assert view.environment is scene and view.style is None
 
 
 def test_view_title_uses_name(monkeypatch):
@@ -128,7 +167,8 @@ def test_description_is_optional_free_form_text():
     assert paper.description == text
     assert view.description == ""
     assert text not in repr(paper)
-    assert paper.declared == {} and paper.resolve() == {}
+    assert not hasattr(paper, "declared")
+    assert paper.resolve() == {}
     assert view.resolve() == bim.presets.default.resolve()
     paper.description = "Outra descrição."
     view.description = None

@@ -1,49 +1,20 @@
-"""Declare view conditions and ordered content compositions."""
+"""Group and distribute ordered contributions to content."""
 
-from . import _validate
-from ._definition import (
-    Composition,
-    Setting,
-    _Definition,
-    as_tuple,
-)
+from ._behavior import Behavior
+from ._definition import Composition, _Content, _Node, as_tuple
 from ._material import Material
 
-_FALLBACK_BACKGROUND = "white"
 
-
-class Style(_Definition):
-    """Organize materials, styles and restrictions in application order.
-
-    Assign global conditions such as background here. Use a Material
-    for content. Restricting a style with @ skips all view conditions.
-    """
+class Style(_Content, _Node):
+    """Group styles, materials, behaviors and restrictions in order."""
 
     __slots__ = ()
-    _domain = "view"
-    composition = Composition(Material, restrictions=True)
+    composition = Composition(Material, Behavior, restrictions=True)
 
-    background = Setting(
-        _validate.color,
-        default=_FALLBACK_BACKGROUND,
-        doc="Background color for the view.",
-    )
-
-    def __init__(
-        self,
-        *sources,
-        name=None,
-        description=None,
-        background=None,
-        **extra,
-    ):
-        super().__init__(
-            sources,
-            name,
-            description,
-            background=background,
-            **extra,
-        )
+    def __init__(self, *sources, name=None, description=None, **extra):
+        super().__init__(sources, name, description)
+        if extra:
+            self._unknown(next(iter(extra)))
 
 
 def validate_style(value):

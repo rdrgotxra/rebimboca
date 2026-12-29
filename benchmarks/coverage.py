@@ -31,7 +31,8 @@ def run():
     model, others = walls()
     view = bim.View(source=model, selection=bim.Selection())
     panel = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
-    paper = bim.Style(bim.Material(color="white"), background="black")
+    view.environment = bim.Environment(background="black")
+    paper = bim.Material(color="white")
 
     def sample(*rules):
         view.style = (paper, *rules)
@@ -73,7 +74,7 @@ def run():
                 },
             )
 
-        paper = bim.Style(bim.Material(selectable=False), background="black")
+        paper = bim.Behavior(selectable=False)
         first = next(iter(view.source - others))
         for depth in (False, True):
             red = masked("red", 0.1, depth)
@@ -102,10 +103,7 @@ def run():
             results[f"shared_depth_{depth}"] = samples
         # Keep geometry fixed and reverse only the mesh draw order.
         for mode in ("blend", "weighted_blend"):
-            paper = bim.Style(
-                bim.Material(opacity=0.4, blend=mode),
-                background="black",
-            )
+            paper = bim.Material(opacity=0.4, blend=mode)
             sample(
                 bim.presets.hidden @ others[1:],
                 bim.Material(color="red") @ first,

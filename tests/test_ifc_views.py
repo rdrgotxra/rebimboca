@@ -360,10 +360,10 @@ def test_resolution_visits_shared_sources_once():
             calls.append(Traced)
             return super().items()
 
-    parent = bim.Material(visible=False, opacity=0)
+    parent = bim.Material(opacity=0)
     parent._declared = Traced(parent._declared)
     child = bim.Material(parent, opacity=0.7) @ "wall"
-    view = bim.View(source="wall", style=(parent, child))
+    view = bim.View(source="wall", style=(parent, child, bim.presets.hidden))
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.source.opacity
     calls.clear()

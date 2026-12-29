@@ -2,7 +2,7 @@
 name: rebimboca
 description: >-
   Use a Rebimboca em Python para abrir e explorar IFCs, controlar uma
-  viewport, selecionar elementos, aplicar estilos e materiais,
+  viewport, selecionar elementos, aplicar materiais e comportamentos,
   investigar a aparência ou renderizar imagens. Também se aplica a
   pedidos curtos durante uma sessão ativa.
 ---
@@ -175,20 +175,32 @@ abaixo usam o cursor da vista.
 - **Selecionar** — `vista.selection.set(*elementos)` substitui a seleção
   desse cursor; sem argumentos, limpa.
 - **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
-- **Editar um estilo** — `papel.background = "ivory"` altera o objeto
-  `Style` e todas as vistas que o referenciam.
-- **Variar um estilo** — use `bim.Style(base, background="ivory")`.
-  Se a base for uma tupla, use `bim.Style(*base, background="ivory")`.
+- **Iluminar** — `vista.environment = bim.Environment(sun_direction=(3, -4, 8), ambient_intensity=1.4)`.
+  O vetor aponta para o sol. `sun_intensity=0` desliga a luz direcional.
+- **Sombras solares** — `bim.Environment(shadows=True)`.
+  Só superfícies opacas projetam sombra por padrão. Para forçar uma sombra
+  sólida em superfícies translúcidas, use `bim.Behavior(cast_shadow=True)`.
+  `receive_shadow=False` desativa a recepção. Apenas Phong recebe sombras.
+  O mapa cobre o conjunto visível; sem superfície receptora não há sombra.
+- **Inspecionar a triangulação** — `bim.Material(model="unlit", wireframe=True)`.
+  O modelo padrão `"phong"` admite `specular`, `shininess`, `emissive` e
+  `emissive_intensity` (1 por padrão). `bim.Material(emissive="red")`
+  já emite; intensidade zero desliga a emissão e preserva a cor.
+- **Preservar cores ao selecionar** — `bim.Behavior(highlightable=False)`
+  desliga apenas o realce automático.
+- **Editar o ambiente** — `papel.background = "ivory"` afeta todas as vistas
+  que herdam o fundo de `papel`.
+- **Variar o ambiente** — `vista.environment = bim.Environment(papel, background="white")`.
 - **Compor um estudo** — `vista.style = base, regra` para uma base simples
   ou `vista.style = (*base, regra)` para uma tupla.
 - **Substituir o estilo inteiro** — `vista.style = regra`.
-- **Limpar o estilo local** — `del vista.style` revela o padrão global.
+- **Limpar o estilo local** — `del vista.style` preserva o ambiente.
 
 Clique seleciona. Shift + clique alterna um elemento. O realce global de
 `bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
 estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
 Para impedir que o mouse selecione alguns elementos sem escondê-los, use
-`bim.Material(selectable=False) @ elementos` num estilo. O clique atravessa
+`bim.Behavior(selectable=False) @ elementos` num estilo. O clique atravessa
 para o que estiver atrás, e a seleção programática com `cursor.set(...)`
 continua válida. Estilos superiores podem restaurar `selectable=True`.
 
@@ -216,34 +228,27 @@ objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
-- `vista.style` e `bim.Style(*regras)` aceitam Styles, Materials e
-  restrições de ambos. A prioridade cresce de `bim.presets.default`
-  para `vista.style`.
-  `vista.style = a, b` aplica `b` depois de `a` e preserva a tupla.
-  Ela não possui settings. Com um único Style atribuído diretamente,
-  editar `vista.style.background` afeta quem compartilha esse estilo.
-  Use `None` ou `del vista.style` para remover todas as contribuições.
-  A última declaração aplicável vence por propriedade entre estilos e materiais.
-  `Style` declara globais e organiza contribuições. `Material` declara
-  aparência, visibilidade e seleção por clique. Em `m = bim.Material(base,
-  opacity=0.5)`, a declaração local vence. `del m.opacity` restaura a herança.
-  Para incluir herança use `estilo.resolve(elemento)`. Consulte
-  `estilo.resolve()` para os globais e `material.resolve()` para a
-  apresentação do material com herança.
+- `vista.style` e `bim.Style(*regras)` aceitam `Style`, `Material`, `Behavior`
+  e suas restrições. A última declaração aplicável vence por propriedade.
+  `Style` só organiza fontes. Edite a aparência no material e a visibilidade
+  e o clique no comportamento. `del m.opacity` restaura a herança.
+  `estilo.resolve()` reúne conteúdo irrestrito e `estilo.resolve(elemento)`
+  inclui regras aplicáveis. `vista.resolve()` consulta o ambiente efetivo.
+  `Environment` não aceita `@`. `del vista.environment` restaura `presets.default`.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
-  `regra.source is estilo` é verdadeiro. Editar `estilo` afeta todos os
+  `regra.source is estilo` é verdadeiro. Editar as fontes de `estilo` afeta todos os
   usos, inclusive outras vistas. Isso também vale para
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
 - Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
-  clique atravessável. Use `bim.Material(bim.presets.ghost, selectable=True)`
+  clique atravessável. Use `bim.Style(bim.presets.ghost, bim.Behavior(selectable=True))`
   para selecioná-lo. Para manter os acabamentos e permitir a acumulação
   das superfícies, use `bim.Material(opacity=0.25)`.
 - Para mudar apenas uma aplicação com um alvo, substitua essa contribuição por
   `bim.Style(regra.source, bim.Material(color="red")) @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
-- Para extensões, subclasses de `Style` e `Material` podem declarar
+- Para extensões, subclasses de `Behavior`, `Environment` e `Material` podem declarar
   `bim.Setting(tipo, default=..., doc=...)`. A família define o domínio
   da declaração. Os construtores recebem os
   valores como palavras-chave. Settings customizados só têm efeito quando um
@@ -259,7 +264,7 @@ objeto compartilhado.
   `opacity` também podem variar por superfície. `background` vale para a vista
   inteira e não atravessa `@`.
 - Passe fontes posicionais antes das declarações nomeadas.
-  Para uma sequência de regras, use `bim.Style(*regras, background="ivory")`.
+  Para uma sequência de regras, use `bim.Style(*regras)`.
 - `bim.Material(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
@@ -313,7 +318,7 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
 1. Confira `elemento in vista`. Um estilo não recoloca elementos excluídos.
 2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
    investigar um elemento. Em `decisions`, a primeira contribuição de cada
-   propriedade vence entre estilos e materiais. Cada entrada mostra `layer`,
+   propriedade vence entre materiais e comportamentos. Cada entrada mostra `layer`,
    `definition`, `value` e o caminho completo em `path`. Antes de editar
    um estilo compartilhado, confira as outras vistas conhecidas que
    podem ser afetadas. Chave ausente em
@@ -324,7 +329,7 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
    Use `vista.style = argila, vidro @ janelas @ vidros` ou
-   `bim.Style(argila, vidro @ janelas @ vidros, background="white")`.
+   `bim.Style(argila, vidro @ janelas @ vidros)`.
    `Material(*fontes)` aceita apenas materiais irrestritos. A tupla
    `composition` preserva as referências em `Style` e `Material`.
    Para trocar fontes, recomponha a tupla ou o Style. As propriedades se

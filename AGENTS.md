@@ -6,17 +6,17 @@ client has no skill tool.
 
 For development, keep the public API small. Read ARCHITECTURE.md and
 CONTEXT.md. Keep shared declaration logic in _definition.py. View.style
-is the single entry point for ordered styles, materials and restrictions.
-Style accepts the same sources. Both families keep fixed composition
-references. Material inherits only unrestricted materials; use shading=.
-Use Setting(rule) on Material for appearance, visibility and picking.
-Style declares only view conditions. The family determines the domain.
+and Style accept ordered styles, materials, behaviors and restrictions.
+Style has fixed sources and no settings. Material declares appearance;
+Behavior declares visibility and picking. View.environment accepts a
+single Environment for scene conditions. Each declarative family accepts
+only unrestricted sources of its own family.
 For each property the last applicable declaration wins across families,
 with local values after sources. Each @ must match the element, surface
-or exact IfcSurfaceStyle name. Restricted styles skip globals.
+or exact IfcSurfaceStyle name.
 Resolve content per element and optional surface without selection feedback.
-Without a target, Style and View resolve globals; Material resolves its own
-and inherited content. Keep explain consistent with these queries.
+Without a target, Style resolves unrestricted content and View resolves
+scene conditions. Keep explain consistent with these queries.
 Keep explain decisions together with full paths and definition references.
 Keep native material construction in _material.py. View composes the
 study and Presentation and Viewport display it.
