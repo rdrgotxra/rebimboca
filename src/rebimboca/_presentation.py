@@ -10,6 +10,7 @@ from . import _runtime
 from ._environment import Environment
 from ._material import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
+from ._shadows import ShadowRenderer
 from ._view import View
 
 
@@ -72,11 +73,11 @@ class Presentation:
         self._background = gfx.Background.from_color("black")
         self._ambient = gfx.AmbientLight()
         self._sun = gfx.DirectionalLight()
+        self._pending = False
         self._environment = None
         self._apply_environment(view)
         self._layout = Layout(key=key)
         self._palette = Palette()
-        self._pending = False
         self._needs_fit = True
         self._fitted_bounds = None
         self._free_camera = gfx.OrthographicCamera()
@@ -94,7 +95,7 @@ class Presentation:
         self._canvas = canvas
         self._down = None
         try:
-            self._renderer = gfx.WgpuRenderer(self._canvas)
+            self._renderer = ShadowRenderer(self._canvas)
             self._canvas.add_event_handler(self._release, "close")
             self._controller = None
             self._bind_camera(view.camera)
@@ -261,10 +262,12 @@ class Presentation:
 
     def _sync(self, view):
         visible, shapes = view._representation()
-        parts = self._palette.resolve(visible, shapes)
+        shadows = self._environment["shadows"]
+        parts = self._palette.resolve(visible, shapes, shadows=shadows)
         fit = self._needs_fit and self._external_camera is None
-        if fit and parts:
+        if (fit or shadows) and parts:
             low, high = bounds(parts)
+        if fit and parts:
             if self._fitted_bounds is not None:
                 previous = self._fitted_bounds
                 same = np.allclose(low, previous[0]) and np.allclose(
@@ -274,6 +277,21 @@ class Presentation:
             if fit:
                 self._fitted_bounds = low.copy(), high.copy()
         self._layout.update(parts, reframe=fit)
+        meshes = self._layout.group.children
+        self._shadow_pass = (
+            shadows
+            and any(m.cast_shadow for m in meshes)
+            and any(m.receive_shadow for m in meshes)
+        )
+        if self._shadow_pass:
+            self._shadow_center = (low + high) / 2 - self._layout.origin
+            # A sphere around the visible bounds also fits rotated sun
+            # directions. Allow a margin for depth filtering at the rim.
+            span = max(float(np.linalg.norm(high - low)) * 1.05, 0.01)
+            self._shadow_span = span
+            camera = self._sun.shadow.camera
+            camera.width = camera.height = span
+            camera.depth_range = (span * 0.45, span * 1.55)
         if self._external_camera is not None:
             self._sync_external_camera()
         # Pickable colors are written only by pickable batches, but
@@ -312,7 +330,23 @@ class Presentation:
         # Keep the controller and picking in the original scene frame.
         camera = self._camera
         offset = camera.local.position.copy()
-        if max(abs(offset)) < CELL_SIZE / 2:
+        shift = max(abs(offset)) >= CELL_SIZE / 2
+        self._sun.cast_shadow = self._shadow_pass and self._sun.intensity > 0
+        if self._sun.cast_shadow:
+            center = (
+                self._shadow_center - offset if shift else self._shadow_center
+            )
+            self._sun.target.local.position = center
+            self._sun.local.position = (
+                center + self._direction * self._shadow_span
+            )
+            self._renderer.shadow_resolution = self._environment[
+                "shadow_resolution"
+            ]
+        else:
+            self._sun.target.local.position = (0, 0, 0)
+            self._sun.local.position = self._direction
+        if not shift:
             self._renderer.render(self._scene, camera)
             return
         group = self._layout.group
@@ -328,10 +362,10 @@ class Presentation:
             pick_group.local.position = (0, 0, 0)
 
     def _apply_environment(self, view):
-        """Update the lights and background without touching meshes."""
+        """Only a shadow toggle can change how surfaces are batched."""
         props = view.resolve()
-        values = tuple(
-            props.get(setting.name, setting.default)
+        values = {
+            setting.name: props.get(setting.name, setting.default)
             for setting in (
                 Environment.background,
                 Environment.ambient_color,
@@ -339,17 +373,25 @@ class Presentation:
                 Environment.sun_color,
                 Environment.sun_intensity,
                 Environment.sun_direction,
+                Environment.shadows,
+                Environment.shadow_resolution,
+                Environment.shadow_bias,
             )
-        )
+        }
         if self._environment == values:
             return False
-        background, ambient, fill, sun, strength, direction = values
-        self._background.material.set_colors(background)
-        self._ambient.color = ambient
-        self._ambient.intensity = fill
-        self._sun.color = sun
-        self._sun.intensity = strength
-        self._sun.local.position = direction
+        if (
+            self._environment
+            and self._environment["shadows"] != values["shadows"]
+        ):
+            self._pending = True
+        self._sun.shadow.bias = values["shadow_bias"]
+        self._background.material.set_colors(values["background"])
+        self._ambient.color = values["ambient_color"]
+        self._ambient.intensity = values["ambient_intensity"]
+        self._sun.color = values["sun_color"]
+        self._sun.intensity = values["sun_intensity"]
+        self._direction = np.asarray(values["sun_direction"])
         self._environment = values
         return True
 
@@ -387,4 +429,6 @@ class Presentation:
         self._view._detach(self)
         self._view = None
         self._layout.clear()
+        if getattr(self, "_renderer", None) is not None:
+            self._renderer.release_shadows()
         self._palette = None

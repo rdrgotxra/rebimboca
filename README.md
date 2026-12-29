@@ -122,7 +122,7 @@ tinta.wireframe_thickness = 2
 | Setting | Padrão de desenho | Efeito |
 |---|---|---|
 | `Environment.ambient_color`, `ambient_intensity` | `"white"`, `1.4` | Luz ambiente uniforme |
-| `Environment.sun_color`, `sun_intensity` | `"white"`, `2` | Luz direcional sem sombras projetadas |
+| `Environment.sun_color`, `sun_intensity` | `"white"`, `2` | Luz direcional |
 | `Environment.sun_direction` | `(3, -4, 8)` normalizado | Direção da cena para o sol; Z positivo fica acima |
 | `Material.model` | `"phong"` | `"unlit"` usa a cor sem iluminação |
 | `Material.shininess`, `specular` | `30`, `"#494949"` | Concentração e cor do brilho Phong |
@@ -154,6 +154,45 @@ mostra os modos de composição. Para investigar um resultado:
 | `sinal.emissive` | Declaração local ou `None` |
 | `sinal.resolve()` | Declarações locais e herdadas, inclusive as inativas |
 | `vista.explain(elemento, surface=superficie)["appearance"]["effective"]` | Aparência usada no desenho para um `IfcSurfaceStyle`, com padrões e realce aplicáveis |
+
+## Sombras solares
+
+```python
+sol = bim.Environment(
+    shadows=True, sun_direction=(3, -4, 5), ambient_intensity=0.5
+)
+vista.environment = sol
+paredes = modelo.by_type("IfcWall")
+participacao = bim.Behavior()
+vista.style = bim.Material(color="ivory", opacity=1), participacao @ paredes
+participacao.cast_shadow = (
+    False  # As paredes deixam de sombrear outras superfícies
+)
+participacao.receive_shadow = False  # Deixam também de receber sombras
+del participacao.cast_shadow  # Voltam a projetar
+sol.shadow_resolution = 1024
+sol.shadows = False
+```
+
+| Setting | Padrão | Efeito |
+|---|---|---|
+| `Environment.shadows` | `False` | Ativa as sombras da luz direcional |
+| `Environment.shadow_resolution` | `2048` | Lado do mapa em pixels: 256, 512, 1024, 2048 ou 4096 |
+| `Environment.shadow_bias` | `0.0001` | Deslocamento de profundidade normalizado, não negativo |
+| `Behavior.cast_shadow` | `True` | Projeta a sombra da geometria visível |
+| `Behavior.receive_shadow` | `True` | Recebe sombras nas superfícies Phong |
+
+O mapa cobre o conjunto visível. Aumentar a resolução melhora o detalhe
+e consome mais memória gráfica. Se surgirem manchas, aumente `shadow_bias`
+aos poucos. Valores altos podem separar a sombra da base do objeto.
+Confira se há uma superfície para receber a sombra: a vista não cria piso.
+
+O sol precisa estar ligado. A luz ambiente permanece uniforme.
+Superfícies `unlit` podem projetar sombras, mas não recebem iluminação.
+Transparência e `wireframe` projetam a silhueta sólida dos triângulos.
+Para deixar o sol passar por vidros, acrescente ao estilo
+`bim.Behavior(cast_shadow=False) @ "Vidro"`, usando o nome exato do
+acabamento IFC. O preset `ghost` já desativa a projeção.
 
 ## Composição
 
@@ -255,7 +294,7 @@ propriedades do conteúdo, sem o realce do cursor.
 
 `default` é um `Environment`. `hidden` e `visible` são comportamentos.
 `highlight`, `alert` e `selected` são materiais. `ghost` é um `Style` que
-combina um material com `Behavior(selectable=False)`. Para variar o preset
+combina um material com `Behavior(selectable=False, cast_shadow=False)`. Para variar o preset
 sem alterar seus outros usos, acrescente os ajustes depois dele:
 
 ```python
@@ -395,7 +434,7 @@ ou pelo OrbitController. Remover a câmera (`vista.camera = None` ou
 
 No [exemplo Marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
 e execute `poetry run marimo edit examples/ifc_marimo.py`. As duas vistas
-compartilham o sol e a seleção. À direita, ajuste a opacidade, a malha e a
+compartilham o sol, as sombras e a seleção. À direita, ajuste a opacidade, a malha e a
 iluminação das paredes (`Material`). Experimente desativar o realce e
 manter o clique (`Behavior`). Os controles editam as mesmas referências sem recriar o
 estilo. Feche as apresentações antes de substituir a célula que as criou.

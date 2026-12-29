@@ -72,6 +72,9 @@ def _(mo):
     wire = mo.ui.checkbox(label="Triangulação")
     unlit = mo.ui.checkbox(label="Cor sem iluminação")
     sun = mo.ui.slider(0, 5, step=0.1, value=2, label="Sol nas duas vistas")
+    shadows = mo.ui.checkbox(label="Sombras nas duas vistas")
+    cast = mo.ui.checkbox(value=True, label="Projetar sombra")
+    receive = mo.ui.checkbox(value=True, label="Receber sombra")
     clear = mo.ui.run_button(label="Limpar seleção")
     refresh = mo.ui.run_button(label="Atualizar IFC")
     close = mo.ui.run_button(label="Fechar vistas")
@@ -80,17 +83,21 @@ def _(mo):
             mo.md("**Paredes na vista da direita**"),
             mo.hstack([opacity, wire, unlit]),
             mo.hstack([visible, selectable, highlight]),
-            sun,
+            mo.hstack([cast, receive]),
+            mo.hstack([sun, shadows]),
             mo.hstack([clear, refresh, close]),
         ]
     )
     return (
+        cast,
         clear,
         close,
         highlight,
         opacity,
+        receive,
         refresh,
         selectable,
+        shadows,
         sun,
         unlit,
         visible,
@@ -106,15 +113,18 @@ def _(finish, opacity, unlit, wire):
 
 
 @app.cell
-def _(highlight, interaction, selectable, visible):
+def _(cast, highlight, interaction, receive, selectable, visible):
     interaction.visible = visible.value
     interaction.selectable = selectable.value
     interaction.highlightable = highlight.value
+    interaction.cast_shadow = cast.value
+    interaction.receive_shadow = receive.value
 
 
 @app.cell
-def _(scene, sun):
+def _(scene, shadows, sun):
     scene.sun_intensity = sun.value
+    scene.shadows = shadows.value
 
 
 @app.cell

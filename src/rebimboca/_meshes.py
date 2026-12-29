@@ -121,19 +121,29 @@ def _batches(parts, region, key):
     instances = _instanced_geometries(parts, region)
     batches = {}
     for part in region:
-        item = parts[part].occurrence
+        entry = parts[part]
+        item = entry.occurrence
         repeated = item.geometry if item.geometry in instances else None
-        group = key(part, parts[part].material), repeated
+        group = (
+            key(part, entry.material),
+            repeated,
+            entry.cast_shadow,
+            entry.receive_shadow,
+        )
         if group not in batches:
-            batches[group] = _Group(parts[part].material, {})
+            batches[group] = _Group(
+                entry.material, {}, entry.cast_shadow, entry.receive_shadow
+            )
         batches[group].members[part] = item
-    for (_, repeated), batch in batches.items():
+    for (_, repeated, _, _), batch in batches.items():
         yield repeated, batch
 
 
 class _Group(NamedTuple):
     material: gfx.MeshAbstractMaterial
     members: dict
+    cast_shadow: bool
+    receive_shadow: bool
 
 
 class GroupKey(NamedTuple):
@@ -187,12 +197,14 @@ class Layout:
             self.group.remove(mesh)
             del self._ranges[mesh]
 
-        for key, (material, members) in groups.items():
+        for key, (material, members, cast, receive) in groups.items():
             batch = self._batches.get(key)
             mesh = batch.mesh if batch else None
             if batch and not moved and batch.members == members:
                 if mesh.material is not material:
                     mesh.material = material
+                mesh.cast_shadow = cast
+                mesh.receive_shadow = receive
                 self._sync_proxy(mesh, material)
                 continue
 
@@ -212,6 +224,8 @@ class Layout:
                 )
                 ends = None
             mesh.local.position = offset
+            mesh.cast_shadow = cast
+            mesh.receive_shadow = receive
             self._batches[key] = _Batch(mesh, members)
             if mesh.parent is None:
                 self.group.add(mesh)

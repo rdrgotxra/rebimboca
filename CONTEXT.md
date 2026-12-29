@@ -16,7 +16,8 @@ apenas o conteúdo irrestrito.
 `material.resolve()` inclui a herança do material.
 Valores inativos continuam declarados. A intensidade de emissão Phong
 vale 1 por padrão; preto ou intensidade zero desativam a emissão.
-Antes de implementar sombras, confira o limite de `view_only` na seção
+Sombras solares são opcionais. Ao alterná-las, cada apresentação revê
+seus lotes sem invalidar o quadro da vista. Confira o limite de `view_only` na seção
 [Uma alteração visual](ARCHITECTURE.md#uma-alteração-visual).
 Em `explain`, `decisions` reúne as contribuições
 por propriedade. Cada entrada identifica `definition` e o caminho completo

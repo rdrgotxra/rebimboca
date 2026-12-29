@@ -177,6 +177,10 @@ abaixo usam o cursor da vista.
 - **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
 - **Iluminar** — `vista.environment = bim.Environment(sun_direction=(3, -4, 8), ambient_intensity=1.4)`.
   O vetor aponta para o sol. `sun_intensity=0` desliga a luz direcional.
+- **Sombras solares** — `bim.Environment(shadows=True, shadow_resolution=2048)`.
+  Use `bim.Behavior(cast_shadow=False) @ vidros` para o sol atravessar vidros.
+  `receive_shadow=False` desativa a recepção. Apenas Phong recebe sombras.
+  O mapa cobre o conjunto visível; sem superfície receptora não há sombra.
 - **Inspecionar a triangulação** — `bim.Material(model="unlit", wireframe=True)`.
   O modelo padrão `"phong"` admite `specular`, `shininess`, `emissive` e
   `emissive_intensity` (1 por padrão). `bim.Material(emissive="red")`

@@ -1,6 +1,7 @@
 """Declare shared scene conditions independently of content."""
 
 from math import hypot
+from numbers import Integral
 
 from . import _validate
 from ._definition import Composition, Setting, _Definition, resolve
@@ -8,6 +9,16 @@ from ._definition import Composition, Setting, _Definition, resolve
 _GLOBAL_ONLY = (
     "Environment applies to the entire view. Assign it to view.environment."
 )
+
+
+def _resolution(value):
+    if isinstance(value, bool) or not isinstance(value, Integral):
+        raise TypeError("shadow_resolution expects an integer")
+    if value not in (256, 512, 1024, 2048, 4096):
+        raise ValueError(
+            "shadow_resolution expects a power of two from 256 to 4096"
+        )
+    return int(value)
 
 
 def _direction(value):
@@ -63,6 +74,20 @@ class Environment(_Definition):
         "Default: normalized (3, -4, 8).",
     )
 
+    shadows = Setting(
+        bool, default=False, doc="Enable sun shadows (bool, default False)."
+    )
+    shadow_resolution = Setting(
+        _resolution,
+        default=2048,
+        doc="Map size in pixels: 256, 512, 1024, 2048 (default) or 4096.",
+    )
+    shadow_bias = Setting(
+        _validate.at_least("shadow_bias"),
+        default=0.0001,
+        doc="Nonnegative depth offset in shadow space (default 0.0001).",
+    )
+
     def __init__(
         self,
         *sources,
@@ -72,6 +97,9 @@ class Environment(_Definition):
         sun_color=None,
         sun_intensity=None,
         sun_direction=None,
+        shadows=None,
+        shadow_resolution=None,
+        shadow_bias=None,
         name=None,
         description=None,
         **extra,
@@ -86,6 +114,9 @@ class Environment(_Definition):
             sun_color=sun_color,
             sun_intensity=sun_intensity,
             sun_direction=sun_direction,
+            shadows=shadows,
+            shadow_resolution=shadow_resolution,
+            shadow_bias=shadow_bias,
             **extra,
         )
 

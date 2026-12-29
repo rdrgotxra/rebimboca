@@ -22,6 +22,16 @@ class Behavior(_Content, _Definition):
         doc="Apply automatic selection feedback (bool, default True). "
         "Explicit cursor rules still apply when False.",
     )
+    cast_shadow = Setting(
+        bool,
+        default=True,
+        doc="Cast a solid shadow when enabled (bool, default True).",
+    )
+    receive_shadow = Setting(
+        bool,
+        default=True,
+        doc="Receive shadows on Phong surfaces (bool, default True).",
+    )
 
     def __init__(
         self,
@@ -29,6 +39,8 @@ class Behavior(_Content, _Definition):
         visible=None,
         selectable=None,
         highlightable=None,
+        cast_shadow=None,
+        receive_shadow=None,
         name=None,
         description=None,
         **extra,
@@ -40,5 +52,7 @@ class Behavior(_Content, _Definition):
             visible=visible,
             selectable=selectable,
             highlightable=highlightable,
+            cast_shadow=cast_shadow,
+            receive_shadow=receive_shadow,
             **extra,
         )

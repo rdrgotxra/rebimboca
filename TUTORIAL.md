@@ -131,6 +131,22 @@ del acabamento.model  # Phong volta a usar a emissão
 del vista.environment
 ```
 
+Para comparar sombras, escolha uma direção oblíqua e observe o encontro
+entre paredes e lajes. Experimente cada linha com a janela aberta:
+
+```python
+sol = bim.Environment(
+    shadows=True, sun_direction=(3, -4, 4), ambient_intensity=0.4
+)
+paredes_ao_sol = bim.Behavior()
+vista.environment = sol
+vista.style = bim.Material(color="ivory", opacity=1), paredes_ao_sol @ paredes
+sol.sun_direction = (-3, 4, 4)
+paredes_ao_sol.cast_shadow = False
+paredes_ao_sol.receive_shadow = False
+del vista.environment
+```
+
 Para experimentar um acabamento, use `Material` diretamente na vista.
 É possível combinar materiais, estilos e restrições na mesma ordem em
 `vista.style` e nas fontes posicionais de `Style`:

@@ -411,14 +411,23 @@ usa sua paleta para os recursos gráficos por superfície.
 `bim.update()` explícito mantém a sincronização imediata para comunicar
 erros de extração ao chamador.
 
-**Limite de `view_only`.** Hoje, toda edição ou substituição de `Environment`
-preserva o quadro porque só altera o fundo e as luzes. Antes de introduzir
-sombras, verifique se a mudança exige atualizar os objetos que projetam ou
-recebem sombras, os materiais, o picking ou a geometria. Se exigir, revise
-os dois pontos de entrada (`_runtime.notify` e `View.environment`) e os
-consumidores (`View._invalidate` e `Presentation.update`). Teste tanto a
-edição compartilhada quanto a troca e a remoção do ambiente. Preserve a
-reutilização de malhas para as mudanças simples de iluminação.
+**Limite de `view_only`.** Edições e substituições de `Environment`
+preservam `View._representation()`. Em cada apresentação, alternar `shadows`
+agenda `_sync` para reagrupar as ocorrências conforme `cast_shadow` e
+`receive_shadow`. Os flags pertencem à malha e ficam fora da chave de
+material. Proxies de picking não projetam sombras. Desligar sombras permite
+voltar a agrupar superfícies com a mesma aparência. Luz, resolução e bias
+dispensam o reagrupamento.
+
+A câmera ortográfica do sol cobre uma esfera em torno dos limites visíveis.
+O alvo acompanha a origem local e o deslocamento temporário da câmera.
+Sem projetores, receptores Phong ou intensidade solar, o passe fica inativo.
+O pygfx 0.18 usa uma textura compartilhada de 1024 pixels por lado.
+[_shadows.py](src/rebimboca/_shadows.py) isola a adaptação privada de
+`_render_recording`: a apresentação fornece a mesma textura local para
+escrever e amostrar profundidade e restaura a referência original ao final.
+Ao atualizar o pygfx, verifique a API de resolução e execute
+[os testes de sombras](tests/test_shadows.py) com duas apresentações.
 
 Uma atribuição idêntica de material dispensa o redesenho.
 
@@ -730,7 +739,7 @@ para a próxima edição. `ghost` declara `model="unlit"`; `screen_bayer`
 é uma política de cobertura interna, independente do modelo de luz.
 `_make` constrói o material nativo somente se a variante faltar no cache.
 
-O preset `ghost` agrupa `Behavior(selectable=False)` e uma especialização
+O preset `ghost` agrupa `Behavior(selectable=False, cast_shadow=False)` e uma especialização
 privada de `Material` com `screen_mask=True`. `MeshBasicMaterial` desenha
 o modelo sem iluminação e `MeshPhongMaterial` o modelo padrão. `clay.pygfx`
 constrói uma prévia independente sem IFC. Atribuir funções e

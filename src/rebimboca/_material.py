@@ -236,6 +236,8 @@ class Part(NamedTuple):
 
     occurrence: Occurrence
     material: gfx.MeshAbstractMaterial
+    cast_shadow: bool = False
+    receive_shadow: bool = False
 
 
 _CACHE_LIMIT = 1024
@@ -247,7 +249,7 @@ class Palette:
     def __init__(self):
         self._materials = {}
 
-    def resolve(self, visible, shapes):
+    def resolve(self, visible, shapes, *, shadows=False):
         """Reuse matching appearances within a presentation."""
         originals = {}
         parts = {}
@@ -269,7 +271,15 @@ class Palette:
                     if len(self._materials) > _CACHE_LIMIT:
                         self._materials.pop(next(iter(self._materials)))
                 parts[element, surface] = Part(
-                    occurrence, self._materials[key]
+                    occurrence,
+                    self._materials[key],
+                    shadows
+                    and props.get("cast_shadow", Behavior.cast_shadow.default),
+                    shadows
+                    and key.model == "phong"
+                    and props.get(
+                        "receive_shadow", Behavior.receive_shadow.default
+                    ),
                 )
         return parts
 
