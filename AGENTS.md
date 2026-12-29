@@ -5,9 +5,10 @@ skill in `.agents/skills/rebimboca/SKILL.md`. Read it directly if your
 client has no skill tool.
 
 For development, keep the public API small. Read ARCHITECTURE.md and
-CONTEXT.md. Keep shared declaration logic in _definition.py. View and Style share four homogeneous tuple channels:
-style, material, behavior and environment. Style takes mixed positional
-sources first and has fixed sources and no settings. Reject restrictions
+CONTEXT.md. Keep shared declaration logic in _definition.py. View has four homogeneous tuple channels:
+style, material, behavior and environment. Style accepts only base styles
+positionally, including restricted styles. Its three named channels are
+material, behavior and environment. All sources are fixed. Reject restrictions
 on any style containing an environment. Local View channels override
 references by property. Each declarative family accepts
 only unrestricted sources of its own family.

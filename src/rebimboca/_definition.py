@@ -168,37 +168,42 @@ def _setting_hint(cls, name):
 
 
 class Composition:
-    """Declare the families accepted alongside the owning family."""
+    """Keep positional sources within the owning family."""
 
-    def __init__(self, *additional, restrictions=False):
-        self.families = additional
+    def __init__(self, *, restrictions=False):
         self.restrictions = restrictions
 
     def __set_name__(self, owner, name):
-        self.families = (owner, *self.families)
+        self.family = owner
 
     def validate(self, items):
         for item in items:
             source = source_of(item) if self.restrictions else item
-            if not isinstance(source, self.families):
-                from ._environment import _GLOBAL_ONLY, Environment
+            if isinstance(source, self.family):
+                continue
+            name = self.family.__name__
+            if isinstance(item, tuple):
+                raise TypeError(
+                    f"Expected individual {name} sources. "
+                    f"Use {name}(*sources) to unpack a tuple."
+                )
+            if self.restrictions and isinstance(source, _Definition):
+                family = type(source).composition.family.__name__
+                raise TypeError(
+                    f"Expected Style as a positional source. "
+                    f"Use Style({family.lower()}=...) for {family}."
+                )
+            if isinstance(item, Restriction) and not self.restrictions:
+                key = type(item.source).composition.family.__name__.lower()
+                raise TypeError(
+                    f"Expected unrestricted {name} sources. "
+                    f"Use Style({key}={key} @ targets)."
+                )
+            from ._environment import _GLOBAL_ONLY, Environment
 
-                if isinstance(source, Environment):
-                    raise TypeError(_GLOBAL_ONLY)
-                names = " or ".join(cls.__name__ for cls in self.families)
-                if isinstance(item, tuple):
-                    owner = self.families[0].__name__
-                    raise TypeError(
-                        f"Expected individual {names} sources. "
-                        f"Use {owner}(*sources) to unpack a tuple."
-                    )
-                if isinstance(item, Restriction) and not self.restrictions:
-                    source = type(item.source).__name__.lower()
-                    raise TypeError(
-                        f"Expected unrestricted {names} sources. "
-                        f"Use Style({source} @ targets) to distribute them."
-                    )
-                raise TypeError(f"Expected {names} in composition")
+            if isinstance(source, Environment):
+                raise TypeError(_GLOBAL_ONLY)
+            raise TypeError(f"Expected {name} in composition")
         return items
 
     def __get__(self, instance, owner=None):
@@ -421,5 +426,9 @@ def dependencies(sources):
         if not isinstance(item, _Node) or item in definitions:
             continue
         definitions.add(item)
-        pending.extend(item._composition)
+        if isinstance(item, _Definition):
+            pending.extend(item._composition)
+        else:
+            pending.extend(item._content_sources)
+            pending.extend(item.environment)
     return _Dependencies(definitions, scopes)

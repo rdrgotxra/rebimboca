@@ -124,7 +124,8 @@ def test_unused_expressions_are_lazy_and_diamonds_share_one_evaluation(
     study = bim.View(
         source=["wall", "door"],
         style=bim.Style(
-            bim.presets.hidden @ diamond, bim.presets.alert @ shared
+            material=bim.presets.alert @ shared,
+            behavior=bim.presets.hidden @ diamond,
         ),
         selection=bim.Selection(),
     )
@@ -258,7 +259,7 @@ def test_feedback_survives_unchanged_scope():
 def test_surface_change_outside_view_content_invalidates_frame():
     cursor = bim.Selection()
     glass = bim.Material(color="blue")
-    rule = bim.Style(glass @ (cursor & {"glass"}))
+    rule = bim.Style(material=glass @ (cursor & {"glass"}))
     view = bim.View(source="window", style=rule)
     frame = view._representation()
     cursor.set("glass")

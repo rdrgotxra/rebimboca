@@ -32,10 +32,12 @@ def run():
     view = bim.View(source=model, selection=bim.Selection())
     panel = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
     view.environment = bim.Environment(background="black")
-    paper = bim.Material(color="white")
+    paper = bim.Style(material=bim.Material(color="white"))
 
-    def sample(*rules):
-        view.style = bim.Style(paper, *rules)
+    def sample(*styles, material=None, behavior=None):
+        view.style = bim.Style(
+            paper, *styles, material=material, behavior=behavior
+        )
         image = np.asarray(panel.canvas.draw())
         return image[80:120, 80:120, :3].copy()
 
@@ -46,12 +48,13 @@ def run():
         )
         modes = ("auto", "solid", "blend", "weighted_blend", "dither", "bayer")
         cases = {
-            mode: bim.Material(blend=mode, opacity=0.25) for mode in modes
+            mode: bim.Style(material=bim.Material(blend=mode, opacity=0.25))
+            for mode in modes
         }
-        cases["opacity"] = bim.Material(opacity=0.25)
+        cases["opacity"] = bim.Style(material=bim.Material(opacity=0.25))
         cases["ghost"] = bim.presets.ghost
         for name, rule in cases.items():
-            one = sample(rule, bim.presets.hidden @ others)
+            one = sample(rule, behavior=bim.presets.hidden @ others)
             many = sample(rule)
             results[name] = {
                 "one_rgb_mean": round(float(one.mean()), 2),
@@ -74,7 +77,7 @@ def run():
                 },
             )
 
-        paper = bim.Behavior(selectable=False)
+        paper = bim.Style(behavior=bim.Behavior(selectable=False))
         first = next(iter(view.source - others))
         for depth in (False, True):
             red = masked("red", 0.1, depth)
@@ -86,8 +89,10 @@ def run():
             ):
                 # Test native depth policies separately.
                 sample(
-                    bim.Material(color="red") @ first,
-                    bim.Material(color="blue") @ others,
+                    material=(
+                        bim.Material(color="red") @ first,
+                        bim.Material(color="blue") @ others,
+                    ),
                 )
                 for mesh in panel._layout.group.children:
                     element, _ = panel._layout.pick(mesh, 0, 0)
@@ -103,11 +108,13 @@ def run():
             results[f"shared_depth_{depth}"] = samples
         # Keep geometry fixed and reverse only the mesh draw order.
         for mode in ("blend", "weighted_blend"):
-            paper = bim.Material(opacity=0.4, blend=mode)
+            paper = bim.Style(material=bim.Material(opacity=0.4, blend=mode))
             sample(
-                bim.presets.hidden @ others[1:],
-                bim.Material(color="red") @ first,
-                bim.Material(color="blue") @ others[0],
+                behavior=bim.presets.hidden @ others[1:],
+                material=(
+                    bim.Material(color="red") @ first,
+                    bim.Material(color="blue") @ others[0],
+                ),
             )
             meshes = panel._layout.group.children
             assert len(meshes) == 2

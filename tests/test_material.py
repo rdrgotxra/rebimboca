@@ -75,7 +75,7 @@ def test_material_is_accepted_by_style_validation_and_palette():
     material = bim.Material(shading="flat")
     view = bim.View(
         source=model,
-        style=bim.Style(material, bim.Material(color="#afbaca")),
+        style=bim.Style(material=(material, bim.Material(color="#afbaca"))),
     )
     parts = Palette().resolve(view._visible(), view._geometry.shapes())
     mesh = parts[wall, None].material
@@ -100,7 +100,9 @@ def test_ifc_cylinder_keeps_smooth_normals_and_distinguishes_shading():
     def render(*sources):
         view = bim.View(
             source=model,
-            style=bim.Style(*sources, bim.Material(color="#afbaca")),
+            style=bim.Style(
+                material=(*sources, bim.Material(color="#afbaca"))
+            ),
             environment=bim.Environment(background="white"),
         )
         return view.render((240, 200))
@@ -167,12 +169,12 @@ def test_material_is_a_scoped_live_declaration():
     model, wall, red, _ = _two_parts()
     white = bim.Material(color="white")
     rule = white @ red
-    paper = bim.Style(rule)
+    paper = bim.Style(material=rule)
     child = bim.Style(paper) @ wall
     view = bim.View(source=model, style=child)
     assert view.resolve(wall, surface=red) == white.declared
     assert child.resolve("outside") == {}
-    view.style = bim.Style(child, white)
+    view.style = bim.Style(child, material=white)
     assert view.resolve(wall) == white.declared
     view.style = child
     assert view.resolve(wall, surface=red) == white.declared
@@ -195,7 +197,7 @@ def test_material_is_a_scoped_live_declaration():
 def test_selection_material_and_visibility(monkeypatch):
     model, wall = _wall(0)
     material = bim.Material(color="lime")
-    monkeypatch.setattr(bim.presets, "selected", bim.Style(material))
+    monkeypatch.setattr(bim.presets, "selected", bim.Style(material=material))
     view = bim.View(source=model)
     shapes = view._geometry.shapes()
     palette = Palette()
@@ -203,8 +205,11 @@ def test_selection_material_and_visibility(monkeypatch):
         bim.selection.set(wall)
         parts = palette.resolve(view._visible(), shapes)
         assert parts[wall, None].material.color == gfx.Color("lime")
-        for style in (bim.presets.hidden, bim.Material(opacity=0)):
-            view.style = bim.Style(style)
+        for style in (
+            bim.Style(behavior=bim.presets.hidden),
+            bim.Style(material=bim.Material(opacity=0)),
+        ):
+            view.style = style
             assert view._visible() == {}
     finally:
         bim.selection.set()

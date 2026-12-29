@@ -191,7 +191,7 @@ abaixo usam o cursor da vista.
 - **Editar o ambiente** — `papel.background = "ivory"` afeta todas as vistas
   que herdam o fundo de `papel`.
 - **Variar o ambiente** — `vista.environment = bim.Environment(papel, background="white")`.
-- **Compor um estudo** — `vista.style = bim.Style(base, regra)`.
+- **Compor um estudo** — `vista.style = bim.Style(base, material=regra)`.
 - **Ajustar localmente** — `vista.material = tinta @ grupo` ou `vista.behavior = regra`.
 - **Remover o ajuste** — `del vista.material` ou `del vista.behavior`.
 
@@ -221,7 +221,7 @@ objeto compartilhado.
 ## Compor e editar sem efeitos inesperados
 
 - `style`, `material`, `behavior` e `environment` leem tuplas homogêneas.
-  `bim.Style(*regras)` aceita famílias misturadas. Os ajustes locais da vista
+  `bim.Style(*estilos)` aceita apenas estilos como bases. Use os canais nomeados para outras famílias. Os ajustes locais da vista
   sobrevivem à troca de estilo. Estilos com ambiente rejeitam `@`.
   `Style` só organiza fontes. Edite a aparência no material e a visibilidade
   e o clique no comportamento. `del m.opacity` restaura a herança.
@@ -234,11 +234,11 @@ objeto compartilhado.
   `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
   padrões globais.
 - Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
-  clique atravessável. Use `bim.Style(bim.presets.ghost, bim.Behavior(selectable=True))`
+  clique atravessável. Use `bim.Style(bim.presets.ghost, behavior=bim.Behavior(selectable=True))`
   para selecioná-lo. Para manter os acabamentos e permitir a acumulação
   das superfícies, use `bim.Material(opacity=0.25)`.
 - Para mudar apenas uma aplicação com um alvo, substitua essa contribuição por
-  `bim.Style(regra.source, bim.Material(color="red")) @ regra.selection`. Recomponha o estudo
+  `bim.Style(material=(regra.source, bim.Material(color="red"))) @ regra.selection`. Recomponha o estudo
   com as demais contribuições na ordem desejada. Guarde as partes por nome
   se precisar removê-las ou editá-las separadamente.
 - Para extensões, subclasses de `Behavior`, `Environment` e `Material` podem declarar
@@ -250,14 +250,14 @@ objeto compartilhado.
   ausências. `resolve` devolve somente declarações e não executa callables de
   settings customizados.
   Para dados callable use `object` ou `collections.abc.Callable` como regra.
-- Em `bim.Style(a @ grupo, bim.Material(opacity=0.5))` a opacidade é geral. Em
+- Em `bim.Style(material=(a @ grupo, bim.Material(opacity=0.5)))` a opacidade é geral. Em
   `bim.Material(a, opacity=0.5) @ grupo` ela se restringe ao grupo.
   Para as duas famílias, cada `@` deve encontrar o elemento, a superfície
   ou o nome exato de um `IfcSurfaceStyle`. `visible`, `selectable` e
   `opacity` também podem variar por superfície. `background` vale para a vista
   inteira e não atravessa `@`.
 - Passe fontes posicionais antes das declarações nomeadas.
-  Para uma sequência de regras, use `bim.Style(*regras)`.
+  Para uma sequência de regras, use `bim.Style(material=regras)`.
 - `bim.Material(color="...") @ modelo.by_type(...)` congela o conjunto.
   Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
@@ -322,7 +322,7 @@ invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
    Use `vista.material = argila, vidro @ janelas @ vidros` ou
-   `bim.Style(argila, vidro @ janelas @ vidros)`.
+   `bim.Style(material=(argila, vidro @ janelas @ vidros))`.
    `Material(*fontes)` aceita apenas materiais irrestritos. A tupla
    `composition` preserva as referências em `Style` e `Material`.
    Para trocar fontes, recomponha a tupla ou o Style. As propriedades se

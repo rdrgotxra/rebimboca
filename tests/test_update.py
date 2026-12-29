@@ -353,7 +353,9 @@ def test_intersection_can_grow_again_and_survives_specialization():
     left, right = ["a"], ["b"]
     parent = bim.presets.ghost @ (lambda: left)
     child = parent @ (lambda: right)
-    specialized = bim.Style(child, bim.Material(opacity=0.5)) @ (lambda: right)
+    specialized = bim.Style(child, material=bim.Material(opacity=0.5)) @ (
+        lambda: right
+    )
     assert not child.resolve("b")
     left.append("b")
     bim.update(child, specialized)

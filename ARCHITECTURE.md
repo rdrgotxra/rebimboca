@@ -150,12 +150,11 @@ por `Setting`. `Material`, `Behavior` e `Environment` só herdam fontes
 irrestritas da própria família. `_Content` oferece `@` e consultas por alvo
 a `Material`, `Behavior`, `Style` e `Restriction`.
 
-`Style` é um `_Node` sem declarações. As fontes posicionais mantêm a ordem
-original. Depois vêm `style`, `material`, `behavior` e `environment`, nessa
-ordem. Cada canal aceita uma entrada, tupla plana ou `None`. Em `Style`, os
-atributos mostram as fontes diretas de cada família, inclusive as posicionais.
-`composition` preserva a ordem completa. Em `View`, os atributos mostram
-apenas as referências locais e podem ser substituídos independentemente.
+`Style` é um `_Node` sem Settings. `composition` guarda apenas os estilos
+posicionais, inclusive os restritos. Os canais `material`, `behavior` e
+`environment` guardam as tuplas locais, aplicadas após as bases. Em `Style`,
+as quatro sequências são fixas. Na vista, `view.style` guarda as bases e os
+três canais locais podem ser substituídos independentemente delas.
 
 O mesmo `_walk` segue as fontes de conteúdo ou de ambiente de cada `Style`,
 preservando caminhos em `explain`. A consulta global começa em `presets.default`,
@@ -163,10 +162,11 @@ segue os estilos e termina em `view.environment`. Um estilo com ambiente,
 mesmo aninhado, rejeita `@`. As fontes fixas permitem verificar isso na criação.
 
 ```python
-study = bim.Style(base, walls, name="Study")
+study = bim.Style(material=(base, walls), name="Study")
 scene = bim.Environment(background="ivory")
 plan.environment = scene
-assert study.composition == (base, walls)
+assert study.composition == ()
+assert study.material == (base, walls)
 assert plan.resolve() == scene.declared == {"background": "ivory"}
 assert study.resolve() == base.resolve()
 assert study.resolve("wall") == base.resolve()
@@ -189,7 +189,7 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 | `rule @ other` | Nova restrição | Mesma definição e todos os vínculos em `selections` |
 | `rule.resolve(element)` | Mesmo resolvedor | Fora do alcance, devolve um dicionário vazio |
 
-O alcance de `@` importa. Em `Style(base @ walls_set, Material(opacity=0.4))`, a
+O alcance de `@` importa. Em `Style(material=(base @ walls_set, Material(opacity=0.4)))`, a
 opacidade vale para todos. Em `Material(base, opacity=0.4) @ walls_set`,
 toda a intervenção fica restrita. O ambiente não aceita `@`.
 
@@ -250,7 +250,7 @@ Há dois percursos com finalidades distintas:
   vazias e regras fora do alcance atual. Cada definição entra uma vez nas
   dependências da vista. Todos os alvos de `@` contam para a invalidação.
 - `_walk` visita apenas as contribuições aplicáveis. Teste o alcance
-  antes de descartar uma definição repetida: em `Style(red, red @ doors)`,
+  antes de descartar uma definição repetida: em `Style(material=(red, red @ doors))`,
   uma parede recebe a primeira contribuição mesmo se falhar na segunda.
 
 `explain` registra em `decisions` cada caminho completo, inclusive os de
@@ -666,7 +666,7 @@ Qual material vai desenhar cada superfície dessa parede?
 |---|---|---|
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
-| `Style.composition` | Distribuir acabamentos e intervenções | Estilos, materiais, comportamentos e restrições em ordem |
+| `Style.composition` | Distribuir acabamentos e intervenções | Estilos de referência em ordem |
 | `bim.Material` | Compor propriedades parciais | Aparência |
 | `bim.Behavior` | Controlar a participação | Visibilidade e seleção por clique |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
@@ -677,9 +677,11 @@ Qual material vai desenhar cada superfície dessa parede?
 clay = bim.Material(shading="flat", color="ivory")
 glass = bim.Material(color="blue", opacity=0.3)
 rule = glass @ {"window"} @ {"glazing"}
-paper = bim.Style(clay, rule)
+paper = bim.Style(material=(clay, rule))
 analysis = bim.Material(color="orange", opacity=0.6)
-example = bim.View(source=["window"], style=bim.Style(analysis, paper))
+example = bim.View(
+    source=["window"], style=(bim.Style(material=analysis), paper)
+)
 report = example.explain("window", surface="glazing")
 assert report["appearance"]["resolved"] == {
     "color": "blue",
@@ -688,7 +690,7 @@ assert report["appearance"]["resolved"] == {
 }
 assert report["presented"] == example.resolve("window", surface="glazing")
 assert report["decisions"]["color"][0]["definition"] is glass
-example.style = bim.Style(paper, analysis)
+example.style = bim.Style(paper, material=analysis)
 assert example.resolve("window", surface="glazing") == {
     "color": "orange",
     "opacity": 0.6,
@@ -768,7 +770,7 @@ a introspecção de construtores e as dependências descobertas no desenho.
 | `selected` | Realce automático `#ff9d00`, opacidade 1 |
 | `ghost` | Material uniforme sem iluminação, opacidade 0,25, clique atravessável |
 
-`Style(presets.ghost, Behavior(selectable=True))` cria uma variação. Editar o próprio
+`Style(presets.ghost, behavior=Behavior(selectable=True))` cria uma variação. Editar o próprio
 preset afeta todos os usos. Aplicar apenas uma cor por cima de ghost
 preserva as outras propriedades, inclusive a passagem do clique.
 

@@ -269,10 +269,11 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
         bim.selection.set()
         view.style = bim.Style(
             bim.Style(
-                bim.Material(opacity=0.4), bim.Behavior(selectable=False)
+                material=bim.Material(opacity=0.4),
+                behavior=bim.Behavior(selectable=False),
             )
             @ front,
-            bim.Material(opacity=0.4) @ back,
+            material=bim.Material(opacity=0.4) @ back,
         )
         port._canvas.draw()
         click(port._renderer, x, y)
@@ -346,22 +347,24 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
             port._layout.group, view_dir=(0, 1, 0), up=(0, 0, 1)
         )
 
-        def draw(*layers):
-            view.style = bim.Style(*layers)
+        def draw(*styles, material=None, behavior=None):
+            view.style = bim.Style(
+                *styles, material=material, behavior=behavior
+            )
             return np.asarray(port.canvas.draw()).copy()
 
         view.environment = bim.Environment(background="black")
-        one = draw(ghost, bim.presets.hidden @ walls[1:])
+        one = draw(ghost, behavior=bim.presets.hidden @ walls[1:])
         many = draw(ghost)
         assert many[80:120, 80:120, 0].mean() > 10
         np.testing.assert_array_equal(one, many)
         assert not port._layout.pick_group.children
 
-        solid = draw(ink, bim.presets.hidden @ walls[1:])
-        behind = draw(ink, ghost @ walls[1:])
+        solid = draw(material=ink, behavior=bim.presets.hidden @ walls[1:])
+        behind = draw(bim.Style(material=ink), ghost @ walls[1:])
         np.testing.assert_array_equal(behind, solid)
         context = ghost @ walls[:-1]
-        mixed = draw(context, ink @ walls[-1])
+        mixed = draw(context, material=ink @ walls[-1])
         center = mixed[80:120, 80:120]
         assert 0 < center[:, :, 1].mean() < 120
         assert center[:, :, 0].mean() > 120
@@ -369,7 +372,11 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         click(port._renderer, 100, 100)
         assert cursor() == {walls[-1]}
         cursor.set()
-        draw(context, ink @ walls[-1], bim.Behavior(selectable=True))
+        draw(
+            context,
+            material=ink @ walls[-1],
+            behavior=bim.Behavior(selectable=True),
+        )
         click(port._renderer, 100, 100)
         assert cursor() == {front}
     finally:

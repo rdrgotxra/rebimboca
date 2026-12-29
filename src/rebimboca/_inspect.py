@@ -17,6 +17,12 @@ def describe_style(item, depth=4):
     if depth <= 0:
         return "..."
     values = [describe_style(source, depth - 1) for source in item.composition]
+    if not isinstance(item, _Definition):
+        for key, items in item._channels.items():
+            if items:
+                parts = [describe_style(x, depth - 1) for x in items]
+                text = parts[0] if len(parts) == 1 else f"({', '.join(parts)})"
+                values.append(f"{key}={text}")
     if item.name is not None:
         values.append(f"name={item.name!r}")
     if isinstance(item, _Definition):
@@ -78,7 +84,7 @@ def _trace(layers, element, surface, *, scene=False):
 
 
 def explain_definition(item, element, surface):
-    family = type(source_of(item)).composition.families[0]
+    family = type(source_of(item)).composition.family
     layer = family.__name__.lower()
     return _trace(((layer, item),), element, surface)
 

@@ -171,7 +171,8 @@ def test_highlight_is_independent_of_click_and_explicit_cursor_rules():
         source=model,
         selection=cursor,
         style=bim.Style(
-            manual, behavior @ red, bim.Behavior(selectable=False) @ blue
+            material=manual,
+            behavior=(behavior @ red, bim.Behavior(selectable=False) @ blue),
         ),
     )
     cursor.set(wall)

@@ -43,7 +43,7 @@ def test_environment_errors_point_to_the_correct_view_property():
     with pytest.raises(TypeError, match=r"view\.environment"):
         view.style = scene
     with pytest.raises(TypeError, match="Environment"):
-        bim.Style(bim.Material(), scene) @ "wall"
+        bim.Style(material=bim.Material(), environment=scene) @ "wall"
     for item in (bim.Material(), bim.Style(), bim.Behavior() @ "wall"):
         with pytest.raises(TypeError, match=r"Environment.*view\.environment"):
             view.environment = item
@@ -94,12 +94,14 @@ def test_views_keep_styles_alive():
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
-    a = bim.View(style=bim.Style(ink, bim.Style(rule)))
+    a = bim.View(
+        style=bim.Style(bim.Style(material=ink), bim.Style(material=rule))
+    )
     assert a.style[0].name is None
-    assert a.style[0].composition[0].name == "Ink"
+    assert a.style[0].composition[0].material[0].name == "Ink"
     assert "name='Ink'" in repr(a)
     del ink
-    assert a.style[0].composition[0].name == "Ink"
+    assert a.style[0].composition[0].material[0].name == "Ink"
     ref = weakref.ref(a)
     del a
     gc.collect()
@@ -150,7 +152,7 @@ def test_console_exposes_only_bim_module():
 
 def test_name_is_local_metadata_and_cannot_be_reassigned():
     paper = bim.Material(name="Paper", opacity=0.5)
-    derived = bim.Style(paper)
+    derived = bim.Style(material=paper)
     view = bim.View(style=derived, source="wall")
     assert derived.name is None
     assert paper.declared == view.resolve("wall") == {"opacity": 0.5}

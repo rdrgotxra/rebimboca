@@ -192,9 +192,10 @@ class View:
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._camera = _validate_camera(camera)
-        self._channels = _style.channels(
-            style, material, behavior, environment
-        )
+        self._channels = {
+            "style": _style.channel("style", style),
+            **_style.channels(material, behavior, environment),
+        }
         if selection is None:
             selection = default_selection
         if not isinstance(selection, Selection):

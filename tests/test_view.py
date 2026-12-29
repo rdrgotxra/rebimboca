@@ -111,7 +111,7 @@ def test_resetting_style_restores_default_and_detaches_sources():
     paper = bim.Material(color="gray", opacity=0.5)
     scene = bim.Environment(background="ivory")
     study = bim.Material(color="red") @ "wall"
-    composed = bim.Style(paper, study)
+    composed = bim.Style(material=(paper, study))
     view = bim.View(source="wall", style=composed, environment=scene)
     port = view.show()
     assert view.style == (composed,)
@@ -162,11 +162,12 @@ def test_views_share_a_base_and_keep_independent_styles():
     faint = bim.Material(opacity=0.3)
     first = bim.Material(faint) @ walls
     review = bim.Style(
-        first, bim.Material(opacity=0.5) @ {"w1"}, bim.presets.hidden @ walls
+        material=(first, bim.Material(opacity=0.5) @ {"w1"}),
+        behavior=bim.presets.hidden @ walls,
     )
     plan = bim.View(
         source=(*walls, "door"),
-        style=bim.Style(paper, review),
+        style=bim.Style(bim.Style(material=paper), review),
         environment=bim.Environment(background="ivory"),
     )
     section = bim.View(source=plan.source, material=paper)
@@ -209,14 +210,17 @@ def test_style_contributes_inherited_values_at_its_own_position():
 def test_resolution_is_fresh_and_preserves_zero_and_false():
     view = bim.View(
         source={"wall", "door"},
-        style=bim.Style(bim.Material(opacity=1), bim.Behavior(visible=True)),
+        style=bim.Style(
+            material=bim.Material(opacity=1),
+            behavior=bim.Behavior(visible=True),
+        ),
     )
     assert view.resolve() == bim.presets.default.resolve()
     view.environment = bim.Environment(background="blue")
     view.style = bim.Style(
         *view.style,
-        bim.Material(opacity=0),
-        bim.presets.hidden @ "wall",
+        material=bim.Material(opacity=0),
+        behavior=bim.presets.hidden @ "wall",
     )
     view.resolve("wall").clear()
     assert view.resolve("wall") == {"opacity": 0, "visible": False}
@@ -420,7 +424,7 @@ def test_content_changes_refresh_without_rebuilding_dependencies(monkeypatch):
 
 
 def test_view_repr_shows_composition_and_open_state():
-    study = bim.Style(bim.presets.ghost, bim.presets.hidden)
+    study = bim.Style(bim.presets.ghost, behavior=bim.presets.hidden)
     view = bim.View(source={"w1", "w2"}, style=study)
     prefix = f"View(source=2, style={(study,)!r}, open="
     assert repr(view) == prefix + "False)"
@@ -498,11 +502,10 @@ def test_composition_keeps_scopes_and_local_precedence():
     glass = bim.Material(opacity=0.4)
     floor = {"window", "door"}
     study = bim.Style(
-        glass @ "window",
-        bim.presets.hidden @ "roof",
+        material=glass @ "window", behavior=bim.presets.hidden @ "roof"
     )
     override = bim.Material()
-    plan = bim.Style(study, override) @ floor
+    plan = bim.Style(study, material=override) @ floor
     assert study.resolve() == {}
     assert plan.resolve() == {}
     assert override.opacity is None
@@ -519,9 +522,9 @@ def test_composition_keeps_scopes_and_local_precedence():
 
 def test_deep_composition_keeps_live_sources_without_recursion():
     base = bim.Material(opacity=0.3)
-    study = base
+    study = bim.Style(material=base)
     for _ in range(1200):
-        study = bim.Style(study, bim.presets.visible)
+        study = bim.Style(study, behavior=bim.presets.visible)
     view = bim.View(source="wall", style=study)
     assert view.style == (study,)
     assert "..." in repr(view)
@@ -538,8 +541,10 @@ def test_deep_composition_keeps_live_sources_without_recursion():
 def test_nested_sources_refresh_once_and_keep_precedence():
     base = bim.Material(opacity=0.2)
     behavior = bim.Behavior()
-    middle = bim.Style(bim.Material(base, opacity=0.3), behavior)
-    view = bim.View(source="w", style=bim.Style(middle, base))
+    middle = bim.Style(
+        material=bim.Material(base, opacity=0.3), behavior=behavior
+    )
+    view = bim.View(source="w", style=bim.Style(middle, material=base))
     port = view.show()
     assert view.resolve("w") == {"opacity": 0.2}
     base.opacity = 0.1
@@ -553,7 +558,9 @@ def test_nested_sources_refresh_once_and_keep_precedence():
 
 
 def test_nested_linked_scope_refreshes_the_open_view():
-    study = bim.Style(bim.presets.ghost, bim.presets.hidden @ bim.selection)
+    study = bim.Style(
+        bim.presets.ghost, behavior=bim.presets.hidden @ bim.selection
+    )
     view = bim.View(source="wall", style=study)
     port = view.show()
     try:
@@ -600,7 +607,7 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
         return right
 
     paint = bim.Material()
-    study = bim.Style(paint @ first, paint @ second)
+    study = bim.Style(material=(paint @ first, paint @ second))
     view = bim.View(source="wall", style=study)
     port = view.show()
     try:
@@ -621,8 +628,8 @@ def test_shared_style_keeps_each_selection_until_the_layer_is_replaced(
                 assert view.resolve("wall") == {}
             assert len(port.colors) == 6
 
-        assert view._style_inputs == {s.selection for s in study.composition}
-        view.style = bim.Style(paint) @ first
+        assert view._style_inputs == {s.selection for s in study.material}
+        view.style = bim.Style(material=paint) @ first
         assert view._style_inputs == {view.style[0].selection}
         assert view in consumers(paint)
         right.append("wall")
@@ -661,7 +668,7 @@ def test_reopening_observes_the_new_layer_and_drops_old_cursor_links():
 def test_rejected_high_priority_path_does_not_hide_shared_defaults():
     red = bim.Material(color="red", opacity=0.5)
     blue = bim.Material(color="blue")
-    study = bim.Style(red, blue @ "door", red @ "wall")
+    study = bim.Style(material=(red, blue @ "door", red @ "wall"))
     assert study.resolve("door") == {"color": "blue", "opacity": 0.5}
     assert (
         study.resolve("wall")
@@ -691,9 +698,9 @@ def test_none_restores_shared_background_and_only_notifies_on_change():
 
 def test_view_and_style_resolve_the_same_shared_graph():
     finish = bim.Material(opacity=0.4)
-    base = bim.Style(finish)
-    lower = bim.Style(base, bim.Material(color="red"))
-    upper = bim.Style(base @ "wall", bim.presets.hidden @ "door")
+    base = bim.Style(material=finish)
+    lower = bim.Style(base, material=bim.Material(color="red"))
+    upper = bim.Style(base @ "wall", behavior=bim.presets.hidden @ "door")
     view = bim.View(source=("wall", "door"), style=(lower, upper))
     combined = bim.Style(lower, upper)
     assert view.resolve() == bim.presets.default.resolve()
@@ -712,12 +719,12 @@ def test_view_and_style_resolve_the_same_shared_graph():
 def test_closed_view_tracks_replacement_without_disturbing_other_frames():
     old = bim.Material(color="red")
     new = bim.Material(color="blue")
-    paper = bim.Style(old)
+    paper = bim.Style(material=old)
     study = bim.View(source="wall", style=paper)
     other = bim.View(source="wall", style=paper)
     other_frame = other._representation()
 
-    study.style = bim.Style(new)
+    study.style = bim.Style(material=new)
     study_frame = study._representation()
     new.opacity = 0.4
     assert study._representation() is not study_frame

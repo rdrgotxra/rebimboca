@@ -9,6 +9,75 @@ from .test_ifc import _wall
 
 
 @pytest.mark.parametrize(
+    "key, item",
+    [
+        ("material", bim.Material()),
+        ("material", bim.Material() @ "wall"),
+        ("behavior", bim.Behavior()),
+        ("behavior", bim.Behavior() @ "wall"),
+        ("environment", bim.Environment()),
+    ],
+)
+def test_style_requires_named_non_style_sources(key, item):
+    with pytest.raises(TypeError, match=f"Style\\({key}="):
+        bim.Style(bim.Style(), item)
+    style = bim.Style(**{key: item})
+    assert style.composition == ()
+    assert getattr(style, key) == (item,)
+    with pytest.raises(AttributeError):
+        setattr(style, key, ())
+
+
+def test_promoting_a_view_preserves_precedence_and_sharing():
+    base = bim.Style(material=bim.Material(color="white", opacity=0.6))
+    accent = bim.Style(material=bim.Material(color="blue")) @ "wall"
+    tint = bim.Material(color="red")
+    scene = bim.Environment(shadows=True)
+    view = bim.View(
+        source=("wall", "door"),
+        style=(base, accent),
+        material=tint @ "door",
+        behavior=bim.presets.hidden @ "wall",
+        environment=scene,
+    )
+    study = bim.Style(
+        *view.style,
+        material=view.material,
+        behavior=view.behavior,
+        environment=view.environment,
+    )
+    assert study.composition == (base, accent)
+    assert not hasattr(study, "style")
+    other = bim.View(source=view.source, style=study)
+    assert (
+        other.resolve("wall")
+        == view.resolve("wall")
+        == {
+            "color": "blue",
+            "opacity": 0.6,
+            "visible": False,
+        }
+    )
+    tint.color = "green"
+    assert (
+        other.resolve("door")
+        == view.resolve("door")
+        == {
+            "color": "green",
+            "opacity": 0.6,
+        }
+    )
+    assert other.resolve() == view.resolve()
+    assert other.explain("door")["decisions"]["color"][0]["path"] == (
+        study,
+        view.material[0],
+    )
+    del view.material
+    assert view.resolve("door")["color"] == "white"
+    assert other.resolve("door")["color"] == "green"
+
+
+@pytest.mark.parametrize(
     "key, family, wrong",
     [
         ("style", bim.Style, bim.Material),
@@ -24,7 +93,12 @@ def test_channel_normalization_and_atomic_replacement(key, family, wrong):
     items = (a, b)
     setattr(view, key, items)
     assert getattr(view, key) is items
-    assert getattr(bim.Style(**{key: items}), key) == items
+    if key == "style":
+        assert bim.Style(*items).composition == items
+        with pytest.raises(TypeError, match="positionally"):
+            bim.Style(style=items)
+    else:
+        assert getattr(bim.Style(**{key: items}), key) == items
     for invalid in (wrong(), (a, wrong()), (items,), (None,), [a]):
         with pytest.raises(TypeError):
             setattr(view, key, invalid)
@@ -41,9 +115,9 @@ def test_channel_normalization_and_atomic_replacement(key, family, wrong):
 def test_local_overrides_survive_reference_changes_and_retain_paths():
     sun = bim.Environment(shadows=True, sun_intensity=3)
     paint = bim.Material(color="ivory")
-    base = bim.Style(paint, sun)
+    base = bim.Style(material=paint, environment=sun)
     glass = bim.Material(opacity=0.3) @ "Glass"
-    study = bim.Style(style=base, material=glass)
+    study = bim.Style(base, material=glass)
     view = bim.View(source="w", style=study)
     view.material += (bim.Material(color="red") @ "w",)
     view.behavior += (bim.Behavior(selectable=False) @ "Glass",)
@@ -66,7 +140,7 @@ def test_local_overrides_survive_reference_changes_and_retain_paths():
     assert study.resolve() == {"color": "ivory"}
     with pytest.raises(TypeError, match="Environment"):
         study @ "w"
-    view.style = bim.Style(bim.Material(color="green"))
+    view.style = bim.Style(material=bim.Material(color="green"))
     assert view.resolve("w") == {"color": "red"}
     assert "shadows" not in view.resolve()
     assert view.resolve("w", surface="Glass")["selectable"] is False
@@ -103,7 +177,7 @@ def test_shared_overrides_and_inherited_shadows_update_open_views():
         del a.environment
         scene.shadows = True
         assert shadows() == [True, True]
-        a.style = bim.Style(bim.Material(color="blue"))
+        a.style = bim.Style(material=bim.Material(color="blue"))
         assert shadows() == [False, True]
         assert a.resolve(wall)["color"] == "orange"
         a.style += (bim.Style(study),)

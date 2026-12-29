@@ -60,7 +60,8 @@ def test_sun_cast_and_receive_change_pixels_without_reframing(origin):
         source=models,
         environment=sun,
         style=bim.Style(
-            bim.Material(color="white"), cast @ caster, receive @ receiver
+            material=bim.Material(color="white"),
+            behavior=(cast @ caster, receive @ receiver),
         ),
     )
     panel = _panel(view)
@@ -106,9 +107,11 @@ def test_surface_rules_split_only_active_batches_and_preserve_picking():
         source=model,
         environment=scene,
         style=bim.Style(
-            bim.Material(color="white", opacity=0.5),
-            bim.Behavior(cast_shadow=True) @ blue,
-            behavior @ wall @ red,
+            material=bim.Material(color="white", opacity=0.5),
+            behavior=(
+                bim.Behavior(cast_shadow=True) @ blue,
+                behavior @ wall @ red,
+            ),
         ),
     )
     panel = Presentation(view, canvas=RenderCanvas(), key=by_material)
@@ -164,7 +167,7 @@ def test_auto_cast_uses_ifc_and_explicit_opacity_before_feedback():
     view = bim.View(
         source=model,
         selection=cursor,
-        style=bim.Style(paint, override @ glass),
+        style=bim.Style(material=paint, behavior=override @ glass),
     )
     palette = Palette()
 
@@ -198,7 +201,10 @@ def test_translucent_wall_passes_sun_until_explicitly_overridden():
     view = bim.View(
         source=models,
         environment=scene,
-        style=bim.Style(bim.Material(opacity=0.25) @ caster, rule @ caster),
+        style=bim.Style(
+            material=bim.Material(opacity=0.25) @ caster,
+            behavior=rule @ caster,
+        ),
     )
     panel = _panel(view)
     try:

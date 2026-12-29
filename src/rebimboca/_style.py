@@ -6,7 +6,7 @@ from ._environment import Environment
 from ._material import Material
 
 
-def channel(name, value):
+def channel(name, value, owner="view"):
     """Validate a channel and preserve the supplied references."""
     items = as_tuple(value)
     family = families[name]
@@ -15,6 +15,11 @@ def channel(name, value):
         if not isinstance(source, family) or (
             family is Environment and source is not item
         ):
+            if owner == "Style":
+                raise TypeError(
+                    f"Style({name}=...) expects {family.__name__} "
+                    "or a flat tuple of that family."
+                )
             hint = next(
                 (
                     f" Use view.{key}."
@@ -31,17 +36,14 @@ def channel(name, value):
 
 
 class Style(_Content, _Node):
-    """Apply named channels after positional sources."""
+    """Inherit styles in order, then apply the three local channels."""
 
     __slots__ = ("_channels", "_content_sources", "_scene_sources")
-    composition = Composition(
-        Material, Behavior, Environment, restrictions=True
-    )
+    composition = Composition(restrictions=True)
 
     def __init__(
         self,
-        *sources,
-        style=None,
+        *styles,
         material=None,
         behavior=None,
         environment=None,
@@ -49,36 +51,26 @@ class Style(_Content, _Node):
         description=None,
         **extra,
     ):
-        named = channels(style, material, behavior, environment)
-        additions = tuple(item for items in named.values() for item in items)
-        super().__init__(sources + additions, name, description)
+        super().__init__(styles, name, description)
+        if "style" in extra:
+            raise TypeError("Pass base styles positionally: Style(*styles).")
         if extra:
             self._unknown(next(iter(extra)))
-        self._channels = {
-            key: tuple(
-                item
-                for item in self.composition
-                if isinstance(source_of(item), family)
-            )
-            for key, family in families.items()
-        }
-        self._content_sources = tuple(
-            item
-            for item in self.composition
-            if not isinstance(item, Environment)
+        self._channels = channels(
+            material, behavior, environment, owner="Style"
         )
-        self._scene_sources = tuple(
-            item
-            for item in self.composition
-            if isinstance(item, Environment)
-            or isinstance(item, Style)
-            and item._scene_sources
+        self._content_sources = styles + self.material + self.behavior
+        self._scene_sources = (
+            tuple(
+                item
+                for item in styles
+                if isinstance(item, Style) and item._scene_sources
+            )
+            + self.environment
         )
 
-    @property
-    def style(self):
-        """Direct style contributions in source order."""
-        return self._channels["style"]
+    def _is_empty(self):
+        return not self._content_sources and not self.environment
 
     @property
     def material(self):
@@ -112,11 +104,10 @@ families = {
 }
 
 
-def channels(style, material, behavior, environment):
+def channels(material, behavior, environment, *, owner="view"):
     """Normalize constructor arguments in precedence order."""
     return {
-        "style": channel("style", style),
-        "material": channel("material", material),
-        "behavior": channel("behavior", behavior),
-        "environment": channel("environment", environment),
+        "material": channel("material", material, owner),
+        "behavior": channel("behavior", behavior, owner),
+        "environment": channel("environment", environment, owner),
     }

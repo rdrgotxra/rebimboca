@@ -150,10 +150,10 @@ def test_mixed_sources_and_updated_membership():
 
 def test_membership_is_independent_of_visual_properties():
     paper = bim.Material(color="blue")
-    plan = bim.View(source="w", style=bim.Style(paper) @ "w")
+    plan = bim.View(source="w", style=bim.Style(material=paper) @ "w")
     assert "w" in plan
     assert plan.resolve("w") == {"color": "blue"}
-    plan.style = bim.Style(bim.presets.hidden)
+    plan.style = bim.Style(behavior=bim.presets.hidden)
     assert "w" in plan
     assert "d" not in plan.source
     assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
@@ -366,7 +366,8 @@ def test_resolution_visits_shared_sources_once():
     parent._declared = Traced(parent._declared)
     child = bim.Material(parent, opacity=0.7) @ "wall"
     view = bim.View(
-        source="wall", style=bim.Style(parent, child, bim.presets.hidden)
+        source="wall",
+        style=bim.Style(material=(parent, child), behavior=bim.presets.hidden),
     )
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.source.opacity
