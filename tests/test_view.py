@@ -73,14 +73,14 @@ def test_local_style_follows_the_shared_default():
     assert a.style is not b.style
     left, right = a.show(), b.show()
     try:
-        a.style = bim.Style(background="black")
+        a.environment = bim.Environment(background="black")
         assert left.colors == [original, "black"]
         assert right.colors == [original]
         assert default.background == original
         default.background = "ivory"
         assert left.colors[-1] == "black"
         assert right.colors[-1] == "ivory"
-        del a.style.background
+        del a.environment.background
         assert left.colors[-1] == "ivory"
         assert a.resolve() == b.resolve() == {"background": "ivory"}
     finally:
@@ -108,21 +108,20 @@ def test_only_style_is_a_public_layer():
 
 
 def test_resetting_style_restores_default_and_detaches_sources():
-    paper = bim.Style(
-        bim.Material(color="gray", opacity=0.5), background="ivory"
-    )
+    paper = bim.Material(color="gray", opacity=0.5)
+    scene = bim.Environment(background="ivory")
     study = bim.Material(color="red") @ "wall"
     composed = bim.Style(paper, study)
-    view = bim.View(source="wall", style=composed)
+    view = bim.View(source="wall", style=composed, environment=scene)
     port = view.show()
     assert view.style is composed
     assert view.resolve("wall") == {"color": "red", "opacity": 0.5}
     assert view.resolve() == {"background": "ivory"}
-    paper.background = "white"
+    scene.background = "white"
     assert port.colors[-1] == "white"
     del view.style
-    assert view.resolve("wall") == bim.presets.default.resolve("wall")
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve("wall") == {}
+    assert view.resolve() == {"background": "white"}
     assert view not in consumers(paper)
     assert view not in consumers(study.source)
     view.style = composed
@@ -133,11 +132,11 @@ def test_resetting_style_restores_default_and_detaches_sources():
 
 
 def test_view_keeps_its_definition_without_a_viewport():
-    paper = bim.Style()
-    view = bim.View(style=paper)
-    assert view.style is paper
+    paper = bim.Environment()
+    view = bim.View(environment=paper)
+    assert view.environment is paper
     empty = bim.View()
-    assert empty.style is None
+    assert empty.environment is None
     assert empty.source() == frozenset()
     assert not consumers(paper)
     with pytest.raises(AttributeError):
@@ -159,13 +158,17 @@ def test_view_keeps_its_definition_without_a_viewport():
 
 def test_views_share_a_base_and_keep_independent_styles():
     walls = {"w1", "w2"}
-    paper = bim.Style(bim.Material(opacity=0.8), background="ivory")
+    paper = bim.Material(opacity=0.8)
     faint = bim.Material(opacity=0.3)
     first = bim.Material(faint) @ walls
     review = bim.Style(
         first, bim.Material(opacity=0.5) @ {"w1"}, bim.presets.hidden @ walls
     )
-    plan = bim.View(source=(*walls, "door"), style=(paper, review))
+    plan = bim.View(
+        source=(*walls, "door"),
+        style=(paper, review),
+        environment=bim.Environment(background="ivory"),
+    )
     section = bim.View(source=plan.source, style=paper)
     assert plan.resolve() == {"background": "ivory"}
     assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
@@ -183,12 +186,12 @@ def test_views_share_a_base_and_keep_independent_styles():
     assert plan.resolve("w2")["opacity"] == 0.4
 
     saved = plan.style
-    plan.style = bim.Style(bim.Material(opacity=0.6), background="#263648")
+    plan.style = bim.Material(opacity=0.6)
     assert plan.resolve("w1") == {"opacity": 0.6}
     plan.style = saved
     assert plan.resolve("w1") == {"opacity": 0.5, "visible": False}
     del plan.style
-    assert plan.resolve("w1") == bim.presets.default.resolve("w1")
+    assert plan.resolve("w1") == {}
     assert section.resolve("w1") == {"opacity": 0.8}
 
 
@@ -207,12 +210,13 @@ def test_style_contributes_inherited_values_at_its_own_position():
 def test_resolution_is_fresh_and_preserves_zero_and_false():
     view = bim.View(
         source={"wall", "door"},
-        style=bim.Material(opacity=1, visible=True),
+        style=(bim.Material(opacity=1), bim.Behavior(visible=True)),
     )
     assert view.resolve() == bim.presets.default.resolve()
+    view.environment = bim.Environment(background="blue")
     view.style = (
-        view.style,
-        bim.Style(bim.Material(opacity=0), background="blue"),
+        *view.style,
+        bim.Material(opacity=0),
         bim.presets.hidden @ "wall",
     )
     view.resolve("wall").clear()
@@ -235,29 +239,30 @@ def test_view_rejects_unknown_attributes_and_non_style_values():
 
 
 def test_single_style_edits_reach_tuple_consumers_once():
-    paper = bim.Style(background="white")
+    paper = bim.Material(color="white")
     single = bim.View(style=paper)
-    study = bim.View()
-    study.style = paper, bim.Style(background="gray"), paper
+    study = bim.View(
+        source="wall", style=(paper, bim.Material(color="gray"), paper)
+    )
     port = study.show()
     try:
-        single.style.background = "blue"
-        assert paper.background == "blue"
-        assert port.colors == ["white", "blue"]
-        assert study.resolve()["background"] == "blue"
+        single.style.color = "blue"
+        assert paper.color == "blue"
+        assert len(port.colors) == 2
+        assert study.resolve("wall")["color"] == "blue"
     finally:
         study.close()
 
 
 def test_tuple_is_preserved_and_has_no_local_settings():
-    paper = bim.Style(background="white")
+    paper = bim.Material(color="white")
     rule = bim.Material(color="red") @ "wall"
     layers = paper, rule
     view = bim.View(source="wall", style=layers)
     assert view.style is layers
     with pytest.raises(AttributeError):
-        view.style.background = "black"
-    assert paper.background == "white"
+        view.style.color = "black"
+    assert paper.color == "white"
     assert view.resolve("wall") == {"color": "red"}
     view.style = (paper,)
     assert view.style == (paper,)
@@ -277,12 +282,12 @@ def test_invalid_layers_preserve_previous_binding(bad):
     assert view.style is paper
 
 
-def test_styles_are_temporary_and_do_not_change_other_views():
-    paper = bim.Style(background="white")
-    night = bim.Style(background="black")
-    plan = bim.View(style=paper)
-    plan.style = (paper, night)
-    section = bim.View(style=paper)
+def test_environments_are_temporary_and_do_not_change_other_views():
+    paper = bim.Environment(background="white")
+    night = bim.Environment(background="black")
+    plan = bim.View(environment=paper)
+    plan.environment = bim.Environment(paper, night)
+    section = bim.View(environment=paper)
     left, right = plan.show(), section.show()
     paper.background = "orange"
     assert left.colors == ["black", "black"]
@@ -292,25 +297,25 @@ def test_styles_are_temporary_and_do_not_change_other_views():
     night.background = "blue"
     assert plan.resolve() == {"background": "blue"}
     reopened = plan.show()
-    plan.style = paper
-    assert plan.style is paper
+    plan.environment = paper
+    assert plan.environment is paper
     assert reopened.colors == ["blue", "orange"]
     assert right.colors == ["white", "orange"]
 
 
 def test_shared_occurrences_resolve_in_order_and_notify_once():
-    paper = bim.Style(background="white")
-    night = bim.Style(background="black")
-    view = bim.View(style=paper)
-    view.style = (paper, night, paper)
+    paper = bim.Environment(background="white")
+    night = bim.Environment(background="black")
+    view = bim.View(environment=paper)
+    view.environment = bim.Environment(paper, night, paper)
     viewport = view.show()
     paper.background = "red"
     assert viewport.colors == ["white", "red"]
-    view.style = (paper, night)
+    view.environment = bim.Environment(paper, night)
     assert viewport.colors == ["white", "red", "black"]
-    view.style = paper
+    view.environment = paper
     assert viewport.colors == ["white", "red", "black", "red"]
-    del view.style
+    del view.environment
     assert viewport.colors == [
         "white",
         "red",
@@ -323,21 +328,21 @@ def test_shared_occurrences_resolve_in_order_and_notify_once():
     assert not consumers(paper)
 
 
-def test_replacing_style_tracks_only_current_sources():
-    old = bim.Style(background="white")
-    night = bim.Style(background="black")
-    view = bim.View(style=(old, night))
+def test_replacing_environment_tracks_only_current_sources():
+    old = bim.Environment(background="white")
+    night = bim.Environment(background="black")
+    view = bim.View(environment=bim.Environment(old, night))
     viewport = view.show()
-    tint = bim.Style(background="blue")
-    view.style = tint
+    tint = bim.Environment(background="blue")
+    view.environment = tint
     for invalid in (1, "wall"):
         with pytest.raises(TypeError):
-            view.style = invalid
-    assert view.style is tint
+            view.environment = invalid
+    assert view.environment is tint
     old.background = "red"
     night.background = "red"
     tint.background = "green"
-    del view.style
+    del view.environment
     assert viewport.colors == [
         "black",
         "blue",
@@ -347,12 +352,12 @@ def test_replacing_style_tracks_only_current_sources():
 
 
 def test_dropping_an_occurrence_unsubscribes_only_that_view():
-    paper = bim.Style(background="white")
-    review = bim.Style(paper)
+    paper = bim.Environment(background="white")
+    review = bim.Environment(paper)
     plan, section = bim.View(), bim.View()
-    plan.style = section.style = review
+    plan.environment = section.environment = review
     left, right = plan.show(), section.show()
-    del plan.style
+    del plan.environment
     paper.background = "blue"
     assert left.colors == ["white", bim.presets.default.background]
     assert right.colors == ["white", "blue"]
@@ -360,15 +365,15 @@ def test_dropping_an_occurrence_unsubscribes_only_that_view():
     assert consumers(paper) == {section}
 
 
-def test_style_assignment_and_deletion_update_live_sources():
-    paper = bim.Style(background="white")
-    night = bim.Style(background="black")
+def test_environment_assignment_and_deletion_update_live_sources():
+    paper = bim.Environment(background="white")
+    night = bim.Environment(background="black")
     view = bim.View()
     viewport = view.show()
-    view.style = (paper, night)
-    assert view.style == (paper, night)
-    del view.style
-    assert view.style is None
+    view.environment = bim.Environment(paper, night)
+    assert view.environment.composition == (paper, night)
+    del view.environment
+    assert view.environment is None
     paper.background = "red"
     night.background = "blue"
     assert viewport.colors == [
@@ -389,12 +394,12 @@ def test_equal_components_and_empty_deletions_do_not_refresh():
     assert viewport.colors == [bim.presets.default.background]
 
 
-def test_distinct_styles_with_equal_declarations_switch_subscriptions():
-    first = bim.Style(background="white")
-    second = bim.Style(background="white")
-    view = bim.View(style=first)
+def test_distinct_environments_with_equal_declarations_switch_subscriptions():
+    first = bim.Environment(background="white")
+    second = bim.Environment(background="white")
+    view = bim.View(environment=first)
     viewport = view.show()
-    view.style = second
+    view.environment = second
     first.background = "red"
     second.background = "blue"
     assert viewport.colors == ["white", "white", "blue"]
@@ -438,8 +443,11 @@ def test_style_does_not_keep_observers_alive():
 
 
 def test_failure_does_not_undo_a_declaration_or_skip_other_views():
-    style = bim.Style()
-    bad, good = bim.View(style=style).show(), bim.View(style=style).show()
+    style = bim.Environment()
+    bad, good = (
+        bim.View(environment=style).show(),
+        bim.View(environment=style).show(),
+    )
 
     def fail(color, **kwargs):
         raise RuntimeError("cannot draw")
@@ -454,14 +462,14 @@ def test_failure_does_not_undo_a_declaration_or_skip_other_views():
 
 
 def test_specialization_does_not_copy_source_subscriptions():
-    class Paper(bim.Style):
+    class Paper(bim.Environment):
         pass
 
     paper = Paper(background="white")
-    plan = bim.View(style=paper)
+    plan = bim.View(environment=paper)
     left = plan.show()
-    detail = bim.Style(paper, background="black")
-    section = bim.View(style=detail)
+    detail = bim.Environment(paper, background="black")
+    section = bim.View(environment=detail)
     right = section.show()
     detail.background = "blue"
     assert left.colors == ["white"]
@@ -473,13 +481,13 @@ def test_specialization_does_not_copy_source_subscriptions():
     plan.close()
 
 
-def test_deleting_style_restores_default_and_detaches_sources():
-    paper = bim.Style(background="white")
-    ink = bim.Style(background="black")
-    view = bim.View(style=(paper, ink))
+def test_deleting_environment_restores_default_and_detaches_sources():
+    paper = bim.Environment(background="white")
+    ink = bim.Environment(background="black")
+    view = bim.View(environment=bim.Environment(paper, ink))
     viewport = view.show()
-    del view.style
-    assert view.style is None
+    del view.environment
+    assert view.environment is None
     assert view.resolve() == bim.presets.default.resolve()
     paper.background = "red"
     ink.background = "blue"
@@ -493,11 +501,10 @@ def test_composition_keeps_scopes_and_local_precedence():
     study = bim.Style(
         glass @ "window",
         bim.presets.hidden @ "roof",
-        background="blue",
     )
     override = bim.Material()
     plan = bim.Style(study, override) @ floor
-    assert study.resolve() == {"background": "blue"}
+    assert study.resolve() == {}
     assert plan.resolve() == {}
     assert override.opacity is None
     assert plan.resolve("window") == {"opacity": 0.4}
@@ -522,7 +529,7 @@ def test_deep_composition_keeps_live_sources_without_recursion():
     port = view.show()
     base.opacity = 0.6
     assert len(port.colors) == 2
-    assert study.declared == {}
+    assert not hasattr(study, "declared")
     assert study.resolve("wall") == view.resolve("wall")
     assert view.resolve("wall")["opacity"] == 0.6
     assert view.resolve("wall")["visible"] is True
@@ -531,14 +538,15 @@ def test_deep_composition_keeps_live_sources_without_recursion():
 
 def test_nested_sources_refresh_once_and_keep_precedence():
     base = bim.Material(opacity=0.2)
-    middle = bim.Material(base, opacity=0.3)
+    behavior = bim.Behavior()
+    middle = bim.Style(bim.Material(base, opacity=0.3), behavior)
     view = bim.View(source="w", style=(middle, base))
     port = view.show()
     assert view.resolve("w") == {"opacity": 0.2}
     base.opacity = 0.1
     assert len(port.colors) == 2
     assert view.resolve("w")["opacity"] == 0.1
-    middle.visible = False
+    behavior.visible = False
     assert len(port.colors) == 3
     assert view.resolve("w")["visible"] is False
     view.close()
@@ -567,13 +575,13 @@ def test_absent_layers_create_no_styles_and_none_detaches():
     assert a.resolve(None) == a.resolve() == bim.presets.default.resolve()
     assert a.explain(None) == a.explain()
     assert "style=None" in repr(a)
-    paper = bim.Style(background="blue")
-    a.style = paper
+    paper = bim.Environment(background="blue")
+    a.environment = paper
     assert paper in a._dependencies.definitions
     assert a.resolve() == {"background": "blue"}
-    a.style = None
+    a.environment = None
     assert paper not in a._dependencies.definitions
-    assert a.style is None
+    assert a.environment is None
     assert a.resolve() == bim.presets.default.resolve()
 
 
@@ -667,10 +675,10 @@ def test_rejected_high_priority_path_does_not_hide_shared_defaults():
 
 
 def test_none_restores_shared_background_and_only_notifies_on_change():
-    base = bim.Style(background="white")
-    local = bim.Style(base, background="black")
-    first = bim.View(style=local).show()
-    second = bim.View(style=local).show()
+    base = bim.Environment(background="white")
+    local = bim.Environment(base, background="black")
+    first = bim.View(environment=local).show()
+    second = bim.View(environment=local).show()
     try:
         local.background = None
         local.background = None
@@ -684,12 +692,12 @@ def test_none_restores_shared_background_and_only_notifies_on_change():
 
 def test_view_and_style_resolve_the_same_shared_graph():
     finish = bim.Material(opacity=0.4)
-    base = bim.Style(finish, background="white")
+    base = bim.Style(finish)
     lower = bim.Style(base, bim.Material(color="red"))
     upper = bim.Style(base @ "wall", bim.presets.hidden @ "door")
     view = bim.View(source=("wall", "door"), style=(lower, upper))
-    combined = bim.Style(bim.presets.default, lower, upper)
-    assert view.resolve() == {"background": combined.resolve()["background"]}
+    combined = bim.Style(lower, upper)
+    assert view.resolve() == bim.presets.default.resolve()
     for element in view.source:
         assert view.resolve(element) == combined.resolve(element)
     view.style = upper
@@ -698,7 +706,7 @@ def test_view_and_style_resolve_the_same_shared_graph():
     assert len(screen.colors) == 2
     assert view.resolve("wall")["opacity"] == 0.8
     del view.style
-    assert view.resolve("wall") == bim.presets.default.resolve("wall")
+    assert view.resolve("wall") == {}
     view.close()
 
 

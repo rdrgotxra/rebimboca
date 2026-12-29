@@ -1,8 +1,8 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import Restriction, resolve
-from ._material import Material, appearance
+from ._definition import Restriction, _Definition, resolve, source_of
+from ._material import appearance
 
 
 def describe_style(item, depth=4):
@@ -19,17 +19,23 @@ def describe_style(item, depth=4):
     values = [describe_style(source, depth - 1) for source in item.composition]
     if item.name is not None:
         values.append(f"name={item.name!r}")
-    values.extend(f"{k}={v!r}" for k, v in item.declared.items())
+    if isinstance(item, _Definition):
+        values.extend(f"{k}={v!r}" for k, v in item._declared.items())
     return f"{type(item).__name__}({', '.join(values)})"
 
 
 def describe_view(view):
     """Summarize the definition without evaluating user queries."""
     name = f"name={view.name!r}, " if view.name is not None else ""
+    environment = (
+        f"environment={view.environment!r}, "
+        if view.environment is not None
+        else ""
+    )
     return (
         f"View({name}source={len(view._content)}, "
         f"style={view.style!r}, "
-        f"open={bool(view._presentations)})"
+        f"{environment}open={bool(view._presentations)})"
     )
 
 
@@ -53,13 +59,12 @@ class _Trace:
             )
 
 
-def _trace(layers, element, surface, *, domain="view"):
+def _trace(layers, element, surface):
     trace = _Trace(layers)
     settings = resolve(
         [root for _, root in layers],
         element,
         surface,
-        domain=domain,
         trace=trace,
     )
     report = {"resolved": settings, "decisions": trace.decisions}
@@ -75,9 +80,9 @@ def _trace(layers, element, surface, *, domain="view"):
 
 
 def explain_definition(item, element, surface):
-    source = item.source if isinstance(item, Restriction) else item
-    layer = "material" if isinstance(source, Material) else "style"
-    return _trace(((layer, item),), element, surface, domain=source._domain)
+    family = type(source_of(item)).composition.families[0]
+    layer = family.__name__.lower()
+    return _trace(((layer, item),), element, surface)
 
 
 def explain(view, element, surface):
@@ -90,14 +95,15 @@ def explain(view, element, surface):
             "decisions": {},
         }
 
-    resolved = view.resolve(element, surface=surface)
-    layers = [
-        ("default" if i == 0 else "style", item)
-        for i, item in enumerate(view._layers())
-    ]
-    layers.extend(view._feedback(element, resolved))
     global_view = element is None and surface is None
+    if global_view:
+        layers = list(zip(("default", "environment"), view._environments()))
+    else:
+        layers = [("style", item) for item in view._layers()]
     report = _trace(layers, element, surface)
+    resolved = report["resolved"]
+    if not global_view and (feedback := view._feedback(element, resolved)):
+        report = _trace([*layers, *feedback], element, surface)
     return {
         "content": "view" if global_view else "included",
         "resolved": resolved,

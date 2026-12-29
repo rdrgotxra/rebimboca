@@ -8,10 +8,9 @@ if TYPE_CHECKING:
     from ._geometry import Occurrence
 
 from . import _ifc, _validate
-from ._definition import Composition, Setting, _Definition
+from ._behavior import Behavior
+from ._definition import Composition, Setting, _Content, _Definition
 
-DEFAULT_VISIBLE = True
-DEFAULT_SELECTABLE = True
 DEFAULT_SHADING = "smooth"
 
 
@@ -40,27 +39,16 @@ def _side(value):
     return value
 
 
-class Material(_Definition):
-    """Define content appearance, visibility and picking.
+class Material(_Content, _Definition):
+    """Define the appearance of graphical content.
 
     Specialize unrestricted materials with local overrides. Apply the
     result to a target with @ or distribute it in a Style.
     """
 
     __slots__ = ()
-    _domain = "content"
     composition = Composition()
 
-    visible = Setting(
-        bool,
-        default=DEFAULT_VISIBLE,
-        doc="Whether the targeted content is drawn.",
-    )
-    selectable = Setting(
-        bool,
-        default=DEFAULT_SELECTABLE,
-        doc="Whether the pointer may select the element.",
-    )
     opacity = Setting(
         _validate.opacity,
         doc="Opacity of the targeted content.",
@@ -78,8 +66,6 @@ class Material(_Definition):
         *sources,
         name=None,
         description=None,
-        visible=None,
-        selectable=None,
         color=None,
         opacity=None,
         shading=None,
@@ -91,8 +77,6 @@ class Material(_Definition):
             sources,
             name,
             description,
-            visible=visible,
-            selectable=selectable,
             color=color,
             opacity=opacity,
             shading=shading,
@@ -109,7 +93,7 @@ class Material(_Definition):
         to decide which occurrences to draw.
         """
         effective = appearance(
-            {"selectable": False} | self.resolve(), ("white", 1)
+            self.resolve() | {"selectable": False}, ("white", 1)
         )
         return _make(*effective)
 
@@ -135,7 +119,7 @@ def appearance(props, original):
     return _Appearance(
         color,
         opacity,
-        props.get("selectable", DEFAULT_SELECTABLE),
+        props.get("selectable", Behavior.selectable.default),
         "unlit" if masked else props.get("shading", DEFAULT_SHADING),
         "screen_bayer" if masked else props.get("blend", blend),
         props.get("side", "both"),

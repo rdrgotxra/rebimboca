@@ -7,14 +7,14 @@ import numpy as np
 import pygfx as gfx
 
 from . import _runtime
+from ._environment import Environment
 from ._material import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
-from ._style import _FALLBACK_BACKGROUND
 from ._view import View
 
 
 def _background_color(view):
-    return view.resolve().get("background", _FALLBACK_BACKGROUND)
+    return view.resolve().get("background", Environment.background.default)
 
 
 def render(view, size):

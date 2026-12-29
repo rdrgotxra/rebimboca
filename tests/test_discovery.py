@@ -128,7 +128,8 @@ def test_description_is_optional_free_form_text():
     assert paper.description == text
     assert view.description == ""
     assert text not in repr(paper)
-    assert paper.declared == {} and paper.resolve() == {}
+    assert not hasattr(paper, "declared")
+    assert paper.resolve() == {}
     assert view.resolve() == bim.presets.default.resolve()
     paper.description = "Outra descrição."
     view.description = None

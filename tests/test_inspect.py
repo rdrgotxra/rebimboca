@@ -4,12 +4,15 @@ import rebimboca as bim
 
 
 def test_explain_reports_nested_scope_and_shadowed_declarations():
-    base = bim.Style(bim.Material(color="blue"), background="ivory")
+    base = bim.Material(color="blue")
+    scene = bim.Environment(background="ivory")
     red = bim.Material(color="red")
     rule = red @ "w"
     top = bim.Style(rule) @ ["w", "d"]
-    view = bim.View(source=["w", "d", "x"], style=(base, top))
-    assert view.explain()["decisions"]["background"][0]["definition"] is base
+    view = bim.View(
+        environment=scene, source=["w", "d", "x"], style=(base, top)
+    )
+    assert view.explain()["decisions"]["background"][0]["definition"] is scene
     assert view.explain("x")["content"] == "included"
     assert view.explain("outside")["content"] == "outside"
     assert view.explain("d")["presented"] == {"color": "blue"}
@@ -33,7 +36,7 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
 
 
 def test_explain_reports_selectable_declarations():
-    study = bim.Material(selectable=False) @ "wall"
+    study = bim.Behavior(selectable=False) @ "wall"
     view = bim.View(source="wall", style=study)
     report = view.explain("wall")
     assert report["presented"]["selectable"] is False

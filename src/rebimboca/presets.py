@@ -1,6 +1,8 @@
 """Declare shared visual presets with editable local declarations."""
 
+from ._behavior import Behavior
 from ._definition import Setting
+from ._environment import Environment
 from ._material import Material
 from ._style import Style
 
@@ -23,15 +25,13 @@ class _Ghost(Material):
     screen_mask = Setting(bool)
 
 
-default = Style(background="#e3e9ee")
+default = Environment(background="#e3e9ee")
 selected = Material(color="#ff9d00", opacity=1)
 highlight = Material(color="#ffb000")
-hidden = Material(visible=False)
-visible = Material(visible=True)
-ghost = _Ghost(
-    color="#b6c2ce",
-    screen_mask=True,
-    opacity=0.25,
-    selectable=False,
+hidden = Behavior(visible=False)
+visible = Behavior(visible=True)
+ghost = Style(
+    _Ghost(color="#b6c2ce", screen_mask=True, opacity=0.25),
+    Behavior(selectable=False),
 )
 alert = Material(color="#ff6347")

@@ -4,6 +4,7 @@ from threading import local
 from weakref import WeakSet
 
 from ._definition import Contribution, dependencies
+from ._environment import Environment
 from ._ifc import invalidate, is_model
 from ._selection import (
     _Expression,
@@ -25,7 +26,7 @@ def notify(definition):
         if definition in view._dependencies.definitions
     ]
     if affected:
-        refresh(affected, view_only=definition._domain == "view")
+        refresh(affected, view_only=isinstance(definition, Environment))
 
 
 def updating():

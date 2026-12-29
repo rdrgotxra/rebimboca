@@ -35,15 +35,22 @@ def _(bim, mo, model):
     ]
     clay = bim.Material(color="#afbaca", shading="flat")
     glass = bim.Material(color="lightblue", opacity=0.3)
-    paper = bim.Style(clay, glass @ glazing, background="#f5f2ec")
+    paper = bim.Style(clay, glass @ glazing)
+    scene = bim.Environment(background="#f5f2ec")
     walls = model.by_type("IfcWall")
     left = bim.View(
         source=model,
         style=(paper, bim.presets.alert @ walls),
+        environment=scene,
         selection=cursor,
     )
-    right = bim.View(source=model, style=paper, selection=cursor)
-    return cursor, left, paper, picked, right, walls
+    finish = bim.Material()
+    interaction = bim.Behavior()
+    study = bim.Style(finish, interaction) @ walls
+    right = bim.View(
+        source=model, style=(paper, study), environment=scene, selection=cursor
+    )
+    return cursor, finish, interaction, left, paper, picked, right
 
 
 @app.cell
@@ -56,17 +63,29 @@ def _(left, mo, right):
 
 @app.cell
 def _(mo):
-    opacity = mo.ui.slider(0, 1, step=0.1, value=0.4, label="Paredes")
+    opacity = mo.ui.slider(0, 1, step=0.1, value=0.4, label="Opacidade")
+    visible = mo.ui.checkbox(value=True, label="Mostrar paredes")
+    selectable = mo.ui.checkbox(
+        value=True, label="Permitir clique nas paredes"
+    )
     clear = mo.ui.run_button(label="Limpar seleção")
     refresh = mo.ui.run_button(label="Atualizar IFC")
     close = mo.ui.run_button(label="Fechar vistas")
-    mo.hstack([opacity, clear, refresh, close])
-    return clear, close, opacity, refresh
+    mo.vstack(
+        [
+            mo.md("**Paredes na vista da direita**"),
+            mo.hstack([opacity, visible, selectable]),
+            mo.hstack([clear, refresh, close]),
+        ]
+    )
+    return clear, close, opacity, refresh, selectable, visible
 
 
 @app.cell
-def _(bim, opacity, paper, right, walls):
-    right.style = (paper, bim.Material(opacity=opacity.value) @ walls)
+def _(finish, interaction, opacity, selectable, visible):
+    finish.opacity = opacity.value
+    interaction.visible = visible.value
+    interaction.selectable = selectable.value
 
 
 @app.cell

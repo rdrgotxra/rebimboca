@@ -1,24 +1,18 @@
 # Composição de estilos e acabamentos
 
-`View.style` e `Style(*sources)` aceitam a mesma sequência de estilos,
-materiais e restrições. Para migrar `Style(material=m)`, use `Style(m)`
-ou `view.style = m`. Para uma tupla, `Style(*regras)` preserva a ordem.
-`Style.material` saiu. Para mudar a estrutura, reatribua `view.style`;
-para ajustar um acabamento compartilhado, edite o próprio material.
-`Material(*sources)` aceita apenas materiais irrestritos. O descriptor
-`Composition` valida as referências de cada família. `composition`
-expõe a tupla fixa e `declared` mostra as declarações locais.
-
-`Setting(tipo)` recebe seu domínio da família da definição. `Material`
-declara aparência, visibilidade e seleção por clique. `Style` declara
-globais e organiza a composição. Sob `@`, os globais são ignorados.
+`View.style` e `Style(*sources)` aceitam estilos, materiais, comportamentos
+e suas restrições. `Style` preserva a ordem e as referências sem declarar
+Settings. `Material` define aparência; `Behavior`, visibilidade e clique.
+`View.environment` recebe um `Environment` especializado sobre o ambiente
+padrão. Cada família declarativa herda apenas fontes da própria família.
 A última
 declaração aplicável vence por propriedade entre famílias, com os valores
 locais depois das fontes. Assim, trocar a ordem entre um estilo e um
 material pode mudar a cor sem mudar o sombreamento.
 
 `resolve(element, surface=...)` consulta o conteúdo conjunto sem realce.
-`view.resolve()` e `style.resolve()` consultam os globais.
+`view.resolve()` consulta o ambiente efetivo; `style.resolve()` reúne
+apenas o conteúdo irrestrito.
 `material.resolve()` inclui a herança do material.
 Em `explain`, `decisions` reúne as contribuições
 por propriedade. Cada entrada identifica `definition` e o caminho completo
@@ -208,11 +202,10 @@ import rebimboca as bim
 arch = ifc.open("architecture.ifc")
 walls = arch.by_type("IfcWall")
 doors = arch.by_type("IfcDoor")
-paper = bim.Style(background="ivory")
+paper = bim.Environment(background="ivory")
 context = bim.presets.ghost @ walls
-review = bim.View(source=arch, name="Revisão")
+review = bim.View(source=arch, name="Revisão", environment=paper)
 review.style = (
-    paper,
     context,
     # bim.presets.highlight @ doors,
 )
@@ -236,20 +229,17 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
   permite atualizar consumidores sem manter vistas abandonadas vivas.
 - **Composição visual por barra vertical saiu.** A árvore binária acidental
   exigia achatamento para inspeção. Style(a, b, c) guarda referências
-  diretas e admite declarações locais. Style(a, Style(b, c)) preserva o
+  diretas. Style(a, Style(b, c)) preserva o
   agrupamento intencional. Fontes são posicionais. O operador de união
   continua válido para seleções.
-- **A tupla pertence ao usuário.** Ao receber `rules = paper, context`,
-  `review.style = rules` preserva `review.style is rules`. A tupla não
-  possui settings. Já `review.style = paper` permite editar o próprio
-  paper através da vista, afetando todos os seus consumidores. Para uma
-  variação editável, use `bim.Style(*rules, background="white")`.
+- **A tupla pertence ao usuário.** Ao receber `rules = base, context`,
+  `review.style = rules` preserva `review.style is rules`. Para uma
+  variação editável, use `bim.Style(*rules, bim.Material(opacity=0.5))`.
   None e del removem a atribuição. Uma tupla vazia preserva a forma e
   deixa valer o padrão. Listas e tuplas aninhadas são rejeitadas.
-- **A restrição continua distinta.** `regra = paper @ walls` cria uma
-  restrição imutável. `regra.source` continua editável. `regra.selections`
-  preserva os vínculos e `regra.selection` só vale com um alvo. Globais
-  são ignorados em estilos restritos, mesmo quando herdados.
+- **A restrição continua distinta.** `regra = base @ walls` cria uma
+  restrição imutável. `regra.source` mantém a referência. `regra.selections`
+  preserva os vínculos e `regra.selection` só vale com um alvo.
 - **Selection aparece pouco por intenção.** Coleções fixam os membros
   iniciais. Funções sem argumentos são consultas reavaliadas em update.
   Selection serve quando a própria mudança do conjunto deve notificar
@@ -259,10 +249,9 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
 
 ## O experimento de definições
 
-`Style` organiza a vista e as intervenções no conteúdo. `Material`
-descreve a apresentação gráfica do conteúdo. Ambos admitem fontes posicionais, declarações
-locais, `del`, `None`, `@`, `resolve` e `explain`. Para distribuir
-materiais, use as fontes da vista ou do estilo.
+`Style` distribui as intervenções no conteúdo. Edite as definições de
+aparência e comportamento que o compõem. `Environment` é independente:
+remover o estilo preserva o ambiente, e vice-versa.
 
 ```python
 flat = bim.Material(shading="flat")
@@ -275,8 +264,8 @@ assert pane["resolved"]["opacity"] == 0.3
 assert frame["resolved"] == {"shading": "flat"}
 ```
 
-- A tupla e o composto têm o mesmo efeito por propriedade. O composto
-  pode receber intervenções locais. Para `Style` e `Material`, **cada**
+- A tupla e o composto têm o mesmo efeito por propriedade. Para uma
+  contribuição de conteúdo, **cada**
   alvo de `@` deve conter o elemento, a superfície ou o nome exato do
   `IfcSurfaceStyle`. A janela e seu vidro satisfazem alvos diferentes.
   Intersectar os conjuntos antes da consulta perderia essa possibilidade.
@@ -292,7 +281,7 @@ assert frame["resolved"] == {"shading": "flat"}
 
 ## Caminho da informação
 
-1. Em _definition.py, Setting valida as declarações de Style e Material.
+1. Em _definition.py, Setting valida as declarações de Material, Behavior e Environment.
    Ler um atributo ausente devolve None. Atribuir None ou usar del
    remove a declaração. Setting._store também serve ao construtor, sem
    emitir avisos na criação. `_walk` percorre primeiro as contribuições
@@ -302,12 +291,12 @@ assert frame["resolved"] == {"shading": "flat"}
    A validação das famílias ocorre na composição. A resolução de conteúdo
    segue a mesma precedência para todas elas. `__init__.py` reexporta
    `Setting` sem expor a classe base.
-2. Em _view.py, View combina presets.default e as contribuições atribuídas.
+2. Em _view.py, View resolve o ambiente e o conteúdo separadamente.
    _bind_layers registra as dependências na própria vista, inclusive
    fontes vazias. _runtime.notify consulta esses conjuntos nas vistas
    vivas. Removemos _users e _subscriptions. Os vínculos entre grupos
    derivados e suas entradas continuam em _selection.py.
-   Editar um estilo compartilhado notifica cada vista interessada uma vez.
+   Editar uma definição compartilhada notifica cada vista interessada uma vez.
    `resolve` ignora o realce. A apresentação aplica o realce por último
    às partes visíveis. `explain` mostra decisões e caminhos,
    sem prever a cor final do pixel.
@@ -334,15 +323,15 @@ O antigo ghost equivalia a Style(opacity=0.3). Uma pilha de superfícies
 ganhava peso visual com a profundidade. Para um contexto de referência,
 queríamos preservar a leitura do objeto principal mesmo em modelos densos.
 
-Em presets.py, ghost declara uma definição de material uniforme sem
-iluminação, opacity=0.25 e selectable=False. O material pygfx é criado sob
+Em presets.py, ghost combina um material uniforme sem iluminação com
+opacity=0.25 e Behavior(selectable=False). O material pygfx é criado sob
 demanda. A máscara Bayer usa a mesma coordenada de tela em todos os meshes.
 Com a mesma cor e cobertura, os fragmentos cobrem as mesmas amostras.
 O teste de profundidade respeita o primeiro plano opaco. O contexto não
 escreve profundidade e permite clicar através dele. Um ghost selecionável
 usa o mecanismo de picking auxiliar já existente.
 
-- `bim.Material(bim.presets.ghost, selectable=True)` permite clicar no contexto.
+- `bim.Style(bim.presets.ghost, bim.Behavior(selectable=True))` permite clicar no contexto.
 - `bim.Material(opacity=0.25)` mantém os acabamentos e admite acumulação.
   O caminho padrão translúcido continua usando weighted_blend. A exatidão
   física do vidro permanece aberta.

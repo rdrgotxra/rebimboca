@@ -101,9 +101,8 @@ def test_ifc_cylinder_keeps_smooth_normals_and_distinguishes_shading():
     def render(*sources):
         view = bim.View(
             source=model,
-            style=bim.Style(
-                *sources, bim.Material(color="#afbaca"), background="white"
-            ),
+            style=bim.Style(*sources, bim.Material(color="#afbaca")),
+            environment=bim.Environment(background="white"),
         )
         return view.render((240, 200))
 
@@ -120,7 +119,8 @@ def test_material_shading_changes_refresh_attached_presentation():
     material = bim.Material()
     view = bim.View(
         source=model,
-        style=bim.Style(material, background="white"),
+        style=material,
+        environment=bim.Environment(background="white"),
     )
     port = view.present(RenderCanvas(size=(160, 120), pixel_ratio=1))
     try:
@@ -244,14 +244,14 @@ def test_selectable_style_controls_picking_and_material_batches():
     other = model.create_entity(
         "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
     )
-    view = bim.View(source=model, style=bim.Material(selectable=False) @ wall)
+    view = bim.View(source=model, style=bim.Behavior(selectable=False) @ wall)
     shapes = view._geometry.shapes()
     parts = Palette().resolve(view._visible(), shapes)
     first, second = parts[wall, None], parts[other, None]
     assert first.material.pick_write is False
     assert second.material.pick_write is True
     assert first.material is not second.material
-    view.style = bim.Material(selectable=True)
+    view.style = bim.Behavior(selectable=True)
     parts = Palette().resolve(view._visible(), shapes)
     assert all(part.material.pick_write for part in parts.values())
     assert len({part.material for part in parts.values()}) == 1

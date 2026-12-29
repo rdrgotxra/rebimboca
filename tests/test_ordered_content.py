@@ -132,7 +132,7 @@ def test_visibility_picking_and_selection_follow_each_surface(layout):
     model, wall, red, blue = _two_parts()
     cursor = bim.Selection()
     restore = bim.Material(opacity=0.5)
-    block = bim.Material(visible=False, selectable=False)
+    block = bim.Behavior(visible=False, selectable=False)
     view = bim.View(
         source=model,
         selection=cursor,

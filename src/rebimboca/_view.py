@@ -3,16 +3,20 @@
 from weakref import WeakSet, ref
 
 from . import _ifc, _runtime, _style, _validate, presets
+from ._behavior import Behavior
 from ._camera import Camera
 from ._definition import _values, _walk, as_tuple, dependencies, resolve
+from ._environment import Environment
 from ._ifc import GeometrySource
-from ._material import DEFAULT_VISIBLE
 from ._selection import Selection, _Source, evaluating_queries, inputs
 from ._selection import selection as default_selection
 
 
 def _is_visible(props):
-    return props.get("visible", DEFAULT_VISIBLE) and props.get("opacity") != 0
+    return (
+        props.get("visible", Behavior.visible.default)
+        and props.get("opacity") != 0
+    )
 
 
 def _surface_scopes(scopes):
@@ -35,8 +39,6 @@ def _can_reveal(layers, matched, possible):
         layers, matched.__contains__, possible=matched | possible
     )
     for node, _, _, conditional in candidates:
-        if node._domain != "content":
-            continue
         for key in ("visible", "opacity"):
             if key in decided or key not in node._declared:
                 continue
@@ -104,6 +106,12 @@ def _validate_camera(value):
     return value
 
 
+def _validate_environment(value):
+    if value is not None and not isinstance(value, Environment):
+        raise TypeError("Expected an Environment or None")
+    return value
+
+
 class _ViewSource(_Source):
     """A source that reuses its view's confirmed content."""
 
@@ -122,12 +130,7 @@ class _ViewSource(_Source):
 
 
 class View:
-    """Compose styles and materials in order over the shared default.
-
-    The style starts at None. Assigning None or deleting it restores
-    the contributions below it. Selection feedback applies last,
-    only during presentation.
-    """
+    """Link content to a style, environment, camera and cursor."""
 
     __slots__ = (
         "__weakref__",
@@ -135,6 +138,7 @@ class View:
         "_content",
         "_dependencies",
         "_description",
+        "_environment",
         "_frame",
         "_geometry",
         "_name",
@@ -154,12 +158,14 @@ class View:
         selection=None,
         source=None,
         style=None,
+        environment=None,
         camera=None,
     ):
         self._frame = None
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._camera = _validate_camera(camera)
+        self._environment = _validate_environment(environment)
         if selection is None:
             selection = default_selection
         if not isinstance(selection, Selection):
@@ -176,7 +182,7 @@ class View:
 
     @property
     def style(self):
-        """A style, material, restriction, flat tuple, or None."""
+        """One content contribution, a flat tuple of them, or None."""
         return self._style
 
     @style.setter
@@ -191,6 +197,23 @@ class View:
     @style.deleter
     def style(self):
         self.style = None
+
+    @property
+    def environment(self):
+        """Scene conditions, or None for shared defaults."""
+        return self._environment
+
+    @environment.setter
+    def environment(self, value):
+        if value is self._environment:
+            return
+        self._environment = _validate_environment(value)
+        self._bind_layers()
+        _runtime.refresh((self,), view_only=True)
+
+    @environment.deleter
+    def environment(self):
+        self.environment = None
 
     @property
     def camera(self):
@@ -261,7 +284,12 @@ class View:
             port.reset_framing()
 
     def _layers(self):
-        return (presets.default, *as_tuple(self._style))
+        return as_tuple(self._style)
+
+    def _environments(self):
+        if self._environment is None:
+            return (presets.default,)
+        return presets.default, self._environment
 
     def _groups(self):
         """Return the element groups this view observes."""
@@ -323,6 +351,8 @@ class View:
 
     def resolve(self, element=None, *, surface=None):
         """Resolve view or content settings without cursor feedback."""
+        if element is None and surface is None:
+            return resolve(self._environments())
         if element is not None and element not in self:
             return {"visible": False}
         return resolve(self._layers(), element, surface)
@@ -400,7 +430,7 @@ class View:
 
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
-        roots = [*self._layers(), presets.selected]
+        roots = [*self._layers(), presets.selected, *self._environments()]
         self._dependencies = dependencies(roots)
         self._style_inputs = inputs(self._dependencies.scopes)
 
