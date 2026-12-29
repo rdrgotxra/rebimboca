@@ -170,11 +170,16 @@ def _setting_hint(cls, name):
 class Composition:
     """Declare a homogeneous tuple of shared sources.
 
-    Positional composition defaults to the declaring family. Named
-    channels specify a family and may opt into live replacement.
+    Positional sources are fixed and belong to the declaring family.
+    Only named channels with an explicit family may be replaced.
     """
 
     def __init__(self, family=None, *, restrictions=False, replaceable=False):
+        if replaceable and family is None:
+            raise TypeError(
+                "replaceable=True requires an explicit family. "
+                "Positional composition is read-only."
+            )
         self.family = family
         self.restrictions = restrictions
         self.replaceable = replaceable

@@ -10,6 +10,11 @@ from rebimboca._definition import Composition
 from .test_ifc import _wall
 
 
+def test_positional_composition_rejects_replacement_at_declaration():
+    with pytest.raises(TypeError, match="replaceable=True.*explicit family"):
+        Composition(replaceable=True)
+
+
 @pytest.mark.parametrize(
     "key, family",
     [
