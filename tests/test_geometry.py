@@ -171,6 +171,7 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
     model, wall = _wall(0)
     view = bim.View(source=model)
     old = view._geometry.shapes()[wall]
+    model.by_type("IfcExtrudedAreaSolid")[0].Depth *= 2
 
     def fail(model, elements, **kwargs):
         raise RuntimeError("tessellation failed")
@@ -182,3 +183,33 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
             view._geometry.shapes()
         assert view.source() == {wall}
     assert view._geometry.shapes()[wall] is not old
+
+
+def test_unchanged_update_reuses_shapes_and_direct_edits_rebuild(calls):
+    model, wall = _wall(0)
+    view = bim.View(model)
+    old = view._geometry.shapes()[wall]
+    view.update()
+    bim.update(model)
+    bim.update()
+    assert view._geometry.shapes()[wall] is old
+    assert calls == [{wall}]
+    model.by_type("IfcExtrudedAreaSolid")[0].Depth *= 2
+    view.update()
+    new = view._geometry.shapes()[wall]
+    assert new[None].positions()[:, 2].max() == pytest.approx(7)
+    assert calls == [{wall}, {wall}]
+
+
+def test_mixed_revisions_cannot_hide_a_shared_geometry_edit(calls):
+    model, wall = _wall(0)
+    peer = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    a, b = bim.View(wall), bim.View(peer)
+    old = a._geometry.shapes()[wall]
+    model.by_type("IfcExtrudedAreaSolid")[0].Depth *= 2
+    b._geometry.shapes()
+    b.update()
+    assert a._geometry.shapes()[wall] is not old
+    assert calls == [{wall}, {peer}, {wall}]

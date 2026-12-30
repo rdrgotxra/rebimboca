@@ -623,10 +623,16 @@ consultas, atualizar uma delas reavalia a entrada inteira.
 
 `detalhe.update()` atualiza as entradas e a geometria da vista, incluindo
 consumidores de dados compartilhados. `bim.update()` reavalia todas as
-consultas vivas. `bim.update(modelo)` limita a invalidação geométrica ao
-arquivo indicado e também reavalia todas as consultas. A atualização é
-síncrona: uma nova triangulação pode ocupar o loop da janela por alguns
-segundos. Nenhuma dessas operações relê o disco.
+consultas vivas. `bim.update(modelo)` limita a verificação geométrica ao
+arquivo indicado e também reavalia todas as consultas. Nenhuma dessas
+operações relê o disco.
+
+Se o IFC em memória continua igual, a vista reutiliza os triângulos. Qualquer
+edição no arquivo, inclusive de metadados, pode exigir nova triangulação.
+Durante reconstruções longas no desktop GLFW, o título indica o progresso
+e é possível navegar pela cena anterior. Os cliques de seleção ficam
+suspensos até o fim da atualização. A chamada continua síncrona: o próximo
+comando já pode consultar o resultado.
 
 ## Inspecionar o trabalho em andamento
 

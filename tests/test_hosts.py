@@ -94,6 +94,7 @@ def test_update_uses_the_file_returned_by_the_new_query():
     b = core.View(source=second)
     before = a._geometry.shapes()[wall]
     old = b._geometry.shapes()[column]
+    column.Name = "Updated"
     source.return_value = second
     changing.update()
     assert a._geometry.shapes()[wall] is before
@@ -137,6 +138,7 @@ def test_update_only_invalidates_requested_model_stores():
     b = core.View(source=unrelated)
     original = a._geometry.shapes()[wall]
     untouched = b._geometry.shapes()[column]
+    wall.Name = column.Name = "Updated"
     a.update()
     assert a._geometry.shapes()[wall] is not original
     assert b._geometry.shapes()[column] is untouched

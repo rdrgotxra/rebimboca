@@ -49,11 +49,31 @@ class Viewport(Presentation):
     """Create the default canvas and run its loop when necessary."""
 
     def __init__(self, view, size):
+        self._loading = False
         canvas = RenderCanvas(size=size, title=_title(view.name))
         super().__init__(view, canvas=canvas, key=by_surface)
 
     def _rename(self, name):
         self.canvas.set_title(_title(name))
+
+    def _progress(self, done, total):
+        """Draw the previous scene and process GLFW events."""
+        if self.view is None:
+            return
+        if done is None:
+            if self._loading:
+                self._loading = False
+                self._rename(self.view.name)
+            return
+        if type(self.canvas).__module__ != "rendercanvas.glfw":
+            return
+        self._loading = True
+        title = _title(self.view.name)
+        self.canvas.set_title(f"{title} — Atualizando IFC… {done}/{total}")
+        # The synchronous console command owns the loop.
+        self.canvas._process_events()
+        if self.view is not None and not self.canvas.get_closed():
+            self.canvas.force_draw()
 
     def _release(self, event=None):
         if self.view is not None:

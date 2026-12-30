@@ -256,7 +256,8 @@ class Presentation:
                 port._canvas.request_draw()
 
     def _pointer(self, event):
-        if self.view is None:
+        if self.view is None or _runtime.updating():
+            self._down = None
             return
         if event.type == "pointer_down":
             self._down = (event.x, event.y) if event.button == 1 else None
@@ -300,6 +301,9 @@ class Presentation:
 
     def _sync(self, view):
         visible, shapes = view._representation()
+        if self._view is None:
+            # A desktop close event can arrive during tessellation.
+            return
         shadows = self._environment["shadows"]
         parts = self._palette.resolve(visible, shapes, shadows=shadows)
         self._parts = parts
@@ -370,10 +374,10 @@ class Presentation:
             )
 
     def _draw(self):
-        if self._pending:
+        if self._pending and not _runtime.updating():
             self._sync(self._view)
             self._pending = False
-        elif self._camera_pending:
+        elif self._camera_pending and not _runtime.updating():
             extent = bounds(self._parts) if self._parts else None
             self._frame_camera(self._view, self._parts, extent)
             self._camera_pending = False
@@ -444,6 +448,8 @@ class Presentation:
 
     def update(self, view, *, view_only=False):
         """Coalesce visual edits until the next draw."""
+        if self._view is None:
+            return
         if view_only:
             if not self._apply_environment(view):
                 self._camera_pending = True

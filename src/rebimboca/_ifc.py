@@ -1,6 +1,8 @@
 """Select IFC products and share local triangulations per open file."""
 
+import os
 import sys
+from hashlib import sha256
 from weakref import WeakValueDictionary
 
 
@@ -140,6 +142,7 @@ def triangulate(model, elements, *, pool=None):
     from ifcopenshell import geom
     from ifcopenshell.util.shape import get_shape_matrix
 
+    from . import _runtime
     from ._geometry import Occurrence, share
 
     if pool is None:
@@ -149,10 +152,14 @@ def triangulate(model, elements, *, pool=None):
     # Keep sharp edges when the renderer derives normals from vertices.
     settings.set("weld-vertices", False)
     shapes = {}
+    workers = min(len(selected), 6, os.process_cpu_count() or 2)
     items = geom.iterator(
-        settings, model, num_threads=2, include=list(selected.values())
+        settings, model, num_threads=workers, include=list(selected.values())
     )
-    for item in items:
+    progress = _runtime.progress_callback()
+    for index, item in enumerate(items, 1):
+        if progress is not None:
+            progress(index, len(selected))
         geometry = item.geometry
         faces = np.frombuffer(geometry.faces_buffer, np.int32)
         if not faces.size:
@@ -186,27 +193,51 @@ def triangulate(model, elements, *, pool=None):
 _stores = WeakValueDictionary()
 
 
+def _revision(model):
+    """Include direct edits outside IfcOpenShell transactions."""
+    try:
+        return sha256(model.to_string().encode()).digest()
+    except RuntimeError, ValueError, TypeError, AttributeError:
+        # A file without a reliable snapshot must always rebuild.
+        return None
+
+
 class GeometryStore:
     """Keep one file's requested shapes, including negative results."""
 
     def __init__(self):
         self.shapes = {}
         self.pool = {}
+        self._revision = None
 
     def prepare(self, model, elements):
         missing = elements - self.shapes.keys()
         if missing:
+            revision = _revision(model)
             shapes = triangulate(model, missing, pool=self.pool)
+            # A second view may request new parts after an unannounced
+            # edit. Never certify old and new shapes as one revision.
+            if not self.shapes:
+                self._revision = revision
+            elif revision != self._revision:
+                self._revision = None
             self.shapes.update((e, shapes.get(e)) for e in missing)
+
+    def invalidate(self, model):
+        """Reuse triangles only when the full in-memory IFC matches."""
+        if self._revision is not None and _revision(model) == self._revision:
+            return
+        self._revision = None
+        self.shapes.clear()
+        self.pool.clear()
 
 
 def invalidate(models):
-    """Clear the stores of the specified open files."""
+    """Check the stores of the specified open files."""
     for model in models:
         store = _stores.get(model)
         if store is not None:
-            store.shapes.clear()
-            store.pool.clear()
+            store.invalidate(model)
 
 
 class GeometrySource:

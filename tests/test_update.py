@@ -297,6 +297,7 @@ def test_file_invalidation_depends_on_all_live_queries():
     original = view._geometry.shapes()[wall]
     query = Mock(return_value=["other"])
     independent = bim.presets.hidden.behavior[0] @ query
+    wall.Name = "Changed"
     query.side_effect = ValueError("unrelated query failed")
     with pytest.raises(ValueError, match="unrelated query"):
         bim.update(model)
@@ -432,6 +433,7 @@ def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
     both_port = both.show()
     try:
         keys.append(column)
+        wall.Name = column.Name = "Changed"
         bim.update(model)
         assert view.resolve(column) == {"visible": False}
         first_port.update.assert_called_once_with(view, view_only=False)
@@ -499,6 +501,7 @@ def test_offscreen_update_reuses_shared_shapes_and_defers_closed_files(
         tri = Mock(wraps=_ifc.triangulate)
         monkeypatch.setattr(_ifc, "triangulate", tri)
         hidden.append(wall)
+        wall.Name = other.Name = "Changed"
         bim.update()
         tri.assert_called_once_with(
             a, {wall}, pool=second._geometry.files[a][0].pool

@@ -1,6 +1,7 @@
 """Propagate changes only through explicitly shared definitions."""
 
 from threading import local
+from time import monotonic
 from weakref import WeakSet
 
 from ._camera import Camera
@@ -38,6 +39,24 @@ def notify(definition):
 def updating():
     """Keep explicit source updates synchronous for error reporting."""
     return getattr(_current, "updating", False)
+
+
+def progress_callback():
+    """Keep the desktop responsive during an explicit IFC rebuild."""
+    windows = getattr(_current, "windows", ())
+    if not windows:
+        return None
+    next_frame = monotonic() + 0.1
+
+    def progress(done, total):
+        nonlocal next_frame
+        now = monotonic()
+        if now >= next_frame:
+            next_frame = now + 1 / 20
+            for window in windows:
+                window._progress(done, total)
+
+    return progress
 
 
 def select(selection, elements):
@@ -114,7 +133,20 @@ def _update(*targets):
     _current.updating = True
     try:
         changed = renew_models(groups)
-        refresh(_affected_views(changed, views=views, models=models))
+        affected = _affected_views(changed, views=views, models=models)
+        _current.windows = [
+            port
+            for view in _live_views
+            for port in view._presentations
+            if hasattr(type(port), "_progress")
+        ]
+        try:
+            refresh(affected)
+        finally:
+            windows = _current.windows
+            del _current.windows
+            for window in windows:
+                window._progress(None, None)
     finally:
         _current.updating = False
 

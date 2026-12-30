@@ -529,7 +529,7 @@ Nenhuma chamada reabre o arquivo em disco.
    Só após todas as avaliações terem sucesso, `renew_models` publica
    os novos valores locais e devolve as entradas que mudaram.
 3. `_affected_views` revincula fontes alteradas, inclui consumidores dos
-   arquivos invalidados e limpa os respectivos stores. Uma vista que
+   arquivos verificados e invalida os stores alterados. Uma vista que
    compartilha apenas uma regra pode precisar redesenhar sem invalidar
    os arquivos dela. Se o IFC dessa vista mudou, inclua-o explicitamente.
 4. `View._apply_update` decide redesenho e reenquadramento. Uma mudança de
@@ -611,11 +611,20 @@ Layout
 
 Em [_ifc.py](src/rebimboca/_ifc.py), `prepare` calcula os elementos
 ainda ausentes. A ausência da chave significa “ainda não solicitado”.
-O valor None significa “solicitado sem forma utilizável”. Invalidação
-limpa tanto `shapes` quanto `pool`, inclusive esses resultados negativos.
+O valor None significa “solicitado sem forma utilizável”. O store guarda
+o SHA-256 da serialização STEP do modelo em memória. `update()` compara
+esse valor antes de descartar `shapes` e `pool`. Assim também detecta
+edições diretas fora de transações. Se faltar uma assinatura confiável,
+ou se o store tiver recebido formas de versões diferentes, a próxima
+atualização descarta tudo, inclusive os resultados negativos.
 
 Em [_ifc.py](src/rebimboca/_ifc.py), `triangulate` usa o iterador do
-IfcOpenShell com coordenadas locais, vértices sem soldagem e duas threads.
+IfcOpenShell com coordenadas locais, vértices sem soldagem e até seis threads.
+Durante `update()`, o iterador devolve o controle ao Python entre formas.
+Nesses intervalos, a janela GLFW pode processar eventos, desenhar o quadro
+anterior e mostrar quantas formas foram recebidas em relação aos produtos
+solicitados. O processamento continua síncrono. A serialização, a espera por
+uma forma complexa e o envio final à GPU podem interromper a interação.
 O mapa por STEP id existe dentro do arquivo em processamento. Os índices
 de `geometry.material_ids` apontam para a tabela local de estilos daquela
 triangulação. `_surface_parts` encontra as entidades IfcSurfaceStyle,

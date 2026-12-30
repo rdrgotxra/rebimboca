@@ -322,6 +322,7 @@ def test_update_failure_keeps_views_open_and_retryable(monkeypatch):
         a.show()
         b.show()
         old = a._geometry.shapes()[wall]
+        wall.Name = "Force an IFC rebuild"
         with monkeypatch.context() as patch:
             patch.setattr(_ifc, "triangulate", fail)
             with pytest.raises(ExceptionGroup) as error:

@@ -249,6 +249,10 @@ def test_shadow_bounds_follow_occurrences_not_materials(monkeypatch):
         assert measured == [2, 1, 2]
         bim.update(models[0])
         _image(panel)
+        assert measured == [2, 1, 2]
+        caster.Name = "Changed"
+        bim.update(models[0])
+        _image(panel)
         assert measured == [2, 1, 2, 2]
     finally:
         view.close()
