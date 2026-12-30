@@ -1,0 +1,155 @@
+"""Check IFC queries in point reads, frames and rendered parts."""
+
+import ifcopenshell
+import numpy as np
+import pytest
+from ifcopenshell.api import pset
+
+import rebimboca as bim
+from rebimboca._material import Palette
+
+from .test_material import _two_parts
+
+
+def test_element_paths_missing_values_and_live_cursor():
+    model = ifcopenshell.file()
+    wall = model.createIfcWall(Name="North")
+    door = model.createIfcDoor()
+    props = pset.add_pset(model, product=wall, name="Pset_WallCommon")
+    pset.edit_pset(model, pset=props, properties={"IsExternal": False})
+    exterior = bim.element("Pset_WallCommon.IsExternal")
+    cursor = bim.Selection()
+    cursor.set(wall, door)
+    ink = bim.Material(color="blue")
+    rule = ink @ cursor @ (bim.element("Name") == "North")
+    view = bim.View(
+        wall,
+        door,
+        selection=cursor,
+        material=rule,
+        behavior=bim.Behavior(selectable=exterior),
+    )
+    expected = {"color": "blue", "selectable": False}
+    assert view.resolve(wall) == expected
+    assert view.resolve(door) == {}
+    assert view.explain(wall)["presented"]["color"] == "blue"
+    assert view._visible()[wall].base[1]["color"] == "blue"
+    cursor.set()
+    assert view.resolve(wall) == {"selectable": False}
+    assert "element('Name')" in repr(rule)
+    assert (ink @ (exterior != True)).resolve(door) == {}
+
+
+def test_surface_paths_pending_and_rendered_appearance():
+    model, wall, frame, glass = _two_parts()
+    frame.Styles[0].Transparency = 0.0
+    transparency = bim.surface("Styles.0.Transparency")
+    paper = bim.Material(color="ivory", roughness=0.8)
+    acrylic = bim.Material(
+        color="cyan", opacity=transparency.map(lambda t: 1 - t)
+    )
+    rule = acrylic @ "ifcwall" @ (transparency > 0)
+    view = bim.View(model, style=bim.Style(material=(paper, rule)))
+    assert view.resolve(wall) == {"roughness": 0.8}
+    assert view.explain(wall)["decisions"]["color"][0]["pending"]
+    assert view.resolve(wall, surface=frame) == paper.declared
+    report = view.explain(wall, surface=glass)
+    assert report["resolved"] == {
+        "color": "cyan",
+        "roughness": 0.8,
+        "opacity": 0.8,
+    }
+    assert report["decisions"]["opacity"][0]["query"] is acrylic.opacity
+    assert report["appearance"]["effective"]["opacity"] == 0.8
+    parts = Palette().resolve(*view._representation())
+    assert parts[wall, frame].material.color == "ivory"
+    assert parts[wall, glass].material.color == "cyan"
+    before = view.render(size=(160, 120))
+    view.behavior = bim.Behavior(visible=transparency == 0)
+    assert set(Palette().resolve(*view._representation())) == {(wall, frame)}
+    assert not np.array_equal(before, view.render(size=(160, 120)))
+    view.style = bim.presets.hidden, bim.presets.visible @ (transparency > 0)
+    del view.behavior
+    assert set(Palette().resolve(*view._representation())) == {(wall, glass)}
+    view.behavior = bim.Behavior(visible=False)
+    assert not view._visible()
+
+
+def test_shared_queries_refresh_and_handle_multiple_files():
+    a, b = ifcopenshell.file(), ifcopenshell.file()
+    left, right = a.createIfcWall(), b.createIfcWall()
+    values = {left: 0.25, right: 0.75}
+    calls = []
+
+    def read(item):
+        calls.append(item)
+        return values[item]
+
+    amount = bim.element(read)
+    paint = bim.Material(opacity=amount)
+    view = bim.View(
+        left,
+        right,
+        material=(
+            paint @ (amount >= 0) @ (amount <= 1),
+            bim.Material(color="green") @ (amount > 0.5),
+        ),
+    )
+    groups, _ = view._representation()
+    assert groups[left].base[0] == {"opacity": 0.25}
+    assert groups[right].base[0] == {"opacity": 0.75, "color": "green"}
+    assert len(calls) == 2
+    values[left] = 0
+    view.update()
+    assert left not in view._representation()[0]
+    assert len(calls) == 4
+
+
+def test_surface_function_shared_across_groups_and_missing_fallback():
+    calls = []
+
+    def read(item):
+        calls.append(item)
+        return item.Name
+
+    _, wall, frame, glass = _two_parts()
+    other = wall.file.createIfcWall()
+    glass.Name = "Glass"
+    frame.Name = None
+    name = bim.surface(read)
+    base = bim.Material(color="red")
+    paint = bim.Material(base)
+    view = bim.View(wall, other, material=paint)
+    paint.color = name.map(
+        lambda value: "blue" if value == "Glass" else "gray"
+    )
+    paint.opacity = bim.element(lambda item: 0.3 if item == wall else 1)
+    groups = view._visible()
+    for group in groups.values():
+        assert group.for_surface(glass)[0]["color"] == "blue"
+        assert group.for_surface(frame)[0]["color"] == "red"
+        assert group.for_surface(None)[0]["color"] == "red"
+    assert calls == [glass, frame]
+    del paint.color
+    assert view.resolve(wall)["color"] == "red"
+
+
+def test_query_validation_and_shadowing():
+    target = ifcopenshell.file().createIfcWall()
+    invalid = bim.element(lambda item: 2)
+    paint = bim.Material(opacity=invalid)
+    assert paint.resolve() == {}
+    with pytest.raises((ValueError, TypeError)) as error:
+        paint.resolve(target)
+    assert "IfcWall" in error.value.__notes__[0]
+    assert bim.Material(paint, opacity=0).resolve(target) == {"opacity": 0}
+    with pytest.raises(TypeError, match="boolean"):
+        (paint @ invalid).resolve(target)
+    with pytest.raises(TypeError):
+        bim.Environment(background=invalid)
+    with pytest.raises(TypeError):
+        bool(invalid > 0)
+    with pytest.raises(TypeError):
+        bim.surface(1)
+    with pytest.raises(TypeError):
+        invalid.map("Name")

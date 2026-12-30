@@ -383,6 +383,56 @@ Para acrescentar uma intervenção a uma tupla de regras, use
 de uma base estável. Use `vista.resolve(elemento)` para consultar as
 propriedades do conteúdo, sem o realce do cursor.
 
+## Consultar atributos nos estilos
+
+`bim.element()` e `bim.surface()` aceitam um caminho do seletor do
+IfcOpenShell (`get_element_value`) ou uma função Python de um argumento.
+A função recebe o próprio elemento ou `IfcSurfaceStyle`. Assim, o mesmo
+estilo pode ser usado em vários arquivos.
+
+```python
+nome = bim.element("Name")
+externa = bim.element("Pset_WallCommon.IsExternal")
+vista.style = bim.presets.alert @ (nome == "Fachada norte")
+vista.behavior = bim.Behavior(selectable=False) @ "IfcWall" @ externa
+```
+
+Use uma consulta booleana em `@` ou compare um valor com uma constante
+usando `==`, `!=`, `<`, `<=`, `>` ou `>=`. Encadeie `@` para exigir várias
+condições. Em `Material` e `Behavior`, a consulta também pode fornecer o
+valor de uma propriedade. Use `.map(função)` para transformá-lo.
+
+```python
+def transparencia(superficie):
+    for item in superficie.Styles:
+        if item.is_a("IfcSurfaceStyleShading"):
+            return getattr(item, "Transparency", None) or 0
+    return 0
+
+
+t = bim.surface(transparencia)
+papelao = bim.Material(color="#c4a77d", model="pbr", roughness=0.95)
+acrilico = bim.Material(
+    color="#c6e3eb", roughness=0.12, opacity=t.map(lambda x: 1 - x)
+)
+maquete = bim.Style(material=(papelao, acrilico @ (t > 0)))
+vista.style = maquete
+```
+
+Se o sombreamento for o primeiro componente do acabamento, o caminho
+`bim.surface("Styles.0.Transparency")` lê o valor IFC diretamente.
+`None` indica dado ausente: a comparação não se aplica, `.map()` pula
+o valor e a propriedade mantém a contribuição anterior. `0` e `False`
+são valores válidos. Uma face sem acabamento IFC usa as regras gerais.
+
+`vista.resolve(elemento)` omite propriedades cuja decisão depende de
+uma consulta de superfície. `vista.explain(elemento)` marca essas decisões
+com `pending=True`. Passe `surface=acabamento` para avaliar o par.
+Use funções sem efeitos colaterais. Resultados são compartilhados por
+alvo durante a preparação do quadro. Após editar dados externos ou o IFC,
+use `vista.update()`. Cada chamada direta a `resolve` ou `explain` faz
+uma nova leitura.
+
 ## Contexto e transparência
 
 Todos os presets são `Style`. Aplique-os em `vista.style`. `ghost`

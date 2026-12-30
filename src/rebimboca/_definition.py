@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from . import _ifc, _validate
+from ._query import PENDING, Evaluation, _Query
 from ._selection import _Expression, bind, inputs
 
 _MISSING = object()
@@ -120,7 +121,11 @@ class Setting:
         values = instance._declared
         if value is None:
             return values.pop(self.name, _MISSING) is not _MISSING
-        value = self._validate(value)
+        if isinstance(value, _Query):
+            if not isinstance(instance, _Content):
+                raise TypeError("Queries require a Material or Behavior")
+        else:
+            value = self._validate(value)
         previous = values.get(self.name, _MISSING)
         values[self.name] = value
         return previous is _MISSING or not _same_value(previous, value)
@@ -369,8 +374,8 @@ class _Content:
     __slots__ = ()
 
     def __matmul__(self, target) -> _Restriction:
-        """Bind a definition to a live set without copying it."""
-        return _Restriction(self, (bind(target),))
+        """Restrict a shared definition to a set or a predicate."""
+        return _Restriction(self, (_scope(target),))
 
     def resolve(self, element=None, *, surface=None):
         """Resolve unrestricted content or a specific target."""
@@ -383,16 +388,41 @@ class _Content:
         return explain_definition(self, element, surface)
 
 
+def _scope(target):
+    return target if isinstance(target, _Query) else bind(target)
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class _Restriction(_Content):
     """Require each scope to match the current element or surface."""
 
     source: _Content
-    selections: tuple[_Expression, ...]
+    selections: tuple[_Expression | _Query, ...]
+
+    @property
+    def groups(self):
+        return tuple(s for s in self.selections if isinstance(s, _Expression))
+
+    def _match(self, matches, possible, evaluation):
+        if matches is None:
+            return False
+        result = True
+        for scope in self.selections:
+            if isinstance(scope, _Query):
+                match = evaluation.read(scope) if evaluation else PENDING
+                if match is PENDING:
+                    result = PENDING
+                elif not match:
+                    return False
+            elif not matches(scope):
+                if possible is None or scope not in possible:
+                    return False
+                result = PENDING
+        return result
 
     @property
     def selection(self):
-        """The live set when the restriction has a single scope."""
+        """The set or predicate of a single restriction."""
         if len(self.selections) != 1:
             raise AttributeError("Multiple scopes: use .selections")
         return self.selections[0]
@@ -402,7 +432,7 @@ class _Restriction(_Content):
 
     def __matmul__(self, target):
         # A window and its finish may satisfy separate conditions.
-        return _Restriction(self.source, (*self.selections, bind(target)))
+        return _Restriction(self.source, (*self.selections, _scope(target)))
 
     def __repr__(self):
         from ._inspect import describe_style
@@ -431,6 +461,7 @@ def _walk(
     possible=None,
     domain="content",
     revisit=False,
+    evaluation=None,
 ):
     """Visit local declarations before their sources, last layer first.
 
@@ -443,12 +474,11 @@ def _walk(
     while pending:
         item, index, parent, conditional = pending.pop()
         path = parent + (item,) if paths else ()
-        if isinstance(item, _Restriction) and (
-            matches is None or not all(map(matches, item.selections))
-        ):
-            if possible is None or not possible.issuperset(item.selections):
+        if isinstance(item, _Restriction):
+            match = item._match(matches, possible, evaluation)
+            if not match:
                 continue
-            conditional = True
+            conditional |= match is PENDING
         node = source_of(item)
         if not revisit:
             key = node, conditional
@@ -475,8 +505,11 @@ def resolve(
     feedback=None,
 ):
     """Resolve one point without expanding live selections."""
+    evaluation = Evaluation(element, surface, {}, inspect=True)
     if element is None and surface is None:
-        return _values(sources, None, trace=trace, domain=domain)
+        return _values(
+            sources, None, trace=trace, domain=domain, evaluation=evaluation
+        )
     name = _ifc.surface_name(element if surface is None else surface)
     targets = tuple(x for x in (element, surface, name) if x is not None)
     aliases = None
@@ -496,54 +529,94 @@ def resolve(
             aliases = _ifc.aliases(element, strings)
         return bool(aliases) and scope._matches(aliases)
 
-    return _values(sources, matches, trace=trace, feedback=feedback)
+    return _values(
+        sources, matches, trace=trace, feedback=feedback, evaluation=evaluation
+    )
 
 
-def _values(sources, matches, *, trace=None, domain="content", feedback=None):
+def _values(
+    sources,
+    matches,
+    *,
+    trace=None,
+    domain="content",
+    feedback=None,
+    evaluation=None,
+):
     """Keep the first applicable value per property across families."""
     result = {}
     protected = None
     if feedback is not None:
         cursor, protected = feedback
-    for node, index, path, _ in _walk(
+    pending = set()
+    for node, index, path, conditional in _walk(
         sources,
         matches,
         paths=trace is not None or feedback is not None,
         revisit=trace is not None,
         domain=domain,
+        evaluation=evaluation,
     ):
         values = node._declared
-        if trace is not None:
-            trace(index, path, node, values)
         for name, value in values.items():
-            if (
-                protected is not None
-                and name not in result
-                and any(
-                    isinstance(item, _Restriction)
-                    and cursor in inputs(item.selections)
-                    for item in path
+            if conditional:
+                value = PENDING
+            elif isinstance(value, _Query):
+                if name in result or name in pending:
+                    if trace is not None:
+                        trace(index, path, node, {name: value})
+                    continue
+                value = evaluation.read(
+                    value, _class_setting(type(node), name)
                 )
+                if value is None:
+                    continue
+            if trace is not None:
+                trace(index, path, node, {name: value})
+            if name in result or name in pending:
+                continue
+            if value is PENDING:
+                pending.add(name)
+                continue
+            if protected is not None and any(
+                isinstance(item, _Restriction)
+                and cursor in inputs(item.groups)
+                for item in path
             ):
                 protected.add(name)
-            result.setdefault(name, value)
+            result[name] = value
     return result
 
 
 class _Dependencies(NamedTuple):
     definitions: set[_Node]
     scopes: set[_Expression]
+    query_domains: set[str]
+
+    def domains(self):
+        """Include editable declarations at the start of each frame."""
+        return self.query_domains | {
+            value.domain
+            for node in self.definitions
+            if isinstance(node, _Definition)
+            for value in node._declared.values()
+            if isinstance(value, _Query)
+        }
 
 
 def dependencies(sources):
     """Collect bindings once, even for currently empty scopes."""
     definitions = set()
     scopes = set()
+    domains = set()
     pending = list(sources)
     while pending:
         item = pending.pop()
         if isinstance(item, _Restriction):
-            scopes.update(item.selections)
+            scopes.update(item.groups)
+            domains.update(
+                s.domain for s in item.selections if isinstance(s, _Query)
+            )
             item = item.source
         if not isinstance(item, _Node) or item in definitions:
             continue
@@ -554,4 +627,4 @@ def dependencies(sources):
             pending.extend(item._content_sources)
             pending.extend(item.environment)
             pending.extend(item.camera)
-    return _Dependencies(definitions, scopes)
+    return _Dependencies(definitions, scopes, domains)

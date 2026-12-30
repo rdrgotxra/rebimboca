@@ -3,6 +3,7 @@
 from . import _ifc
 from ._definition import _Definition, _Restriction, resolve, source_of
 from ._material import appearance
+from ._query import PENDING, _Query
 
 
 def describe_style(item, depth=4):
@@ -10,6 +11,9 @@ def describe_style(item, depth=4):
     if isinstance(item, _Restriction):
         label = describe_style(item.source, depth - 1)
         for group in item.selections:
+            if isinstance(group, _Query):
+                label += f" @ {group!r}"
+                continue
             count = len(group._snapshot())
             noun = "element" if count == 1 else "elements"
             label += f" @ {count} {noun}"
@@ -52,14 +56,17 @@ class _Trace:
     def __call__(self, index, path, node, values):
         layer = self.layers[index][0]
         for key, value in values.items():
-            self.decisions.setdefault(key, []).append(
-                {
-                    "layer": layer,
-                    "definition": node,
-                    "path": path,
-                    "value": value,
-                }
-            )
+            decision = {
+                "layer": layer,
+                "definition": node,
+                "path": path,
+                "value": None if value is PENDING else value,
+            }
+            if value is PENDING:
+                decision["pending"] = True
+            if isinstance(node._declared[key], _Query):
+                decision["query"] = node._declared[key]
+            self.decisions.setdefault(key, []).append(decision)
 
 
 def _trace(layers, element, surface, *, domain="content", feedback=None):

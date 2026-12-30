@@ -55,7 +55,7 @@ Alterações de fundo preservam o quadro.
 
 ### A superfície pública inteira
 
-O ponto de entrada é [__init__.py](src/rebimboca/__init__.py). Há onze
+O ponto de entrada é [__init__.py](src/rebimboca/__init__.py). Há treze
 nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 
 | Nome | Pergunta do usuário | Estado ou operação correspondente |
@@ -71,6 +71,8 @@ nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 | `Material` | Como pintar o conteúdo? | Materiais irrestritos e declarações locais |
 | `Camera` | Como compartilhar um ponto de vista? | Projeção e enquadramento declarativos |
 | `presets` | Como começar com uma intenção conhecida? | Módulo com sete presets compartilhados |
+| `element` | Como consultar um produto? | Caminho IFC ou função por elemento |
+| `surface` | Como consultar um acabamento? | Caminho IFC ou função por superfície |
 
 `style @ alvo` e `material @ alvo` devolvem uma `_Restriction`.
 Operações entre seleções devolvem conjuntos vinculados.
@@ -316,6 +318,20 @@ o desenho e permite que o clique atravesse a parte atingida. A seleção
 programática continua atuando sobre o elemento.
 
 ## 4. Conteúdo e consulta
+
+Em [_query.py](src/rebimboca/_query.py), `element` e `surface` criam
+consultas adiadas. Uma restrição pode combinar conjuntos e predicados.
+Só os conjuntos entram nas dependências de seleção. `_walk` verifica
+os predicados no alvo corrente e `_values` valida os valores calculados
+com o `Setting` de origem. Uma consulta sem dado cede a vez à próxima
+declaração. Na inspeção, uma consulta sem o alvo necessário mantém a
+decisão pendente e impede que um valor anterior pareça definitivo.
+
+`Evaluation` compartilha resultados por identidade da consulta e entidade
+durante uma leitura pontual ou quadro. `_visible` inclui o elemento na
+chave de agrupamento quando há consultas de elemento. Com consultas de
+superfície, `_Group` distingue cada acabamento. A paleta continua reunindo
+aparências iguais. Veja [os exemplos](README.md#consultar-atributos-nos-estilos).
 
 Cada vista cria uma `_ViewSource` mesmo ao receber um cursor. Assim
 `view.source -= terreno` usa a diferença de expressões e o setter da

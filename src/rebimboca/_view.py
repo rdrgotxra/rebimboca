@@ -16,6 +16,7 @@ from ._definition import (
 from ._environment import Environment
 from ._ifc import GeometrySource
 from ._material import Material
+from ._query import Evaluation, _Query
 from ._selection import (
     Selection,
     _Expression,
@@ -49,13 +50,17 @@ def _surface_scopes(scopes):
     }
 
 
-def _can_reveal(layers, matched, possible):
+def _can_reveal(layers, matched, possible, evaluation, by_surface):
     """Keep hidden elements if a surface could still reveal them."""
-    if not possible:
+    if not possible and not by_surface:
         return False
+    if evaluation is not None:
+        evaluation = Evaluation(
+            evaluation.element, None, evaluation.cache, inspect=True
+        )
     decided = set()
     candidates = _walk(
-        layers, matched.__contains__, possible=matched | possible
+        layers, matched.__contains__, possible=possible, evaluation=evaluation
     )
     for node, _, _, conditional in candidates:
         for key in ("visible", "opacity"):
@@ -63,7 +68,7 @@ def _can_reveal(layers, matched, possible):
                 continue
             # A possible positive value can beat an earlier veto.
             # Only a definite veto rules out every surface.
-            if node._declared[key]:
+            if isinstance(node._declared[key], _Query) or node._declared[key]:
                 decided.add(key)
             elif not conditional:
                 return False
@@ -90,20 +95,37 @@ def _surface_matches(scopes):
 class _Group:
     """Share decisions for elements matching the same scopes."""
 
-    def __init__(self, layers, matched, surfaces, selected, rule):
+    def __init__(
+        self,
+        layers,
+        matched,
+        surfaces,
+        selected,
+        rule,
+        evaluation=None,
+        by_surface=False,
+    ):
         self.layers = layers
         self.matched = matched
         self.surfaces = surfaces
         self.selected = selected
         self.rule = rule
+        self.evaluation = evaluation
+        self.by_surface = by_surface
         self.base = self._present(matched)
         self.cache = {}
 
-    def _present(self, matched):
+    def _present(self, matched, surface=None):
+        evaluation = self.evaluation
+        if surface is not None and evaluation is not None:
+            evaluation = Evaluation(
+                evaluation.element, surface, evaluation.cache
+            )
         protected = set()
         props = _values(
             self.layers,
             matched.__contains__,
+            evaluation=evaluation,
             feedback=(self.rule.selection, protected)
             if self.selected
             else None,
@@ -113,7 +135,9 @@ class _Group:
         if not self.selected or not _highlightable(props):
             return props, props
         overlay = _values(
-            (self.rule,), (matched | {self.rule.selection}).__contains__
+            (self.rule,),
+            (matched | {self.rule.selection}).__contains__,
+            evaluation=evaluation,
         )
         presented = props | {
             k: v for k, v in overlay.items() if k not in protected
@@ -122,14 +146,15 @@ class _Group:
 
     def for_surface(self, surface=None):
         """Keep selection feedback separate from the shadow caster."""
-        if surface is None or self.surfaces is None:
+        if surface is None:
             return self.base
-        scopes = self.surfaces(surface)
-        if not scopes:
+        scopes = self.surfaces(surface) if self.surfaces else frozenset()
+        if not scopes and not self.by_surface:
             return self.base
-        if scopes not in self.cache:
-            self.cache[scopes] = self._present(self.matched | scopes)
-        return self.cache[scopes]
+        key = surface if self.by_surface else scopes
+        if key not in self.cache:
+            self.cache[key] = self._present(self.matched | scopes, surface)
+        return self.cache[key]
 
 
 class _ViewSource(_Source):
@@ -326,6 +351,8 @@ class View:
 
     def _apply_update(self, models, changed, delta, scope_changed):
         """Decide whether to redraw and whether to reset framing."""
+        if scope_changed is None and self._dependencies.domains():
+            return True
         if not models.isdisjoint(self._geometry.files):
             if self._geometry.all_included_in(models):
                 self._reset_framing()
@@ -402,6 +429,9 @@ class View:
                 if names or not self._content.isdisjoint(targets):
                     members.append((scope, targets))
         surfaces = _surface_matches(scopes) if scopes else None
+        domains = self._dependencies.domains()
+        by_surface = "surface" in domains
+        cache = {}
         groups = {}
         possible = None
         matched = ()
@@ -414,7 +444,8 @@ class View:
                     if element in targets
                     or (aliases and not targets.isdisjoint(aliases))
                 )
-            key = matched, element in selected
+            target = element if "element" in domains else None
+            key = matched, element in selected, target
             if key not in groups:
                 group = _Group(
                     layers,
@@ -422,11 +453,19 @@ class View:
                     surfaces,
                     key[1],
                     self._selection_rule,
+                    Evaluation(target, None, cache) if domains else None,
+                    by_surface,
                 )
                 if group.base[1] is None:
                     if possible is None:
                         possible = _surface_scopes(scopes)
-                    if not _can_reveal(layers, group.matched, possible):
+                    if not _can_reveal(
+                        layers,
+                        group.matched,
+                        possible,
+                        group.evaluation,
+                        by_surface,
+                    ):
                         group = None
                 groups[key] = group
             if groups[key] is not None:
