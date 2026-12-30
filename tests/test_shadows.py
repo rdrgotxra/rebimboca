@@ -241,7 +241,7 @@ def test_shadow_bounds_follow_occurrences_not_materials(monkeypatch):
         view.behavior = bim.Behavior(cast_shadow=False) @ caster
         _image(panel)
         assert measured == [2]
-        view.behavior = bim.presets.hidden @ caster
+        view.behavior = bim.presets.hidden.behavior[0] @ caster
         _image(panel)
         assert measured == [2, 1]
         del view.behavior

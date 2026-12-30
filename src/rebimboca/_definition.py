@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from . import _ifc, _validate
-from ._selection import _Expression, bind
+from ._selection import _Expression, bind, inputs
 
 _MISSING = object()
 
@@ -154,10 +154,11 @@ def _declares_setting(cls, name):
 def _setting_hint(cls, name):
     """Suggest the owner of a misplaced built-in setting."""
     from ._behavior import Behavior
+    from ._camera import Camera
     from ._environment import Environment
     from ._material import Material
 
-    for family in (Material, Behavior, Environment):
+    for family in (Material, Behavior, Environment, Camera):
         if not issubclass(cls, family) and _class_setting(family, name):
             location = f"view.{family.__name__.lower()}"
             return (
@@ -259,7 +260,7 @@ def _composition_error(channel, item):
             f"Expected Style as a positional source. "
             f"Use Style({family.lower()}=...) for {family}."
         )
-    if isinstance(item, Restriction) and not channel.restrictions:
+    if isinstance(item, _Restriction) and not channel.restrictions:
         key = family.lower()
         return (
             f"Expected unrestricted {name} sources. "
@@ -313,6 +314,10 @@ class _Node:
         """The optional label of this definition."""
         return self._name
 
+    @name.setter
+    def name(self, value):
+        self._name = _validate.name(value)
+
     @property
     def description(self):
         """The optional free-form description of this definition."""
@@ -363,9 +368,9 @@ class _Content:
 
     __slots__ = ()
 
-    def __matmul__(self, target) -> Restriction:
+    def __matmul__(self, target) -> _Restriction:
         """Bind a definition to a live set without copying it."""
-        return Restriction(self, (bind(target),))
+        return _Restriction(self, (bind(target),))
 
     def resolve(self, element=None, *, surface=None):
         """Resolve unrestricted content or a specific target."""
@@ -379,7 +384,7 @@ class _Content:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class Restriction(_Content):
+class _Restriction(_Content):
     """Require each scope to match the current element or surface."""
 
     source: _Content
@@ -397,7 +402,7 @@ class Restriction(_Content):
 
     def __matmul__(self, target):
         # A window and its finish may satisfy separate conditions.
-        return Restriction(self.source, (*self.selections, bind(target)))
+        return _Restriction(self.source, (*self.selections, bind(target)))
 
     def __repr__(self):
         from ._inspect import describe_style
@@ -405,7 +410,7 @@ class Restriction(_Content):
         return describe_style(self)
 
 
-Contribution = _Node | Restriction
+Contribution = _Node | _Restriction
 
 
 def as_tuple(value):
@@ -415,10 +420,18 @@ def as_tuple(value):
 
 
 def source_of(item):
-    return item.source if isinstance(item, Restriction) else item
+    return item.source if isinstance(item, _Restriction) else item
 
 
-def _walk(sources, matches, *, paths=False, possible=None, scene=False):
+def _walk(
+    sources,
+    matches,
+    *,
+    paths=False,
+    possible=None,
+    domain="content",
+    revisit=False,
+):
     """Visit local declarations before their sources, last layer first.
 
     Without a target, skip entire restricted subtrees. Inspection
@@ -430,14 +443,14 @@ def _walk(sources, matches, *, paths=False, possible=None, scene=False):
     while pending:
         item, index, parent, conditional = pending.pop()
         path = parent + (item,) if paths else ()
-        if isinstance(item, Restriction) and (
+        if isinstance(item, _Restriction) and (
             matches is None or not all(map(matches, item.selections))
         ):
             if possible is None or not possible.issuperset(item.selections):
                 continue
             conditional = True
         node = source_of(item)
-        if not paths:
+        if not revisit:
             key = node, conditional
             if key in visited:
                 continue
@@ -447,30 +460,72 @@ def _walk(sources, matches, *, paths=False, possible=None, scene=False):
         children = (
             node._composition
             if isinstance(node, _Definition)
-            else (node._scene_sources if scene else node._content_sources)
+            else getattr(node, f"_{domain}_sources")
         )
         pending.extend((s, index, path, conditional) for s in children)
 
 
-def resolve(sources, element=None, surface=None, *, trace=None, scene=False):
+def resolve(
+    sources,
+    element=None,
+    surface=None,
+    *,
+    trace=None,
+    domain="content",
+    feedback=None,
+):
     """Resolve one point without expanding live selections."""
     if element is None and surface is None:
-        return _values(sources, None, trace=trace, scene=scene)
+        return _values(sources, None, trace=trace, domain=domain)
     name = _ifc.surface_name(element if surface is None else surface)
     targets = tuple(x for x in (element, surface, name) if x is not None)
-    return _values(sources, lambda scope: scope._matches(targets), trace=trace)
+    aliases = None
+
+    def matches(scope):
+        nonlocal aliases
+        if scope._matches(targets):
+            return True
+        if not _ifc.is_entity(element):
+            return False
+        if aliases is None:
+            strings = {
+                s
+                for group in dependencies(sources).scopes
+                for s in group._strings()
+            }
+            aliases = _ifc.aliases(element, strings)
+        return bool(aliases) and scope._matches(aliases)
+
+    return _values(sources, matches, trace=trace, feedback=feedback)
 
 
-def _values(sources, matches, *, trace=None, scene=False):
+def _values(sources, matches, *, trace=None, domain="content", feedback=None):
     """Keep the first applicable value per property across families."""
     result = {}
+    protected = None
+    if feedback is not None:
+        cursor, protected = feedback
     for node, index, path, _ in _walk(
-        sources, matches, paths=trace is not None, scene=scene
+        sources,
+        matches,
+        paths=trace is not None or feedback is not None,
+        revisit=trace is not None,
+        domain=domain,
     ):
         values = node._declared
         if trace is not None:
             trace(index, path, node, values)
         for name, value in values.items():
+            if (
+                protected is not None
+                and name not in result
+                and any(
+                    isinstance(item, _Restriction)
+                    and cursor in inputs(item.selections)
+                    for item in path
+                )
+            ):
+                protected.add(name)
             result.setdefault(name, value)
     return result
 
@@ -487,7 +542,7 @@ def dependencies(sources):
     pending = list(sources)
     while pending:
         item = pending.pop()
-        if isinstance(item, Restriction):
+        if isinstance(item, _Restriction):
             scopes.update(item.selections)
             item = item.source
         if not isinstance(item, _Node) or item in definitions:
@@ -498,4 +553,5 @@ def dependencies(sources):
         else:
             pending.extend(item._content_sources)
             pending.extend(item.environment)
+            pending.extend(item.camera)
     return _Dependencies(definitions, scopes)

@@ -25,6 +25,15 @@ def at_least(name, minimum=0):
     return validate
 
 
+def unit(name):
+    def validate(value):
+        if not 0 <= finite(value, name) <= 1:
+            raise ValueError(f"{name} must be between 0 and 1")
+        return value
+
+    return validate
+
+
 def opacity(value):
     """Accept real numbers in the unit interval, excluding booleans."""
     if isinstance(value, bool) or not isinstance(value, Real):

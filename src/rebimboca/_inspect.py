@@ -1,13 +1,13 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import Restriction, _Definition, resolve, source_of
+from ._definition import _Definition, _Restriction, resolve, source_of
 from ._material import appearance
 
 
 def describe_style(item, depth=4):
     """Show declarations and limit the depth of nested sources."""
-    if isinstance(item, Restriction):
+    if isinstance(item, _Restriction):
         label = describe_style(item.source, depth - 1)
         for group in item.selections:
             count = len(group._snapshot())
@@ -62,14 +62,15 @@ class _Trace:
             )
 
 
-def _trace(layers, element, surface, *, scene=False):
+def _trace(layers, element, surface, *, domain="content", feedback=None):
     trace = _Trace(layers)
     settings = resolve(
         [root for _, root in layers],
         element,
         surface,
         trace=trace,
-        scene=scene,
+        feedback=feedback,
+        domain=domain,
     )
     report = {"resolved": settings, "decisions": trace.decisions}
     details = report.copy()
@@ -110,10 +111,47 @@ def explain(view, element, surface):
         from . import presets
 
         layers.insert(0, ("default", presets.default))
-    report = _trace(layers, element, surface, scene=global_view)
+    from ._view import _highlightable, _is_visible
+
+    protected = set()
+    selected = not global_view and element in view.selection()
+    report = _trace(
+        layers,
+        element,
+        surface,
+        domain="scene" if global_view else "content",
+        feedback=(view.selection, protected) if selected else None,
+    )
     resolved = report["resolved"]
-    if not global_view and (feedback := view._feedback(element, resolved)):
-        report = _trace([*layers, *feedback], element, surface)
+    if global_view:
+        cameras = [("style", item) for item in view.style]
+        cameras.extend(("camera", item) for item in view.camera)
+        camera_trace = _Trace(cameras)
+        settings = resolve(
+            [root for _, root in cameras], domain="camera", trace=camera_trace
+        )
+        report["camera"] = {
+            "resolved": settings,
+            "decisions": camera_trace.decisions,
+        }
+    if selected and _is_visible(resolved) and _highlightable(resolved):
+        feedback = _trace(
+            (("selection", view._selection_rule),), element, surface
+        )
+        presented = resolved.copy()
+        for key, value in feedback["resolved"].items():
+            if key not in protected:
+                presented[key] = value
+                report["decisions"].setdefault(key, [])[:0] = feedback[
+                    "decisions"
+                ][key]
+        report["resolved"] = presented
+        details = report["appearance"]
+        details["resolved"] = presented
+        if "original" in details:
+            details["effective"] = appearance(
+                presented, _ifc.surface_appearance(surface)
+            )._asdict()
     return {
         "content": "view" if global_view else "included",
         "resolved": resolved,

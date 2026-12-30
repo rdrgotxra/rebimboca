@@ -197,7 +197,11 @@ def test_material_is_a_scoped_live_declaration():
 def test_selection_material_and_visibility(monkeypatch):
     model, wall = _wall(0)
     material = bim.Material(color="lime")
-    monkeypatch.setattr(bim.presets, "selected", bim.Style(material=material))
+    monkeypatch.setattr(
+        bim.presets,
+        "default",
+        bim.Style(bim.Style(material=material) @ bim.selection),
+    )
     view = bim.View(source=model)
     shapes = view._geometry.shapes()
     palette = Palette()
@@ -206,7 +210,7 @@ def test_selection_material_and_visibility(monkeypatch):
         parts = palette.resolve(view._visible(), shapes)
         assert parts[wall, None].material.color == gfx.Color("lime")
         for style in (
-            bim.Style(behavior=bim.presets.hidden),
+            bim.Style(behavior=bim.presets.hidden.behavior[0]),
             bim.Style(material=bim.Material(opacity=0)),
         ):
             view.style = style

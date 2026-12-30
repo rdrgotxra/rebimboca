@@ -12,7 +12,9 @@ def measure(size):
     cursor = bim.Selection()
     cursor.set(range(size))
     scope = cursor & range(size)
-    view = bim.View(source=range(size), behavior=bim.presets.hidden @ scope)
+    view = bim.View(
+        source=range(size), behavior=bim.presets.hidden.behavior[0] @ scope
+    )
     times = []
     for i in range(8):
         start = perf_counter()

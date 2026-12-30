@@ -52,6 +52,9 @@ class Viewport(Presentation):
         canvas = RenderCanvas(size=size, title=_title(view.name))
         super().__init__(view, canvas=canvas, key=by_surface)
 
+    def _rename(self, name):
+        self.canvas.set_title(_title(name))
+
     def _release(self, event=None):
         if self.view is not None:
             _windows.pop(self.view, None)

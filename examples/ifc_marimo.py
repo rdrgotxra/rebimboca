@@ -39,15 +39,14 @@ def _(bim, mo, model):
     paper = bim.Style(material=(clay, glass @ glazing), environment=scene)
     walls = model.by_type("IfcWall")
     left = bim.View(
-        source=model,
-        style=paper,
-        material=bim.presets.alert @ walls,
+        model,
+        style=(paper, bim.presets.alert @ walls),
         selection=cursor,
     )
     finish = bim.Material()
     interaction = bim.Behavior()
     right = bim.View(
-        source=model,
+        model,
         style=paper,
         material=finish @ walls,
         behavior=interaction @ walls,
@@ -152,9 +151,9 @@ def _(clear, cursor):
 
 
 @app.cell
-def _(bim, left, refresh, right):
+def _(bim, refresh):
     if refresh.value:
-        bim.update(left, right)
+        bim.update()
 
 
 @app.cell

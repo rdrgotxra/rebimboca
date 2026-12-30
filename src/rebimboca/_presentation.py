@@ -7,9 +7,11 @@ import numpy as np
 import pygfx as gfx
 
 from . import _runtime
+from ._camera import Camera
 from ._environment import Environment
 from ._material import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
+from ._selection import _Expression
 from ._view import View
 
 
@@ -73,6 +75,8 @@ class Presentation:
         self._ambient = gfx.AmbientLight()
         self._sun = gfx.DirectionalLight()
         self._pending = False
+        self._parts = {}
+        self._camera_pending = False
         self._environment = None
         self._apply_environment(view)
         self._layout = Layout(key=key)
@@ -83,9 +87,8 @@ class Presentation:
         self._shadow_bounds = None
         self._free_camera = gfx.OrthographicCamera()
         self._camera = self._free_camera
-        self._external_camera = None
-        self._proxy_camera = None
-        self._syncing_camera = False
+        self._framing = self._last_target = None
+        self._pivot = self._free_pivot = None
         self._scene.add(
             self._background,
             self._layout.group,
@@ -99,7 +102,6 @@ class Presentation:
             self._renderer = gfx.WgpuRenderer(self._canvas)
             self._canvas.add_event_handler(self._release, "close")
             self._controller = None
-            self._bind_camera(view.camera)
             self._sync(view)
             view._presentations.add(self)
             canvas.request_draw(self._draw)
@@ -126,17 +128,17 @@ class Presentation:
             raise TypeError("Expected a View")
         if value is previous:
             return
-        previous_external = self._external_camera
+        previous_external = self._camera
         camera_state = self._camera.get_state()
         needs_fit = self._needs_fit
         self._fitted_bounds = None
         self.reset_framing()
         try:
-            self._bind_camera(value.camera)
+            self._framing = self._last_target = None
             self.update(value)
         except Exception:
             self._needs_fit = needs_fit
-            self._bind_camera(previous_external)
+            self._use_camera(previous_external, self._pivot)
             self._camera.set_state(camera_state)
             self._apply_environment(previous)
             self.update(previous)
@@ -145,90 +147,113 @@ class Presentation:
         self._view = value
         value._presentations.add(self)
 
-    def _new_proxy_camera(self, camera):
-        if camera.projection == "orthographic":
-            return gfx.OrthographicCamera()
-        return gfx.PerspectiveCamera()
+    def _use_camera(self, camera, pivot):
+        if self._controller is not None:
+            if camera is not self._camera:
+                self._controller.remove_camera(self._camera)
+                self._controller.add_camera(camera)
+            self._controller.target = pivot
+        self._camera = camera
+        self._pivot = pivot
 
-    def _sync_external_camera(self):
-        if self._external_camera is None:
+    def _frame_camera(self, view, parts, extent):
+        settings = view._camera_settings()
+        if not settings and not view.camera:
+            if self._camera is not self._free_camera:
+                self._use_camera(self._free_camera, self._free_pivot)
+            self._framing = self._last_target = None
             return
-        state = self._external_camera._local_state(self._layout.origin)
-        self._camera.set_state(state)
-        self._apply_controller_target()
-
-    def _apply_controller_target(self):
-        if self._controller is None:
+        if not parts:
             return
-        target = None
-        if self._external_camera is not None:
-            target = self._external_camera.target
-            if target is not None and self._layout.origin is not None:
-                origin = self._layout.origin
-                target = (
-                    float(target[0] - origin[0]),
-                    float(target[1] - origin[1]),
-                    float(target[2] - origin[2]),
+        origin = self._layout.origin
+        if settings.get("projection") != "perspective":
+            settings.pop("fov", None)
+        low, high = extent
+        center = (low + high) / 2
+        target = settings.get("target")
+        if isinstance(target, tuple):
+            center = np.asarray(target)
+        elif target is not None:
+            members = target() if isinstance(target, _Expression) else {target}
+            subset = {k: v for k, v in parts.items() if k[0] in members}
+            if subset:
+                a, b = bounds(subset)
+                center = (a + b) / 2
+                self._last_target = target, center
+            elif (
+                self._last_target is not None
+                and self._last_target[0] is target
+            ):
+                center = self._last_target[1]
+        pivot = center - origin
+        radius = max(float(np.linalg.norm(high - low)) / 2, 0.001)
+        framing = settings, tuple(pivot), tuple(origin), radius
+        if framing == self._framing:
+            return
+        if settings.get("projection") == "perspective":
+            camera = gfx.PerspectiveCamera(
+                fov=settings.get("fov", Camera.fov.default)
+            )
+        else:
+            camera = gfx.OrthographicCamera()
+        direction = settings.get("direction", Camera.direction.default)
+        up = settings.get("up", Camera.up.default)
+        if "position" in settings and (
+            target is not None or "direction" not in settings
+        ):
+            vector = center - np.asarray(settings["position"])
+            if np.linalg.norm(vector) > 1e-10:
+                direction = vector
+        # A vertical view needs a reference axis in the image plane.
+        unit = np.asarray(direction) / np.linalg.norm(direction)
+        if np.linalg.norm(np.cross(unit, up)) < 1e-9:
+            up = (0, 1, 0) if abs(unit[1]) < 0.99 else (1, 0, 0)
+        camera.show_object((*pivot, radius), view_dir=direction, up=up)
+        if "position" in settings:
+            camera.local.position = np.asarray(settings["position"]) - origin
+            if target is None and "direction" in settings:
+                pivot = camera.local.position + unit * max(
+                    np.linalg.norm(pivot - camera.local.position), radius
                 )
-        self._controller.target = target
-
-    def _bind_camera(self, camera):
-        if camera is self._external_camera:
-            if camera is not None:
-                self._sync_external_camera()
-            return
-        old_wrapper = self._external_camera
-        old_camera = self._camera
-        if old_wrapper is not None:
-            old_wrapper._detach(self)
-        if camera is not None:
-            self._external_camera = camera
-            self._proxy_camera = self._new_proxy_camera(camera)
-            self._camera = self._proxy_camera
-        else:
-            self._external_camera = None
-            self._proxy_camera = None
-            self._camera = self._free_camera
-        if self._controller is not None and old_camera is not self._camera:
-            self._controller.remove_camera(old_camera)
-            self._controller.add_camera(self._camera)
-        if self._external_camera is not None:
-            self._sync_external_camera()
-            camera._attach(self)
-        else:
-            self._apply_controller_target()
-        self._canvas.request_draw()
-
-    def _on_camera_changed(self):
-        if self.view is None or self._external_camera is None:
-            return
-        self._sync_external_camera()
-        self._canvas.request_draw()
+        if np.linalg.norm(camera.local.position - pivot) < 1e-10:
+            # Orthographic fitting can put the eye on the pivot.
+            camera.local.position = pivot - camera.world.forward * radius
+        camera.look_at(pivot)
+        for key in (
+            "zoom",
+            "width",
+            "height",
+            "depth_range",
+            "maintain_aspect",
+        ):
+            if key in settings:
+                setattr(camera, key, settings[key])
+        self._use_camera(camera, pivot)
+        self._framing = framing
 
     def _controller_changed(self):
-        if self._external_camera is None:
-            self._canvas.request_draw()
-            return
-        if self._syncing_camera:
-            return
-        self._syncing_camera = True
-        try:
-            origin = self._layout.origin
-            state = self._camera.get_state()
-            target = None
-            if self._controller is not None:
-                target = self._controller.target
-            if target is not None and origin is not None:
-                target = (
-                    float(target[0] + origin[0]),
-                    float(target[1] + origin[1]),
-                    float(target[2] + origin[2]),
-                )
-            self._external_camera._set_local_state(state, origin, target)
-        finally:
-            self._syncing_camera = False
-        self._external_camera._notify(exclude=self)
         self._canvas.request_draw()
+        # Only a directly shared camera synchronizes navigation.
+        if self.view is None or not self.view.camera:
+            return
+        for view in tuple(_runtime._live_views):
+            if (
+                view.camera != self.view.camera
+                or view._camera_settings() != self.view._camera_settings()
+            ):
+                continue
+            for port in tuple(view._presentations):
+                if port is self or getattr(port, "_framing", None) is None:
+                    continue
+                offset = self._layout.origin - port._layout.origin
+                state = self._camera.get_state()
+                state["position"] = state["position"] + offset
+                port._camera.set_state(state)
+                pivot = self._controller.target
+                port._use_camera(
+                    port._camera, None if pivot is None else pivot + offset
+                )
+                port._canvas.request_draw()
 
     def _pointer(self, event):
         if self.view is None:
@@ -277,8 +302,11 @@ class Presentation:
         visible, shapes = view._representation()
         shadows = self._environment["shadows"]
         parts = self._palette.resolve(visible, shapes, shadows=shadows)
-        fit = self._needs_fit and self._external_camera is None
-        extent = self._extent(parts, fit, shadows)
+        self._parts = parts
+        self._camera_pending = False
+        external = bool(view.camera or view._camera_settings())
+        fit = self._needs_fit and not external
+        extent = self._extent(parts, fit or external, shadows)
         if fit and parts:
             low, high = extent
             if self._fitted_bounds is not None:
@@ -306,8 +334,7 @@ class Presentation:
             camera = self._sun.shadow.camera
             camera.width = camera.height = span
             camera.depth_range = (span * 0.45, span * 1.55)
-        if self._external_camera is not None:
-            self._sync_external_camera()
+        self._frame_camera(view, parts, extent)
         # Pickable colors are written only by pickable batches, but
         # every batch writes depth. Draw pickable batches first so a
         # click can reach selectable geometry behind a non-selectable
@@ -320,10 +347,16 @@ class Presentation:
             proxy.render_order = 2
         if not parts:
             return
-        if fit and self._external_camera is None:
+        if fit:
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
             )
+            self._free_pivot = self._camera.local.position.copy()
+            self._camera.local.position = (
+                self._free_pivot
+                - self._camera.world.forward * self._camera.depth / 2
+            )
+            self._use_camera(self._camera, self._free_pivot)
             self._needs_fit = False
         if self._controller is None:
             self._controller = _OrbitController(
@@ -331,7 +364,7 @@ class Presentation:
                 on_change=self._controller_changed,
                 register_events=self._renderer,
             )
-            self._apply_controller_target()
+            self._controller.target = self._pivot
             self._renderer.add_event_handler(
                 self._pointer, "pointer_down", "pointer_up"
             )
@@ -340,6 +373,10 @@ class Presentation:
         if self._pending:
             self._sync(self._view)
             self._pending = False
+        elif self._camera_pending:
+            extent = bounds(self._parts) if self._parts else None
+            self._frame_camera(self._view, self._parts, extent)
+            self._camera_pending = False
         # Shift the model and camera together before GPU conversion.
         # Keep the controller and picking in the original scene frame.
         camera = self._camera
@@ -408,12 +445,16 @@ class Presentation:
     def update(self, view, *, view_only=False):
         """Coalesce visual edits until the next draw."""
         if view_only:
-            if self._apply_environment(view):
-                self._canvas.request_draw()
+            if not self._apply_environment(view):
+                self._camera_pending = True
+                if self._needs_fit and not (
+                    view.camera or view._camera_settings()
+                ):
+                    self._pending = True
+            self._canvas.request_draw()
             return
         # Replacing a style can also replace inherited scene conditions.
         self._apply_environment(view)
-        self._bind_camera(view.camera)
         if view is not self._view or _runtime.updating():
             self._sync(view)
             self._pending = False
@@ -433,11 +474,9 @@ class Presentation:
     def _release(self, event=None):
         if self._view is None:
             return
-        if self._external_camera is not None:
-            self._external_camera._detach(self)
-            self._external_camera = None
         self._view._detach(self)
         self._view = None
         self._layout.clear()
+        self._parts.clear()
         self._shadow_members = self._shadow_bounds = None
         self._palette = None

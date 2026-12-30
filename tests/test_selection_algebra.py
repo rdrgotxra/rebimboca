@@ -124,8 +124,8 @@ def test_unused_expressions_are_lazy_and_diamonds_share_one_evaluation(
     study = bim.View(
         source=["wall", "door"],
         style=bim.Style(
-            material=bim.presets.alert @ shared,
-            behavior=bim.presets.hidden @ diamond,
+            material=bim.presets.alert.material[0] @ shared,
+            behavior=bim.presets.hidden.behavior[0] @ diamond,
         ),
         selection=bim.Selection(),
     )
@@ -177,7 +177,7 @@ def test_source_and_callback_observe_published_expression_once(monkeypatch):
 
 def test_replacing_nested_scope_detaches_its_cursor():
     cursor = bim.Selection()
-    rule = bim.presets.hidden @ (cursor & {"wall"})
+    rule = bim.presets.hidden.behavior[0] @ (cursor & {"wall"})
     study = bim.View(source="wall", behavior=rule, selection=bim.Selection())
     assert set(study._representation()[0]) == {"wall"}
     cursor.set("wall")
@@ -191,7 +191,9 @@ def test_replacing_nested_scope_detaches_its_cursor():
 def test_background_reads_skip_element_operations(monkeypatch):
     focus = bim.Selection()
     scope = focus & {"wall"}
-    view = bim.View(source="wall", behavior=bim.presets.hidden @ scope)
+    view = bim.View(
+        source="wall", behavior=bim.presets.hidden.behavior[0] @ scope
+    )
 
     def unexpected(*args):
         pytest.fail("A global decision should skip restricted rules")
@@ -202,10 +204,12 @@ def test_background_reads_skip_element_operations(monkeypatch):
 
 def test_point_reads_agree_with_full_algebra_and_style_resolution():
     cursor = bim.Selection()
-    mixed = (bim.presets.alert @ (cursor, "fixed")).selection
+    mixed = (bim.presets.alert.material[0] @ (cursor, "fixed")).selection
     source = ("fixed", "wall", "door", "beam")
     group = ((mixed | {"door"}) & source) - (cursor & {"beam"})
-    study = bim.View(source=source, behavior=bim.presets.hidden @ group)
+    study = bim.View(
+        source=source, behavior=bim.presets.hidden.behavior[0] @ group
+    )
     for members in ((), ("beam", "wall"), ("door",), ("outside",)):
         cursor.set(members)
         expected = group()
@@ -230,7 +234,7 @@ def test_material_scope_checks_each_target_before_combining_matches():
 def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
     cursor = bim.Selection()
     scope = (cursor | {"fixed"}) & {"wall", "door", "fixed"}
-    rule = bim.presets.hidden @ (scope - {"fixed"})
+    rule = bim.presets.hidden.behavior[0] @ (scope - {"fixed"})
     views = [
         bim.View(source=["wall", "door", "roof"], behavior=rule)
         for _ in range(3)
@@ -249,7 +253,7 @@ def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
 
 def test_feedback_survives_unchanged_scope():
     cursor = bim.Selection()
-    rule = bim.presets.hidden @ (cursor & {"wall"})
+    rule = bim.presets.hidden.behavior[0] @ (cursor & {"wall"})
     view = bim.View(source="door", selection=cursor, behavior=rule)
     frame = view._representation()
     cursor.set("door")
@@ -272,7 +276,8 @@ def test_deep_restriction_matches_full_membership_after_edit():
     for _ in range(1200):
         scope = scope - {"door"}
     view = bim.View(
-        source=["wall", "door"], behavior=bim.presets.hidden @ scope
+        source=["wall", "door"],
+        behavior=bim.presets.hidden.behavior[0] @ scope,
     )
     view._representation()
     cursor.set("wall", "door")
@@ -309,7 +314,7 @@ def test_snapshots_compose_across_consumers_without_releasing_members():
     cursor = bim.Selection(on_change=changes.append)
     cursor.set("wall", "terrain")
     source = bim.View(source=cursor).source
-    rule = bim.presets.hidden @ (cursor & ["wall", "terrain"])
+    rule = bim.presets.hidden.behavior[0] @ (cursor & ["wall", "terrain"])
     snapshots = [cursor(), source(), rule.selection(), changes[0]]
     cursor.set("other")
     for fixed in snapshots:
@@ -331,6 +336,6 @@ def test_snapshot_keeps_queries_and_nested_expressions_live():
     assert rule() == {"wall", "roof"}
     cursor.set("door")
     items.clear()
-    bim.update(rule)
+    bim._runtime._update(rule)
     assert rule() == {"wall", "door"}
     assert not captured

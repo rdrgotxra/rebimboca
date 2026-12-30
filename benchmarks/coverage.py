@@ -54,7 +54,9 @@ def run():
         cases["opacity"] = bim.Style(material=bim.Material(opacity=0.25))
         cases["ghost"] = bim.presets.ghost
         for name, rule in cases.items():
-            one = sample(rule, behavior=bim.presets.hidden @ others)
+            one = sample(
+                rule, behavior=bim.presets.hidden.behavior[0] @ others
+            )
             many = sample(rule)
             results[name] = {
                 "one_rgb_mean": round(float(one.mean()), 2),
@@ -110,7 +112,7 @@ def run():
         for mode in ("blend", "weighted_blend"):
             paper = bim.Style(material=bim.Material(opacity=0.4, blend=mode))
             sample(
-                behavior=bim.presets.hidden @ others[1:],
+                behavior=bim.presets.hidden.behavior[0] @ others[1:],
                 material=(
                     bim.Material(color="red") @ first,
                     bim.Material(color="blue") @ others[0],

@@ -49,7 +49,7 @@ def test_only_presentation_requests_missing_included_geometry(calls):
 @pytest.mark.parametrize(
     "mask",
     [
-        bim.Style(behavior=bim.presets.hidden),
+        bim.Style(behavior=bim.presets.hidden.behavior[0]),
         bim.Style(material=bim.Material(opacity=0)),
     ],
 )
@@ -80,14 +80,18 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
     model, wall = _wall(0)
     other = model.create_entity("IfcWall", Representation=wall.Representation)
     view = bim.View(
-        source=model, behavior=(bim.presets.hidden, bim.presets.visible @ wall)
+        source=model,
+        behavior=(
+            bim.presets.hidden.behavior[0],
+            bim.presets.visible.behavior[0] @ wall,
+        ),
     )
     view._representation()
     assert calls == [{wall}]
-    candidate = bim.presets.visible @ "glass"
-    view.behavior = candidate, bim.presets.hidden
+    candidate = bim.presets.visible.behavior[0] @ "glass"
+    view.behavior = candidate, bim.presets.hidden.behavior[0]
     assert not view._visible()
-    view.behavior = bim.presets.hidden, candidate @ other
+    view.behavior = bim.presets.hidden.behavior[0], candidate @ other
     assert set(view._visible()) == {other}
 
 
@@ -99,7 +103,9 @@ def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
     view = bim.View(
         source="wall",
         style=bim.Style(
-            shared, bim.Style(behavior=bim.presets.hidden), shared @ "glass"
+            shared,
+            bim.Style(behavior=bim.presets.hidden.behavior[0]),
+            shared @ "glass",
         ),
     )
     group = view._visible()["wall"]

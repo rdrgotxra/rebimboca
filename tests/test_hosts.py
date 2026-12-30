@@ -30,7 +30,7 @@ assert hasattr(view, "show")
 assert not hasattr(bim, "session")
 assert "red" in repr(view) and "red" in repr(view.material)
 panel = view.present(RenderCanvas(size=(32, 32)))
-bim.update(view)
+view.update()
 assert view.explain("w")["resolved"] == {"color": "red"}
 assert panel.canvas.draw().shape == (32, 32, 4)
 view.close()
@@ -59,12 +59,12 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
     query.side_effect = ValueError("unavailable")
     active = core.View(source=lambda: ["door"])
     other = core.View(source=lambda: ["column"])
-    core.update(active)
-    core.update(other)
+    active.update()
+    other.update()
     assert active.source() == {"door"} and other.source() == {"column"}
     query.assert_called_once_with()
     with pytest.raises(ValueError, match="unavailable"):
-        core.update(broken)
+        broken.update()
     with pytest.raises(ValueError, match="unavailable"):
         core.update()
     assert broken.source() == {"w"}
@@ -73,11 +73,11 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
 
 def test_detached_study_participates_in_general_update_only():
     query = Mock(return_value=["w"])
-    study = core.presets.hidden @ query
+    study = core.presets.hidden.behavior[0] @ query
     view = core.View(behavior=study)
     del view.behavior
     query.return_value = ["door"]
-    core.update(view)
+    view.update()
     assert study.selection() == {"w"}
     core.update()
     view.behavior = study
@@ -95,7 +95,7 @@ def test_update_uses_the_file_returned_by_the_new_query():
     before = a._geometry.shapes()[wall]
     old = b._geometry.shapes()[column]
     source.return_value = second
-    core.update(changing)
+    changing.update()
     assert a._geometry.shapes()[wall] is before
     assert changing._geometry.shapes()[column] is not old
     assert changing._geometry.shapes()[column] is b._geometry.shapes()[column]
@@ -115,7 +115,7 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
         view._presentations.add(port)
     query.return_value = ["door"]
     independent.side_effect = ValueError("outside scope")
-    core.update(a)
+    a.update()
     assert a.source() == {"door"} and b.source() == {"door", "floor"}
     assert query.call_count == 2
     independent.assert_called_once_with()
@@ -137,7 +137,7 @@ def test_update_only_invalidates_requested_model_stores():
     b = core.View(source=unrelated)
     original = a._geometry.shapes()[wall]
     untouched = b._geometry.shapes()[column]
-    core.update(a)
+    a.update()
     assert a._geometry.shapes()[wall] is not original
     assert b._geometry.shapes()[column] is untouched
 

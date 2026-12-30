@@ -71,6 +71,35 @@ def surface_name(value):
     return None
 
 
+def aliases(element, strings):
+    """Match IFC identifiers, classes, types and materials."""
+    if not strings or not is_entity(element) or not element.is_a("IfcProduct"):
+        return ()
+    from ifcopenshell.util.element import get_materials, get_type
+
+    found = {
+        key
+        for key in strings
+        if key.lower().startswith("ifc") and element.is_a(key)
+    }
+    if found == strings:
+        return found
+    for item in (element, get_type(element), *get_materials(element)):
+        if item is not None:
+            found.update(
+                (
+                    f"#{item.id()}",
+                    str(item.id()),
+                    getattr(item, "GlobalId", None),
+                    getattr(item, "Name", None)
+                    if item is not element
+                    else None,
+                    getattr(item, "Tag", None),
+                )
+            )
+    return found & strings
+
+
 def products(model):
     """Yield surface candidates except spaces and opening volumes."""
     for product in model.by_type("IfcProduct"):

@@ -22,6 +22,7 @@ def test_positional_composition_rejects_replacement_at_declaration():
         ("material", bim.Material),
         ("behavior", bim.Behavior),
         ("environment", bim.Environment),
+        ("camera", bim.Camera),
     ],
 )
 def test_descriptors_share_rules_but_only_views_allow_replacement(key, family):
@@ -31,7 +32,9 @@ def test_descriptors_share_rules_but_only_views_allow_replacement(key, family):
     for descriptor in (local, fixed):
         assert isinstance(descriptor, Composition)
         assert descriptor.family is family
-        assert descriptor.restrictions is (family is not bim.Environment)
+        assert descriptor.restrictions is (
+            family not in (bim.Environment, bim.Camera)
+        )
         assert family.__name__ in descriptor.__doc__
     assert local.replaceable and not fixed.replaceable
     with pytest.raises(AttributeError, match="read-only"):
@@ -100,7 +103,7 @@ def test_promoting_a_view_preserves_precedence_and_sharing():
         source=("wall", "door"),
         style=(base, accent),
         material=tint @ "door",
-        behavior=bim.presets.hidden @ "wall",
+        behavior=bim.presets.hidden.behavior[0] @ "wall",
         environment=scene,
     )
     study = bim.Style(

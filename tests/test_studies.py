@@ -20,7 +20,7 @@ def test_environment_changes_reuse_prepared_content():
     assert view.explain()["decisions"]["background"][0]["definition"] is scene
     del view.environment
     assert view._representation() is frame
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.presets.default.environment[0].resolve()
     assert view.style == (study,)
     behavior.selectable = True
     assert view._representation() is not frame
@@ -84,7 +84,7 @@ def test_replace_one_part_of_a_shared_study_and_restore_it():
 
     red.color = "orange"
     extra = model.create_entity("IfcWall", Representation=wall.Representation)
-    bim.update(left, right)
+    bim.update()
     assert left.resolve(extra) == {"color": "orange", "opacity": 0.5}
     assert right.resolve(extra) == {"color": "orange"}
     assert left.resolve(column) == right.resolve(column) == {"color": "orange"}
@@ -112,7 +112,7 @@ def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():
     live = bim.View(source=intersection)
     fixed = bim.View(source=intersection())
     floor[:] = ["other"]
-    bim.update(live)
+    live.update()
     assert live.source() == {"other"}
     assert fixed.source() == {"wall"}
     assert rule.resolve("other") == bim.presets.ghost.resolve("other")

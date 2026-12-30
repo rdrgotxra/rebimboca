@@ -3,6 +3,7 @@
 from threading import local
 from weakref import WeakSet
 
+from ._camera import Camera
 from ._definition import Contribution, dependencies
 from ._environment import Environment
 from ._ifc import invalidate, is_model
@@ -25,8 +26,13 @@ def notify(definition):
         for view in _live_views
         if definition in view._dependencies.definitions
     ]
+    if isinstance(definition, Camera):
+        for view in affected:
+            view._bind_target()
     if affected:
-        refresh(affected, view_only=isinstance(definition, Environment))
+        refresh(
+            affected, view_only=isinstance(definition, (Camera, Environment))
+        )
 
 
 def updating():
@@ -61,7 +67,16 @@ def select(selection, elements):
     refresh(affected, cursor=selection)
 
 
-def update(*targets):
+def update(*models):
+    """Refresh queries and invalidate all or selected IFC files."""
+    if not all(map(is_model, models)):
+        raise TypeError(
+            "Expected an IFC file. Use view.update() for one view."
+        )
+    _update(*models)
+
+
+def _update(*targets):
     """Refresh explicit definitions, or all live queries by default.
 
     Passing IFC files limits geometry invalidation only. Queries can

@@ -1,5 +1,31 @@
 # Composição de estilos e acabamentos
 
+## Fluxo interativo
+
+`presets.default` compõe um ambiente com `selected @ bim.selection`.
+Cada vista usa seu próprio cursor para o realce automático. Quando a regra
+vencedora de uma propriedade depende desse cursor, a declaração explícita
+prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
+mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
+captura `vista.selection()` continua sujeita ao realce.
+
+`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
+metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
+aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
+`metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
+preservam os valores declarados mesmo quando estão inativos.
+
+Em `@`, uma string pode corresponder à classe IFC (incluindo subclasses,
+sem distinguir maiúsculas), ao `GlobalId`, `Tag`, número STEP (`"#42"` ou
+`"42"`), nome do tipo ou nome de um material associado, inclusive herdado.
+Nomes e identificadores exigem correspondência exata. O nome do produto
+não entra na busca. Uma correspondência de produto vale para todas as suas
+faces; `IfcSurfaceStyle.Name` também pode corresponder só à superfície.
+Se houver coincidência entre nomes ou arquivos, passe a entidade desejada
+ou encadeie outra condição, como `vidro @ "ifcwindow" @ acabamento`.
+
+## Composição
+
 Na experiência `feature/declarative-composition`, `Composition` declara
 a família, a aceitação de restrições e a possibilidade de substituir as
 fontes. `Style` e `View` compartilham validação e normalização. A política
@@ -7,9 +33,9 @@ de atualização permanece na vista. Veja
 [o contrato interno](ARCHITECTURE.md#o-contrato-de-composition) e
 [os testes de canais](tests/test_channels.py).
 
-`View` aceita `style`, `material`, `behavior` e `environment`. Cada canal
+`View` aceita `style`, `material`, `behavior`, `camera` e `environment`. Cada canal
 lê uma tupla homogênea de referências. `Style(*estilos)` guarda as bases em
-`composition` e os ajustes locais em `material`, `behavior` e `environment`.
+`composition` e os ajustes locais em `material`, `behavior`, `camera` e `environment`.
 Na vista, os ajustes locais sobrevivem à troca de estilo. O ambiente é global
 e impede restringir o estilo que o contém. Cada família declarativa herda apenas fontes da própria família.
 A última
@@ -135,7 +161,7 @@ Euclides e Faraday identificaram leituras de valores provisórios ao
 vincular fontes e trabalho repetido durante o redesenho. A vista agora
 vincula o último conteúdo confirmado, consulta valores provisórios
 apenas durante a avaliação externa e ignora restrições ao resolver o
-fundo. Em bim.update(view), a limpeza geométrica alcança vistas explícitas
+fundo. Em view.update(), a limpeza geométrica alcança vistas explícitas
 e fontes com membros alterados. Uma ligação por estilo sozinha pede
 redesenho sem limpar arquivos alheios.
 
@@ -311,11 +337,10 @@ assert frame["resolved"] == {"shading": "flat"}
    Editar uma definição compartilhada notifica cada vista interessada uma vez.
    `resolve` ignora o realce. A apresentação aplica o realce por último
    às partes visíveis com `highlightable=True`. Isso independe do picking
-   e de regras explícitas sobre o cursor. `explain` mostra decisões e caminhos,
+   e respeita as propriedades vencidas por regras sobre o cursor. `explain` mostra decisões e caminhos,
    sem prever a cor final do pixel.
 3. _selection.py acompanha conjuntos e consultas. _runtime.py coordena
-   atualização e redesenho. Use bim.update(consulta) para renovar vínculos,
-   bim.update(vista) para suas entradas e geometria e bim.update() para
+   atualização e redesenho. Use vista.update() para suas entradas e geometria e bim.update() para
    uma atualização geral. Passar somente arquivos limita a invalidação
    geométrica e ainda reavalia as consultas vivas. Outros consumidores de
    dados alterados podem ser atualizados. Nenhuma operação relê o disco.

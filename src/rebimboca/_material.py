@@ -13,8 +13,8 @@ from ._definition import Composition, Setting, _Content, _Definition
 
 
 def _model(value):
-    if value not in ("phong", "unlit"):
-        raise ValueError("Expected 'phong' or 'unlit' model")
+    if value not in ("phong", "pbr", "unlit"):
+        raise ValueError("Expected 'phong', 'pbr' or 'unlit' model")
     return value
 
 
@@ -64,12 +64,12 @@ class Material(_Content, _Definition):
     model = Setting(
         _model,
         default="phong",
-        doc="Lighting model: 'phong' (default) or 'unlit'.",
+        doc="Lighting model: 'phong' (default), 'pbr' or 'unlit'.",
     )
     shading = Setting(
         _shading,
         default="smooth",
-        doc="Phong normals: 'smooth' (default) or 'flat'.",
+        doc="Lit normals: 'smooth' (default) or 'flat'.",
     )
     blend = Setting(
         _blend,
@@ -81,6 +81,16 @@ class Material(_Content, _Definition):
         _side,
         default="both",
         doc="Faces to draw: 'front', 'back' or 'both' (default).",
+    )
+    roughness = Setting(
+        _validate.unit("roughness"),
+        default=0.5,
+        doc="PBR roughness from 0 to 1.",
+    )
+    metallic = Setting(
+        _validate.unit("metallic"),
+        default=0,
+        doc="PBR metallic factor from 0 to 1.",
     )
     shininess = Setting(
         _validate.at_least("shininess"),
@@ -95,12 +105,12 @@ class Material(_Content, _Definition):
     emissive = Setting(
         _validate.color,
         default="black",
-        doc="Phong emission color (default: black, no emission).",
+        doc="Lit emission color (default: black, no emission).",
     )
     emissive_intensity = Setting(
         _validate.at_least("emissive_intensity"),
         default=1,
-        doc="Nonnegative Phong emission (default: 1). Zero disables it.",
+        doc="Nonnegative emission (default: 1). Zero disables it.",
     )
     wireframe = Setting(
         bool,
@@ -124,6 +134,8 @@ class Material(_Content, _Definition):
         shading=None,
         blend=None,
         side=None,
+        roughness=None,
+        metallic=None,
         shininess=None,
         specular=None,
         emissive=None,
@@ -142,6 +154,8 @@ class Material(_Content, _Definition):
             shading=shading,
             blend=blend,
             side=side,
+            roughness=roughness,
+            metallic=metallic,
             shininess=shininess,
             specular=specular,
             emissive=emissive,
@@ -174,6 +188,8 @@ class _Appearance(NamedTuple):
     wireframe: bool
     wireframe_thickness: float | None
     shading: str | None
+    roughness: float | None
+    metallic: float | None
     shininess: float | None
     specular: str | tuple | None
     emissive: str | tuple | None
@@ -185,7 +201,7 @@ def _color_key(color):
 
 
 def _emission(props):
-    """Share one inactive Phong variant for black and zero strength."""
+    """Share one variant for black emission and zero strength."""
     color = props.get("emissive", Material.emissive.default)
     strength = props.get(
         "emissive_intensity", Material.emissive_intensity.default
@@ -207,7 +223,7 @@ def appearance(props, original):
     blend = "weighted_blend" if opacity < 1 else "auto"
     masked = props.get("screen_mask", False)
     model = props.get("model", Material.model.default)
-    lit = model == "phong"
+    lit = model != "unlit"
     wire = props.get("wireframe", Material.wireframe.default)
     emissive, emission = _emission(props) if lit else (None, None)
     return _Appearance(
@@ -222,9 +238,17 @@ def appearance(props, original):
         if wire
         else None,
         props.get("shading", Material.shading.default) if lit else None,
-        props.get("shininess", Material.shininess.default) if lit else None,
+        props.get("roughness", Material.roughness.default)
+        if model == "pbr"
+        else None,
+        props.get("metallic", Material.metallic.default)
+        if model == "pbr"
+        else None,
+        props.get("shininess", Material.shininess.default)
+        if model == "phong"
+        else None,
         _color_key(props.get("specular", Material.specular.default))
-        if lit
+        if model == "phong"
         else None,
         emissive,
         emission,
@@ -302,7 +326,7 @@ class Palette:
             self._materials[key],
             shadows and _casts(base, original),
             shadows
-            and key.model == "phong"
+            and key.model != "unlit"
             and base.get("receive_shadow", Behavior.receive_shadow.default),
         )
 
@@ -334,14 +358,23 @@ def _make(key):
         options["alpha_mode"] = key.blend
     if key.model == "unlit":
         return gfx.MeshBasicMaterial(**options)
-    material = gfx.MeshPhongMaterial(
-        **options,
+    options.update(
         flat_shading=key.shading == "flat",
-        shininess=key.shininess,
-        specular=key.specular,
         emissive=key.emissive
         if key.emissive is not None
         else Material.emissive.default,
+    )
+    if key.model == "pbr":
+        return gfx.MeshStandardMaterial(
+            **options,
+            metalness=key.metallic,
+            roughness=key.roughness,
+            emissive_intensity=key.emissive_intensity,
+        )
+    material = gfx.MeshPhongMaterial(
+        **options,
+        shininess=key.shininess,
+        specular=key.specular,
     )
     material.emissive_intensity = key.emissive_intensity
     return material

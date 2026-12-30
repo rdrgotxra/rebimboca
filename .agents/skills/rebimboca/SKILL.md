@@ -155,14 +155,33 @@ restrinja `source` (por exemplo, selecionar apenas os produtos do edifício
 costuma fazer o edifício preencher melhor o quadro). Na janela, o usuário
 ajusta o enquadramento livre com o OrbitController.
 
-Com `vista.camera = bim.Camera("orthographic" | "perspective", position=...,
-target=..., up=..., fov=.../width=..., height=...)`, a câmera é uma declaração
-de POV em coordenadas de mundo e é compartilhável entre views; ela é
-autoritativa e não é reenquadrada automaticamente. Mudanças programáticas e
-do OrbitController sincronizam todas as apresentações ligadas. `vista.camera
-= None` ou `del vista.camera` volta à câmera livre local. `camera.pygfx`
-expõe o objeto pygfx para uso avançado, mas mutações diretas nele não
-notificam as apresentações.
+`Camera` segue as mesmas regras de herança e edição de `Material`.
+A apresentação enquadra a geometria visível e usa o centro dos limites como
+pivô quando faltam posição e alvo. `direction` aponta do observador para a cena.
+Com `position` e `target`, esses dois pontos definem a direção.
+
+```python
+base = bim.Camera(projection="perspective", fov=45)
+orbita = bim.Camera(base, target=vista.selection)
+vista.style = bim.Style(camera=orbita)
+vista.camera = bim.Camera(zoom=1.2)  # Ajuste local sobre o estilo
+base.projection = "orthographic"  # Preserva fov para a próxima perspectiva
+orbita.direction = (0, 0, -1)
+orbita.up = (0, 1, 0)
+del vista.camera  # Restaura a câmera do estilo
+```
+
+`target` aceita coordenadas de mundo, um produto, um conjunto, `vista.source`,
+a seleção viva ou `vista.selection()` para congelar os membros. O alvo usa o
+centro dos limites das partes visíveis do conjunto. Se ele ficar vazio, cada
+apresentação conserva o último centro válido durante o vínculo. `width` e
+`height` dimensionam a projeção; `depth_range` define os planos de recorte.
+
+A navegação por mouse preserva as declarações. Câmeras de estilo permitem
+navegação independente. Para sincronizar a navegação entre vistas abertas,
+atribua a mesma câmera diretamente às duas, com as mesmas propriedades
+efetivas. `render()` cria outra apresentação a partir da declaração.
+Sem câmera local ou herdada, cada apresentação usa sua câmera livre.
 
 ## Distinguir seleção, estilo e representação de trabalho
 
@@ -195,9 +214,13 @@ abaixo usam o cursor da vista.
 - **Ajustar localmente** — `vista.material = tinta @ grupo` ou `vista.behavior = regra`.
 - **Remover o ajuste** — `del vista.material` ou `del vista.behavior`.
 
-Clique seleciona. Shift + clique alterna um elemento. O realce global de
-`bim.presets.selected` vence a cor e a opacidade do estilo enquanto o elemento
-estiver selecionado. Elementos ocultos ou com opacidade zero continuam ocultos.
+Clique seleciona. Shift + clique alterna um elemento. `presets.default` compõe um ambiente com `selected @ bim.selection`.
+Cada vista usa seu próprio cursor para o realce automático. Quando a regra
+vencedora de uma propriedade depende desse cursor, a declaração explícita
+prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
+mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
+captura `vista.selection()` continua sujeita ao realce.
+Elementos ocultos ou com opacidade zero continuam ocultos.
 Para impedir que o mouse selecione alguns elementos sem escondê-los, use
 `bim.Behavior(selectable=False) @ elementos` num estilo. O clique atravessa
 para o que estiver atrás, e a seleção programática com `cursor.set(...)`
@@ -259,7 +282,7 @@ objeto compartilhado.
 - Passe fontes posicionais antes das declarações nomeadas.
   Para uma sequência de regras, use `bim.Style(material=regras)`.
 - `bim.Material(color="...") @ modelo.by_type(...)` congela o conjunto.
-  Para um estilo que deva acompanhar edições do IFC e `bim.update(vista)`,
+  Para um estilo que deva acompanhar edições do IFC e `vista.update()`,
   passe uma função sem argumentos, como `lambda: modelo.by_type("IfcWall")`
   (veja a lista abaixo). Reserve `bim.Selection()` para seleções
   interativas.
@@ -287,24 +310,38 @@ Em `source` e `@`, a forma de passar o alvo determina o vínculo.
 - **Cursor interativo** — `vista.selection`: muda a cada alteração desse
   cursor.
 - **Função sem argumentos** — `lambda: modelo.by_type("IfcWall")`: muda
-  na criação e em `bim.update(vista)`.
+  na criação e em `vista.update()`.
 - **Seleções da restrição** — `regra.selections` preserva cada vínculo.
   Com um único alvo, `regra.selection` dá acesso a ele e `regra.selection()`
   lê os membros atuais.
 
-Passe a função diretamente. Use `bim.update(consulta)` para reavaliar as entradas
-que a incluem. Cada uso direto avalia a função na criação. Durante uma
+Passe a função diretamente. Use `vista.update()` para atualizar as entradas da vista. Cada uso direto avalia a função na criação. Durante uma
 atualização, a função é executada uma única vez. Uma função que lê
 `vista.selection()` também espera pelo próximo ciclo de atualização.
 Mantenha consultas sem efeitos colaterais. Selecionar ou iniciar outra
 atualização durante uma atualização gera erro.
 
 Alterações de estilos atualizam as vistas abertas automaticamente. Após
-editar o IFC em memória, use `bim.update(vista_a, vista_b)` para atualizar
-as vistas interessadas em um único ciclo. Use `bim.update(estudo)` para
-consultas de um estudo avulso. `bim.update()` reavalia todas as consultas
+editar o IFC em memória, use `vista.update()` para a vista. `bim.update()` reavalia todas as consultas
 vivas. `bim.update(modelo)` também reavalia todas as consultas e limita a
 invalidação geométrica ao arquivo indicado. Nenhum relê o arquivo em disco.
+
+Em `@`, uma string pode corresponder à classe IFC (incluindo subclasses,
+sem distinguir maiúsculas), ao `GlobalId`, `Tag`, número STEP (`"#42"` ou
+`"42"`), nome do tipo ou nome de um material associado, inclusive herdado.
+Nomes e identificadores exigem correspondência exata. O nome do produto
+não entra na busca. Uma correspondência de produto vale para todas as suas
+faces; `IfcSurfaceStyle.Name` também pode corresponder só à superfície.
+Se houver coincidência entre nomes ou arquivos, passe a entidade desejada
+ou encadeie outra condição, como `vidro @ "ifcwindow" @ acabamento`.
+
+`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
+metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
+aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
+`metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
+preservam os valores declarados mesmo quando estão inativos.
+
+Todos os presets são `Style`; aplique-os com `vista.style`.
 
 ## Investigar o resultado
 

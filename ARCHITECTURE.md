@@ -55,7 +55,7 @@ Alterações de fundo preservam o quadro.
 
 ### A superfície pública inteira
 
-O ponto de entrada é [__init__.py](src/rebimboca/__init__.py). Há nove
+O ponto de entrada é [__init__.py](src/rebimboca/__init__.py). Há onze
 nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 
 | Nome | Pergunta do usuário | Estado ou operação correspondente |
@@ -67,12 +67,12 @@ nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
 | `Setting` | Como declarar uma propriedade numa subclasse? | Descriptor com validação e notificação |
 | `Selection` | Quais elementos podem mudar por interação? | Cursor mutável e callback opcional |
 | `selection` | Qual cursor as vistas usam por padrão? | Uma instância compartilhada de Selection |
-| `update` | Quando reler consultas e invalidar geometria? | Um ciclo síncrono com alvos opcionais |
+| `update` | Quando reler consultas e invalidar geometria? | Um ciclo síncrono com arquivos opcionais |
 | `Material` | Como pintar o conteúdo? | Materiais irrestritos e declarações locais |
-| `Camera` | Como compartilhar um ponto de vista? | Estado em coordenadas de mundo e observadores |
+| `Camera` | Como compartilhar um ponto de vista? | Projeção e enquadramento declarativos |
 | `presets` | Como começar com uma intenção conhecida? | Módulo com sete presets compartilhados |
 
-`style @ alvo` e `material @ alvo` devolvem uma `Restriction`.
+`style @ alvo` e `material @ alvo` devolvem uma `_Restriction`.
 Operações entre seleções devolvem conjuntos vinculados.
 `view.present(canvas)` devolve uma
 `Presentation`. Nenhum desses tipos precisa ser importado para usar o
@@ -104,7 +104,7 @@ cursor.set("wall")
 assert detail.source() == {"wall"}
 assert plan.resolve("wall")["color"] == "red"
 report = plan.explain("wall")
-assert report["presented"]["color"] == bim.presets.selected.color
+assert report["presented"]["color"] == bim.presets.selected.material[0].color
 assert [d["layer"] for d in report["decisions"]["color"]] == [
     "selection",
     "material",
@@ -146,21 +146,21 @@ janela foi criada.
 
 Em [_definition.py](src/rebimboca/_definition.py), `_Node` guarda nome,
 descrição e fontes fixas. `_Definition` acrescenta as declarações editáveis
-por `Setting`. `Material`, `Behavior` e `Environment` só herdam fontes
+por `Setting`. `Material`, `Behavior`, `Camera` e `Environment` só herdam fontes
 irrestritas da própria família. `_Content` oferece `@` e consultas por alvo
-a `Material`, `Behavior`, `Style` e `Restriction`.
+a `Material`, `Behavior`, `Style` e `_Restriction`.
 
 `Style` é um `_Node` sem Settings. `composition` guarda apenas os estilos
-posicionais, inclusive os restritos. Os canais `material`, `behavior` e
+posicionais, inclusive os restritos. Os canais `material`, `behavior`, `camera` e
 `environment` guardam as tuplas locais, aplicadas após as bases. Em `Style`,
-as quatro sequências são fixas. Na vista, `view.style` guarda as bases e os
-três canais locais podem ser substituídos independentemente delas.
+as cinco sequências são fixas. Na vista, `view.style` guarda as bases e os
+quatro canais locais podem ser substituídos independentemente delas.
 
 ### O contrato de `Composition`
 
 O descritor interno `Composition` valida tanto as bases posicionais quanto
 os canais nomeados. Sem família explícita, a classe que declara o descritor
-define a família das bases. `Material`, `Behavior` e `Environment` usam
+define a família das bases. `Material`, `Behavior`, `Camera` e `Environment` usam
 `composition = Composition()`. Em `Style` e `View`, leia os contratos assim:
 
 | Entrada | `Style` (fixa) | `View` (substituível) |
@@ -183,9 +183,9 @@ um descritor adicional por si só não inclui a família na resolução.
 
 ### Resolução de conteúdo e ambiente
 
-O mesmo `_walk` segue as fontes de conteúdo ou de ambiente de cada `Style`,
+O mesmo `_walk` segue as fontes de conteúdo, câmera ou ambiente de cada `Style`,
 preservando caminhos em `explain`. A consulta global começa em `presets.default`,
-segue os estilos e termina em `view.environment`. Um estilo com ambiente,
+segue os estilos e termina em `view.environment`. Um estilo com ambiente ou câmera,
 mesmo aninhado, rejeita `@`. As fontes fixas permitem verificar isso na criação.
 
 ```python
@@ -205,7 +205,7 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 | Expressão | Onde o dado está | O que significa |
 |---|---|---|
 | `style.composition`, `material.composition` | `_composition` | Tupla de referências em ordem de aplicação |
-| `style.name`, `style.description` | `_name`, `_description` | Rótulo somente leitura e descrição editável |
+| `style.name`, `style.description` | `_name`, `_description` | Rótulo editável e descrição editável |
 | `scene.background` | `_declared` | Declaração para a vista inteira |
 | `visible`, `selectable`, `color`, `opacity` | `_declared` | Declarações de conteúdo, aplicáveis também por superfície |
 | `material.declared` | `_declared.copy()` | Uma cópia rasa das declarações locais |
@@ -287,7 +287,7 @@ declarou o valor. O desenho dispensa esse registro.
 
 ### View como ponto de encontro
 
-A assinatura é `View(*, name=None, description=None, selection=None,
+A assinatura é `View(*sources, name=None, description=None, selection=None,
 source=None, style=None, material=None, behavior=None, environment=None, camera=None)`. Consulte
 [_view.py](src/rebimboca/_view.py) e [_inspect.py](src/rebimboca/_inspect.py).
 
@@ -302,8 +302,8 @@ source=None, style=None, material=None, behavior=None, environment=None, camera=
 | `del view.environment` | Volta ao ambiente herdado dos estilos e de `presets.default` |
 | `del view.style` | Remove só os estilos de referência |
 | `view.selection` | Cursor escolhido na criação. Pode ser modificado, mas não substituído |
-| `view.camera` | Câmera explícita ou None. Atribuir None ou apagar restaura a câmera livre de cada apresentação |
-| `view.name`, `view.description` | Rótulo fixo usado no título e descrição editável |
+| `view.camera` | Tupla de ajustes locais; limpar restaura a câmera herdada ou a navegação livre |
+| `view.name`, `view.description` | Rótulo editável usado no título e descrição editável |
 | `view.resolve(element, surface=s)` | Fora da fonte devolve `{"visible": False}`. Dentro, reúne materiais e comportamentos sem realce. Omita `surface` para testar só o elemento |
 | `view.explain(element, surface=s)` | Expõe `content`, `resolved`, `presented` e `decisions`, com `layer`, `definition`, `path` e `value` |
 | `view.resolve()`, `view.explain()` | Consultam decisões globais, como o fundo |
@@ -445,7 +445,7 @@ usa sua paleta para os recursos gráficos por superfície.
 `bim.update()` explícito mantém a sincronização imediata para comunicar
 erros de extração ao chamador.
 
-**Limite de `view_only`.** Edições e substituições de `Environment`
+**Limite de `view_only`.** Edições e substituições de `Camera` e `Environment`
 preservam `View._representation()`. Em cada apresentação, alternar `shadows`
 agenda `_sync` para reagrupar as ocorrências conforme `cast_shadow` e
 `receive_shadow`. Os flags pertencem à malha e ficam fora da chave de
@@ -510,22 +510,16 @@ entre **quem pode mudar** e **qual conjunto se aplica**. Considere
 
 ### Uma edição no modelo ou na consulta
 
-Em [_runtime.py](src/rebimboca/_runtime.py), `update(*targets)` separa
+Em [_runtime.py](src/rebimboca/_runtime.py), `_update(*targets)` separa
 arquivos dos demais alvos. A escolha tem dois efeitos independentes.
 
 | Chamada | Entradas reavaliadas | Invalidação geométrica |
 |---|---|---|
 | `bim.update()` | Todas as vistas e definições dinâmicas vivas | Arquivos das vistas atingidas |
 | `bim.update(model)` | Todas as consultas vivas, pois podem cruzar arquivos | Só o arquivo indicado |
-| `bim.update(view)` | Fonte, cursor e dependências da vista | Arquivos das vistas explícitas e das fontes cujos membros mudaram |
-| `bim.update(query)` | Entradas que usam a função e seus dependentes | Sem limpeza explícita do cache |
-| `bim.update(style)`, `bim.update(material)`, `bim.update(rule)` | Seleções ligadas às contribuições | Sem limpeza explícita do cache |
-| `bim.update(view, model)` | Entradas da vista | Só o arquivo indicado |
+| `view.update()` | Fonte, cursor e dependências da vista | Arquivos das vistas explícitas e das fontes cujos membros mudaram |
 
-Também é possível passar um conjunto vinculado ou vários alvos. Uma
-tupla guardada em `view.style` pode ser desempacotada com
-`bim.update(*rules)` se contiver regras. Atenção ao caso vazio, que equivale
-à chamada global. Nenhuma chamada reabre o arquivo em disco.
+Nenhuma chamada reabre o arquivo em disco.
 
 1. `renew_models` cria um `_Cycle`. Ele compartilha o resultado de uma
    função dentro do ciclo e detecta dependências cíclicas. As criações
@@ -552,7 +546,7 @@ tupla guardada em `view.style` pode ser desempacotada com
 | Composições → fontes. Restriction → definição e seleções | O vínculo continua enquanto a composição existir |
 | Expressão → operandos | Só as entradas com arquivos ou consultas entram no registro fraco `_external` |
 | GeometrySource → stores dos arquivos | `_stores` mantém valores fracos |
-| Presentation → View, materiais utilizados e layout | `View._presentations` e ouvintes de Camera são fracos |
+| Presentation → View, materiais utilizados e layout | `View._presentations` mantém referências fracas |
 | `_windows` → janelas desktop | Fechar a janela remove a entrada. `_panels` usa chaves e referências fracas |
 
 Fechar uma vista encerra suas apresentações. Se uma variável conservar
@@ -736,6 +730,15 @@ de um `IfcSurfaceStyle`. A janela satisfaz o primeiro alvo e o vidro o
 segundo. A interseção dos conjuntos seria vazia. O nome distingue maiúsculas
 e pode atingir superfícies de arquivos diferentes.
 
+Em `@`, uma string pode corresponder à classe IFC (incluindo subclasses,
+sem distinguir maiúsculas), ao `GlobalId`, `Tag`, número STEP (`"#42"` ou
+`"42"`), nome do tipo ou nome de um material associado, inclusive herdado.
+Nomes e identificadores exigem correspondência exata. O nome do produto
+não entra na busca. Uma correspondência de produto vale para todas as suas
+faces; `IfcSurfaceStyle.Name` também pode corresponder só à superfície.
+Se houver coincidência entre nomes ou arquivos, passe a entidade desejada
+ou encadeie outra condição, como `vidro @ "ifcwindow" @ acabamento`.
+
 Em um IFC, substitua os nomes pelas entidades do arquivo. A malha já é
 separada por `IfcSurfaceStyle` em `_ifc._surface_parts`. `Palette` recebe
 as chaves reais `(elemento, superfície)`, inclusive superfície `None`.
@@ -787,7 +790,21 @@ constrói uma prévia independente sem IFC. Atribuir funções e
 materiais nativos ao estilo deixou de ser suportado. Isso eliminou
 a introspecção de construtores e as dependências descobertas no desenho.
 
+`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
+metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
+aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
+`metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
+preservam os valores declarados mesmo quando estão inativos.
+
 ### Presets são objetos compartilhados
+
+`presets.default` compõe um ambiente com `selected @ bim.selection`.
+Cada vista usa seu próprio cursor para o realce automático. Quando a regra
+vencedora de uma propriedade depende desse cursor, a declaração explícita
+prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
+mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
+captura `vista.selection()` continua sujeita ao realce.
+
 
 | Em [presets.py](src/rebimboca/presets.py) | Declaração inicial |
 |---|---|
@@ -814,36 +831,34 @@ opaco e o clique com e sem seleção habilitada.
 
 ### O ponto de vista compartilhado
 
-Em [_camera.py](src/rebimboca/_camera.py), `Camera` cria uma câmera pygfx.
-Cada apresentação com câmera explícita mantém uma câmera local adaptada à
-origem do seu layout.
+`Camera` segue as mesmas regras de herança e edição de `Material`.
+A apresentação enquadra a geometria visível e usa o centro dos limites como
+pivô quando faltam posição e alvo. `direction` aponta do observador para a cena.
+Com `position` e `target`, esses dois pontos definem a direção.
 
 ```python
-camera = bim.Camera(
-    "perspective", position=(8, -8, 5), target=(0, 0, 1), fov=45
-)
-pose = camera.get_state()
-camera.look_at((1, 0, 1))
-camera.set_state(pose)
-plan.camera = detail.camera = camera
+base = bim.Camera(projection="perspective", fov=45)
+orbita = bim.Camera(base, target=vista.selection)
+vista.style = bim.Style(camera=orbita)
+vista.camera = bim.Camera(zoom=1.2)  # Ajuste local sobre o estilo
+base.projection = "orthographic"  # Preserva fov para a próxima perspectiva
+orbita.direction = (0, 0, -1)
+orbita.up = (0, 1, 0)
+del vista.camera  # Restaura a câmera do estilo
 ```
 
-| API de Camera | Efeito |
-|---|---|
-| `projection`, `pygfx` | Projeção fixa, ortográfica por padrão ou perspectiva, e acesso ao objeto nativo |
-| `position`, `target`, `up` | Posição, alvo opcional e vetor vertical em coordenadas de mundo |
-| `pov`, `set_pov(position, target, up=...)` | Ler ou definir posição, alvo e orientação em conjunto |
-| `look_at(target, up=...)` | Orientar a câmera para o alvo |
-| `fov`, `zoom`, `width`, `height`, `aspect` | Campo de visão em graus apenas na perspectiva, ampliação, dimensões e proporção |
-| `depth_range`, `near`, `far`, `maintain_aspect` | Intervalo de profundidade, planos calculados somente leitura e política de proporção |
-| `show_object`, `show_pos`, `show_rect` | Enquadrar objeto pygfx ou esfera, posição ou retângulo |
-| `get_state()`, `set_state(state)` | Capturar e restaurar estado nativo mais o alvo |
+`target` aceita coordenadas de mundo, um produto, um conjunto, `vista.source`,
+a seleção viva ou `vista.selection()` para congelar os membros. O alvo usa o
+centro dos limites das partes visíveis do conjunto. Se ele ficar vazio, cada
+apresentação conserva o último centro válido durante o vínculo. `width` e
+`height` dimensionam a projeção; `depth_range` define os planos de recorte.
 
-`_sync_external_camera` traz o estado global para a apresentação.
-`_controller_changed` percorre o sentido inverso e notifica as demais
-apresentações, excluindo a que iniciou o gesto. Em `_draw`, quando a
-posição local da câmera é grande, os grupos de cor e picking e a câmera
-são deslocados juntos temporariamente. O estado é restaurado ao final.
+A navegação por mouse preserva as declarações. Câmeras de estilo permitem
+navegação independente. Para sincronizar a navegação entre vistas abertas,
+atribua a mesma câmera diretamente às duas, com as mesmas propriedades
+efetivas. `render()` cria outra apresentação a partir da declaração.
+Sem câmera local ou herdada, cada apresentação usa sua câmera livre.
+`vista.explain()["camera"]` mostra os valores declarados efetivos e suas origens.
 
 ### Escolha do ambiente
 
