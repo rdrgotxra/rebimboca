@@ -1,5 +1,7 @@
 """Check IFC queries in point reads, frames and rendered parts."""
 
+from unittest.mock import Mock
+
 import ifcopenshell
 import numpy as np
 import pytest
@@ -8,6 +10,7 @@ from ifcopenshell.api import pset
 import rebimboca as bim
 from rebimboca._material import Palette
 
+from .test_ifc import _wall
 from .test_material import _two_parts
 
 
@@ -33,11 +36,27 @@ def test_element_paths_missing_values_and_live_cursor():
     assert view.resolve(wall) == expected
     assert view.resolve(door) == {}
     assert view.explain(wall)["presented"]["color"] == "blue"
+    report = view.explain(door)
+    assert report["decisions"]["selectable"][0]["missing"] is True
+    assert report["decisions"]["selectable"][0]["query"] is exterior
     assert view._visible()[wall].base[1]["color"] == "blue"
     cursor.set()
     assert view.resolve(wall) == {"selectable": False}
     assert "element('Name')" in repr(rule)
     assert (ink @ (exterior != True)).resolve(door) == {}
+
+
+def test_model_update_with_query_resets_framing():
+    model, _ = _wall(0)
+    view = bim.View(source=model)
+    view.material = bim.Material(color=bim.element(lambda item: "gray"))
+    port = Mock()
+    view._presentations.add(port)
+    try:
+        bim.update(model)
+        port.reset_framing.assert_called_once_with()
+    finally:
+        view._presentations.clear()
 
 
 def test_surface_paths_pending_and_rendered_appearance():

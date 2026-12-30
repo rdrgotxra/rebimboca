@@ -428,10 +428,20 @@ são valores válidos. Uma face sem acabamento IFC usa as regras gerais.
 `vista.resolve(elemento)` omite propriedades cuja decisão depende de
 uma consulta de superfície. `vista.explain(elemento)` marca essas decisões
 com `pending=True`. Passe `surface=acabamento` para avaliar o par.
-Use funções sem efeitos colaterais. Resultados são compartilhados por
-alvo durante a preparação do quadro. Após editar dados externos ou o IFC,
-use `vista.update()`. Cada chamada direta a `resolve` ou `explain` faz
-uma nova leitura.
+Quando um dado não existe, a consulta não contribui e `explain` registra
+a decisão com `missing=True`. Use funções sem efeitos colaterais. Elas são
+avaliadas durante a resolução: uma função que lê geometria pode custar caro
+e roda antes da tesselação da apresentação. Prefira `element` quando o
+valor não varia por acabamento; uma consulta de superfície faz o desenho
+resolver propriedades por acabamento. Resultados são compartilhados por
+alvo durante a preparação do quadro; cada chamada direta a `resolve` ou
+`explain` faz uma nova leitura. Após editar dados externos ou o IFC, use
+`vista.update()`.
+
+Expressões de consulta não são valores comuns: não podem ser usadas como
+booleano, chave de dicionário ou em comparações encadeadas do Python
+(`1 <= valor < 10`). Compare com uma constante e encadeie condições com
+`@`: `regra @ (valor >= 1) @ (valor < 10)`.
 
 ## Contexto e transparência
 

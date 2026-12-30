@@ -1,7 +1,13 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import _Definition, _Restriction, resolve, source_of
+from ._definition import (
+    _MISSING,
+    _Definition,
+    _Restriction,
+    resolve,
+    source_of,
+)
 from ._material import appearance
 from ._query import PENDING, _Query
 
@@ -60,10 +66,14 @@ class _Trace:
                 "layer": layer,
                 "definition": node,
                 "path": path,
-                "value": None if value is PENDING else value,
+                "value": None
+                if value is PENDING or value is _MISSING
+                else value,
             }
             if value is PENDING:
                 decision["pending"] = True
+            if value is _MISSING:
+                decision["missing"] = True
             if isinstance(node._declared[key], _Query):
                 decision["query"] = node._declared[key]
             self.decisions.setdefault(key, []).append(decision)

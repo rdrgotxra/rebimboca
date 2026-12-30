@@ -324,14 +324,17 @@ consultas adiadas. Uma restrição pode combinar conjuntos e predicados.
 Só os conjuntos entram nas dependências de seleção. `_walk` verifica
 os predicados no alvo corrente e `_values` valida os valores calculados
 com o `Setting` de origem. Uma consulta sem dado cede a vez à próxima
-declaração. Na inspeção, uma consulta sem o alvo necessário mantém a
-decisão pendente e impede que um valor anterior pareça definitivo.
+declaração; na inspeção, a decisão recebe `missing=True`. Na inspeção,
+uma consulta sem o alvo necessário mantém a decisão pendente e impede
+que um valor anterior pareça definitivo.
 
 `Evaluation` compartilha resultados por identidade da consulta e entidade
 durante uma leitura pontual ou quadro. `_visible` inclui o elemento na
 chave de agrupamento quando há consultas de elemento. Com consultas de
 superfície, `_Group` distingue cada acabamento. A paleta continua reunindo
-aparências iguais. Veja [os exemplos](README.md#consultar-atributos-nos-estilos).
+aparências iguais. Consultas executam durante a resolução; funções que
+dependem de geometria podem antecipar custo antes da tesselação e devem
+ser usadas com critério. Veja [os exemplos](README.md#consultar-atributos-nos-estilos).
 
 Cada vista cria uma `_ViewSource` mesmo ao receber um cursor. Assim
 `view.source -= terreno` usa a diferença de expressões e o setter da

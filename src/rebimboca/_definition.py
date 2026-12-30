@@ -570,6 +570,8 @@ def _values(
                     value, _class_setting(type(node), name)
                 )
                 if value is None:
+                    if trace is not None:
+                        trace(index, path, node, {name: _MISSING})
                     continue
             if trace is not None:
                 trace(index, path, node, {name: value})

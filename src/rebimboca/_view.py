@@ -351,11 +351,11 @@ class View:
 
     def _apply_update(self, models, changed, delta, scope_changed):
         """Decide whether to redraw and whether to reset framing."""
-        if scope_changed is None and self._dependencies.domains():
-            return True
         if not models.isdisjoint(self._geometry.files):
             if self._geometry.all_included_in(models):
                 self._reset_framing()
+            return True
+        if scope_changed is None and self._dependencies.domains():
             return True
 
         # Appearance and incremental changes preserve the camera.
