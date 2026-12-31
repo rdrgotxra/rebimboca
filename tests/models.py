@@ -6,10 +6,10 @@ from ifcopenshell.api import context, geometry, profile, root, style, unit
 from ifcopenshell.util.element import copy_deep
 
 
-def _wall(x):
+def _project(length_unit):
     model = ifc.file(schema="IFC4")
     root.create_entity(model, ifc_class="IfcProject")
-    unit.assign_unit(model, length={"is_metric": True, "raw": "MILLIMETERS"})
+    unit.assign_unit(model, length={"is_metric": True, "raw": length_unit})
     scene = context.add_context(model, context_type="Model")
     body = context.add_context(
         model,
@@ -18,6 +18,11 @@ def _wall(x):
         target_view="MODEL_VIEW",
         parent=scene,
     )
+    return model, body
+
+
+def _wall(x):
+    model, body = _project("MILLIMETERS")
     wall = root.create_entity(model, ifc_class="IfcWall")
     shape = geometry.add_wall_representation(
         model, context=body, length=2, thickness=0.2, height=3
@@ -30,17 +35,7 @@ def _wall(x):
 
 
 def _cylinder():
-    model = ifc.file(schema="IFC4")
-    root.create_entity(model, ifc_class="IfcProject")
-    unit.assign_unit(model, length={"is_metric": True, "raw": "METERS"})
-    scene = context.add_context(model, context_type="Model")
-    body = context.add_context(
-        model,
-        context_type="Model",
-        context_identifier="Body",
-        target_view="MODEL_VIEW",
-        parent=scene,
-    )
+    model, body = _project("METERS")
     column = root.create_entity(model, ifc_class="IfcColumn")
     solid = profile.add_parameterized_profile(
         model, ifc_class="IfcCircleProfileDef"

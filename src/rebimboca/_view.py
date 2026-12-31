@@ -46,32 +46,34 @@ def _feedback_values(overlay, protected):
     return {k: v for k, v in overlay.items() if k not in protected}
 
 
-def _surface_scopes(scopes):
-    """Exclude conditions that can only match IFC products."""
-    return {
-        scope
-        for scope, targets in scopes.items()
-        if any(
-            not _ifc.is_entity(t) or t.is_a("IfcSurfaceStyle") for t in targets
-        )
-    }
-
-
-def _surface_matches(scopes):
+class _SurfaceScopes:
     """Share surface matches across all element groups in a frame."""
-    cache = {}
 
-    def lookup(surface):
-        if surface not in cache:
+    def __init__(self, scopes):
+        self.scopes = scopes
+        self.cache = {}
+
+    @cached_property
+    def possible(self):
+        """Conditions that a surface could satisfy before meshing."""
+        return {
+            scope
+            for scope, targets in self.scopes.items()
+            if any(
+                not _ifc.is_entity(t) or t.is_a("IfcSurfaceStyle")
+                for t in targets
+            )
+        }
+
+    def matches(self, surface):
+        if surface not in self.cache:
             name = _ifc.surface_name(surface)
-            cache[surface] = frozenset(
+            self.cache[surface] = frozenset(
                 scope
-                for scope, targets in scopes.items()
+                for scope, targets in self.scopes.items()
                 if surface in targets or (name is not None and name in targets)
             )
-        return cache[surface]
-
-    return lookup
+        return self.cache[surface]
 
 
 class _Group:
@@ -101,8 +103,11 @@ class _Group:
         """The appearance of parts without surface overrides."""
         return self._present(self.matched)
 
-    def may_be_visible(self, possible):
+    def may_be_visible(self):
         """Defer fallbacks until the actual surface is known."""
+        if self.evaluation is None and self.base[1] is not None:
+            return True
+        possible = self.surfaces.possible if self.surfaces else ()
         if not possible and not self.by_surface:
             return self.base[1] is not None
         evaluation = self.evaluation
@@ -148,7 +153,9 @@ class _Group:
         """Keep selection feedback separate from the shadow caster."""
         if surface is None:
             return self.base
-        scopes = self.surfaces(surface) if self.surfaces else frozenset()
+        scopes = (
+            self.surfaces.matches(surface) if self.surfaces else frozenset()
+        )
         if not scopes and not self.by_surface:
             return self.base
         key = surface if self.by_surface else scopes
@@ -433,12 +440,11 @@ class View:
                 strings.update(names)
                 if names or not self._content.isdisjoint(targets):
                     members.append((scope, targets))
-        surfaces = _surface_matches(scopes) if scopes else None
+        surfaces = _SurfaceScopes(scopes) if scopes else None
         domains = self._dependencies.domains()
         by_surface = "surface" in domains
         cache = {}
         groups = {}
-        possible = _surface_scopes(scopes)
         matched = ()
         for element in self._content:
             if members:
@@ -461,7 +467,7 @@ class View:
                     Evaluation(target, None, cache) if domains else None,
                     by_surface,
                 )
-                groups[key] = group if group.may_be_visible(possible) else None
+                groups[key] = group if group.may_be_visible() else None
             if groups[key] is not None:
                 visible[element] = groups[key]
         return visible
