@@ -7,8 +7,7 @@ import rebimboca as bim
 from rebimboca._material import Palette
 from rebimboca._meshes import Layout, by_material, by_surface
 
-from .test_ifc import _wall
-from .test_material import _two_parts
+from .models import _two_parts, _wall
 
 
 def _check_parts(view, palette, pairs):

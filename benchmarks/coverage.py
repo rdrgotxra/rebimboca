@@ -8,7 +8,7 @@ from ifcopenshell.api import geometry
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
-from tests.test_ifc import _wall
+from tests.models import _wall
 
 
 def walls():

@@ -229,6 +229,9 @@ para atribuir vantagem geral de velocidade a qualquer estratégia.
 
 ## Quatro vistas IFC
 
+Com modelos sem vigas, use `--ifc-class IfcWall` ou outra classe com
+pelo menos dois produtos representados dentro e dois fora da classe.
+
 Comparamos `3887282` e `8452982` no ISSUE_021_Mini Project, arquivo local
 de 3.355.844 bytes e 2.636 produtos representados. Quatro vistas do mesmo
 modelo compartilham a regra `hidden @ (cursor & beams)`. Cada vista tem

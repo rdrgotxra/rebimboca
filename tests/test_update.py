@@ -15,7 +15,7 @@ import rebimboca as bim
 from rebimboca import _ifc, _viewport
 from rebimboca._selection import _Source
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_query_cannot_publish_cursor_selection_during_update():

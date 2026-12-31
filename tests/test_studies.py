@@ -4,7 +4,7 @@ import pytest
 
 import rebimboca as bim
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_environment_changes_reuse_prepared_content():

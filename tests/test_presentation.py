@@ -18,7 +18,7 @@ from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
 from .helpers import click
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_cursor_publishes_once_even_when_a_presentation_fails():

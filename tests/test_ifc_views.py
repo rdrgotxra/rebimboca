@@ -11,7 +11,7 @@ from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
 from .helpers import click
-from .test_ifc import _wall
+from .models import _wall
 
 
 @pytest.mark.parametrize("mode", ["style", "hide_all"])

@@ -199,7 +199,7 @@ abaixo usam o cursor da vista.
 - **Sombras solares** — `bim.Environment(shadows=True)`.
   Só superfícies opacas projetam sombra por padrão. Para forçar uma sombra
   sólida em superfícies translúcidas, use `bim.Behavior(cast_shadow=True)`.
-  `receive_shadow=False` desativa a recepção. Apenas Phong recebe sombras.
+  `receive_shadow=False` desativa a recepção. Phong e PBR recebem sombras.
   O mapa cobre o conjunto visível; sem superfície receptora não há sombra.
 - **Inspecionar a triangulação** — `bim.Material(model="unlit", wireframe=True)`.
   O modelo padrão `"phong"` admite `specular`, `shininess`, `emissive` e

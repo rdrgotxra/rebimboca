@@ -11,7 +11,7 @@ import pytest
 
 import rebimboca as bim
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 @pytest.mark.parametrize("fail", [False, True])

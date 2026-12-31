@@ -287,7 +287,7 @@ def test_deep_restriction_matches_full_membership_after_edit():
 
 
 def test_frozen_exclusion_keeps_model_live_and_cursor_independent():
-    from .test_ifc import _wall
+    from .models import _wall
 
     model, wall = _wall(0)
     cursor = bim.Selection()

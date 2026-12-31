@@ -10,8 +10,7 @@ from rendercanvas.offscreen import RenderCanvas
 import rebimboca as bim
 from rebimboca._material import Palette, appearance
 
-from .test_ifc import _wall
-from .test_material import _two_parts
+from .models import _two_parts, _wall
 
 
 def test_positional_sources_and_update_scope():

@@ -10,7 +10,7 @@ import pytest
 
 import rebimboca as core
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_core_works_without_either_adapter():

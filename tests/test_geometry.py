@@ -8,7 +8,7 @@ import pytest
 import rebimboca as bim
 from rebimboca import _ifc
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 @pytest.fixture

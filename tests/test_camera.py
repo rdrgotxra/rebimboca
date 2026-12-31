@@ -12,7 +12,7 @@ from rendercanvas.offscreen import RenderCanvas
 import rebimboca as bim
 from rebimboca import _viewport
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_camera_import_is_lazy(monkeypatch):

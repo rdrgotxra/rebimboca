@@ -7,7 +7,7 @@ import rebimboca as bim
 from rebimboca import _runtime
 from rebimboca._definition import Composition
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_positional_composition_rejects_replacement_at_declaration():

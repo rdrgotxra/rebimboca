@@ -8,7 +8,7 @@ from rendercanvas.offscreen import RenderCanvas
 import rebimboca as bim
 from rebimboca._material import Palette
 
-from .test_material import _cylinder, _two_parts
+from .models import _cylinder, _two_parts
 
 
 @pytest.mark.parametrize(

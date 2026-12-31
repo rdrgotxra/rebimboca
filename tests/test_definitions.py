@@ -13,7 +13,7 @@ import rebimboca as bim
 from rebimboca import _ifc, _runtime
 from rebimboca._material import Palette
 
-from .test_material import _two_parts
+from .models import _two_parts
 
 
 @pytest.mark.parametrize(

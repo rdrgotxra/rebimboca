@@ -10,8 +10,7 @@ from ifcopenshell.api import pset
 import rebimboca as bim
 from rebimboca._material import Palette
 
-from .test_ifc import _wall
-from .test_material import _two_parts
+from .models import _two_parts, _wall
 
 
 def test_selector_parses_once_per_frame_and_reads_each_target(monkeypatch):
