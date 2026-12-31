@@ -40,7 +40,7 @@ def _(bim, mo, model):
     walls = model.by_type("IfcWall")
     left = bim.View(
         model,
-        style=(paper, bim.presets.alert @ walls),
+        style=(paper, bim.style.alert @ walls),
         selection=cursor,
     )
     finish = bim.Material()

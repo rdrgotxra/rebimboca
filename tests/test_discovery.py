@@ -123,11 +123,13 @@ def test_discovery_does_not_rerun_queries():
     assert query.call_count == 2
 
 
-def test_console_exposes_only_bim_module():
+def test_console_exposes_libraries_without_importing_classes():
     shell = {"__name__": "__main__", "__spec__": None}
     with open(__main__.__file__) as startup:
         exec(startup.read(), shell)  # noqa: S102
     assert "bim" in shell
+    for name in ("style", "material", "behavior", "environment", "camera"):
+        assert shell[name] is getattr(bim, name)
     for name in (
         "Project",
         "Selection",

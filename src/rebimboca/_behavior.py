@@ -30,7 +30,7 @@ class Behavior(_Content, _Definition):
     receive_shadow = Setting(
         bool,
         default=True,
-        doc="Receive shadows on Phong surfaces (bool, default True).",
+        doc="Receive shadows on Phong and PBR surfaces (bool, default True).",
     )
 
     def __init__(

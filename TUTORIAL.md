@@ -23,11 +23,13 @@ poetry run rebimboca
 ```
 
 O console já disponibiliza a Rebimboca como `bim` e o IfcOpenShell como
-`ifc`. Comece em `modelo = ifc.open(...)`. Em scripts, inclua os imports.
+`ifc`, além das cinco bibliotecas de objetos prontos. Comece em
+`modelo = ifc.open(...)`. Em scripts, inclua os imports.
 
 ```python
 import ifcopenshell as ifc
 import rebimboca as bim
+from rebimboca import behavior, camera, environment, material, style
 
 modelo = ifc.open("projeto.ifc")
 vista = bim.View(source=modelo, name="Arquitetura")
@@ -58,7 +60,7 @@ Para usar bem a Rebimboca, vale separar quatro conceitos.
 | `Environment` | ambiente | define o fundo |
 | `Selection` | cursor de seleção | guarda os elementos clicados e pode ser compartilhado entre vistas |
 
-O fundo inicial vem de `bim.presets.default`. A vista conserva a aparência
+O fundo inicial vem de `environment.default`. A vista conserva a aparência
 original do IFC onde o estilo não a substitui.
 
 ```python
@@ -67,7 +69,7 @@ vista.environment = bim.Environment(background="#f5f2ec")
 maquette = bim.Style(material=bim.Material(shading="flat"))
 
 # Estudo temporário: paredes translúcidas
-vista.style = maquette, (bim.presets.ghost @ paredes)
+vista.style = maquette, (style.ghost @ paredes)
 
 # Trocar por outro destaque
 vista.style = maquette
@@ -179,16 +181,32 @@ aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
 `metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
 preservam os valores declarados mesmo quando estão inativos.
 
-Todos os presets são estilos compartilhados. Aplique-os em `vista.style`:
+Os nomes em minúsculas dão acesso a objetos prontos. Aplique cada um ao
+canal correspondente. Para criar uma variação, use o construtor da família:
 
 ```python
-bim.presets.default  # ambiente e seleção
-bim.presets.ghost  # Contexto claro, cobertura de 25%, clique atravessável
-bim.presets.hidden  # visible=False
-bim.presets.visible  # visible=True
-bim.presets.selected  # realce da seleção; cor laranja por padrão
-bim.presets.alert  # destaque de alerta
+vista.style = style.maquette
+vista.material = bim.Material(material.wood, roughness=0.8) @ "IfcDoor"
+vista.behavior = behavior.hidden @ "IfcRoof"
+vista.environment = environment.studio
+vista.camera = camera.isometric
 ```
+
+A maquete usa `material.cardboard` e troca o acabamento das partes
+transparentes por `material.acrylic`. Para voltar à navegação livre e
+realçar as paredes sobre um contexto claro:
+
+```python
+del vista.material
+del vista.behavior
+del vista.environment
+del vista.camera
+vista.style = style.ghost, style.highlight @ paredes
+```
+
+O realce troca a cor. As paredes ainda herdam a opacidade e o comportamento
+de `style.ghost`. Para manter as paredes com o acabamento IFC, use
+`vista.style = style.ghost @ (vista.source - paredes)`.
 
 Os presets são compartilhados. Para editar uma variação de `ghost`,
 acrescente referências próprias e ajuste-as com a vista aberta:
@@ -197,8 +215,7 @@ acrescente referências próprias e ajuste-as com a vista aberta:
 acabamento = bim.Material(opacity=0.6)
 interacao = bim.Behavior(selectable=True)
 vista.style = (
-    bim.Style(bim.presets.ghost, material=acabamento, behavior=interacao)
-    @ paredes
+    bim.Style(style.ghost, material=acabamento, behavior=interacao) @ paredes
 )
 interacao.selectable = False
 acabamento.opacity = 0.4
@@ -216,7 +233,7 @@ portas = modelo.by_type("IfcDoor")
 janelas = modelo.by_type("IfcWindow")
 
 vista.style = bim.Style(
-    (bim.presets.ghost @ paredes),
+    (style.ghost @ paredes),
     material=bim.Material(color="#ff9e64", opacity=0.8) @ janelas,
 )
 ```
@@ -225,7 +242,7 @@ Também é possível buscar um elemento específico pelo IFC:
 
 ```python
 elemento = modelo.by_guid("25BYCZtVr0381o19W$b0n3")
-vista.style = bim.presets.alert @ elemento
+vista.style = style.alert @ elemento
 ```
 
 **Dica:** ao receber um arquivo, a vista filtra produtos sem representação
@@ -305,7 +322,7 @@ paredes_selecionadas = bim.selection & paredes
 paredes_marcadas = paredes & bim.selection
 selecionados_sem_portas = bim.selection - portas
 todos = bim.selection | paredes
-vista.style = bim.presets.alert @ paredes_selecionadas
+vista.style = style.alert @ paredes_selecionadas
 
 # Listas comuns usam os operadores de conjunto do Python (snapshot):
 externas = [p for p in paredes if "Externa" in (p.Name or "")]
@@ -434,7 +451,7 @@ def paredes_atuais():
     return modelo.by_type("IfcWall")
 
 
-vista.style = bim.presets.ghost @ paredes_atuais
+vista.style = style.ghost @ paredes_atuais
 vista.update()  # reavalia a consulta
 ```
 
@@ -534,18 +551,18 @@ Para controlar o POV explicitamente ou compartilhar o mesmo ponto de vista
 entre views:
 
 ```python
-camera = bim.Camera(
+perspectiva = bim.Camera(
     "perspective",
     position=(30, -20, 12),
     target=(0, 0, 2),
     up=(0, 0, 1),
     fov=45,
 )
-vista_3d.camera = camera
-vista_detalhe.camera = camera
+vista_3d.camera = perspectiva
+vista_detalhe.camera = perspectiva
 
-camera.position = (35, -22, 14)
-camera.target = (0, 0, 2)
+perspectiva.position = (35, -22, 14)
+perspectiva.target = (0, 0, 2)
 ```
 
 `Camera` também pode ser `"orthographic"`, usando `width`, `height`, `zoom`
@@ -592,7 +609,7 @@ faces; `IfcSurfaceStyle.Name` também pode corresponder só à superfície.
 Se houver coincidência entre nomes ou arquivos, passe a entidade desejada
 ou encadeie outra condição, como `vidro @ "ifcwindow" @ acabamento`.
 
-`presets.default` compõe um ambiente com `selected @ bim.selection`.
+`style.default` compõe um ambiente com `style.selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra
 vencedora de uma propriedade depende desse cursor, a declaração explícita
 prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
@@ -624,11 +641,11 @@ vista.environment = bim.Environment(background="#0b1020")
 Use `ghost` para projetar o conjunto como uma silhueta leve. As paredes
 sobrepostas compartilham a mesma máscara. Para preservar os acabamentos
 e acumular transparência, use `bim.Material(opacity=0.25)`. Para clicar no
-contexto, use `bim.Style(bim.presets.ghost, behavior=bim.Behavior(selectable=True))`.
+contexto, use `bim.Style(style.ghost, behavior=bim.Behavior(selectable=True))`.
 
 ```python
 vista.style = bim.Style(
-    bim.presets.ghost @ paredes,
+    style.ghost @ paredes,
     behavior=bim.Behavior(visible=False) @ modelo.by_type("IfcSite"),
 )
 ```
