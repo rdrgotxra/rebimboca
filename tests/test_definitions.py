@@ -287,12 +287,12 @@ def test_restrictions_match_element_and_surface_and_keep_queries_live():
     assert frozen.resolve(surface="glass") == blue.declared
     group.clear()
     finishes = bim.Style(material=live)
-    bim._runtime._update(finishes)
+    bim.update()
     report = finishes.explain("window", surface="glass")
     assert report["appearance"]["resolved"] == {}
     assert frozen.resolve("glass") == blue.declared
     group.append("frame")
-    bim._runtime._update(query)
+    bim.update()
     assert live.resolve("window", surface="frame") == blue.declared
 
 
@@ -454,7 +454,7 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
         assert colors()[wall, red] == tuple(gfx.Color("lime"))
         assert colors()[second, red] == tuple(gfx.Color("red"))
         targets[:] = [second]
-        bim._runtime._update(paper)
+        view.update()
         assert colors()[second, red] == tuple(gfx.Color("lime"))
         assert colors()[wall, red] == tuple(gfx.Color("red"))
         view.style = None

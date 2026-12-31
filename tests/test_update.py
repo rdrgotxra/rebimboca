@@ -30,11 +30,11 @@ def test_query_cannot_publish_cursor_selection_during_update():
     walls = _Source(query)
     armed = True
     with pytest.raises(RuntimeError, match="select"):
-        bim._runtime._update(walls)
+        bim.update()
     assert bim.selection() == original
     assert walls() == {"wall"}
     armed = False
-    bim._runtime._update(walls)
+    bim.update()
 
 
 def test_task_spawned_by_query_reads_latest_published_selection():
@@ -52,9 +52,9 @@ def test_task_spawned_by_query_reads_latest_published_selection():
         value = 0
         group = _Source(query)
         value = 1
-        bim._runtime._update(group)
+        bim.update()
         value = 2
-        bim._runtime._update(group)
+        bim.update()
         assert await tasks[0] == group() == {2}
 
     asyncio.run(run())
@@ -133,7 +133,7 @@ def test_deep_restrictions_keep_shared_results_and_live_cursor():
         assert _Cycle().resolve(rule.selection) == {"door"}
         assert not middle() and not rule.selection()
         query.reset_mock()
-        bim._runtime._update(rule)
+        bim.update()
         query.assert_called_once_with()
         assert shared() == middle() == rule.selection() == {"door"}
         bim.selection.set()
@@ -161,13 +161,13 @@ def test_indirect_query_reads_this_cycle_without_early_publication():
     fail = True
     query.return_value = ["door"]
     with pytest.raises(ValueError, match="cancel"):
-        bim._runtime._update(direct, indirect, nested, doors)
+        bim.update()
     assert (
         group() == direct.source() == indirect.source() == nested() == {"wall"}
     )
     assert not doors()
     fail = False
-    bim._runtime._update(direct, indirect, nested, doors)
+    bim.update()
     assert query.call_count == 3
     assert (
         group() == direct.source() == indirect.source() == nested() == doors()
@@ -180,10 +180,10 @@ def test_cyclic_selection_query_fails_without_poisoning_future_updates():
     group = _Source(lambda: dependency)
     dependency = group
     with pytest.raises(ValueError, match="cyclic selection query"):
-        bim._runtime._update(group)
+        bim.update()
     assert group() == {"wall"}
     dependency = ["door"]
-    bim._runtime._update(group)
+    bim.update()
     assert group() == {"door"}
 
 
@@ -241,7 +241,7 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         assert combined() == {"a", "c"}
         query.assert_not_called()
         query.return_value = ["c"]
-        bim._runtime._update(view, other, linked, mixed)
+        bim.update()
         query.assert_called_once_with()
         assert live() == combined() == {"c"}
         bim.selection.set()
@@ -280,7 +280,7 @@ def test_all_geometry_bindings_are_current_before_first_draw(targeted):
     try:
         items[:] = [column]
         if targeted:
-            bim._runtime._update(first)
+            bim.update(first)
         else:
             bim.update()
         assert len(drawn) == 2 and set(drawn) == set(views)
@@ -325,7 +325,7 @@ def test_general_update_shares_calls_and_keeps_explicit_choices():
     manual.clear()
     second = extra_wall(model, first)
     calls.clear()
-    bim._runtime._update(view, other, alone)
+    bim.update()
     assert calls == [1]
     assert fixed.selection() == {first}
     assert view.source() == {first, second, "key"}
@@ -364,7 +364,7 @@ def test_intersection_can_grow_again_and_survives_specialization():
     )
     assert not child.resolve("b")
     left.append("b")
-    bim._runtime._update(child, specialized)
+    bim.update()
     assert parent.selection() == {"a", "b"}
     assert specialized.resolve("b") == {
         **bim.presets.ghost.resolve("b"),
@@ -372,7 +372,7 @@ def test_intersection_can_grow_again_and_survives_specialization():
     }
     assert child.resolve("b") == bim.presets.ghost.resolve("b")
     right.clear()
-    bim._runtime._update(child, specialized)
+    bim.update()
     assert not specialized.selection()
 
 
@@ -441,7 +441,7 @@ def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
         assert both._geometry.shapes()[column] is before[column]
         assert both._geometry.shapes()[wall] is not before[wall]
         both_port.reset_mock()
-        bim._runtime._update(model, other)
+        bim.update(model, other)
         both_port.update.assert_called_once_with(both, view_only=False)
         both_port.reset_framing.assert_called_once_with()
         assert both._geometry.shapes()[column] is not before[column]
@@ -559,7 +559,7 @@ def test_direct_and_queried_files_use_same_products_on_targeted_update():
     assert direct.source() == linked.source() == {wall, extra}
 
 
-def test_function_targets_follow_live_bindings_and_skip_snapshots():
+def test_global_update_follows_live_bindings_and_skips_snapshots():
     query = Mock(return_value=["wall"])
     other = Mock(return_value=["floor"])
     a = bim.View(source=query)
@@ -572,9 +572,9 @@ def test_function_targets_follow_live_bindings_and_skip_snapshots():
     query.reset_mock()
     query.return_value = ["door"]
     query.assert_not_called()
-    bim._runtime._update(query)
+    bim.update()
     query.assert_called_once_with()
-    other.assert_called_once_with()
+    assert other.call_count == 2
     assert (
         a.source()
         == b.style[0].selection()
@@ -591,11 +591,11 @@ def test_builtin_bound_method_is_recognized_as_query():
     items = ["a"]
     view = bim.View(source=items.copy)
     items.append("b")
-    bim._runtime._update(items.copy)
+    view.update()
     assert view.source() == {"a", "b"}
 
 
-def test_bound_method_targets_distinguish_instances():
+def test_bound_methods_distinguish_instances_in_one_cycle():
     class Model:
         elements = ("wall",)
 
@@ -605,9 +605,12 @@ def test_bound_method_targets_distinguish_instances():
     first, second = Model(), Model()
     a = bim.View(source=first.walls)
     b = bim.View(source=second.walls)
-    first.elements = second.elements = ("new",)
-    bim._runtime._update(first.walls)
+    first.elements = ("new",)
+    second.elements = ("other",)
+    a.update()
     assert a.source() == {"new"} and b.source() == {"wall"}
+    bim.update()
+    assert a.source() == {"new"} and b.source() == {"other"}
 
 
 def test_interactive_selection_is_the_only_public_selection_class():
@@ -629,7 +632,7 @@ def test_update_scopes_queries_once_per_cycle():
     a = bim.View(source=query)
     b = bim.View(source=query)
     query.reset_mock()
-    bim._runtime._update(a, b)
+    bim.update()
     query.assert_called_once_with()
     assert a.source() == b.source() == {"w"}
     assert a.update() is None
@@ -648,13 +651,34 @@ def test_update_explicit_view_stays_scoped():
     assert b.source() == {"b"}
 
 
+def test_view_update_refreshes_linked_inputs_but_skips_unrelated_queries():
+    query = Mock(return_value=["wall"])
+    unrelated = Mock(return_value=["roof"])
+    rule = bim.presets.ghost @ query
+    scope = rule.selection - {"roof"}
+    owner = bim.View(source=scope, style=rule)
+    peer = bim.View(source=scope)
+    other = bim.View(source=unrelated)
+    query.reset_mock()
+    unrelated.reset_mock()
+    query.return_value = ["door", "roof"]
+    owner.update()
+    query.assert_called_once_with()
+    unrelated.assert_not_called()
+    assert owner.source() == peer.source() == {"door"}
+    assert other.source() == {"roof"}
+
+
 def test_query_only_update_preserves_cached_geometry():
     model, wall = _wall(0)
     query = Mock(return_value=[wall])
-    view = bim.View(source=model, style=bim.presets.ghost @ query)
+    rule = bim.presets.ghost @ query
+    view = bim.View(source=model, style=rule)
+    study = bim.View(style=rule)
     old = view._geometry.shapes()[wall]
     query.return_value = []
-    bim._runtime._update(query)
+    study.update()
+    assert not rule.selection()
     assert view._geometry.shapes()[wall] is old
 
 
@@ -680,7 +704,7 @@ def test_query_reading_composed_view_source_sees_staged_inputs():
     view = bim.View(source=group - {"roof"})
     derived = _Source(lambda: view.source)
     items[:] = ["door", "roof"]
-    bim._runtime._update(derived)
+    bim.View(source=derived).update()
     assert view.source() == derived() == {"door"}
 
 
@@ -722,7 +746,7 @@ def test_failed_query_cannot_bind_pending_members_to_a_view():
     rule = bim.presets.hidden.behavior[0] @ query
     items[:] = ["new"]
     with pytest.raises(ValueError, match="cancel"):
-        bim._runtime._update(rule)
+        bim.View(behavior=rule).update()
     assert dest.source() == created[0].source() == group() == {"old"}
 
 
@@ -737,7 +761,7 @@ def test_explicit_update_shares_source_result_through_draw(monkeypatch):
     operation = Mock(wraps=source._operation)
     monkeypatch.setattr(source, "_operation", operation)
     items[:] = ["b"]
-    bim._runtime._update(items.copy)
+    views[0].update()
     operation.assert_called_once()
     assert all(v.source() == {"b"} for v in views)
 
@@ -777,13 +801,13 @@ def test_cancelled_query_keeps_new_views_bound_to_confirmed_geometry():
     rule = bim.presets.hidden.behavior[0] @ query
     items[:] = [new]
     with pytest.raises(ValueError, match="cancel"):
-        bim._runtime._update(rule)
+        bim.View(behavior=rule).update()
 
     for view in created:
         assert view.source() == {old}
         assert view._geometry.files[model][1] == {old}
 
-    bim._runtime._update(group)
+    created[0].update()
     for view in created:
         assert view.source() == {new}
         assert view._geometry.files[model][1] == {new}

@@ -336,6 +336,6 @@ def test_snapshot_keeps_queries_and_nested_expressions_live():
     assert rule() == {"wall", "roof"}
     cursor.set("door")
     items.clear()
-    bim._runtime._update(rule)
+    bim.update()
     assert rule() == {"wall", "door"}
     assert not captured

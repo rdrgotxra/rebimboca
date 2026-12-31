@@ -5,16 +5,9 @@ from time import monotonic
 from weakref import WeakSet
 
 from ._camera import Camera
-from ._definition import Contribution, dependencies
 from ._environment import Environment
 from ._ifc import invalidate, is_model
-from ._selection import (
-    _Expression,
-    _external,
-    element_set,
-    query_groups,
-    renew_models,
-)
+from ._selection import _external, element_set, renew_models
 
 _current = local()
 _live_views = WeakSet()
@@ -103,44 +96,19 @@ def update(*models):
         raise TypeError(
             "Expected an IFC file. Use view.update() for one view."
         )
-    _update(*models)
+    # A query may read several files, even when only one was edited.
+    _update(set(_live_views), set(_external), set(models) or None)
 
 
-def _update(*targets):
-    """Refresh explicit definitions, or all live queries by default.
+def update_view(view):
+    """Refresh the view's bindings and consumers of shared inputs."""
+    _update({view}, set(view._groups()), None)
 
-    Passing IFC files limits geometry invalidation only. Queries can
-    depend on several files, so this still refreshes live queries.
-    """
-    from ._view import View
 
+def _update(views, groups, models):
+    """Publish inputs together before redrawing affected views."""
     if updating():
         raise RuntimeError("Cannot call update() during an update")
-    models = None
-    selected = []
-    for target in targets:
-        if is_model(target):
-            if models is None:
-                models = set()
-            models.add(target)
-        else:
-            selected.append(target)
-    if not selected:
-        selected = [*_live_views, *_external]
-    views, groups = set(), set()
-    for target in selected:
-        if isinstance(target, View):
-            views.add(target)
-            groups.update(target._groups())
-        elif isinstance(target, _Expression):
-            groups.add(target)
-        elif isinstance(target, Contribution):
-            groups.update(dependencies((target,)).scopes)
-        elif callable(target):
-            groups.update(query_groups(target))
-        else:
-            raise TypeError("Expected a View, Selection, query or definition")
-
     _current.updating = True
     try:
         changed = renew_models(groups)

@@ -150,7 +150,7 @@ class View:
 
     def update(self):
         """Refresh this view and consumers of its shared inputs."""
-        _runtime._update(self)
+        _runtime.update_view(self)
 
     @property
     def description(self):

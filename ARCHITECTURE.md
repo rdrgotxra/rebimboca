@@ -543,8 +543,10 @@ entre **quem pode mudar** e **qual conjunto se aplica**. Considere
 
 ### Uma edição no modelo ou na consulta
 
-Em [_runtime.py](src/rebimboca/_runtime.py), `_update(*targets)` separa
-arquivos dos demais alvos. A escolha tem dois efeitos independentes.
+Em [_runtime.py](src/rebimboca/_runtime.py), `update` usa o registro de
+entradas externas vivas, inclusive as de estilos sem vista. `update_view`
+usa os vínculos da vista. Ambos entregam a `_update` as vistas, as entradas
+e o recorte de arquivos para o mesmo ciclo de publicação.
 
 | Chamada | Entradas reavaliadas | Invalidação geométrica |
 |---|---|---|
@@ -982,7 +984,7 @@ _material → _definition, _behavior, _ifc, _validate, pygfx (sob demanda)
 _definition → _ifc, _selection, _validate; sob demanda: _runtime, _inspect, _material, _behavior e _environment
 _view → _definition, _behavior, _environment, _style, _selection, _camera, _ifc, _runtime, _validate, presets, _representation
       → _inspect, _viewport, _presentation  (sob demanda)
-_runtime → _definition, _environment, _selection, _ifc, _view
+_runtime → _camera, _environment, _selection, _ifc
 _selection → _ifc, _definition, _runtime
 _representation → _behavior, _definition, _ifc, _query
 _inspect → _definition, _material, _ifc, _query, _representation

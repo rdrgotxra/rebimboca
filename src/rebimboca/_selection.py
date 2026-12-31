@@ -58,16 +58,6 @@ def _query_key(function):
     return id(function)
 
 
-def query_groups(function):
-    """Find live inputs that directly include this query."""
-    key = _query_key(function)
-    return {
-        group
-        for group in _external
-        if any(_query_key(fn) == key for fn in group._queries)
-    }
-
-
 class _Cycle:
     """Share query results across all definitions in one update.
 
@@ -386,11 +376,11 @@ class Selection(_Expression):
 
 
 def renew_models(groups):
-    """Publish external inputs only after every query succeeds."""
+    """Publish collected inputs only after every query succeeds."""
     cycle = _Cycle()
     _current.cycle = cycle
     try:
-        for group in inputs(groups):
+        for group in groups:
             if isinstance(group, _Source):
                 cycle.refresh(group)
     finally:
