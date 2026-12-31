@@ -1,7 +1,7 @@
 """Declare shared visual presets with editable local declarations."""
 
 from ._behavior import Behavior
-from ._definition import Setting
+from ._definition import Setting, _Restriction
 from ._environment import Environment
 from ._material import Material
 from ._selection import selection
@@ -40,3 +40,15 @@ ghost = Style(
     behavior=Behavior(selectable=False, cast_shadow=False),
 )
 alert = Style(material=Material(color="#ff6347"))
+
+
+def _selection_rule(cursor):
+    """Bind the default cursor contribution to a view."""
+    for rule in reversed(default.composition):
+        if (
+            isinstance(rule, _Restriction)
+            and len(rule.selections) == 1
+            and rule.selection is selection
+        ):
+            return rule if cursor is selection else rule.source @ cursor
+    return selected @ cursor

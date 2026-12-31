@@ -112,6 +112,63 @@ def test_model_update_with_query_resets_framing():
         view._presentations.clear()
 
 
+@pytest.mark.parametrize("key, value", [("color", "blue"), ("opacity", 0.6)])
+def test_surface_winner_skips_element_fallback_in_frame(key, value):
+    model, wall, frame, glass = _two_parts()
+    read = Mock(side_effect=AssertionError("Unexpected fallback"))
+    base = bim.Material(**{key: bim.element(read)})
+    finish = bim.Material(**{key: bim.surface(lambda item: value)})
+    view = bim.View(model, material=(base, finish))
+    parts = Palette().resolve(*view._representation())
+    for surface in (frame, glass):
+        assert view.resolve(wall, surface=surface) == {key: value}
+        expected = pytest.approx(value) if key == "opacity" else value
+        assert getattr(parts[wall, surface].material, key) == expected
+    read.assert_not_called()
+
+
+def test_pending_cursor_rule_defers_only_the_affected_highlight():
+    model, wall, frame, glass = _two_parts()
+    cursor = bim.Selection()
+    cursor.set(wall)
+    rule = (
+        bim.Material(color="blue")
+        @ cursor
+        @ bim.surface(lambda item: item == glass)
+    )
+    view = bim.View(model, selection=cursor, material=rule)
+    report = view.explain(wall)
+    assert report["presented"] == {"opacity": 1}
+    choices = report["decisions"]["color"]
+    assert [d["status"] for d in choices] == ["waiting", "pending"]
+    group = view._visible()[wall]
+    for surface, expected in ((frame, "#ff9d00"), (glass, "blue")):
+        report = view.explain(wall, surface=surface)
+        base, presented = group.for_surface(surface)
+        assert base == report["resolved"]
+        assert base == view.resolve(wall, surface=surface)
+        assert presented == report["presented"]
+        assert presented["color"] == expected
+
+
+def test_pending_highlight_preserves_the_resolved_color():
+    cursor = bim.Selection()
+    cursor.set("wall")
+    view = bim.View(
+        "wall",
+        selection=cursor,
+        material=bim.Material(color="red"),
+        behavior=bim.Behavior(highlightable=bim.surface(lambda s: False)),
+    )
+    report = view.explain("wall")
+    assert report["resolved"] == {"color": "red"}
+    assert report["presented"] == {}
+    assert view.explain("wall", surface="frame")["presented"] == {
+        "color": "red",
+        "highlightable": False,
+    }
+
+
 def test_surface_paths_pending_and_rendered_appearance():
     model, wall, frame, glass = _two_parts()
     frame.Styles[0].Transparency = 0.0

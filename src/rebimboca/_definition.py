@@ -542,6 +542,7 @@ def _values(
     domain="content",
     feedback=None,
     evaluation=None,
+    possible=None,
 ):
     """Keep the first applicable value per property across families."""
     result = {}
@@ -554,10 +555,13 @@ def _values(
         matches,
         paths=trace is not None or feedback is not None,
         revisit=trace is not None,
+        possible=possible,
         domain=domain,
         evaluation=evaluation,
     ):
         for name, value in node._declared.items():
+            if possible is not None and name not in ("visible", "opacity"):
+                continue
             if name in result or name in pending:
                 if trace is not None:
                     if isinstance(value, _Query):
@@ -583,14 +587,17 @@ def _values(
                 continue
             if trace is not None:
                 trace(index, path, node, name, value, "winner")
-            if protected is not None and any(
-                isinstance(item, _Restriction)
-                and cursor in inputs(item.groups)
-                for item in path
-            ):
+            if protected is not None and depends_on_cursor(path, cursor):
                 protected.add(name)
             result[name] = value
     return result
+
+
+def depends_on_cursor(path, cursor):
+    return any(
+        isinstance(item, _Restriction) and cursor in inputs(item.groups)
+        for item in path
+    )
 
 
 class _Dependencies(NamedTuple):

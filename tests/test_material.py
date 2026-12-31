@@ -200,7 +200,7 @@ def test_selection_material_and_visibility(monkeypatch):
     monkeypatch.setattr(
         bim.presets,
         "default",
-        bim.Style(bim.Style(material=material) @ bim.selection),
+        bim.Style(bim.Style(material=material) @ bim.selection, bim.Style()),
     )
     view = bim.View(source=model)
     shapes = view._geometry.shapes()

@@ -287,7 +287,9 @@ uma fonte repetida ou de uma declaração que perdeu prioridade. O percurso
 mantém a prioridade decrescente. `_values` informa o `status` ao registrar
 cada entrada. Se o realce vencer, `explain` marca a contribuição anterior
 como `overridden` e a da seleção como `winner`. `definition` identifica o objeto que
-declarou o valor. O desenho dispensa esse registro.
+declarou o valor. Se uma consulta pendente puder impedir o realce, a
+propriedade afetada fica em `waiting` e fora de `presented` até a decisão.
+`resolved` continua indicando o resultado antes do realce.
 
 ### View como ponto de encontro
 
@@ -787,8 +789,9 @@ o par informado sem verificar se ele existe na geometria.
 ### Da propriedade ao recurso gráfico
 
 `View._visible` agrupa elementos pelos alvos que satisfazem e pela presença
-na seleção. Se o elemento estiver oculto, `_can_reveal` verifica se alguma
-superfície ainda pode mudar a decisão. Assim, `visible` no quadro contém
+na seleção. Quando uma superfície pode mudar a decisão, `may_be_visible`
+consulta apenas as declarações de `visible` e `opacity`. Uma decisão
+pendente adia a leitura dos valores de menor prioridade. O quadro contém
 candidatos à triangulação, inclusive elementos com exceções possíveis.
 
 Para cada par, `Palette.resolve` consulta `_Group.for_surface`. O grupo

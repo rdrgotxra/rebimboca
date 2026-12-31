@@ -1,7 +1,13 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import _Definition, _Restriction, resolve, source_of
+from ._definition import (
+    _Definition,
+    _Restriction,
+    depends_on_cursor,
+    resolve,
+    source_of,
+)
 from ._material import appearance
 from ._query import _Query
 
@@ -145,8 +151,16 @@ def explain(view, element, surface):
         presented = resolved.copy()
         for key, value in feedback["resolved"].items():
             if key not in protected:
-                presented[key] = value
                 entries = report["decisions"].setdefault(key, [])
+                if _feedback_pending(report["decisions"], key, view.selection):
+                    presented.pop(key, None)
+                    for entry in entries:
+                        if entry["status"] == "winner":
+                            entry["status"] = "waiting"
+                    feedback["decisions"][key][0]["status"] = "waiting"
+                    entries[:0] = feedback["decisions"][key]
+                    continue
+                presented[key] = value
                 for entry in entries:
                     if entry["status"] == "winner":
                         entry["status"] = "overridden"
@@ -164,3 +178,16 @@ def explain(view, element, surface):
         "presented": report.pop("resolved"),
         **report,
     }
+
+
+def _feedback_pending(decisions, key, cursor):
+    """Defer feedback if eligibility or protection may change."""
+    for gate in ("visible", "opacity", "highlightable"):
+        if any(d["status"] == "pending" for d in decisions.get(gate, ())):
+            return True
+    entries = decisions[key]
+    return any(d["status"] == "pending" for d in entries) and any(
+        depends_on_cursor(d["path"], cursor)
+        for d in entries
+        if d["status"] != "missing"
+    )

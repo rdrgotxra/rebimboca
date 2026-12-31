@@ -1,5 +1,6 @@
 """Keep an architectural view independent of its presentation."""
 
+from functools import cached_property
 from weakref import WeakSet, ref
 
 from . import _ifc, _runtime, _validate, presets
@@ -8,7 +9,6 @@ from ._camera import Camera
 from ._definition import (
     Composition,
     _values,
-    _walk,
     channels,
     dependencies,
     resolve,
@@ -16,7 +16,7 @@ from ._definition import (
 from ._environment import Environment
 from ._ifc import GeometrySource
 from ._material import Material
-from ._query import Evaluation, _Query
+from ._query import Evaluation
 from ._selection import (
     Selection,
     _Expression,
@@ -48,31 +48,6 @@ def _surface_scopes(scopes):
             not _ifc.is_entity(t) or t.is_a("IfcSurfaceStyle") for t in targets
         )
     }
-
-
-def _can_reveal(layers, matched, possible, evaluation, by_surface):
-    """Keep hidden elements if a surface could still reveal them."""
-    if not possible and not by_surface:
-        return False
-    if evaluation is not None:
-        evaluation = Evaluation(
-            evaluation.element, None, evaluation.cache, inspect=True
-        )
-    decided = set()
-    candidates = _walk(
-        layers, matched.__contains__, possible=possible, evaluation=evaluation
-    )
-    for node, _, _, conditional in candidates:
-        for key in ("visible", "opacity"):
-            if key in decided or key not in node._declared:
-                continue
-            # A possible positive value can beat an earlier veto.
-            # Only a definite veto rules out every surface.
-            if isinstance(node._declared[key], _Query) or node._declared[key]:
-                decided.add(key)
-            elif not conditional:
-                return False
-    return True
 
 
 def _surface_matches(scopes):
@@ -112,8 +87,30 @@ class _Group:
         self.rule = rule
         self.evaluation = evaluation
         self.by_surface = by_surface
-        self.base = self._present(matched)
         self.cache = {}
+
+    @cached_property
+    def base(self):
+        """The appearance of parts without surface overrides."""
+        return self._present(self.matched)
+
+    def may_be_visible(self, possible):
+        """Defer fallbacks until the actual surface is known."""
+        if not possible and not self.by_surface:
+            return self.base[1] is not None
+        evaluation = self.evaluation
+        if evaluation is not None:
+            evaluation = Evaluation(
+                evaluation.element, None, evaluation.cache, inspect=True
+            )
+        return _is_visible(
+            _values(
+                self.layers,
+                self.matched.__contains__,
+                evaluation=evaluation,
+                possible=possible,
+            )
+        )
 
     def _present(self, matched, surface=None):
         evaluation = self.evaluation
@@ -228,10 +225,7 @@ class View:
         if not isinstance(selection, Selection):
             raise TypeError("Expected a Selection")
         self._selection = selection
-        rule = presets.default.composition[-1]
-        self._selection_rule = (
-            rule if selection is default_selection else rule.source @ selection
-        )
+        self._selection_rule = presets._selection_rule(selection)
         self._presentations = WeakSet()
         self._source = _ViewSource(self, source)
         self._source_inputs = inputs((self._source,))
@@ -433,7 +427,7 @@ class View:
         by_surface = "surface" in domains
         cache = {}
         groups = {}
-        possible = None
+        possible = _surface_scopes(scopes)
         matched = ()
         for element in self._content:
             if members:
@@ -456,18 +450,7 @@ class View:
                     Evaluation(target, None, cache) if domains else None,
                     by_surface,
                 )
-                if group.base[1] is None:
-                    if possible is None:
-                        possible = _surface_scopes(scopes)
-                    if not _can_reveal(
-                        layers,
-                        group.matched,
-                        possible,
-                        group.evaluation,
-                        by_surface,
-                    ):
-                        group = None
-                groups[key] = group
+                groups[key] = group if group.may_be_visible(possible) else None
             if groups[key] is not None:
                 visible[element] = groups[key]
         return visible
