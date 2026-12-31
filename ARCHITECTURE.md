@@ -335,8 +335,12 @@ há uma vencedora. Consultas encobertas permanecem em `query` com
 `status="unevaluated"` e `value=None`, sem executar a função.
 
 `Evaluation` compartilha resultados por identidade da consulta e entidade
-durante uma leitura pontual ou quadro. `_visible` inclui o elemento na
-chave de agrupamento quando há consultas de elemento. Com consultas de
+durante uma leitura pontual ou quadro. Quando a única consulta é um
+predicado de elemento que abre uma restrição direta da vista, `_visible`
+agrupa pelo resultado. A seleção e os demais alvos continuam na chave.
+Consultas de valor e predicados protegidos por outras condições preservam
+a avaliação por elemento. Antes da triangulação, uma condição que ainda
+depende da superfície adia os predicados seguintes. Com consultas de
 superfície, `_Group` distingue cada acabamento. `_ifc.selector_value`
 reutiliza a análise de cada caminho durante essa leitura. O adaptador usa
 o parser e o avaliador do IfcOpenShell 0.9 e recorre a `get_element_value`

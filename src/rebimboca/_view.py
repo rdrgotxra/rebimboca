@@ -8,6 +8,7 @@ from ._behavior import Behavior
 from ._camera import Camera
 from ._definition import (
     Composition,
+    _Restriction,
     _values,
     channels,
     dependencies,
@@ -26,6 +27,19 @@ from ._selection import (
 )
 from ._selection import selection as default_selection
 from ._style import Style
+
+
+def _group_predicate(layers, predicates, values):
+    """Group by a single condition guaranteed to run for every item."""
+    if values or len(predicates) != 1:
+        return None
+    predicate = predicates[0]
+    if predicate.domain == "element" and any(
+        isinstance(layer, _Restriction) and layer.selections[0] is predicate
+        for layer in layers
+    ):
+        return predicate
+    return None
 
 
 def _is_visible(props):
@@ -365,7 +379,9 @@ class View:
             if self._geometry.all_included_in(models):
                 self._reset_framing()
             return True
-        if scope_changed is None and self._dependencies.domains():
+        if scope_changed is None and (
+            self._dependencies.predicates or self._dependencies.value_domains()
+        ):
             return True
 
         # Appearance and incremental changes preserve the camera.
@@ -441,7 +457,10 @@ class View:
                 if names or not self._content.isdisjoint(targets):
                     members.append((scope, targets))
         surfaces = _SurfaceScopes(scopes) if scopes else None
-        domains = self._dependencies.domains()
+        predicates = self._dependencies.predicates
+        values = self._dependencies.value_domains()
+        domains = values | {p.domain for p in predicates}
+        predicate = _group_predicate(layers, predicates, values)
         by_surface = "surface" in domains
         cache = {}
         groups = {}
@@ -456,15 +475,22 @@ class View:
                     or (aliases and not targets.isdisjoint(aliases))
                 )
             target = element if "element" in domains else None
+            evaluation = None
+            if target is not None:
+                evaluation = Evaluation(target, None, cache)
+                if predicate is not None:
+                    target = evaluation.read(predicate)
             key = matched, element in selected, target
             if key not in groups:
+                if by_surface and evaluation is None:
+                    evaluation = Evaluation(None, None, cache)
                 group = _Group(
                     layers,
                     frozenset(matched),
                     surfaces,
                     key[1],
                     self._selection_rule,
-                    Evaluation(target, None, cache) if domains else None,
+                    evaluation,
                     by_surface,
                 )
                 groups[key] = group if group.may_be_visible() else None

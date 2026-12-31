@@ -13,6 +13,54 @@ from rebimboca._material import Palette
 from .models import _two_parts, _wall
 
 
+def test_element_predicate_groups_by_match_until_a_value_needs_the_element():
+    read = Mock(side_effect=lambda item: item % 2 == 0)
+    predicate = bim.element(read)
+    paint = bim.Material(color="blue")
+    view = bim.View(range(10), material=paint @ predicate)
+    groups = view._visible()
+    assert read.call_count == 10
+    assert len(set(groups.values())) == 2
+    assert groups[0].base[0] == {"color": "blue"}
+    assert groups[1].base[0] == {}
+    paint.opacity = bim.element(lambda item: item / 10)
+    groups = view._visible()
+    assert groups[2].base[0]["opacity"] == 0.2
+    assert groups[4].base[0]["opacity"] == 0.4
+    del paint.opacity
+    assert len(set(view._visible().values())) == 2
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_grouping_preserves_predicate_guards_and_cursor_feedback(nested):
+    cursor = bim.Selection()
+    cursor.set("a")
+    read = Mock(side_effect=lambda item: {"a": True}[item])
+    paint = bim.Material(color="blue")
+    predicate = bim.element(read)
+    if nested:
+        style = bim.Style(material=paint @ predicate) @ cursor
+    else:
+        style = bim.Style(material=paint @ cursor @ predicate)
+    view = bim.View("a", "b", selection=cursor, style=style)
+    groups = view._visible()
+    assert groups["a"].base[1]["color"] == "blue"
+    assert groups["b"].base[1] == {}
+    read.assert_called_once_with("a")
+
+
+def test_predicate_grouping_separates_selected_elements_and_missing_data():
+    cursor = bim.Selection()
+    cursor.set("a")
+    predicate = bim.element(lambda item: True if item != "c" else None)
+    rule = bim.Material(color="red") @ predicate
+    view = bim.View("a", "b", "c", selection=cursor, material=rule)
+    groups = view._visible()
+    assert groups["a"].base[1]["color"] == "#ff9d00"
+    assert groups["b"].base[1]["color"] == "red"
+    assert groups["c"].base[1] == {}
+
+
 def test_selector_parses_once_per_frame_and_reads_each_target(monkeypatch):
     from ifcopenshell.util import selector
 

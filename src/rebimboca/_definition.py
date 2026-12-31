@@ -409,6 +409,9 @@ class _Restriction(_Content):
         result = True
         for scope in self.selections:
             if isinstance(scope, _Query):
+                # A possible surface match still guards later queries.
+                if possible is not None and result is PENDING:
+                    continue
                 match = evaluation.read(scope) if evaluation else PENDING
                 if match is PENDING:
                     result = PENDING
@@ -476,7 +479,10 @@ def _walk(
         item, index, parent, conditional = pending.pop()
         path = parent + (item,) if paths else ()
         if isinstance(item, _Restriction):
-            match = item._match(matches, possible, evaluation)
+            guarded = conditional and possible is not None
+            match = item._match(
+                matches, possible, None if guarded else evaluation
+            )
             if not match:
                 continue
             conditional |= match is PENDING
@@ -600,11 +606,11 @@ def depends_on_cursor(path, cursor):
 class _Dependencies(NamedTuple):
     definitions: set[_Node]
     scopes: set[_Expression]
-    query_domains: set[str]
+    predicates: tuple[_Query, ...]
 
-    def domains(self):
+    def value_domains(self):
         """Include editable declarations at the start of each frame."""
-        return self.query_domains | {
+        return {
             value.domain
             for node in self.definitions
             if isinstance(node, _Definition)
@@ -617,15 +623,15 @@ def dependencies(sources):
     """Collect bindings once, even for currently empty scopes."""
     definitions = set()
     scopes = set()
-    domains = set()
+    predicates = {}
     pending = list(sources)
     while pending:
         item = pending.pop()
         if isinstance(item, _Restriction):
             scopes.update(item.groups)
-            domains.update(
-                s.domain for s in item.selections if isinstance(s, _Query)
-            )
+            for scope in item.selections:
+                if isinstance(scope, _Query):
+                    predicates[id(scope)] = scope
             item = item.source
         if not isinstance(item, _Node) or item in definitions:
             continue
@@ -636,4 +642,4 @@ def dependencies(sources):
             pending.extend(item._content_sources)
             pending.extend(item.environment)
             pending.extend(item.camera)
-    return _Dependencies(definitions, scopes, domains)
+    return _Dependencies(definitions, scopes, tuple(predicates.values()))

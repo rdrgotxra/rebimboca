@@ -16,14 +16,19 @@ def measure(view, shapes):
     previous = {}
     for _ in range(6):
         start = perf_counter()
-        parts = palette.resolve(view._visible(), shapes)
+        visible = view._visible()
+        parts = palette.resolve(visible, shapes)
         samples.append((perf_counter() - start) * 1000)
         reused = sum(
             k in previous and previous[k].material is p.material
             for k, p in parts.items()
         )
         previous = parts
-    print(f"{median(samples[1:]):7.2f} ms, reused {reused}/{len(parts)}")
+    groups = len(set(visible.values()))
+    print(
+        f"{median(samples[1:]):7.2f} ms, {groups} groups, "
+        f"reused {reused}/{len(parts)}"
+    )
 
 
 def main():
@@ -42,6 +47,12 @@ def main():
             print(path, label, end=" ")
             view.material = rule
             measure(view, shapes)
+    print("10000 elements, even numbers", end=" ")
+    even = bim.element(lambda e: e % 2 == 0)
+    view = bim.View(
+        range(10000), material=bim.Material(color="#123456") @ even
+    )
+    measure(view, {e: {None: None} for e in view.source})
     for count in (1000, 1050):
         print(count, "colors", end=" ")
         paint = bim.Material(color=bim.element(lambda e: f"#{e:06x}"))
