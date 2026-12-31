@@ -34,7 +34,7 @@ vista = bim.View(source=modelo, name="Arquitetura")
 vista.show()
 ```
 
-A vista recebe o modelo diretamente em `source`. Use `name` para identificar
+Também pode escrever `bim.View(modelo, outro_modelo)` e editar `vista.name`. Use `name` para identificar
 a janela e `description` para explicar a intenção da vista.
 
 A mesma vista pode rodar em três ambientes:
@@ -157,7 +157,7 @@ Para combinar famílias, use `bim.Style(material=tinta, behavior=clique)`. Para 
 ```python
 argila = bim.Material(color="ivory", shading="flat")
 vista.material = argila
-regras = argila, bim.presets.alert @ paredes
+regras = argila, bim.Material(color="#ff6347") @ paredes
 vista.material = regras
 estudo = bim.Style(material=regras)
 vista.environment = bim.Environment(background="linen")
@@ -170,13 +170,19 @@ assert vista.resolve() == {"background": "linen"}
 As fontes são fixas. Para experimentar outra composição, reatribua
 `vista.style`. Para ajustar a argila em todos os usos, edite `argila.color`.
 Nas paredes, a cor de `alert` vence e o sombreamento continua `flat`.
-Inverta as fontes em `vista.material = bim.presets.alert @ paredes, argila`
+Inverta as fontes em `vista.material = regras[1], argila`
 e as paredes voltam ao marfim.
 
-Também existem presets compartilhados e editáveis:
+`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
+metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
+aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
+`metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
+preservam os valores declarados mesmo quando estão inativos.
+
+Todos os presets são estilos compartilhados. Aplique-os em `vista.style`:
 
 ```python
-bim.presets.default  # ambiente inicial
+bim.presets.default  # ambiente e seleção
 bim.presets.ghost  # Contexto claro, cobertura de 25%, clique atravessável
 bim.presets.hidden  # visible=False
 bim.presets.visible  # visible=True
@@ -219,7 +225,7 @@ Também é possível buscar um elemento específico pelo IFC:
 
 ```python
 elemento = modelo.by_guid("25BYCZtVr0381o19W$b0n3")
-vista.material = bim.presets.alert @ elemento
+vista.style = bim.presets.alert @ elemento
 ```
 
 **Dica:** ao receber um arquivo, a vista filtra produtos sem representação
@@ -299,7 +305,7 @@ paredes_selecionadas = bim.selection & paredes
 paredes_marcadas = paredes & bim.selection
 selecionados_sem_portas = bim.selection - portas
 todos = bim.selection | paredes
-vista.material = bim.presets.alert @ paredes_selecionadas
+vista.style = bim.presets.alert @ paredes_selecionadas
 
 # Listas comuns usam os operadores de conjunto do Python (snapshot):
 externas = [p for p in paredes if "Externa" in (p.Name or "")]
@@ -409,8 +415,12 @@ apresentação de uma parede use `estudo.resolve(parede)`. Já `vidro.resolve()`
 em um `Material` inclui suas declarações locais e herdadas.
 
 Em `vista.explain(parede)`, compare `resolved` com `presented` para ver o
-efeito da seleção. Em `decisions`, a primeira entrada de cada propriedade
-vence. Cada entrada traz a camada (`layer`), o valor (`value`), a definição
+efeito da seleção. `decisions` lista as contribuições por prioridade
+decrescente. Procure `status == "winner"` para identificar a origem do
+valor apresentado. Uma consulta sem dados (`missing`) pode aparecer antes
+da vencedora. Se faltar a superfície (`pending`), passe `surface=superficie`.
+Um valor em espera (`waiting`) pode vencer se a consulta não encontrar dados.
+Cada entrada traz a camada (`layer`), o valor (`value`), a definição
 (`definition`) e o caminho completo (`path`), inclusive para as demais
 contribuições de materiais e comportamentos.
 
@@ -425,14 +435,14 @@ def paredes_atuais():
 
 
 vista.style = bim.presets.ghost @ paredes_atuais
-bim.update(vista)  # reavalia a consulta
+vista.update()  # reavalia a consulta
 ```
 
 Isso é útil quando você edita o IFC em memória ou quando uma consulta
 depende de uma seleção compartilhada. Durante uma atualização, cada
 função é executada uma única vez, mesmo que várias vistas dependam dela.
 
-- `bim.update(vista)` reavalia suas entradas. Outras vistas que compartilham
+- `vista.update()` reavalia suas entradas. Outras vistas que compartilham
   consultas ou geometria alterada também podem ser atualizadas.
 - `bim.update(modelo)` limita a invalidação geométrica ao arquivo e
   reavalia todas as consultas vivas.
@@ -535,23 +545,60 @@ vista_3d.camera = camera
 vista_detalhe.camera = camera
 
 camera.position = (35, -22, 14)
-camera.look_at((0, 0, 2))
+camera.target = (0, 0, 2)
 ```
 
 `Camera` também pode ser `"orthographic"`, usando `width`, `height`, `zoom`
 e, se quiser, `depth_range`. O POV é sempre em coordenadas de mundo do IFC,
 não nas coordenadas internas de cada layout.
 
-Diferentemente da câmera livre, a câmera atribuída é autoritativa: a
-Rebimboca não a reenquadra automaticamente ao abrir uma janela, mudar o
-source ou gerar uma imagem com `render()`. Para voltar à câmera livre de cada
-apresentação:
+`Camera` segue as mesmas regras de herança e edição de `Material`.
+A apresentação enquadra a geometria visível e usa o centro dos limites como
+pivô quando faltam posição e alvo. `direction` aponta do observador para a cena.
+Com `position` e `target`, esses dois pontos definem a direção.
 
 ```python
-vista_3d.camera = None
+base = bim.Camera(projection="perspective", fov=45)
+orbita = bim.Camera(base, target=vista.selection)
+vista.style = bim.Style(camera=orbita)
+vista.camera = bim.Camera(zoom=1.2)  # Ajuste local sobre o estilo
+base.projection = "orthographic"  # Preserva fov para a próxima perspectiva
+orbita.direction = (0, 0, -1)
+orbita.up = (0, 1, 0)
+del vista.camera  # Restaura a câmera do estilo
 ```
 
+`target` aceita coordenadas de mundo, um produto, um conjunto, `vista.source`,
+a seleção viva ou `vista.selection()` para congelar os membros. O alvo usa o
+centro dos limites das partes visíveis do conjunto. Se ele ficar vazio, cada
+apresentação conserva o último centro válido durante o vínculo. `width` e
+`height` dimensionam a projeção; `depth_range` define os planos de recorte.
+
+A navegação por mouse preserva as declarações. Câmeras de estilo permitem
+navegação independente. Para sincronizar a navegação entre vistas abertas,
+atribua a mesma câmera diretamente às duas, com as mesmas propriedades
+efetivas. `render()` cria outra apresentação a partir da declaração.
+Sem câmera local ou herdada, cada apresentação usa sua câmera livre.
+`vista.explain()["camera"]` mostra os valores declarados efetivos e suas origens.
+
 ## 11. Receitas para estudos visuais
+
+Em `@`, uma string pode corresponder à classe IFC (incluindo subclasses,
+sem distinguir maiúsculas), ao `GlobalId`, `Tag`, número STEP (`"#42"` ou
+`"42"`), nome do tipo ou nome de um material associado, inclusive herdado.
+Nomes e identificadores exigem correspondência exata. O nome do produto
+não entra na busca. Uma correspondência de produto vale para todas as suas
+faces; `IfcSurfaceStyle.Name` também pode corresponder só à superfície.
+Se houver coincidência entre nomes ou arquivos, passe a entidade desejada
+ou encadeie outra condição, como `vidro @ "ifcwindow" @ acabamento`.
+
+`presets.default` compõe um ambiente com `selected @ bim.selection`.
+Cada vista usa seu próprio cursor para o realce automático. Quando a regra
+vencedora de uma propriedade depende desse cursor, a declaração explícita
+prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
+mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
+captura `vista.selection()` continua sujeita ao realce.
+
 
 ### Destacar elementos por tipo ou por nome
 
@@ -644,7 +691,7 @@ A consulta aceita o par indicado.
 Só a geometria extraída confirma quais pares existem. Uma lista vazia
 não afeta nada. Use apenas `vista.material = vidro @ vidros` para manter
 os outros acabamentos do arquivo, sem a base de argila. Uma função sem
-argumentos depois de `@` pode renovar a seleção com `bim.update(papel)`.
+argumentos depois de `@` pode renovar a seleção com `bim.update()`.
 
 ### Mudar o sombreamento preservando as cores e transparências
 
@@ -776,7 +823,7 @@ ser imaginados:
 - **Automação e agentes**: um console persistente ou serviço que recebe
   comandos e mantém vistas e estilos vivos para investigação.
 - **Apresentações e narrativas**: roteiros de vistas, imagens em lote,
-  animações e controle programático de câmera.
+  animações e trajetórias de câmera.
 
 Nenhuma dessas ideias é obrigatória para usar a biblioteca hoje. Elas
 servem como direção: a Rebimboca tenta manter a API pequena para que

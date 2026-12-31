@@ -11,6 +11,58 @@ import pytest
 
 import rebimboca as bim
 
+from .models import _wall
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_desktop_update_pumps_events_and_restores_title(monkeypatch, fail):
+    from rendercanvas.offscreen import RenderCanvas
+
+    from rebimboca import _ifc, _runtime, _viewport
+
+    titles, events = [], []
+
+    class Canvas(RenderCanvas):
+        __module__ = "rendercanvas.glfw"
+
+        def set_title(self, title):
+            titles.append(title)
+
+        def _process_events(self):
+            events.append("poll")
+
+        def force_draw(self):
+            events.append("draw")
+
+    monkeypatch.setattr(_viewport, "RenderCanvas", Canvas)
+    monkeypatch.setattr(_viewport.loop, "run", lambda: None)
+    model, wall = _wall(0)
+    view = bim.View(model, name="Plan")
+    view.show()
+    try:
+        wall.Name = "Changed"
+        original = _ifc.triangulate
+
+        def rebuild(*args, **kwargs):
+            result = original(*args, **kwargs)
+            if fail:
+                raise RuntimeError("tessellation failed")
+            return result
+
+        monkeypatch.setattr(_ifc, "triangulate", rebuild)
+        monkeypatch.setattr(_runtime, "monotonic", iter([0, 1]).__next__)
+        if fail:
+            with pytest.raises(RuntimeError, match="tessellation"):
+                view.update()
+        else:
+            view.update()
+        assert events == ["poll", "draw"]
+        assert "1/1" in titles[-2]
+        assert titles[-1] == "Rebimboca - Plan"
+        assert _runtime.progress_callback() is None
+    finally:
+        view.close()
+
 
 def test_view_construction_does_not_choose_a_backend():
     script = dedent("""\
@@ -48,11 +100,17 @@ def test_desktop_loop_and_native_close(monkeypatch):
         pytest.fail("Background changes must not reconcile geometry")
 
     monkeypatch.setattr(viewport, "_sync", unexpected_sync)
-    assert material.color_bottom_left == bim.presets.default.background
+    assert (
+        material.color_bottom_left
+        == bim.presets.default.environment[0].background
+    )
     paper.background = "blue"
     assert material.color_bottom_left == "blue"
     del paper.background
-    assert material.color_bottom_left == bim.presets.default.background
+    assert (
+        material.color_bottom_left
+        == bim.presets.default.environment[0].background
+    )
 
     async def reuse():
         view.show()

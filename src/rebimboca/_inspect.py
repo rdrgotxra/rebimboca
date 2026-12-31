@@ -1,15 +1,26 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import Restriction, _Definition, resolve, source_of
+from ._definition import (
+    _Definition,
+    _Restriction,
+    depends_on_cursor,
+    resolve,
+    source_of,
+)
 from ._material import appearance
+from ._query import _Query
+from ._representation import _can_highlight, _feedback_values
 
 
 def describe_style(item, depth=4):
     """Show declarations and limit the depth of nested sources."""
-    if isinstance(item, Restriction):
+    if isinstance(item, _Restriction):
         label = describe_style(item.source, depth - 1)
         for group in item.selections:
+            if isinstance(group, _Query):
+                label += f" @ {group!r}"
+                continue
             count = len(group._snapshot())
             noun = "element" if count == 1 else "elements"
             label += f" @ {count} {noun}"
@@ -49,27 +60,37 @@ class _Trace:
         self.layers = layers
         self.decisions = {}
 
-    def __call__(self, index, path, node, values):
-        layer = self.layers[index][0]
-        for key, value in values.items():
-            self.decisions.setdefault(key, []).append(
-                {
-                    "layer": layer,
-                    "definition": node,
-                    "path": path,
-                    "value": value,
-                }
-            )
+    def skipped(self, index, path, node, key, pending):
+        """Record skipped declarations without reading queries."""
+        value = node._declared[key]
+        if isinstance(value, _Query):
+            self(index, path, node, key, None, "unevaluated")
+        else:
+            status = "waiting" if pending else "overridden"
+            self(index, path, node, key, value, status)
+
+    def __call__(self, index, path, node, key, value, status):
+        decision = {
+            "layer": self.layers[index][0],
+            "definition": node,
+            "path": path,
+            "value": value,
+            "status": status,
+        }
+        if isinstance(node._declared[key], _Query):
+            decision["query"] = node._declared[key]
+        self.decisions.setdefault(key, []).append(decision)
 
 
-def _trace(layers, element, surface, *, scene=False):
+def _trace(layers, element, surface, *, domain="content", feedback=None):
     trace = _Trace(layers)
     settings = resolve(
         [root for _, root in layers],
         element,
         surface,
         trace=trace,
-        scene=scene,
+        feedback=feedback,
+        domain=domain,
     )
     report = {"resolved": settings, "decisions": trace.decisions}
     details = report.copy()
@@ -100,23 +121,75 @@ def explain(view, element, surface):
         }
 
     global_view = element is None and surface is None
-    names = (
-        ("style", "environment")
-        if global_view
-        else ("style", "material", "behavior")
-    )
+    names = ("style", "environment") if global_view else view._content_channels
     layers = [(key, item) for key in names for item in getattr(view, key)]
     if global_view:
         from . import presets
 
         layers.insert(0, ("default", presets.default))
-    report = _trace(layers, element, surface, scene=global_view)
+
+    protected = set()
+    selected = not global_view and element in view.selection()
+    report = _trace(
+        layers,
+        element,
+        surface,
+        domain="scene" if global_view else "content",
+        feedback=(view.selection, protected) if selected else None,
+    )
     resolved = report["resolved"]
-    if not global_view and (feedback := view._feedback(element, resolved)):
-        report = _trace([*layers, *feedback], element, surface)
+    if global_view:
+        cameras = [("style", item) for item in view.style]
+        cameras.extend(("camera", item) for item in view.camera)
+        camera_trace = _Trace(cameras)
+        settings = resolve(
+            [root for _, root in cameras], domain="camera", trace=camera_trace
+        )
+        report["camera"] = {
+            "resolved": settings,
+            "decisions": camera_trace.decisions,
+        }
+    if selected and _can_highlight(resolved):
+        feedback = _trace(
+            (("selection", view._selection_rule),), element, surface
+        )
+        overlay = _feedback_values(feedback["resolved"], protected)
+        presented = resolved | overlay
+        for key in overlay:
+            entries = report["decisions"].setdefault(key, [])
+            waiting = _feedback_pending(
+                report["decisions"], key, view.selection
+            )
+            if waiting:
+                presented.pop(key)
+                feedback["decisions"][key][0]["status"] = "waiting"
+            for entry in entries:
+                if entry["status"] == "winner":
+                    entry["status"] = "waiting" if waiting else "overridden"
+            entries[:0] = feedback["decisions"][key]
+        report["resolved"] = presented
+        details = report["appearance"]
+        details["resolved"] = presented
+        if "original" in details:
+            details["effective"] = appearance(
+                presented, _ifc.surface_appearance(surface)
+            )._asdict()
     return {
         "content": "view" if global_view else "included",
         "resolved": resolved,
         "presented": report.pop("resolved"),
         **report,
     }
+
+
+def _feedback_pending(decisions, key, cursor):
+    """Defer feedback if eligibility or protection may change."""
+    for gate in ("visible", "opacity", "highlightable"):
+        if any(d["status"] == "pending" for d in decisions.get(gate, ())):
+            return True
+    entries = decisions[key]
+    return any(d["status"] == "pending" for d in entries) and any(
+        depends_on_cursor(d["path"], cursor)
+        for d in entries
+        if d["status"] != "missing"
+    )

@@ -3,8 +3,7 @@
 import numpy as np
 import pygfx as gfx
 import pytest
-from ifcopenshell.api import context, geometry, profile, root, style, unit
-from ifcopenshell.util.element import copy_deep
+from ifcopenshell.api import geometry
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
@@ -12,35 +11,7 @@ from rebimboca import _viewport
 from rebimboca._material import Palette
 from rebimboca._meshes import Layout, by_material, by_surface
 
-from .test_ifc import _wall
-
-
-def _cylinder():
-    import ifcopenshell as ifc
-
-    model = ifc.file(schema="IFC4")
-    root.create_entity(model, ifc_class="IfcProject")
-    unit.assign_unit(model, length={"is_metric": True, "raw": "METERS"})
-    scene = context.add_context(model, context_type="Model")
-    body = context.add_context(
-        model,
-        context_type="Model",
-        context_identifier="Body",
-        target_view="MODEL_VIEW",
-        parent=scene,
-    )
-    column = root.create_entity(model, ifc_class="IfcColumn")
-    solid = profile.add_parameterized_profile(
-        model, ifc_class="IfcCircleProfileDef"
-    )
-    solid.Radius = 0.5
-    representation = geometry.add_profile_representation(
-        model, context=body, profile=solid, depth=3
-    )
-    geometry.assign_representation(
-        model, product=column, representation=representation
-    )
-    return model, column
+from .models import _cylinder, _two_parts, _wall
 
 
 def test_material_exposes_declarative_shading_and_pygfx_access():
@@ -140,31 +111,6 @@ def test_material_shading_changes_refresh_attached_presentation():
         view.close()
 
 
-def _paint(model, item, red):
-    surface = style.add_style(model)
-    style.add_surface_style(
-        model,
-        style=surface,
-        ifc_class="IfcSurfaceStyleRendering",
-        attributes={
-            "SurfaceColour": {"Red": red, "Green": 0.0, "Blue": 1.0 - red},
-            "Transparency": 0.2,
-        },
-    )
-    style.assign_item_style(model, item=item, style=surface)
-    return surface
-
-
-def _two_parts():
-    model, wall = _wall(0)
-    body = wall.Representation.Representations[0]
-    first = body.Items[0]
-    second = copy_deep(model, first)
-    second.Position.Location.Coordinates = (3000.0, 0.0, 0.0)
-    body.Items = first, second
-    return model, wall, _paint(model, first, 1.0), _paint(model, second, 0.0)
-
-
 def test_material_is_a_scoped_live_declaration():
     model, wall, red, _ = _two_parts()
     white = bim.Material(color="white")
@@ -197,7 +143,11 @@ def test_material_is_a_scoped_live_declaration():
 def test_selection_material_and_visibility(monkeypatch):
     model, wall = _wall(0)
     material = bim.Material(color="lime")
-    monkeypatch.setattr(bim.presets, "selected", bim.Style(material=material))
+    monkeypatch.setattr(
+        bim.presets,
+        "default",
+        bim.Style(bim.Style(material=material) @ bim.selection, bim.Style()),
+    )
     view = bim.View(source=model)
     shapes = view._geometry.shapes()
     palette = Palette()
@@ -206,7 +156,7 @@ def test_selection_material_and_visibility(monkeypatch):
         parts = palette.resolve(view._visible(), shapes)
         assert parts[wall, None].material.color == gfx.Color("lime")
         for style in (
-            bim.Style(behavior=bim.presets.hidden),
+            bim.Style(behavior=bim.presets.hidden.behavior[0]),
             bim.Style(material=bim.Material(opacity=0)),
         ):
             view.style = style

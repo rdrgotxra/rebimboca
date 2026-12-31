@@ -10,7 +10,7 @@ import rebimboca as bim
 
 
 def test_membership_is_independent_of_visibility():
-    view = bim.View(source="wall", behavior=bim.presets.hidden)
+    view = bim.View(source="wall", behavior=bim.presets.hidden.behavior[0])
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
@@ -54,7 +54,7 @@ def test_content_rejects_styles_and_keeps_previous_value():
     for value in (
         bim.Style(),
         bim.presets.ghost,
-        bim.presets.hidden,
+        bim.presets.hidden.behavior[0],
         mixed,
         generated,
     ):
@@ -87,7 +87,7 @@ def test_python_selections_do_not_import_ifcopenshell():
 
 
 def test_empty_source_represents_nothing():
-    view = bim.View(behavior=bim.presets.visible)
+    view = bim.View(behavior=bim.presets.visible.behavior[0])
     assert view.resolve("w1") == {"visible": False}
 
 
@@ -137,7 +137,7 @@ def test_invalid_nested_selection_preserves_previous_value():
     view = bim.View(source="wall")
     before = view.source()
     with pytest.raises(TypeError, match="not Styles"):
-        view.source = (["w1"], [("d1", bim.presets.hidden)])
+        view.source = (["w1"], [("d1", bim.presets.hidden.behavior[0])])
     assert view.source() == before
 
 
@@ -190,7 +190,7 @@ def test_source_composition_follows_inputs_until_explicitly_captured():
     fixed = bim.View(source=building())
     general.source = "replacement"
     items.append("roof")
-    bim.update(live)
+    live.update()
     assert general.source() == {"replacement"}
     assert live.source() == {"wall", "roof"}
     assert fixed.source() == {"wall"}

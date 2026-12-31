@@ -8,7 +8,7 @@ from rendercanvas.offscreen import RenderCanvas
 import rebimboca as bim
 from rebimboca._material import Palette
 
-from .test_material import _cylinder, _two_parts
+from .models import _cylinder, _two_parts
 
 
 @pytest.mark.parametrize(
@@ -180,13 +180,10 @@ def test_highlight_is_independent_of_click_and_explicit_cursor_rules():
     assert parts[wall, red].material.pick_write
     assert parts[wall, red].material.color == "lime"
     assert not parts[wall, blue].material.pick_write
-    assert parts[wall, blue].material.color == bim.presets.selected.color
+    assert parts[wall, blue].material.color == "lime"
     report = view.explain(wall, surface=red)
     assert report["resolved"] == report["presented"]
     assert report["decisions"]["color"][0]["layer"] == "style"
     del behavior.highlightable
-    assert (
-        view.explain(wall, surface=red)["presented"]["color"]
-        == bim.presets.selected.color
-    )
+    assert view.explain(wall, surface=red)["presented"]["color"] == "lime"
     assert cursor() == {wall}

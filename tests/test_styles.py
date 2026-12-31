@@ -9,7 +9,11 @@ import pytest
 
 import rebimboca as bim
 from rebimboca import Setting, _runtime
-from rebimboca.presets import hidden, visible
+
+hidden, visible = (
+    bim.presets.hidden.behavior[0],
+    bim.presets.visible.behavior[0],
+)
 
 
 @pytest.mark.parametrize("name", ["opacity", "color"])
@@ -269,7 +273,7 @@ def test_custom_callable_setting_is_data_not_evaluation():
     assert report["presented"]["computed"] is compute
     repr(dynamic)
     repr(view)
-    bim.update(view)
+    view.update()
     assert calls == []
     assert dynamic.computed is compute
 
@@ -352,7 +356,7 @@ def test_composition_is_a_plain_style_for_subclasses():
 
 def test_composition_repr_preserves_explicit_groups():
     base = bim.Material(name="Base", color="red")
-    rule = bim.presets.highlight @ {"w1", "w2"}
+    rule = bim.presets.highlight.material[0] @ {"w1", "w2"}
     study = bim.Style(
         bim.Style(material=(base, bim.Material(opacity=0.3))), material=rule
     )
@@ -399,7 +403,7 @@ def test_empty_specializations_are_independent_but_follow_the_source():
 
 
 def test_restriction_keeps_the_original_style_without_copying_it():
-    from rebimboca._definition import Restriction
+    from rebimboca._definition import _Restriction
 
     class Ink(bim.Material):
         width = Setting(int)
@@ -410,7 +414,7 @@ def test_restriction_keeps_the_original_style_without_copying_it():
     ink = Ink(opacity=0.4)
     ink.width = 1
     rule = ink @ "wall"
-    assert isinstance(rule, Restriction)
+    assert isinstance(rule, _Restriction)
     assert not isinstance(rule, bim.Style)
     assert rule.source is ink
     assert not hasattr(rule, "declared")
@@ -444,7 +448,9 @@ def test_only_explicit_restrictions_limit_local_declarations():
 def test_composed_reads_are_local_and_resolution_follows_sources():
     base = bim.Style(material=bim.Material(color="red", opacity=0.7))
     top = bim.Material(color="blue")
-    study = bim.Style(base, material=top, behavior=bim.presets.hidden @ "wall")
+    study = bim.Style(
+        base, material=top, behavior=bim.presets.hidden.behavior[0] @ "wall"
+    )
     assert not hasattr(study, "background")
     assert study.resolve("wall")["color"] == "blue"
     assert study.resolve() == {"color": "blue", "opacity": 0.7}
@@ -477,10 +483,10 @@ def test_existing_selections_remain_linked_on_both_sides_of_intersection():
     detail = bim.presets.ghost @ (lambda: walls) @ (lambda: floor)
     assert detail.selections[1]() == frozenset()
     floor.append("wall")
-    bim.update(detail)
+    bim.update()
     assert detail.resolve("wall") == bim.presets.ghost.resolve("wall")
     walls.clear()
-    bim.update(detail)
+    bim.update()
     assert detail.resolve("wall") == {}
 
 
@@ -574,12 +580,12 @@ def test_nested_selections_unite_before_scopes_intersect():
 
 
 def test_styles_are_not_selection_targets():
-    mixed = ["wall", bim.presets.hidden]
+    mixed = ["wall", bim.presets.hidden.behavior[0]]
     generated = (item for item in mixed)
     for target in (
         bim.Style(),
         bim.presets.ghost,
-        bim.presets.hidden,
+        bim.presets.hidden.behavior[0],
         mixed,
         generated,
         [hidden @ "wall"],
@@ -612,7 +618,8 @@ def test_presets_share_local_edits_and_deletions(
     name, setting, original, custom
 ):
     preset = getattr(bim.presets, name)
-    assert isinstance(preset, (bim.Material, bim.Behavior))
+    assert isinstance(preset, bim.Style)
+    preset = (preset.material or preset.behavior)[0]
     assert not hasattr(bim, name)
     a, b = type(preset)(preset), type(preset)(preset)
     assert a is not b

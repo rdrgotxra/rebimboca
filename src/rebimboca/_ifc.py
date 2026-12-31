@@ -1,7 +1,27 @@
 """Select IFC products and share local triangulations per open file."""
 
+import os
 import sys
+from hashlib import sha256
 from weakref import WeakValueDictionary
+
+
+def selector_value(target, path, cache):
+    """Parse each path once per frame using IfcOpenShell's grammar."""
+    from ifcopenshell.util import selector
+
+    # The split parser and evaluator are internal to IfcOpenShell 0.9.
+    key = selector, path
+    if key not in cache:
+        try:
+            grammar = selector.get_element_grammar
+            transform = selector.GetElementTransformer
+            evaluate = selector._get_element_value
+        except AttributeError:
+            return selector.get_element_value(target, path)
+        cache[key] = evaluate, transform().transform(grammar.parse(path))
+    evaluate, keys = cache[key]
+    return evaluate(target, keys)
 
 
 def _surface_parts(model, geometry, positions, indices, normals):
@@ -71,6 +91,35 @@ def surface_name(value):
     return None
 
 
+def aliases(element, strings):
+    """Match IFC identifiers, classes, types and materials."""
+    if not strings or not is_entity(element) or not element.is_a("IfcProduct"):
+        return ()
+    from ifcopenshell.util.element import get_materials, get_type
+
+    found = {
+        key
+        for key in strings
+        if key.lower().startswith("ifc") and element.is_a(key)
+    }
+    if found == strings:
+        return found
+    for item in (element, get_type(element), *get_materials(element)):
+        if item is not None:
+            found.update(
+                (
+                    f"#{item.id()}",
+                    str(item.id()),
+                    getattr(item, "GlobalId", None),
+                    getattr(item, "Name", None)
+                    if item is not element
+                    else None,
+                    getattr(item, "Tag", None),
+                )
+            )
+    return found & strings
+
+
 def products(model):
     """Yield surface candidates except spaces and opening volumes."""
     for product in model.by_type("IfcProduct"):
@@ -87,7 +136,7 @@ def products(model):
             yield product
 
 
-def triangulate(model, elements, *, pool=None):
+def triangulate(model, elements, *, pool=None, progress=None):
     """Map products of one model to surface parts in metres."""
     # STEP identifiers are unique only within their own file.
     selected = {}
@@ -120,10 +169,13 @@ def triangulate(model, elements, *, pool=None):
     # Keep sharp edges when the renderer derives normals from vertices.
     settings.set("weld-vertices", False)
     shapes = {}
+    workers = min(len(selected), 6, os.process_cpu_count() or 2)
     items = geom.iterator(
-        settings, model, num_threads=2, include=list(selected.values())
+        settings, model, num_threads=workers, include=list(selected.values())
     )
-    for item in items:
+    for index, item in enumerate(items, 1):
+        if progress is not None:
+            progress(index, len(selected))
         geometry = item.geometry
         faces = np.frombuffer(geometry.faces_buffer, np.int32)
         if not faces.size:
@@ -157,27 +209,53 @@ def triangulate(model, elements, *, pool=None):
 _stores = WeakValueDictionary()
 
 
+def _revision(model):
+    """Include direct edits outside IfcOpenShell transactions."""
+    try:
+        return sha256(model.to_string().encode()).digest()
+    except RuntimeError, ValueError, TypeError, AttributeError:
+        # A file without a reliable snapshot must always rebuild.
+        return None
+
+
 class GeometryStore:
     """Keep one file's requested shapes, including negative results."""
 
     def __init__(self):
         self.shapes = {}
         self.pool = {}
+        self._revision = None
 
-    def prepare(self, model, elements):
+    def prepare(self, model, elements, progress=None):
         missing = elements - self.shapes.keys()
         if missing:
-            shapes = triangulate(model, missing, pool=self.pool)
+            revision = _revision(model)
+            shapes = triangulate(
+                model, missing, pool=self.pool, progress=progress
+            )
+            # A second view may request new parts after an unannounced
+            # edit. Never certify old and new shapes as one revision.
+            if not self.shapes:
+                self._revision = revision
+            elif revision != self._revision:
+                self._revision = None
             self.shapes.update((e, shapes.get(e)) for e in missing)
+
+    def invalidate(self, model):
+        """Reuse triangles only when the full in-memory IFC matches."""
+        if self._revision is not None and _revision(model) == self._revision:
+            return
+        self._revision = None
+        self.shapes.clear()
+        self.pool.clear()
 
 
 def invalidate(models):
-    """Clear the stores of the specified open files."""
+    """Check the stores of the specified open files."""
     for model in models:
         store = _stores.get(model)
         if store is not None:
-            store.shapes.clear()
-            store.pool.clear()
+            store.invalidate(model)
 
 
 class GeometrySource:
@@ -201,11 +279,11 @@ class GeometrySource:
         """Return whether every source element is from models."""
         return all(file in models for file in self.files)
 
-    def shapes(self, requested=None):
+    def shapes(self, requested=None, *, progress=None):
         """Return requested shapes, preparing only missing elements."""
         result = {}
         for model, (store, elements) in self.files.items():
             included = elements if requested is None else elements & requested
-            store.prepare(model, included)
+            store.prepare(model, included, progress)
             result.update((e, store.shapes[e]) for e in included)
         return result

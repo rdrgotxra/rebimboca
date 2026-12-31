@@ -48,11 +48,12 @@ def sample(views, ports, cursor, element, hidden):
     }
 
 
-def measure(path, offscreen):
+def measure(path, offscreen, ifc_class="IfcBeam"):
     start = perf_counter()
     model = ifc.open(path)
     report = {
         "file": path.name,
+        "ifc_class": ifc_class,
         "bytes": path.stat().st_size,
         "open_ms": elapsed(start),
         "python": platform.python_version(),
@@ -63,8 +64,8 @@ def measure(path, offscreen):
         },
     }
     cursor = bim.Selection()
-    beams = model.by_type("IfcBeam")
-    rule = bim.presets.hidden @ (cursor & beams)
+    targets = model.by_type(ifc_class)
+    rule = bim.presets.hidden.behavior[0] @ (cursor & targets)
     views = [
         bim.View(source=model, behavior=rule, selection=bim.Selection())
         for _ in range(4)
@@ -75,9 +76,12 @@ def measure(path, offscreen):
     members = sorted((e for e in shapes if shapes[e]), key=lambda e: e.id())
     report["products"] = len(shapes)
     report["represented"] = len(members)
-    hits = [e for e in members if e.is_a("IfcBeam")][:2]
-    misses = [e for e in members if not e.is_a("IfcBeam")][:2]
-    assert len(hits) == len(misses) == 2
+    hits = [e for e in members if e.is_a(ifc_class)][:2]
+    misses = [e for e in members if not e.is_a(ifc_class)][:2]
+    if len(hits) < 2 or len(misses) < 2:
+        raise ValueError(
+            f"Choose --ifc-class with two matches and two misses: {ifc_class}"
+        )
     for view in views:
         _, reused = view._representation()
         assert all(reused[e] is shapes[e] for e in members)
@@ -118,5 +122,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
     parser.add_argument("--offscreen", action="store_true")
+    parser.add_argument("--ifc-class", default="IfcBeam")
     args = parser.parse_args()
-    print(json.dumps(measure(args.path, args.offscreen), indent=2))
+    print(
+        json.dumps(
+            measure(args.path, args.offscreen, args.ifc_class), indent=2
+        )
+    )

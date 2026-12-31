@@ -1,21 +1,27 @@
 """Propagate changes only through explicitly shared definitions."""
 
 from threading import local
+from time import monotonic
 from weakref import WeakSet
 
-from ._definition import Contribution, dependencies
+from ._camera import Camera
 from ._environment import Environment
 from ._ifc import invalidate, is_model
-from ._selection import (
-    _Expression,
-    _external,
-    element_set,
-    query_groups,
-    renew_models,
-)
+from ._selection import _external, element_set, refresh_inputs
 
 _current = local()
 _live_views = WeakSet()
+
+
+def camera_peers(source):
+    """Find views sharing a direct camera and its resolved settings."""
+    settings = source._camera_settings()
+    for view in tuple(_live_views):
+        if view is source or (
+            view.camera == source.camera
+            and view._camera_settings() == settings
+        ):
+            yield view
 
 
 def notify(definition):
@@ -25,13 +31,36 @@ def notify(definition):
         for view in _live_views
         if definition in view._dependencies.definitions
     ]
+    if isinstance(definition, Camera):
+        for view in affected:
+            view._bind_target()
     if affected:
-        refresh(affected, view_only=isinstance(definition, Environment))
+        refresh(
+            affected, view_only=isinstance(definition, (Camera, Environment))
+        )
 
 
 def updating():
     """Keep explicit source updates synchronous for error reporting."""
     return getattr(_current, "updating", False)
+
+
+def progress_callback():
+    """Keep the desktop responsive during an explicit IFC rebuild."""
+    windows = getattr(_current, "windows", ())
+    if not windows:
+        return None
+    next_frame = monotonic() + 0.1
+
+    def progress(done, total):
+        nonlocal next_frame
+        now = monotonic()
+        if now >= next_frame:
+            next_frame = now + 1 / 20
+            for window in windows:
+                window._progress(done, total)
+
+    return progress
 
 
 def select(selection, elements):
@@ -61,45 +90,42 @@ def select(selection, elements):
     refresh(affected, cursor=selection)
 
 
-def update(*targets):
-    """Refresh explicit definitions, or all live queries by default.
+def update(*models):
+    """Refresh queries and invalidate all or selected IFC files."""
+    if not all(map(is_model, models)):
+        raise TypeError(
+            "Expected an IFC file. Use view.update() for one view."
+        )
+    # A query may read several files, even when only one was edited.
+    _update(set(_live_views), set(_external), set(models) or None)
 
-    Passing IFC files limits geometry invalidation only. Queries can
-    depend on several files, so this still refreshes live queries.
-    """
-    from ._view import View
 
+def update_view(view):
+    """Refresh the view's bindings and consumers of shared inputs."""
+    _update({view}, set(view._groups()), None)
+
+
+def _update(views, groups, models):
+    """Publish inputs together before redrawing affected views."""
     if updating():
         raise RuntimeError("Cannot call update() during an update")
-    models = None
-    selected = []
-    for target in targets:
-        if is_model(target):
-            if models is None:
-                models = set()
-            models.add(target)
-        else:
-            selected.append(target)
-    if not selected:
-        selected = [*_live_views, *_external]
-    views, groups = set(), set()
-    for target in selected:
-        if isinstance(target, View):
-            views.add(target)
-            groups.update(target._groups())
-        elif isinstance(target, _Expression):
-            groups.add(target)
-        elif isinstance(target, Contribution):
-            groups.update(dependencies((target,)).scopes)
-        elif callable(target):
-            groups.update(query_groups(target))
-        else:
-            raise TypeError("Expected a View, Selection, query or definition")
-
     _current.updating = True
     try:
-        changed = renew_models(groups)
-        refresh(_affected_views(changed, views=views, models=models))
+        changed = refresh_inputs(groups)
+        affected = _affected_views(changed, views=views, models=models)
+        _current.windows = [
+            port
+            for view in _live_views
+            for port in view._presentations
+            if hasattr(type(port), "_progress")
+        ]
+        try:
+            refresh(affected)
+        finally:
+            windows = _current.windows
+            del _current.windows
+            for window in windows:
+                window._progress(None, None)
     finally:
         _current.updating = False
 

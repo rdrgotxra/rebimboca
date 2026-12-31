@@ -30,7 +30,7 @@ importa a Rebimboca como `bim` e o IfcOpenShell como `ifc`.
 
 ```python
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(source=modelo, name="Arquitetura")
+vista = bim.View(modelo, name="Arquitetura")
 vista.show()
 
 paredes = modelo.by_type("IfcWall")
@@ -44,7 +44,7 @@ import ifcopenshell as ifc
 import rebimboca as bim
 
 modelo = ifc.open("projeto.ifc")
-vista = bim.View(source=modelo, name="Arquitetura")
+vista = bim.View(modelo, name="Arquitetura")
 vista.show()
 paredes = modelo.by_type("IfcWall")
 ```
@@ -69,6 +69,27 @@ construtivo. `Behavior` controla visibilidade e seleção por clique.
 `Style` agrupa essas referências em ordem e `@` delimita onde aplicá-las.
 Guarde as definições que pretende editar: o estilo não tem Settings próprios.
 
+## Migração de scripts
+
+| Antes | Agora |
+|---|---|
+| `bim.update(vista)` | `vista.update()` |
+| `bim.update(consulta)` ou `bim.update(estudo)` | `vista.update()` para os vínculos da vista ou `bim.update()` para a sessão |
+| `vista.behavior = bim.presets.hidden @ grupo` | `vista.style += (bim.presets.hidden @ grupo,)` |
+| `vista.material = bim.presets.alert @ grupo` | `vista.style += (bim.presets.alert @ grupo,)` |
+| `bim.presets.default.background` | `bim.presets.default.environment[0].background` |
+| `bim.presets.selected.color` | `bim.presets.selected.material[0].color` |
+| `vista.camera is None` | `vista.camera == ()` verifica se o canal local está vazio; o estilo pode fornecer a câmera |
+| `camera.look_at(ponto)` | `camera.target = ponto` |
+
+Os ajustes locais em `material` e `behavior` têm precedência sobre os
+presets em `style`. Se precisar manter a ordem dentro de um canal local,
+use a definição do preset, por exemplo `bim.presets.alert.material[0]`.
+
+`Camera` deixou de expor o objeto pygfx, o estado nativo e os métodos
+de navegação. Guarde a câmera em uma variável, edite suas propriedades
+e use `camera.resolve()` para consultar a declaração com herança.
+
 ## Aparência inicial
 
 A vista usa a aparência do IFC e o fundo de `bim.presets.default`.
@@ -86,12 +107,16 @@ del vista.style  # Mantém o ambiente
 del vista.environment  # Restaura o fundo padrão
 ```
 
-Os quatro canais começam em `()`. Atribuir `None`
+`bim.View(modelo, outro, consulta)` reúne fontes posicionais. A forma
+`source=...` continua disponível separadamente. `vista.name = "Revisão"`
+atualiza o título da janela.
+
+Os cinco canais (`style`, `material`, `behavior`, `environment`, `camera`) começam em `()`. Atribuir `None`
 ou apagar uma dessas referências restaura apenas aquela parte da vista.
 `vista.resolve()` reúne o ambiente padrão e os ajustes da vista.
 `estudo.resolve()` em um `Style` reúne apenas o conteúdo irrestrito;
 `estudo.resolve(elemento)` inclui as regras aplicáveis ao elemento.
-Em `Material`, `Behavior` e `Environment`, `resolve()` inclui a herança
+Em `Material`, `Behavior`, `Camera` e `Environment`, `resolve()` inclui a herança
 e `declared` mostra só os valores locais.
 
 `None` significa ausência de declaração local. `bim.Environment(papel, background=None)`
@@ -132,6 +157,12 @@ tinta.wireframe_thickness = 2
 
 Intensidades e `shininess` aceitam valores finitos não negativos. A espessura
 mínima é `0.01`. A direção deve ter três componentes e comprimento não nulo.
+`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
+metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
+aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
+`metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
+preservam os valores declarados mesmo quando estão inativos.
+
 Com `model="unlit"`, as declarações Phong ficam guardadas. Volte a
 `"phong"` para recuperar o efeito. O mesmo vale para a espessura ao
 reativar a malha. `resolve()` mostra declarações, sem preencher os padrões.
@@ -208,7 +239,7 @@ sol = bim.Environment(shadows=True, sun_intensity=3)
 maquete = bim.Style(material=bim.Material(color="ivory"), environment=sol)
 vista.style = maquete
 vista.material = bim.Material(color="tomato") @ modelo.by_type("IfcColumn")
-vista.behavior = bim.presets.hidden @ modelo.by_type("IfcSlab")
+vista.style += (bim.presets.hidden @ "ifcslab",)
 vista.environment += (bim.Environment(sun_intensity=1),)
 assert vista.resolve()["shadows"] is True
 print(vista)
@@ -216,7 +247,7 @@ print(vista)
 
 `Style` recebe apenas estilos de referência como argumentos posicionais.
 `composition` guarda esses estilos na ordem escrita. Depois das bases, o
-resolvedor aplica `material`, `behavior` e `environment`. A última declaração
+resolvedor aplica `material`, `behavior`, `camera` e `environment`. A última declaração
 aplicável vence por propriedade. Para guardar um estudo com seus ajustes:
 
 ```python
@@ -225,6 +256,7 @@ estudo = bim.Style(
     material=vista.material,
     behavior=vista.behavior,
     environment=vista.environment,
+    camera=vista.camera,
     name="Estudo",
 )
 assert estudo.composition == vista.style
@@ -255,7 +287,7 @@ janelas = modelo.by_type("IfcWindow")
 pilares = modelo.by_type("IfcColumn")
 
 vista.material = argila
-regras = argila, vidro @ janelas, bim.presets.highlight @ pilares
+regras = argila, vidro @ janelas, bim.Material(color="#ffb000") @ pilares
 vista.material = regras
 maquete = bim.Style(material=regras, name="Maquete")
 del vista.material
@@ -281,8 +313,8 @@ A última declaração aplicável vence por propriedade:
 ```python
 porcelana = bim.Material(color="ivory", shading="flat")
 alerta = bim.presets.alert @ paredes
-vista.material = porcelana, alerta  # Paredes em alerta
-vista.material = alerta, porcelana  # Paredes em marfim
+vista.style = bim.Style(material=porcelana), alerta  # Paredes em alerta
+vista.style = alerta, bim.Style(material=porcelana)  # Paredes em marfim
 ```
 
 O sombreamento continua plano em ambos os casos. Em `bim.Style(material=(argila, vidro))`, o vidro fornece a cor e
@@ -295,7 +327,7 @@ maquette = bim.Style(material=(argila, vidro @ janelas), name="Maquette")
 vista.style = (
     maquette,
     bim.presets.ghost @ paredes,
-    # bim.Style(material=bim.presets.highlight @ portas),
+    # bim.presets.highlight @ portas,
 )
 
 azul = bim.Material(color="blue")
@@ -318,7 +350,17 @@ ou o nome exato de um `IfcSurfaceStyle`. Em `azul @ janelas @ "Vidro"`,
 a janela pode satisfazer o primeiro alvo e o acabamento o segundo.
 `regra.selections` conserva todos os vínculos na ordem escrita.
 `regra.selection` só existe com um alvo. `fachada @ edificio` distribui a
-restrição por todas as fontes. `Environment` não aceita `@` nem entra em `Style`.
+restrição por todas as fontes. Um `Style` com `Environment` ou `Camera`, mesmo herdados, rejeita `@`.
+
+Em `@`, uma string pode corresponder à classe IFC (incluindo subclasses,
+sem distinguir maiúsculas), ao `GlobalId`, `Tag`, número STEP (`"#42"` ou
+`"42"`), nome do tipo ou nome de um material associado, inclusive herdado.
+Nomes e identificadores exigem correspondência exata. O nome do produto
+não entra na busca. Uma correspondência de produto vale para todas as suas
+faces; `IfcSurfaceStyle.Name` também pode corresponder só à superfície.
+Se houver coincidência entre nomes ou arquivos, passe a entidade desejada
+ou encadeie outra condição, como `vidro @ "ifcwindow" @ acabamento`.
+
 
 Para editar a opacidade de um estudo, guarde o material de ajuste:
 
@@ -341,10 +383,84 @@ Para acrescentar uma intervenção a uma tupla de regras, use
 de uma base estável. Use `vista.resolve(elemento)` para consultar as
 propriedades do conteúdo, sem o realce do cursor.
 
+## Consultar atributos nos estilos
+
+`bim.element()` e `bim.surface()` aceitam um caminho do seletor do
+IfcOpenShell (`get_element_value`) ou uma função Python de um argumento.
+A função recebe o próprio elemento ou `IfcSurfaceStyle`. Assim, o mesmo
+estilo pode ser usado em vários arquivos.
+
+```python
+nome = bim.element("Name")
+externa = bim.element("Pset_WallCommon.IsExternal")
+vista.style = bim.presets.alert @ (nome == "Fachada norte")
+vista.behavior = bim.Behavior(selectable=False) @ "IfcWall" @ externa
+```
+
+Use uma consulta booleana em `@` ou compare um valor com uma constante
+usando `==`, `!=`, `<`, `<=`, `>` ou `>=`. Encadeie `@` para exigir várias
+condições. Em `Material` e `Behavior`, a consulta também pode fornecer o
+valor de uma propriedade. Use `.map(função)` para transformá-lo.
+
+```python
+def transparencia(superficie):
+    for item in superficie.Styles:
+        if item.is_a("IfcSurfaceStyleShading"):
+            return getattr(item, "Transparency", None) or 0
+    return 0
+
+
+t = bim.surface(transparencia)
+papelao = bim.Material(color="#c4a77d", model="pbr", roughness=0.95)
+acrilico = bim.Material(
+    color="#c6e3eb", roughness=0.12, opacity=t.map(lambda x: 1 - x)
+)
+maquete = bim.Style(material=(papelao, acrilico @ (t > 0)))
+vista.style = maquete
+```
+
+Se o sombreamento for o primeiro componente do acabamento, o caminho
+`bim.surface("Styles.0.Transparency")` lê o valor IFC diretamente.
+`None` indica dado ausente: a comparação não se aplica, `.map()` pula
+o valor e a propriedade mantém a contribuição anterior. `0` e `False`
+são valores válidos. Uma face sem acabamento IFC usa as regras gerais.
+
+`vista.resolve(elemento)` omite propriedades cuja decisão depende de
+uma consulta de superfície. `vista.explain(elemento)` marca essas decisões
+com `status="pending"`. Passe `surface=acabamento` para avaliar o par.
+Em `decisions`, as entradas seguem a prioridade da mais alta à mais baixa.
+O campo `status` explica o resultado de cada contribuição:
+
+| `status` | Significado |
+|---|---|
+| `winner` | Determinou o valor apresentado, incluindo eventual realce da seleção. |
+| `overridden` | Uma contribuição de prioridade maior prevaleceu. |
+| `waiting` | O valor aguarda uma decisão de prioridade maior. |
+| `missing` | A consulta retornou `None`; a próxima contribuição pode valer. |
+| `pending` | Falta o alvo necessário para decidir a propriedade. |
+| `unevaluated` | A prioridade dispensou a execução da consulta. |
+
+Nos três últimos casos, `value` é `None`. Para uma consulta declarada
+como valor, `query` conserva a expressão. `resolved` continua mostrando
+o resultado antes do realce da seleção.
+
+Use funções sem efeitos colaterais. Elas são
+avaliadas durante a resolução: uma função que lê geometria pode custar caro
+e roda antes da tesselação da apresentação. Prefira `element` quando o
+valor não varia por acabamento; uma consulta de superfície faz o desenho
+resolver propriedades por acabamento. Resultados são compartilhados por
+alvo durante a preparação do quadro; cada chamada direta a `resolve` ou
+`explain` faz uma nova leitura. Após editar dados externos ou o IFC, use
+`vista.update()`.
+
+Expressões de consulta não são valores comuns: não podem ser usadas como
+booleano, chave de dicionário ou em comparações encadeadas do Python
+(`1 <= valor < 10`). Compare com uma constante e encadeie condições com
+`@`: `regra @ (valor >= 1) @ (valor < 10)`.
+
 ## Contexto e transparência
 
-`default` é um `Environment`. `hidden` e `visible` são comportamentos.
-`highlight`, `alert` e `selected` são materiais. `ghost` é um `Style` que
+Todos os presets são `Style`. Aplique-os em `vista.style`. `ghost`
 combina um material com `Behavior(selectable=False, cast_shadow=False)`. Para variar o preset
 sem alterar seus outros usos, acrescente os ajustes depois dele:
 
@@ -376,13 +492,18 @@ simula vidro nem ordena camadas translúcidas de cores diferentes.
 
 Clique para selecionar, use Shift + clique para adicionar ou retirar
 elementos e clique no fundo para limpar. As vistas usam `bim.selection` como
-cursor padrão. A cor do realce prevalece sobre a do estilo quando habilitado.
+cursor padrão. `presets.default` compõe um ambiente com `selected @ bim.selection`.
+Cada vista usa seu próprio cursor para o realce automático. Quando a regra
+vencedora de uma propriedade depende desse cursor, a declaração explícita
+prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
+mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
+captura `vista.selection()` continua sujeita ao realce.
 Use `bim.Behavior(highlightable=False)` para preservar as cores de uma análise
 ao clicar. A seleção e as regras explícitas com `@ vista.selection` continuam
 ativas. Essa opção também pode ser restrita a uma superfície.
 
 ```python
-bim.presets.selected.color = "cyan"
+bim.presets.selected.material[0].color = "cyan"
 vista.material = bim.Material(color="tomato") @ bim.selection()
 bim.selection.set()  # Limpa a seleção e revela a cor do estilo
 ```
@@ -453,37 +574,34 @@ ambiente controla o loop de eventos.
 
 ## Câmera
 
-Uma `Camera` é uma declaração de POV e projeção em coordenadas de mundo
-(IFC), independente de canvas e apresentações:
+`Camera` segue as mesmas regras de herança e edição de `Material`.
+A apresentação enquadra a geometria visível e usa o centro dos limites como
+pivô quando faltam posição e alvo. `direction` aponta do observador para a cena.
+Com `position` e `target`, esses dois pontos definem a direção.
 
 ```python
-camera = bim.Camera(
-    "perspective",
-    position=(8, -8, 6),
-    target=(0, 0, 2),
-    up=(0, 0, 1),
-    fov=45,
-    zoom=1,
-)
-vista.camera = camera
-outra_vista.camera = camera  # compartilha o mesmo POV
-camera.look_at((0, 0, 0))  # atualiza as duas vistas
-vista.camera = None  # volta à câmera livre da apresentação
+base = bim.Camera(projection="perspective", fov=45)
+orbita = bim.Camera(base, target=vista.selection)
+vista.style = bim.Style(camera=orbita)
+vista.camera = bim.Camera(zoom=1.2)  # Ajuste local sobre o estilo
+base.projection = "orthographic"  # Preserva fov para a próxima perspectiva
+orbita.direction = (0, 0, -1)
+orbita.up = (0, 1, 0)
+del vista.camera  # Restaura a câmera do estilo
 ```
 
-A projeção pode ser `"orthographic"` ou `"perspective"`, escolhida na
-criação. Para ortográfica, use `width`, `height`, `zoom` e opcionalmente
-`depth_range`; para perspectiva, `fov`. A câmera expõe `position`, `target`,
-`up`, `pov`, `look_at`, `set_pov`, `get_state`/`set_state` e os métodos
-`show_object`, `show_pos` e `show_rect` do pygfx. `camera.pygfx` dá acesso
-avançado ao objeto subjacente, sem notificação automática se ele for mutado
-diretamente.
+`target` aceita coordenadas de mundo, um produto, um conjunto, `vista.source`,
+a seleção viva ou `vista.selection()` para congelar os membros. O alvo usa o
+centro dos limites das partes visíveis do conjunto. Se ele ficar vazio, cada
+apresentação conserva o último centro válido durante o vínculo. `width` e
+`height` dimensionam a projeção; `depth_range` define os planos de recorte.
 
-Uma câmera atribuída é autoritativa: não é reenquadrada automaticamente ao
-abrir a vista, mudar a fonte ou chamar `render()`. Views e apresentações que
-compartilham a mesma `Camera` são sincronizadas quando o POV muda pelo código
-ou pelo OrbitController. Remover a câmera (`vista.camera = None` ou
-`del vista.camera`) devolve cada apresentação à sua câmera livre local.
+A navegação por mouse preserva as declarações. Câmeras de estilo permitem
+navegação independente. Para sincronizar a navegação entre vistas abertas,
+atribua a mesma câmera diretamente às duas, com as mesmas propriedades
+efetivas. `render()` cria outra apresentação a partir da declaração.
+Sem câmera local ou herdada, cada apresentação usa sua câmera livre.
+`vista.explain()["camera"]` mostra os valores declarados efetivos e suas origens.
 
 No [exemplo Marimo](examples/ifc_marimo.py), ajuste o caminho do IFC
 e execute `poetry run marimo edit examples/ifc_marimo.py`. As duas vistas
@@ -537,7 +655,7 @@ Entre dois objetos externos, como duas listas, valem as regras de Python.
 foco = bim.Selection()
 recorte = foco & paredes
 detalhe = bim.View(source=recorte)
-geral = bim.View(source=modelo, material=bim.presets.highlight @ recorte)
+geral = bim.View(modelo, style=bim.presets.highlight @ recorte)
 foco.set(paredes)
 ```
 
@@ -565,7 +683,7 @@ regra = bim.presets.ghost @ paredes_atuais
 geral = bim.View(source=modelo, name="Geral", style=regra)
 fixa = bim.View(name="Fixa", source=paredes_atuais())
 
-bim.update(paredes_atuais)  # Reavalia os vínculos e preserva fixa
+bim.update()  # Reavalia os vínculos e preserva fixa
 ```
 
 Cada uso direto avalia a função na criação. Em uma mesma atualização,
@@ -578,14 +696,18 @@ função cria outro objeto. A Rebimboca reconhece os vínculos explícitos,
 sem inspecionar o código de outras funções. Se uma entrada reúne várias
 consultas, atualizar uma delas reavalia a entrada inteira.
 
-Use `bim.update(regra)` para atualizar um estudo sem vista. Para atualizar
-também a geometria após editar o IFC, use `bim.update(detalhe, geral)`.
+`detalhe.update()` atualiza as entradas e a geometria da vista, incluindo
+consumidores de dados compartilhados. `bim.update()` reavalia todas as
+consultas vivas. `bim.update(modelo)` limita a verificação geométrica ao
+arquivo indicado e também reavalia todas as consultas. Nenhuma dessas
+operações relê o disco.
 
-Com `bim.update()`, todas as consultas vivas são reavaliadas.
-`bim.update(modelo)` limita a invalidação geométrica ao arquivo indicado
-e também reavalia todas as consultas. Para limitar as consultas, passe
-uma vista ou função. Vistas que compartilham dados alterados podem ser
-atualizadas juntas. Nenhuma dessas operações relê o disco.
+Se o IFC em memória continua igual, a vista reutiliza os triângulos. Qualquer
+edição no arquivo, inclusive de metadados, pode exigir nova triangulação.
+Durante reconstruções longas no desktop GLFW, o título indica o progresso
+e é possível navegar pela cena anterior. Os cliques de seleção ficam
+suspensos até o fim da atualização. A chamada continua síncrona: o próximo
+comando já pode consultar o resultado.
 
 ## Inspecionar o trabalho em andamento
 
@@ -660,8 +782,7 @@ Para distribuir um material pelo nome exato do acabamento, use
 `vidro @ "Vidro claro"`. A comparação usa `IfcSurfaceStyle.Name`,
 distingue maiúsculas e inclui todos os arquivos da vista. Para limitar
 a aplicação, use `vidro @ janelas @ "Vidro claro"` ou passe a própria
-entidade de superfície. A string não é uma consulta IFC e não procura
-nomes de produtos ou de materiais construtivos. Sem correspondência,
+entidade de superfície. Sem correspondência,
 a regra não altera o acabamento.
 
 O vidro recebe `flat` da primeira camada. `vista.material = regra`
@@ -756,7 +877,7 @@ dados, declare o tipo como `object` ou `collections.abc.Callable`;
 - **Vistas** combinam modelos e elementos.
 - **Estilos** organizam materiais e comportamentos.
 - **Ambientes** definem condições compartilhadas da cena.
-- **Consultas vinculadas** aceitam funções que `bim.update(vista)`
+- **Consultas vinculadas** aceitam funções que `vista.update()`
   reavalia após mudanças no modelo.
 - **Renderização fora da tela** produz uma imagem RGBA com `vista.render()`.
 

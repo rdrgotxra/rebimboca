@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import ifcopenshell as ifc
 import numpy as np
 import pytest
-from ifcopenshell.api import context, geometry, root, unit
+from ifcopenshell.api import geometry
 
 from rebimboca._ifc import (
     is_entity,
@@ -14,6 +14,8 @@ from rebimboca._ifc import (
     surface_appearance,
     triangulate,
 )
+
+from .models import _wall
 
 
 @pytest.mark.parametrize(("transparency", "alpha"), [(-0.2, 1.0), (1.5, 0.0)])
@@ -32,29 +34,6 @@ def test_surface_appearance_skips_incomplete_shading_and_clamps_opacity(
     )
     surface.Styles = (missing, shading)
     assert surface_appearance(surface) == ((0.2, 0.4, 0.6), alpha)
-
-
-def _wall(x):
-    model = ifc.file(schema="IFC4")
-    root.create_entity(model, ifc_class="IfcProject")
-    unit.assign_unit(model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    scene = context.add_context(model, context_type="Model")
-    body = context.add_context(
-        model,
-        context_type="Model",
-        context_identifier="Body",
-        target_view="MODEL_VIEW",
-        parent=scene,
-    )
-    wall = root.create_entity(model, ifc_class="IfcWall")
-    shape = geometry.add_wall_representation(
-        model, context=body, length=2, thickness=0.2, height=3
-    )
-    geometry.assign_representation(model, product=wall, representation=shape)
-    matrix = np.eye(4)
-    matrix[:3, 3] = (x, -2, 1)
-    geometry.edit_object_placement(model, product=wall, matrix=matrix)
-    return model, wall
 
 
 def test_products_skip_volumes_and_empty_products():

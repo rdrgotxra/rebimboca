@@ -14,7 +14,7 @@ from rebimboca import __main__
 
 
 @pytest.mark.parametrize(
-    "family", [bim.Material, bim.Behavior, bim.Environment]
+    "family", [bim.Material, bim.Behavior, bim.Environment, bim.Camera]
 )
 def test_native_settings_are_explicit_and_documented(family):
     params = inspect.signature(family).parameters
@@ -71,6 +71,8 @@ def test_view_title_uses_name(monkeypatch):
     try:
         view.show()
         assert titles[-1] == "Rebimboca - East"
+        view.name = "West"
+        assert titles[-1] == "Rebimboca - West"
     finally:
         view.close()
 
@@ -117,7 +119,7 @@ def test_discovery_does_not_rerun_queries():
     a = bim.View(name="Plan", material=paper @ walls @ floor)
     assert "Plan" in repr(a)
     query.assert_called_once_with()
-    bim.update(a)
+    a.update()
     assert query.call_count == 2
 
 
@@ -150,16 +152,18 @@ def test_console_exposes_only_bim_module():
     assert not hasattr(bim, "users")
 
 
-def test_name_is_local_metadata_and_cannot_be_reassigned():
+def test_name_is_local_metadata_and_can_be_reassigned():
     paper = bim.Material(name="Paper", opacity=0.5)
     derived = bim.Style(material=paper)
     view = bim.View(style=derived, source="wall")
     assert derived.name is None
     assert paper.declared == view.resolve("wall") == {"opacity": 0.5}
-    assert view.resolve() == {"background": bim.presets.default.background}
+    assert view.resolve() == {
+        "background": bim.presets.default.environment[0].background
+    }
     for obj in (paper, view):
-        with pytest.raises(AttributeError):
-            obj.name = "Other"
+        obj.name = "Other"
+        assert obj.name == "Other"
 
 
 def test_description_is_optional_free_form_text():
@@ -171,7 +175,7 @@ def test_description_is_optional_free_form_text():
     assert text not in repr(paper)
     assert not hasattr(paper, "declared")
     assert paper.resolve() == {}
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.presets.default.environment[0].resolve()
     paper.description = "Outra descrição."
     view.description = None
     assert paper.description == "Outra descrição."

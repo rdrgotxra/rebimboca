@@ -12,7 +12,7 @@ from rendercanvas.offscreen import RenderCanvas
 import rebimboca as bim
 from rebimboca import _viewport
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_camera_import_is_lazy(monkeypatch):
@@ -39,58 +39,34 @@ def test_camera_orthographic_and_perspective_pov():
     assert ortho.projection == "orthographic"
     assert ortho.position == pytest.approx((1, 2, 3))
     assert ortho.target == pytest.approx((0, 0, 0))
-    assert ortho.fov == 0
+    assert ortho.fov is None
+    ortho.fov = 45
+    ortho.projection = "perspective"
+    assert ortho.fov == 45
     assert ortho.width == 10 and ortho.height == 8
     assert ortho.zoom == 2
     assert ortho.depth_range == (-10, 50)
-    assert ortho.near < ortho.far
     with pytest.raises(ValueError, match="fov"):
-        ortho.fov = 45
-    with pytest.raises(ValueError, match="fov"):
-        bim.Camera("orthographic", fov=45)
-
-    persp = bim.Camera("perspective", fov=35, zoom=1.5)
-    assert persp.projection == "perspective"
-    assert persp.fov == 35
-    persp.fov = 60
-    persp.position = (5, 5, 5)
-    persp.look_at((0, 0, 0))
-    assert persp.target == pytest.approx((0, 0, 0))
-    assert persp.pov == (persp.position, (0.0, 0.0, 0.0), persp.up)
-    persp.pov = ((2, 3, 4), (0, 0, 1), (0, 1, 0))
-    assert persp.position == pytest.approx((2, 3, 4))
-    assert persp.target == pytest.approx((0, 0, 1))
-    assert persp.up == pytest.approx((0, 1, 0))
-
-    state = persp.get_state()
-    persp.set_state(state)
-    assert persp.position == pytest.approx((2, 3, 4))
-    assert persp.target == pytest.approx((0, 0, 1))
-    assert persp.fov == 60
-    assert persp.zoom == 1.5
-    assert persp.pygfx is not None
-
+        ortho.fov = 0
     with pytest.raises(ValueError, match="projection"):
         bim.Camera("invalid")
     with pytest.raises(ValueError, match="three"):
-        persp.position = (1, 2)
-    with pytest.raises(ValueError, match="position, target"):
-        persp.pov = ((0, 0, 0), (0, 0, 1))
+        ortho.position = (1, 2)
 
 
-def test_camera_notifies_attached_listeners():
+def test_camera_notifies_consumers():
     camera = bim.Camera("perspective", position=(0, 0, 0))
+    view = bim.View(camera=camera)
     listener = Mock()
-    listener._on_camera_changed = Mock()
-    camera._attach(listener)
+    view._presentations.add(listener)
     camera.position = (1, 0, 0)
     camera.target = (0, 0, 0)
-    camera.look_at((0, 1, 0))
+    camera.target = (0, 1, 0)
     camera.zoom = 2
-    assert listener._on_camera_changed.call_count == 4
-    camera._detach(listener)
+    assert listener.update.call_count == 4
+    view._presentations.discard(listener)
     camera.position = (2, 0, 0)
-    assert listener._on_camera_changed.call_count == 4
+    assert listener.update.call_count == 4
 
 
 def test_view_camera_assignment_and_shared_world_pov(monkeypatch):
@@ -111,7 +87,7 @@ def test_view_camera_assignment_and_shared_world_pov(monkeypatch):
     )
     full.camera = camera
     detail.camera = camera
-    assert full.camera is camera and detail.camera is camera
+    assert full.camera == detail.camera == (camera,)
 
     first = full.present(RenderCanvas(size=(96, 96)))
     second = detail.present(RenderCanvas(size=(96, 96)))
@@ -124,6 +100,8 @@ def test_view_camera_assignment_and_shared_world_pov(monkeypatch):
             )
             assert world == pytest.approx(camera.position)
         camera.position = (30, -20, 12)
+        first.canvas.draw()
+        second.canvas.draw()
         for port in (first, second):
             world = (
                 np.asarray(port._camera.local.position) + port._layout.origin
@@ -134,25 +112,27 @@ def test_view_camera_assignment_and_shared_world_pov(monkeypatch):
             np.asarray(camera.position) - np.asarray(target)
         )
         first._controller.rotate((0.15, 0.0), (0, 0, 96, 96))
-        assert camera.position != pytest.approx((30, -20, 12))
+        world_first = first._camera.local.position + first._layout.origin
+        assert world_first != pytest.approx(camera.position)
+        assert camera.position == (30, -20, 12)
         assert camera.target == pytest.approx(target, abs=1e-5)
         assert np.linalg.norm(
-            np.asarray(camera.position) - np.asarray(camera.target)
+            world_first - np.asarray(camera.target)
         ) == pytest.approx(radius, abs=1e-5)
         world_second = (
             np.asarray(second._camera.local.position) + second._layout.origin
         )
-        assert world_second == pytest.approx(camera.position)
+        assert world_second == pytest.approx(world_first)
     finally:
         first.close()
         second.close()
 
     detail.camera = None
-    assert detail.camera is None
+    assert detail.camera == ()
     with pytest.raises(TypeError, match="Camera"):
         detail.camera = object()
     del full.camera
-    assert full.camera is None
+    assert full.camera == ()
 
 
 @pytest.mark.parametrize("projection", ["orthographic", "perspective"])
@@ -176,9 +156,10 @@ def test_orbit_stays_centered_on_explicit_target(projection):
             np.asarray(camera.position) - np.asarray(target)
         )
         port._controller.rotate((0.3, 0.1), (0, 0, 96, 96))
+        world_first = port._camera.local.position + port._layout.origin
         assert camera.target == pytest.approx(target, abs=1e-5)
         assert np.linalg.norm(
-            np.asarray(camera.position) - np.asarray(camera.target)
+            world_first - np.asarray(camera.target)
         ) == pytest.approx(radius, abs=1e-5)
     finally:
         port.close()
@@ -208,7 +189,7 @@ def test_assigned_camera_is_authoritative_and_free_camera_restores(
         assert port._camera is not port._free_camera
         world = np.asarray(port._camera.local.position) + port._layout.origin
         assert world == pytest.approx(camera.position)
-        before = camera.get_state()
+        before = camera.resolve()
         image = view.render((64, 64))
         assert image.shape == (64, 64, 4)
         assert camera.position == pytest.approx(before["position"])

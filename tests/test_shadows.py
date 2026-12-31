@@ -11,8 +11,7 @@ from rebimboca._material import Palette
 from rebimboca._meshes import by_material
 from rebimboca._presentation import Presentation
 
-from .test_ifc import _wall
-from .test_material import _two_parts
+from .models import _two_parts, _wall
 
 
 def _walls(origin=0):
@@ -217,12 +216,14 @@ def test_translucent_wall_passes_sun_until_explicitly_overridden():
         view.close()
 
 
-def test_shadow_bounds_follow_occurrences_not_materials(monkeypatch):
+@pytest.mark.parametrize("shadows", [True, False])
+def test_bounds_follow_occurrences_not_materials(monkeypatch, shadows):
     models, caster, _ = _walls()
     paint = bim.Material()
     view = bim.View(
         source=models,
-        environment=bim.Environment(shadows=True),
+        environment=bim.Environment(shadows=shadows),
+        camera=None if shadows else bim.Camera(width=8),
         material=paint,
     )
     measured = []
@@ -241,12 +242,16 @@ def test_shadow_bounds_follow_occurrences_not_materials(monkeypatch):
         view.behavior = bim.Behavior(cast_shadow=False) @ caster
         _image(panel)
         assert measured == [2]
-        view.behavior = bim.presets.hidden @ caster
+        view.behavior = bim.presets.hidden.behavior[0] @ caster
         _image(panel)
         assert measured == [2, 1]
         del view.behavior
         _image(panel)
         assert measured == [2, 1, 2]
+        bim.update(models[0])
+        _image(panel)
+        assert measured == [2, 1, 2]
+        caster.Name = "Changed"
         bim.update(models[0])
         _image(panel)
         assert measured == [2, 1, 2, 2]

@@ -58,16 +58,6 @@ def _query_key(function):
     return id(function)
 
 
-def query_groups(function):
-    """Find live inputs that directly include this query."""
-    key = _query_key(function)
-    return {
-        group
-        for group in _external
-        if any(_query_key(fn) == key for fn in group._queries)
-    }
-
-
 class _Cycle:
     """Share query results across all definitions in one update.
 
@@ -205,7 +195,13 @@ class _Algebra:
 class _Elements(_Algebra, frozenset):
     """Immutable members that can still participate in composition."""
 
-    __slots__ = ()
+    __slots__ = ("_names",)
+
+    def _strings(self):
+        # Index each immutable snapshot only when a rule needs names.
+        if not hasattr(self, "_names"):
+            self._names = frozenset(v for v in self if isinstance(v, str))
+        return self._names
 
 
 def _operand(value):
@@ -277,6 +273,23 @@ class _Expression(_Algebra):
         if isinstance(element, set):
             element = frozenset(element)
         return self._matches((element,))
+
+    def _strings(self):
+        """Find candidate strings without expanding set operations."""
+        if evaluating_queries():
+            return self()._strings()
+        pending = [self]
+        seen = set()
+        names = set()
+        while pending:
+            group = pending.pop()
+            if group in seen:
+                continue
+            seen.add(group)
+            if hasattr(group, "_local"):
+                names.update(group._local._strings())
+            pending.extend(group._links)
+        return names
 
     def _matches(self, targets):
         """Limit point queries to the candidates at each input."""
@@ -362,12 +375,16 @@ class Selection(_Expression):
         return self
 
 
-def renew_models(groups):
-    """Publish external inputs only after every query succeeds."""
+def refresh_inputs(groups):
+    """Refresh previously collected mutable inputs.
+
+    Callers must expand expressions with inputs() before passing them
+    here. Skip cursors and publish sources only if every query succeeds.
+    """
     cycle = _Cycle()
     _current.cycle = cycle
     try:
-        for group in inputs(groups):
+        for group in groups:
             if isinstance(group, _Source):
                 cycle.refresh(group)
     finally:

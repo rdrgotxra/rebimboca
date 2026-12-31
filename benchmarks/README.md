@@ -1,5 +1,11 @@
 # Benchmarks
 
+`poetry run python benchmarks/queries.py <ifc> ...` mede a preparação
+de regras e materiais com a geometria disponível. Mostra a mediana de
+cinco passagens após aquecimento e quantas partes reutilizaram o material
+na última passagem. Sem arquivos, executa apenas as escalas sintéticas
+com 1.000 e 1.050 cores.
+
 Sondas locais que dependem de APIs internas e de um adaptador WGPU
 offscreen. Não formam uma suíte automatizada.
 
@@ -222,6 +228,9 @@ capture o frozenset uma vez. Uma execução por revisão é insuficiente
 para atribuir vantagem geral de velocidade a qualquer estratégia.
 
 ## Quatro vistas IFC
+
+Com modelos sem vigas, use `--ifc-class IfcWall` ou outra classe com
+pelo menos dois produtos representados dentro e dois fora da classe.
 
 Comparamos `3887282` e `8452982` no ISSUE_021_Mini Project, arquivo local
 de 3.355.844 bytes e 2.636 produtos representados. Quatro vistas do mesmo

@@ -8,7 +8,7 @@ import pytest
 import rebimboca as bim
 from rebimboca import _ifc
 
-from .test_ifc import _wall
+from .models import _wall
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def test_only_presentation_requests_missing_included_geometry(calls):
 @pytest.mark.parametrize(
     "mask",
     [
-        bim.Style(behavior=bim.presets.hidden),
+        bim.Style(behavior=bim.presets.hidden.behavior[0]),
         bim.Style(material=bim.Material(opacity=0)),
     ],
 )
@@ -80,14 +80,18 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
     model, wall = _wall(0)
     other = model.create_entity("IfcWall", Representation=wall.Representation)
     view = bim.View(
-        source=model, behavior=(bim.presets.hidden, bim.presets.visible @ wall)
+        source=model,
+        behavior=(
+            bim.presets.hidden.behavior[0],
+            bim.presets.visible.behavior[0] @ wall,
+        ),
     )
     view._representation()
     assert calls == [{wall}]
-    candidate = bim.presets.visible @ "glass"
-    view.behavior = candidate, bim.presets.hidden
+    candidate = bim.presets.visible.behavior[0] @ "glass"
+    view.behavior = candidate, bim.presets.hidden.behavior[0]
     assert not view._visible()
-    view.behavior = bim.presets.hidden, candidate @ other
+    view.behavior = bim.presets.hidden.behavior[0], candidate @ other
     assert set(view._visible()) == {other}
 
 
@@ -99,7 +103,9 @@ def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
     view = bim.View(
         source="wall",
         style=bim.Style(
-            shared, bim.Style(behavior=bim.presets.hidden), shared @ "glass"
+            shared,
+            bim.Style(behavior=bim.presets.hidden.behavior[0]),
+            shared @ "glass",
         ),
     )
     group = view._visible()["wall"]
@@ -165,6 +171,7 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
     model, wall = _wall(0)
     view = bim.View(source=model)
     old = view._geometry.shapes()[wall]
+    model.by_type("IfcExtrudedAreaSolid")[0].Depth *= 2
 
     def fail(model, elements, **kwargs):
         raise RuntimeError("tessellation failed")
@@ -176,3 +183,33 @@ def test_failed_request_is_retried_without_losing_source(monkeypatch):
             view._geometry.shapes()
         assert view.source() == {wall}
     assert view._geometry.shapes()[wall] is not old
+
+
+def test_unchanged_update_reuses_shapes_and_direct_edits_rebuild(calls):
+    model, wall = _wall(0)
+    view = bim.View(model)
+    old = view._geometry.shapes()[wall]
+    view.update()
+    bim.update(model)
+    bim.update()
+    assert view._geometry.shapes()[wall] is old
+    assert calls == [{wall}]
+    model.by_type("IfcExtrudedAreaSolid")[0].Depth *= 2
+    view.update()
+    new = view._geometry.shapes()[wall]
+    assert new[None].positions()[:, 2].max() == pytest.approx(7)
+    assert calls == [{wall}, {wall}]
+
+
+def test_mixed_revisions_cannot_hide_a_shared_geometry_edit(calls):
+    model, wall = _wall(0)
+    peer = model.create_entity(
+        "IfcWall", GlobalId="1" * 22, Representation=wall.Representation
+    )
+    a, b = bim.View(wall), bim.View(peer)
+    old = a._geometry.shapes()[wall]
+    model.by_type("IfcExtrudedAreaSolid")[0].Depth *= 2
+    b._geometry.shapes()
+    b.update()
+    assert a._geometry.shapes()[wall] is not old
+    assert calls == [{wall}, {peer}, {wall}]

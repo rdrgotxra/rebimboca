@@ -13,7 +13,7 @@ import rebimboca as bim
 from rebimboca import _ifc, _runtime
 from rebimboca._material import Palette
 
-from .test_material import _two_parts
+from .models import _two_parts
 
 
 @pytest.mark.parametrize(
@@ -56,7 +56,9 @@ def test_style_and_view_trace_only_the_requested_domain():
     base = bim.Material(color="red", opacity=0.5)
     finish = bim.Material(base, color="blue")
     paper = bim.Environment(background="ivory")
-    study = bim.Style(material=finish, behavior=bim.presets.hidden @ "door")
+    study = bim.Style(
+        material=finish, behavior=bim.presets.hidden.behavior[0] @ "door"
+    )
     view = bim.View(source=["wall", "door"], style=study, environment=paper)
     assert finish.resolve() == {"color": "blue", "opacity": 0.5}
     assert finish.explain()["resolved"] == finish.resolve()
@@ -179,7 +181,7 @@ def test_mixed_layers_transfer_to_style_without_changing_the_render():
     study = bim.Style(material=layers)
     assert study.material == layers
     assert not hasattr(study, "declared")
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.presets.default.environment[0].resolve()
     assert view.resolve(wall) == clay.declared
     assert view.resolve(wall, surface=blue) == glass.declared
     palette = Palette()
@@ -214,7 +216,7 @@ def test_material_order_under_style_scopes_and_repeated_finishes():
     def color(element, surface):
         return view.explain(element, surface=surface)["appearance"]["resolved"]
 
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.presets.default.environment[0].resolve()
     assert color("window", "glazing") == glass.declared
     assert color("window", "frame") == clay.declared
     assert color("door", "glazing") == clay.declared
@@ -285,12 +287,12 @@ def test_restrictions_match_element_and_surface_and_keep_queries_live():
     assert frozen.resolve(surface="glass") == blue.declared
     group.clear()
     finishes = bim.Style(material=live)
-    bim.update(finishes)
+    bim.update()
     report = finishes.explain("window", surface="glass")
     assert report["appearance"]["resolved"] == {}
     assert frozen.resolve("glass") == blue.declared
     group.append("frame")
-    bim.update(query)
+    bim.update()
     assert live.resolve("window", surface="frame") == blue.declared
 
 
@@ -452,7 +454,7 @@ def test_same_surface_has_distinct_element_scopes_and_live_replacement():
         assert colors()[wall, red] == tuple(gfx.Color("lime"))
         assert colors()[second, red] == tuple(gfx.Color("red"))
         targets[:] = [second]
-        bim.update(paper)
+        view.update()
         assert colors()[second, red] == tuple(gfx.Color("lime"))
         assert colors()[wall, red] == tuple(gfx.Color("red"))
         view.style = None

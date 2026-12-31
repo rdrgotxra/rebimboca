@@ -12,37 +12,6 @@ from ._behavior import Behavior
 from ._definition import Composition, Setting, _Content, _Definition
 
 
-def _model(value):
-    if value not in ("phong", "unlit"):
-        raise ValueError("Expected 'phong' or 'unlit' model")
-    return value
-
-
-def _shading(value):
-    if value not in ("smooth", "flat"):
-        raise ValueError("Expected 'smooth' or 'flat' shading")
-    return value
-
-
-def _blend(value):
-    if value not in (
-        "auto",
-        "solid",
-        "blend",
-        "weighted_blend",
-        "dither",
-        "bayer",
-    ):
-        raise ValueError(f"Unsupported blend mode: {value!r}")
-    return value
-
-
-def _side(value):
-    if value not in ("front", "back", "both"):
-        raise ValueError("Expected 'front', 'back' or 'both'")
-    return value
-
-
 class Material(_Content, _Definition):
     """Define the appearance of graphical content.
 
@@ -54,7 +23,7 @@ class Material(_Content, _Definition):
     composition = Composition()
 
     opacity = Setting(
-        _validate.opacity,
+        _validate.unit("opacity"),
         doc="Opacity from 0 to 1. Defaults to IFC opacity, otherwise 1.",
     )
     color = Setting(
@@ -62,25 +31,43 @@ class Material(_Content, _Definition):
         doc="Override the IFC color with a string, tuple or pygfx Color.",
     )
     model = Setting(
-        _model,
+        _validate.choice("model", "phong", "pbr", "unlit"),
         default="phong",
-        doc="Lighting model: 'phong' (default) or 'unlit'.",
+        doc="Lighting model: 'phong' (default), 'pbr' or 'unlit'.",
     )
     shading = Setting(
-        _shading,
+        _validate.choice("shading", "smooth", "flat"),
         default="smooth",
-        doc="Phong normals: 'smooth' (default) or 'flat'.",
+        doc="Lit normals: 'smooth' (default) or 'flat'.",
     )
     blend = Setting(
-        _blend,
+        _validate.choice(
+            "blend",
+            "auto",
+            "solid",
+            "blend",
+            "weighted_blend",
+            "dither",
+            "bayer",
+        ),
         doc="Blend mode: 'auto', 'solid', 'blend', 'weighted_blend', "
         "'dither' or 'bayer'. Defaults to 'weighted_blend' for translucent "
         "surfaces and 'auto' otherwise.",
     )
     side = Setting(
-        _side,
+        _validate.choice("side", "front", "back", "both"),
         default="both",
         doc="Faces to draw: 'front', 'back' or 'both' (default).",
+    )
+    roughness = Setting(
+        _validate.unit("roughness"),
+        default=0.5,
+        doc="PBR roughness from 0 to 1.",
+    )
+    metallic = Setting(
+        _validate.unit("metallic"),
+        default=0,
+        doc="PBR metallic factor from 0 to 1.",
     )
     shininess = Setting(
         _validate.at_least("shininess"),
@@ -95,12 +82,12 @@ class Material(_Content, _Definition):
     emissive = Setting(
         _validate.color,
         default="black",
-        doc="Phong emission color (default: black, no emission).",
+        doc="Lit emission color (default: black, no emission).",
     )
     emissive_intensity = Setting(
         _validate.at_least("emissive_intensity"),
         default=1,
-        doc="Nonnegative Phong emission (default: 1). Zero disables it.",
+        doc="Nonnegative emission (default: 1). Zero disables it.",
     )
     wireframe = Setting(
         bool,
@@ -124,6 +111,8 @@ class Material(_Content, _Definition):
         shading=None,
         blend=None,
         side=None,
+        roughness=None,
+        metallic=None,
         shininess=None,
         specular=None,
         emissive=None,
@@ -142,6 +131,8 @@ class Material(_Content, _Definition):
             shading=shading,
             blend=blend,
             side=side,
+            roughness=roughness,
+            metallic=metallic,
             shininess=shininess,
             specular=specular,
             emissive=emissive,
@@ -174,6 +165,8 @@ class _Appearance(NamedTuple):
     wireframe: bool
     wireframe_thickness: float | None
     shading: str | None
+    roughness: float | None
+    metallic: float | None
     shininess: float | None
     specular: str | tuple | None
     emissive: str | tuple | None
@@ -185,7 +178,7 @@ def _color_key(color):
 
 
 def _emission(props):
-    """Share one inactive Phong variant for black and zero strength."""
+    """Share one variant for black emission and zero strength."""
     color = props.get("emissive", Material.emissive.default)
     strength = props.get(
         "emissive_intensity", Material.emissive_intensity.default
@@ -207,7 +200,7 @@ def appearance(props, original):
     blend = "weighted_blend" if opacity < 1 else "auto"
     masked = props.get("screen_mask", False)
     model = props.get("model", Material.model.default)
-    lit = model == "phong"
+    lit = model != "unlit"
     wire = props.get("wireframe", Material.wireframe.default)
     emissive, emission = _emission(props) if lit else (None, None)
     return _Appearance(
@@ -222,9 +215,17 @@ def appearance(props, original):
         if wire
         else None,
         props.get("shading", Material.shading.default) if lit else None,
-        props.get("shininess", Material.shininess.default) if lit else None,
+        props.get("roughness", Material.roughness.default)
+        if model == "pbr"
+        else None,
+        props.get("metallic", Material.metallic.default)
+        if model == "pbr"
+        else None,
+        props.get("shininess", Material.shininess.default)
+        if model == "phong"
+        else None,
         _color_key(props.get("specular", Material.specular.default))
-        if lit
+        if model == "phong"
         else None,
         emissive,
         emission,
@@ -266,6 +267,7 @@ class Palette:
         """Reuse matching appearances within a presentation."""
         originals = {}
         variants = {}
+        active = set()
         parts = {}
         for element, shape in shapes.items():
             if shape is None:
@@ -285,24 +287,36 @@ class Palette:
                                 surface
                             )
                         variants[pair] = self._variant(
-                            base, presented, originals[surface], shadows
+                            base,
+                            presented,
+                            originals[surface],
+                            shadows,
+                            active,
                         )
                 variant = variants[pair]
                 if variant is not None:
                     parts[element, surface] = Part(occurrence, *variant)
+        excess = len(self._materials) - len(active) - _CACHE_LIMIT
+        if excess > 0:
+            # Keep active finishes even when a scale spans many colors.
+            for key in tuple(self._materials):
+                if key not in active:
+                    del self._materials[key]
+                    excess -= 1
+                    if not excess:
+                        break
         return parts
 
-    def _variant(self, base, presented, original, shadows):
+    def _variant(self, base, presented, original, shadows, active):
         key = appearance(presented, original)
+        active.add(key)
         if key not in self._materials:
             self._materials[key] = _make(key)
-            if len(self._materials) > _CACHE_LIMIT:
-                self._materials.pop(next(iter(self._materials)))
         return (
             self._materials[key],
             shadows and _casts(base, original),
             shadows
-            and key.model == "phong"
+            and key.model != "unlit"
             and base.get("receive_shadow", Behavior.receive_shadow.default),
         )
 
@@ -334,14 +348,23 @@ def _make(key):
         options["alpha_mode"] = key.blend
     if key.model == "unlit":
         return gfx.MeshBasicMaterial(**options)
-    material = gfx.MeshPhongMaterial(
-        **options,
+    options.update(
         flat_shading=key.shading == "flat",
-        shininess=key.shininess,
-        specular=key.specular,
         emissive=key.emissive
         if key.emissive is not None
         else Material.emissive.default,
+    )
+    if key.model == "pbr":
+        return gfx.MeshStandardMaterial(
+            **options,
+            metalness=key.metallic,
+            roughness=key.roughness,
+            emissive_intensity=key.emissive_intensity,
+        )
+    material = gfx.MeshPhongMaterial(
+        **options,
+        shininess=key.shininess,
+        specular=key.specular,
     )
     material.emissive_intensity = key.emissive_intensity
     return material

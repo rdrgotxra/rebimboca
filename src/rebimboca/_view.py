@@ -2,121 +2,23 @@
 
 from weakref import WeakSet, ref
 
-from . import _ifc, _runtime, _validate, presets
+from . import _runtime, _validate, presets
 from ._behavior import Behavior
 from ._camera import Camera
-from ._definition import (
-    Composition,
-    _values,
-    _walk,
-    channels,
-    dependencies,
-    resolve,
-)
+from ._definition import Composition, channels, dependencies, resolve
 from ._environment import Environment
 from ._ifc import GeometrySource
 from ._material import Material
-from ._selection import Selection, _Source, evaluating_queries, inputs
+from ._representation import visible_groups
+from ._selection import (
+    Selection,
+    _Expression,
+    _Source,
+    evaluating_queries,
+    inputs,
+)
 from ._selection import selection as default_selection
 from ._style import Style
-
-
-def _is_visible(props):
-    return (
-        props.get("visible", Behavior.visible.default)
-        and props.get("opacity") != 0
-    )
-
-
-def _highlightable(props):
-    return props.get("highlightable", Behavior.highlightable.default)
-
-
-def _surface_scopes(scopes):
-    """Exclude conditions that can only match IFC products."""
-    return {
-        scope
-        for scope, targets in scopes.items()
-        if any(
-            not _ifc.is_entity(t) or t.is_a("IfcSurfaceStyle") for t in targets
-        )
-    }
-
-
-def _can_reveal(layers, matched, possible):
-    """Keep hidden elements if a surface could still reveal them."""
-    if not possible:
-        return False
-    decided = set()
-    candidates = _walk(
-        layers, matched.__contains__, possible=matched | possible
-    )
-    for node, _, _, conditional in candidates:
-        for key in ("visible", "opacity"):
-            if key in decided or key not in node._declared:
-                continue
-            # A possible positive value can beat an earlier veto.
-            # Only a definite veto rules out every surface.
-            if node._declared[key]:
-                decided.add(key)
-            elif not conditional:
-                return False
-    return True
-
-
-def _surface_matches(scopes):
-    """Share surface matches across all element groups in a frame."""
-    cache = {}
-
-    def lookup(surface):
-        if surface not in cache:
-            name = _ifc.surface_name(surface)
-            cache[surface] = frozenset(
-                scope
-                for scope, targets in scopes.items()
-                if surface in targets or (name is not None and name in targets)
-            )
-        return cache[surface]
-
-    return lookup
-
-
-class _Group:
-    """Share decisions for elements matching the same scopes."""
-
-    def __init__(self, layers, matched, surfaces, selected):
-        self.layers = layers
-        self.matched = matched
-        self.surfaces = surfaces
-        self.selected = selected
-        self.base = self._present(matched)
-        self.cache = {}
-
-    def _present(self, matched):
-        props = _values(self.layers, matched.__contains__)
-        if not _is_visible(props):
-            return props, None
-        if not self.selected or not _highlightable(props):
-            return props, props
-        presented = props | _values((presets.selected,), matched.__contains__)
-        return props, presented if _is_visible(presented) else None
-
-    def for_surface(self, surface=None):
-        """Keep selection feedback separate from the shadow caster."""
-        if surface is None or self.surfaces is None:
-            return self.base
-        scopes = self.surfaces(surface)
-        if not scopes:
-            return self.base
-        if scopes not in self.cache:
-            self.cache[scopes] = self._present(self.matched | scopes)
-        return self.cache[scopes]
-
-
-def _validate_camera(value):
-    if value is not None and not isinstance(value, Camera):
-        raise TypeError("Expected a Camera")
-    return value
 
 
 class _ViewSource(_Source):
@@ -139,9 +41,11 @@ class _ViewSource(_Source):
 class View:
     """Link content to a style, environment, camera and cursor."""
 
+    _content_channels = ("style", "material", "behavior")
+
     __slots__ = (
         "__weakref__",
-        "_camera",
+        "_camera_inputs",
         "_channels",
         "_content",
         "_dependencies",
@@ -151,6 +55,7 @@ class View:
         "_name",
         "_presentations",
         "_selection",
+        "_selection_rule",
         "_source",
         "_source_inputs",
         "_style_inputs",
@@ -158,7 +63,7 @@ class View:
 
     def __init__(
         self,
-        *,
+        *sources,
         name=None,
         description=None,
         selection=None,
@@ -169,22 +74,27 @@ class View:
         environment=None,
         camera=None,
     ):
+        if sources:
+            if source is not None:
+                raise TypeError("Pass positional sources or source=, not both")
+            source = sources
         self._frame = None
         self._name = _validate.name(name)
         self._description = _validate.description(description)
-        self._camera = _validate_camera(camera)
         self._channels = channels(
             type(self),
             style=style,
             material=material,
             behavior=behavior,
             environment=environment,
+            camera=camera,
         )
         if selection is None:
             selection = default_selection
         if not isinstance(selection, Selection):
             raise TypeError("Expected a Selection")
         self._selection = selection
+        self._selection_rule = presets._selection_rule(selection)
         self._presentations = WeakSet()
         self._source = _ViewSource(self, source)
         self._source_inputs = inputs((self._source,))
@@ -197,31 +107,14 @@ class View:
     material = Composition(Material, restrictions=True, replaceable=True)
     behavior = Composition(Behavior, restrictions=True, replaceable=True)
     environment = Composition(Environment, replaceable=True)
+    camera = Composition(Camera, replaceable=True)
 
     def _composition_changed(self, channel, previous, items):
         self._bind_layers()
-        if channel.family is Environment:
+        if channel.family in (Environment, Camera):
             _runtime.refresh((self,), view_only=True)
         elif any(not item._is_empty() for item in previous + items):
             _runtime.refresh((self,))
-
-    @property
-    def camera(self):
-        """The explicit world camera, or None for each free camera."""
-        return self._camera
-
-    @camera.setter
-    def camera(self, value):
-        value = _validate_camera(value)
-        if value is self._camera:
-            return
-        self._camera = value
-        if self._presentations:
-            _runtime.refresh((self,))
-
-    @camera.deleter
-    def camera(self):
-        self.camera = None
 
     @property
     def source(self):
@@ -247,6 +140,17 @@ class View:
     def name(self):
         """The optional view label, also used for desktop windows."""
         return self._name
+
+    @name.setter
+    def name(self, value):
+        self._name = _validate.name(value)
+        for port in tuple(self._presentations):
+            if hasattr(port, "_rename"):
+                port._rename(value)
+
+    def update(self):
+        """Refresh this view and consumers of its shared inputs."""
+        _runtime.update_view(self)
 
     @property
     def description(self):
@@ -274,10 +178,23 @@ class View:
             port.reset_framing()
 
     def _layers(self):
-        return self.style + self.material + self.behavior
+        return tuple(
+            item
+            for key in self._content_channels
+            for item in getattr(self, key)
+        )
 
     def _environments(self):
         return (presets.default, *self.style, *self.environment)
+
+    def _camera_settings(self):
+        return resolve(self.style + self.camera, domain="camera")
+
+    def _bind_target(self):
+        target = self._camera_settings().get("target")
+        self._camera_inputs = (
+            inputs((target,)) if isinstance(target, _Expression) else set()
+        )
 
     def _groups(self):
         """Return the element groups this view observes."""
@@ -285,17 +202,8 @@ class View:
             *self._source_inputs,
             self.selection,
             *self._style_inputs,
+            *self._camera_inputs,
         )
-
-    def _feedback(self, element, resolved):
-        """Return feedback layers that apply above content, in order."""
-        if (
-            not _is_visible(resolved)
-            or not _highlightable(resolved)
-            or element not in self.selection()
-        ):
-            return ()
-        return (("selection", presets.selected),)
 
     def _rebind(self, current, *, external=False):
         """Commit source membership and geometry as a pair."""
@@ -314,9 +222,15 @@ class View:
             if self._geometry.all_included_in(models):
                 self._reset_framing()
             return True
+        if scope_changed is None and (
+            self._dependencies.predicates or self._dependencies.value_domains()
+        ):
+            return True
 
         # Appearance and incremental changes preserve the camera.
         if self.selection in changed and not delta.isdisjoint(self._content):
+            return True
+        if not changed.isdisjoint(self._camera_inputs):
             return True
         if changed.isdisjoint(self._style_inputs):
             return False
@@ -338,7 +252,7 @@ class View:
     def resolve(self, element=None, *, surface=None):
         """Resolve view or content settings without cursor feedback."""
         if element is None and surface is None:
-            return resolve(self._environments(), scene=True)
+            return resolve(self._environments(), domain="scene")
         if element is not None and element not in self:
             return {"visible": False}
         return resolve(self._layers(), element, surface)
@@ -362,45 +276,14 @@ class View:
         """Prepare visible content once for all canvases."""
         if self._frame is None:
             visible = self._visible()
-            shapes = self._geometry.shapes(visible.keys())
+            shapes = self._geometry.shapes(
+                visible.keys(), progress=_runtime.progress_callback()
+            )
             self._frame = visible, shapes
         return self._frame
 
     def _visible(self):
-        """Discard only elements known to be hidden before meshing."""
-        visible = {}
-        layers = self._layers()
-        snapshots = {}
-        selected = self.selection()
-        scopes = {}
-        members = []
-        for scope in self._dependencies.scopes:
-            targets = scope._snapshot(snapshots)
-            if targets:
-                scopes[scope] = targets
-                if not self._content.isdisjoint(targets):
-                    members.append((scope, targets))
-        surfaces = _surface_matches(scopes) if scopes else None
-        groups = {}
-        possible = None
-        matched = ()
-        for element in self._content:
-            if members:
-                matched = tuple(
-                    s for s, targets in members if element in targets
-                )
-            key = matched, element in selected
-            if key not in groups:
-                group = _Group(layers, frozenset(matched), surfaces, key[1])
-                if group.base[1] is None:
-                    if possible is None:
-                        possible = _surface_scopes(scopes)
-                    if not _can_reveal(layers, group.matched, possible):
-                        group = None
-                groups[key] = group
-            if groups[key] is not None:
-                visible[element] = groups[key]
-        return visible
+        return visible_groups(self)
 
     def render(self, size=(800, 600)):
         """Return a fitted RGBA image as a NumPy array."""
@@ -418,11 +301,13 @@ class View:
         """Collect composition dependencies, even when closed."""
         roots = [
             *self._layers(),
-            presets.selected,
-            presets.default,
+            self._selection_rule.source,
+            *presets.default.environment,
             *self.environment,
+            *self.camera,
         ]
         self._dependencies = dependencies(roots)
+        self._bind_target()
         self._style_inputs = inputs(self._dependencies.scopes)
 
     def show(self, *, size=(720, 540)):

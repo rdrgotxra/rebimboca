@@ -18,7 +18,7 @@ from rebimboca import _viewport
 from rebimboca._meshes import by_material, by_surface
 
 from .helpers import click
-from .test_ifc import _wall
+from .models import _wall
 
 
 def test_cursor_publishes_once_even_when_a_presentation_fails():
@@ -354,13 +354,15 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
             return np.asarray(port.canvas.draw()).copy()
 
         view.environment = bim.Environment(background="black")
-        one = draw(ghost, behavior=bim.presets.hidden @ walls[1:])
+        one = draw(ghost, behavior=bim.presets.hidden.behavior[0] @ walls[1:])
         many = draw(ghost)
         assert many[80:120, 80:120, 0].mean() > 10
         np.testing.assert_array_equal(one, many)
         assert not port._layout.pick_group.children
 
-        solid = draw(material=ink, behavior=bim.presets.hidden @ walls[1:])
+        solid = draw(
+            material=ink, behavior=bim.presets.hidden.behavior[0] @ walls[1:]
+        )
         behind = draw(bim.Style(material=ink), ghost @ walls[1:])
         np.testing.assert_array_equal(behind, solid)
         context = ghost @ walls[:-1]
