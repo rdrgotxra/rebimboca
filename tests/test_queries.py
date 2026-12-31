@@ -46,6 +46,30 @@ def test_element_paths_missing_values_and_live_cursor():
     assert (ink @ (exterior != True)).resolve(door) == {}
 
 
+def test_missing_queries_yield_to_winner_or_pending_surface():
+    model, wall, frame, _ = _two_parts()
+    base = bim.Material(color="red")
+    missing = bim.Material(color=bim.element(lambda item: None))
+    other = bim.Material(color=bim.element(lambda item: None))
+    view = bim.View(model, material=(base, missing, other))
+    report = view.explain(wall)
+    winner, first, second = report["decisions"]["color"]
+    assert winner["definition"] is base
+    assert winner["value"] == report["resolved"]["color"] == "red"
+    assert first["missing"] and first["definition"] is other
+    assert second["missing"] and second["definition"] is missing
+
+    finish = bim.Material(color=bim.surface(lambda item: "blue"))
+    view.material = base, finish, missing
+    report = view.explain(wall)
+    assert "color" not in report["resolved"]
+    pending, skipped, fallback = report["decisions"]["color"]
+    assert pending["pending"] and pending["definition"] is finish
+    assert skipped["missing"] and fallback["definition"] is base
+    report = view.explain(wall, surface=frame)
+    assert report["decisions"]["color"][0]["value"] == "blue"
+
+
 def test_model_update_with_query_resets_framing():
     model, _ = _wall(0)
     view = bim.View(source=model)

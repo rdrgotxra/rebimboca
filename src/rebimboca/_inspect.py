@@ -76,7 +76,12 @@ class _Trace:
                 decision["missing"] = True
             if isinstance(node._declared[key], _Query):
                 decision["query"] = node._declared[key]
-            self.decisions.setdefault(key, []).append(decision)
+            entries = self.decisions.setdefault(key, [])
+            # Missing values yield even to a pending decision.
+            if entries and entries[0].get("missing") and value is not _MISSING:
+                entries.insert(0, decision)
+            else:
+                entries.append(decision)
 
 
 def _trace(layers, element, surface, *, domain="content", feedback=None):

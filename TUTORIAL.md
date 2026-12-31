@@ -415,8 +415,10 @@ apresentação de uma parede use `estudo.resolve(parede)`. Já `vidro.resolve()`
 em um `Material` inclui suas declarações locais e herdadas.
 
 Em `vista.explain(parede)`, compare `resolved` com `presented` para ver o
-efeito da seleção. Em `decisions`, a primeira entrada de cada propriedade
-vence. Cada entrada traz a camada (`layer`), o valor (`value`), a definição
+efeito da seleção. Em `decisions`, a vencedora de cada propriedade aparece
+primeiro. Se a primeira entrada indicar `pending=True` (falta um alvo)
+ou `missing=True` (faltam dados), a propriedade ficou sem vencedora.
+Cada entrada traz a camada (`layer`), o valor (`value`), a definição
 (`definition`) e o caminho completo (`path`), inclusive para as demais
 contribuições de materiais e comportamentos.
 

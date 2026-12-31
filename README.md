@@ -429,7 +429,10 @@ são valores válidos. Uma face sem acabamento IFC usa as regras gerais.
 uma consulta de superfície. `vista.explain(elemento)` marca essas decisões
 com `pending=True`. Passe `surface=acabamento` para avaliar o par.
 Quando um dado não existe, a consulta não contribui e `explain` registra
-a decisão com `missing=True`. Use funções sem efeitos colaterais. Elas são
+a decisão com `missing=True`. Quando há uma vencedora, ela aparece em
+primeiro lugar em `decisions`. Se a primeira entrada tiver `pending=True`
+ou `missing=True`, ainda não há vencedora para essa propriedade.
+Use funções sem efeitos colaterais. Elas são
 avaliadas durante a resolução: uma função que lê geometria pode custar caro
 e roda antes da tesselação da apresentação. Prefira `element` quando o
 valor não varia por acabamento; uma consulta de superfície faz o desenho

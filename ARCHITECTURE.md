@@ -283,8 +283,10 @@ Há dois percursos com finalidades distintas:
   uma parede recebe a primeira contribuição mesmo se falhar na segunda.
 
 `explain` registra em `decisions` cada caminho completo, inclusive os de
-uma fonte repetida ou de uma declaração que perdeu prioridade. A primeira
-entrada de cada propriedade vence. `definition` identifica o objeto que
+uma fonte repetida ou de uma declaração que perdeu prioridade. A vencedora
+aparece primeiro, seguida das demais entradas em ordem de prioridade.
+Se a primeira entrada indica `pending` ou `missing`, a propriedade ficou
+sem vencedora. `definition` identifica o objeto que
 declarou o valor. O desenho dispensa esse registro.
 
 ### View como ponto de encontro
