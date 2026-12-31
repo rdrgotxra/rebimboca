@@ -35,7 +35,8 @@ description: >-
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com `bim` e `ifc` já importados. Use `bim.View(source=modelo)`.
+  console com `bim`, `ifc`, `style`, `material`, `behavior`, `environment`
+  e `camera` já importados. Use `bim.View(source=modelo)`.
   `vista.show()` abre ou reutiliza a janela. Em um script comum, a chamada
   bloqueia até a janela fechar. Confira a janela pelo título
   `Rebimboca - <name>` e pelo processo; fechar a janela encerra `show()` com
@@ -341,7 +342,11 @@ aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
 `metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
 preservam os valores declarados mesmo quando estão inativos.
 
-Todos os presets são `Style`; aplique-os com `vista.style`.
+Prefira os objetos prontos do canal correspondente: `style.maquette`,
+`material.wood`, `behavior.hidden`, `environment.studio`, `camera.top`.
+Em scripts, use `bim.style.maquette` etc. ou importe os módulos. Os
+estilos de `bim.presets` continuam disponíveis em `bim.style`. Para uma
+variação local, use `bim.Material(material.wood, roughness=0.8)`.
 
 ## Investigar o resultado
 

@@ -845,6 +845,16 @@ preservam os valores declarados mesmo quando estão inativos.
 
 ### Presets são objetos compartilhados
 
+Os módulos públicos `material`, `behavior`, `environment` e `camera`
+constroem instâncias das respectivas famílias. `style` compõe essas mesmas
+referências. `presets` reexporta os sete estilos originais por compatibilidade.
+O console importa as cinco bibliotecas. A resolução usa os mesmos canais,
+restrições e regras de precedência que as declarações do usuário.
+
+`style.maquette` combina `material.cardboard` e `material.acrylic` com uma
+consulta de superfície. A câmera e o ambiente são independentes, portanto
+é possível restringir a maquete com `@`.
+
 `presets.default` compõe um ambiente com `selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra
 vencedora de uma propriedade depende desse cursor, a declaração explícita
@@ -853,7 +863,7 @@ mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
 captura `vista.selection()` continua sujeita ao realce.
 
 
-| Em [presets.py](src/rebimboca/presets.py) | Declaração inicial |
+| Em [style.py](src/rebimboca/style.py) | Declaração inicial |
 |---|---|
 | `default` | Fundo `#e3e9ee` |
 | `visible`, `hidden` | Visibilidade verdadeira ou falsa |
@@ -976,7 +986,8 @@ em execução pode ser inverso.
 
 ```text
 __init__ → _definition, _view, _style, _selection, _runtime, _camera, _material, _behavior, _environment, presets
-presets → _style, _material, _behavior, _environment, _definition
+presets → style, _selection, _definition
+style → material, behavior, environment, _style, _query, _selection, _ifc
 _style → _definition, _material, _behavior
 _behavior → _definition
 _environment → _definition, _validate

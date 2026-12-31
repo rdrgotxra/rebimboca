@@ -1,6 +1,6 @@
 """Compose and inspect live architectural representations."""
 
-from . import presets
+from . import behavior, camera, environment, material, presets, style
 from ._behavior import Behavior
 from ._camera import Camera
 from ._definition import Setting
@@ -21,9 +21,14 @@ __all__ = [
     "Setting",
     "Style",
     "View",
+    "behavior",
+    "camera",
     "element",
+    "environment",
+    "material",
     "presets",
     "selection",
+    "style",
     "surface",
     "update",
 ]
