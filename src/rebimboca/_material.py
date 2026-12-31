@@ -12,37 +12,6 @@ from ._behavior import Behavior
 from ._definition import Composition, Setting, _Content, _Definition
 
 
-def _model(value):
-    if value not in ("phong", "pbr", "unlit"):
-        raise ValueError("Expected 'phong', 'pbr' or 'unlit' model")
-    return value
-
-
-def _shading(value):
-    if value not in ("smooth", "flat"):
-        raise ValueError("Expected 'smooth' or 'flat' shading")
-    return value
-
-
-def _blend(value):
-    if value not in (
-        "auto",
-        "solid",
-        "blend",
-        "weighted_blend",
-        "dither",
-        "bayer",
-    ):
-        raise ValueError(f"Unsupported blend mode: {value!r}")
-    return value
-
-
-def _side(value):
-    if value not in ("front", "back", "both"):
-        raise ValueError("Expected 'front', 'back' or 'both'")
-    return value
-
-
 class Material(_Content, _Definition):
     """Define the appearance of graphical content.
 
@@ -54,7 +23,7 @@ class Material(_Content, _Definition):
     composition = Composition()
 
     opacity = Setting(
-        _validate.opacity,
+        _validate.unit("opacity"),
         doc="Opacity from 0 to 1. Defaults to IFC opacity, otherwise 1.",
     )
     color = Setting(
@@ -62,23 +31,31 @@ class Material(_Content, _Definition):
         doc="Override the IFC color with a string, tuple or pygfx Color.",
     )
     model = Setting(
-        _model,
+        _validate.choice("model", "phong", "pbr", "unlit"),
         default="phong",
         doc="Lighting model: 'phong' (default), 'pbr' or 'unlit'.",
     )
     shading = Setting(
-        _shading,
+        _validate.choice("shading", "smooth", "flat"),
         default="smooth",
         doc="Lit normals: 'smooth' (default) or 'flat'.",
     )
     blend = Setting(
-        _blend,
+        _validate.choice(
+            "blend",
+            "auto",
+            "solid",
+            "blend",
+            "weighted_blend",
+            "dither",
+            "bayer",
+        ),
         doc="Blend mode: 'auto', 'solid', 'blend', 'weighted_blend', "
         "'dither' or 'bayer'. Defaults to 'weighted_blend' for translucent "
         "surfaces and 'auto' otherwise.",
     )
     side = Setting(
-        _side,
+        _validate.choice("side", "front", "back", "both"),
         default="both",
         doc="Faces to draw: 'front', 'back' or 'both' (default).",
     )

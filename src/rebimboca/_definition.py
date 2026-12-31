@@ -457,10 +457,10 @@ def _walk(
     sources,
     matches,
     *,
-    paths=False,
+    trace=None,
+    feedback=None,
     possible=None,
     domain="content",
-    revisit=False,
     evaluation=None,
 ):
     """Visit local declarations before their sources, last layer first.
@@ -469,6 +469,7 @@ def _walk(
     preserves each path through a shared definition. Before tessellation
     a surface may still satisfy a condition that the element missed.
     """
+    paths = trace is not None or feedback is not None
     pending = [(s, i, (), False) for i, s in enumerate(sources)]
     visited = set()
     while pending:
@@ -480,7 +481,7 @@ def _walk(
                 continue
             conditional |= match is PENDING
         node = source_of(item)
-        if not revisit:
+        if trace is None:
             key = node, conditional
             if key in visited:
                 continue
@@ -553,8 +554,8 @@ def _values(
     for node, index, path, conditional in _walk(
         sources,
         matches,
-        paths=trace is not None or feedback is not None,
-        revisit=trace is not None,
+        trace=trace,
+        feedback=feedback,
         possible=possible,
         domain=domain,
         evaluation=evaluation,
@@ -564,11 +565,7 @@ def _values(
                 continue
             if name in result or name in pending:
                 if trace is not None:
-                    if isinstance(value, _Query):
-                        trace(index, path, node, name, None, "unevaluated")
-                    else:
-                        status = "overridden" if name in result else "waiting"
-                        trace(index, path, node, name, value, status)
+                    trace.skipped(index, path, node, name, name in pending)
                 continue
             if conditional:
                 value = PENDING

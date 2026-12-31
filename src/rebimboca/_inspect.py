@@ -59,6 +59,15 @@ class _Trace:
         self.layers = layers
         self.decisions = {}
 
+    def skipped(self, index, path, node, key, pending):
+        """Record skipped declarations without reading queries."""
+        value = node._declared[key]
+        if isinstance(value, _Query):
+            self(index, path, node, key, None, "unevaluated")
+        else:
+            status = "waiting" if pending else "overridden"
+            self(index, path, node, key, value, status)
+
     def __call__(self, index, path, node, key, value, status):
         decision = {
             "layer": self.layers[index][0],
@@ -111,17 +120,13 @@ def explain(view, element, surface):
         }
 
     global_view = element is None and surface is None
-    names = (
-        ("style", "environment")
-        if global_view
-        else ("style", "material", "behavior")
-    )
+    names = ("style", "environment") if global_view else view._content_channels
     layers = [(key, item) for key in names for item in getattr(view, key)]
     if global_view:
         from . import presets
 
         layers.insert(0, ("default", presets.default))
-    from ._view import _highlightable, _is_visible
+    from ._view import _can_highlight, _feedback_values
 
     protected = set()
     selected = not global_view and element in view.selection()
@@ -144,27 +149,24 @@ def explain(view, element, surface):
             "resolved": settings,
             "decisions": camera_trace.decisions,
         }
-    if selected and _is_visible(resolved) and _highlightable(resolved):
+    if selected and _can_highlight(resolved):
         feedback = _trace(
             (("selection", view._selection_rule),), element, surface
         )
-        presented = resolved.copy()
-        for key, value in feedback["resolved"].items():
-            if key not in protected:
-                entries = report["decisions"].setdefault(key, [])
-                if _feedback_pending(report["decisions"], key, view.selection):
-                    presented.pop(key, None)
-                    for entry in entries:
-                        if entry["status"] == "winner":
-                            entry["status"] = "waiting"
-                    feedback["decisions"][key][0]["status"] = "waiting"
-                    entries[:0] = feedback["decisions"][key]
-                    continue
-                presented[key] = value
-                for entry in entries:
-                    if entry["status"] == "winner":
-                        entry["status"] = "overridden"
-                entries[:0] = feedback["decisions"][key]
+        overlay = _feedback_values(feedback["resolved"], protected)
+        presented = resolved | overlay
+        for key in overlay:
+            entries = report["decisions"].setdefault(key, [])
+            waiting = _feedback_pending(
+                report["decisions"], key, view.selection
+            )
+            if waiting:
+                presented.pop(key)
+                feedback["decisions"][key][0]["status"] = "waiting"
+            for entry in entries:
+                if entry["status"] == "winner":
+                    entry["status"] = "waiting" if waiting else "overridden"
+            entries[:0] = feedback["decisions"][key]
         report["resolved"] = presented
         details = report["appearance"]
         details["resolved"] = presented

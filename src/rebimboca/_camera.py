@@ -36,12 +36,6 @@ def _target(value):
     return bind(value)
 
 
-def _projection(value):
-    if value not in ("orthographic", "perspective"):
-        raise ValueError("Expected orthographic or perspective projection")
-    return value
-
-
 def _positive(value):
     if _validate.finite(value, "extent") <= 0:
         raise ValueError("Expected a positive value")
@@ -67,7 +61,7 @@ class Camera(_Definition):
     __slots__ = ()
     composition = Composition()
     projection = Setting(
-        _projection,
+        _validate.choice("projection", "orthographic", "perspective"),
         default="orthographic",
         doc="Orthographic or perspective projection.",
     )

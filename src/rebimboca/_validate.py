@@ -5,10 +5,15 @@ from numbers import Real
 from re import fullmatch
 
 
-def finite(value, name):
-    """Accept finite real numbers, excluding booleans."""
+def _real(value, name):
     if isinstance(value, bool) or not isinstance(value, Real):
         raise TypeError(f"{name} expects a real number, excluding bool")
+    return value
+
+
+def finite(value, name):
+    """Accept finite real numbers, excluding booleans."""
+    _real(value, name)
     if not isfinite(value):
         raise ValueError(f"{name} must be finite")
     return value
@@ -27,20 +32,22 @@ def at_least(name, minimum=0):
 
 def unit(name):
     def validate(value):
-        if not 0 <= finite(value, name) <= 1:
+        if not 0 <= _real(value, name) <= 1:
             raise ValueError(f"{name} must be between 0 and 1")
         return value
 
     return validate
 
 
-def opacity(value):
-    """Accept real numbers in the unit interval, excluding booleans."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise TypeError("opacity expects a real number, excluding bool")
-    if not 0 <= value <= 1:
-        raise ValueError("opacity must be between 0 and 1")
-    return value
+def choice(name, *options):
+    """Build a validator for a fixed set of alternatives."""
+
+    def validate(value):
+        if value not in options:
+            raise ValueError(f"Expected {name} in {options}, got {value!r}")
+        return value
+
+    return validate
 
 
 def color(value):

@@ -35,8 +35,15 @@ def _is_visible(props):
     )
 
 
-def _highlightable(props):
-    return props.get("highlightable", Behavior.highlightable.default)
+def _can_highlight(props):
+    return _is_visible(props) and props.get(
+        "highlightable", Behavior.highlightable.default
+    )
+
+
+def _feedback_values(overlay, protected):
+    """Preserve explicit declarations tied to the live cursor."""
+    return {k: v for k, v in overlay.items() if k not in protected}
 
 
 def _surface_scopes(scopes):
@@ -127,18 +134,14 @@ class _Group:
             if self.selected
             else None,
         )
-        if not _is_visible(props):
-            return props, None
-        if not self.selected or not _highlightable(props):
-            return props, props
+        if not self.selected or not _can_highlight(props):
+            return props, props if _is_visible(props) else None
         overlay = _values(
             (self.rule,),
             (matched | {self.rule.selection}).__contains__,
             evaluation=evaluation,
         )
-        presented = props | {
-            k: v for k, v in overlay.items() if k not in protected
-        }
+        presented = props | _feedback_values(overlay, protected)
         return props, presented if _is_visible(presented) else None
 
     def for_surface(self, surface=None):
@@ -173,6 +176,8 @@ class _ViewSource(_Source):
 
 class View:
     """Link content to a style, environment, camera and cursor."""
+
+    _content_channels = ("style", "material", "behavior")
 
     __slots__ = (
         "__weakref__",
@@ -309,7 +314,11 @@ class View:
             port.reset_framing()
 
     def _layers(self):
-        return self.style + self.material + self.behavior
+        return tuple(
+            item
+            for key in self._content_channels
+            for item in getattr(self, key)
+        )
 
     def _environments(self):
         return (presets.default, *self.style, *self.environment)
