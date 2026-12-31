@@ -1,23 +1,15 @@
 """Keep an architectural view independent of its presentation."""
 
-from functools import cached_property
 from weakref import WeakSet, ref
 
-from . import _ifc, _runtime, _validate, presets
+from . import _runtime, _validate, presets
 from ._behavior import Behavior
 from ._camera import Camera
-from ._definition import (
-    Composition,
-    _Restriction,
-    _values,
-    channels,
-    dependencies,
-    resolve,
-)
+from ._definition import Composition, channels, dependencies, resolve
 from ._environment import Environment
 from ._ifc import GeometrySource
 from ._material import Material
-from ._query import Evaluation
+from ._representation import visible_groups
 from ._selection import (
     Selection,
     _Expression,
@@ -27,155 +19,6 @@ from ._selection import (
 )
 from ._selection import selection as default_selection
 from ._style import Style
-
-
-def _group_predicate(layers, predicates, values):
-    """Group by a single condition guaranteed to run for every item."""
-    if values or len(predicates) != 1:
-        return None
-    predicate = predicates[0]
-    if predicate.domain == "element" and any(
-        isinstance(layer, _Restriction) and layer.selections[0] is predicate
-        for layer in layers
-    ):
-        return predicate
-    return None
-
-
-def _is_visible(props):
-    return (
-        props.get("visible", Behavior.visible.default)
-        and props.get("opacity") != 0
-    )
-
-
-def _can_highlight(props):
-    return _is_visible(props) and props.get(
-        "highlightable", Behavior.highlightable.default
-    )
-
-
-def _feedback_values(overlay, protected):
-    """Preserve explicit declarations tied to the live cursor."""
-    return {k: v for k, v in overlay.items() if k not in protected}
-
-
-class _SurfaceScopes:
-    """Share surface matches across all element groups in a frame."""
-
-    def __init__(self, scopes):
-        self.scopes = scopes
-        self.cache = {}
-
-    @cached_property
-    def possible(self):
-        """Conditions that a surface could satisfy before meshing."""
-        return {
-            scope
-            for scope, targets in self.scopes.items()
-            if any(
-                not _ifc.is_entity(t) or t.is_a("IfcSurfaceStyle")
-                for t in targets
-            )
-        }
-
-    def matches(self, surface):
-        if surface not in self.cache:
-            name = _ifc.surface_name(surface)
-            self.cache[surface] = frozenset(
-                scope
-                for scope, targets in self.scopes.items()
-                if surface in targets or (name is not None and name in targets)
-            )
-        return self.cache[surface]
-
-
-class _Group:
-    """Share decisions for elements matching the same scopes."""
-
-    def __init__(
-        self,
-        layers,
-        matched,
-        surfaces,
-        selected,
-        rule,
-        evaluation=None,
-        by_surface=False,
-    ):
-        self.layers = layers
-        self.matched = matched
-        self.surfaces = surfaces
-        self.selected = selected
-        self.rule = rule
-        self.evaluation = evaluation
-        self.by_surface = by_surface
-        self.cache = {}
-
-    @cached_property
-    def base(self):
-        """The appearance of parts without surface overrides."""
-        return self._present(self.matched)
-
-    def may_be_visible(self):
-        """Defer fallbacks until the actual surface is known."""
-        if self.evaluation is None and self.base[1] is not None:
-            return True
-        possible = self.surfaces.possible if self.surfaces else ()
-        if not possible and not self.by_surface:
-            return self.base[1] is not None
-        evaluation = self.evaluation
-        if evaluation is not None:
-            evaluation = Evaluation(
-                evaluation.element, None, evaluation.cache, inspect=True
-            )
-        return _is_visible(
-            _values(
-                self.layers,
-                self.matched.__contains__,
-                evaluation=evaluation,
-                possible=possible,
-            )
-        )
-
-    def _present(self, matched, surface=None):
-        evaluation = self.evaluation
-        if surface is not None and evaluation is not None:
-            evaluation = Evaluation(
-                evaluation.element, surface, evaluation.cache
-            )
-        protected = set()
-        props = _values(
-            self.layers,
-            matched.__contains__,
-            evaluation=evaluation,
-            feedback=(self.rule.selection, protected)
-            if self.selected
-            else None,
-        )
-        if not self.selected or not _can_highlight(props):
-            return props, props if _is_visible(props) else None
-        overlay = _values(
-            (self.rule,),
-            (matched | {self.rule.selection}).__contains__,
-            evaluation=evaluation,
-        )
-        presented = props | _feedback_values(overlay, protected)
-        return props, presented if _is_visible(presented) else None
-
-    def for_surface(self, surface=None):
-        """Keep selection feedback separate from the shadow caster."""
-        if surface is None:
-            return self.base
-        scopes = (
-            self.surfaces.matches(surface) if self.surfaces else frozenset()
-        )
-        if not scopes and not self.by_surface:
-            return self.base
-        key = surface if self.by_surface else scopes
-        if key not in self.cache:
-            self.cache[key] = self._present(self.matched | scopes, surface)
-        return self.cache[key]
 
 
 class _ViewSource(_Source):
@@ -440,63 +283,7 @@ class View:
         return self._frame
 
     def _visible(self):
-        """Discard only elements known to be hidden before meshing."""
-        visible = {}
-        layers = self._layers()
-        snapshots = {}
-        selected = self.selection()
-        scopes = {}
-        strings = set()
-        members = []
-        for scope in self._dependencies.scopes:
-            targets = scope._snapshot(snapshots)
-            if targets:
-                scopes[scope] = targets
-                names = targets._strings()
-                strings.update(names)
-                if names or not self._content.isdisjoint(targets):
-                    members.append((scope, targets))
-        surfaces = _SurfaceScopes(scopes) if scopes else None
-        predicates = self._dependencies.predicates
-        values = self._dependencies.value_domains()
-        domains = values | {p.domain for p in predicates}
-        predicate = _group_predicate(layers, predicates, values)
-        by_surface = "surface" in domains
-        cache = {}
-        groups = {}
-        matched = ()
-        for element in self._content:
-            if members:
-                aliases = _ifc.aliases(element, strings)
-                matched = tuple(
-                    s
-                    for s, targets in members
-                    if element in targets
-                    or (aliases and not targets.isdisjoint(aliases))
-                )
-            target = element if "element" in domains else None
-            evaluation = None
-            if target is not None:
-                evaluation = Evaluation(target, None, cache)
-                if predicate is not None:
-                    target = evaluation.read(predicate)
-            key = matched, element in selected, target
-            if key not in groups:
-                if by_surface and evaluation is None:
-                    evaluation = Evaluation(None, None, cache)
-                group = _Group(
-                    layers,
-                    frozenset(matched),
-                    surfaces,
-                    key[1],
-                    self._selection_rule,
-                    evaluation,
-                    by_surface,
-                )
-                groups[key] = group if group.may_be_visible() else None
-            if groups[key] is not None:
-                visible[element] = groups[key]
-        return visible
+        return visible_groups(self)
 
     def render(self, size=(800, 600)):
         """Return a fitted RGBA image as a NumPy array."""

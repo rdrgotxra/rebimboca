@@ -341,7 +341,7 @@ agrupa pelo resultado. A seleção e os demais alvos continuam na chave.
 Consultas de valor e predicados protegidos por outras condições preservam
 a avaliação por elemento. Antes da triangulação, uma condição que ainda
 depende da superfície adia os predicados seguintes. Com consultas de
-superfície, `_Group` distingue cada acabamento. `_ifc.selector_value`
+superfície, `_ResolutionGroup` distingue cada acabamento. `_ifc.selector_value`
 reutiliza a análise de cada caminho durante essa leitura. O adaptador usa
 o parser e o avaliador do IfcOpenShell 0.9 e recorre a `get_element_value`
 se esses componentes internos não estiverem disponíveis.
@@ -796,13 +796,14 @@ o par informado sem verificar se ele existe na geometria.
 
 ### Da propriedade ao recurso gráfico
 
-`View._visible` agrupa elementos pelos alvos que satisfazem e pela presença
+`View._visible` delega a [visible_groups](src/rebimboca/_representation.py)
+o agrupamento dos elementos pelos alvos que satisfazem e pela presença
 na seleção. Quando uma superfície pode mudar a decisão, `may_be_visible`
 consulta apenas as declarações de `visible` e `opacity`. Uma decisão
 pendente adia a leitura dos valores de menor prioridade. O quadro contém
 candidatos à triangulação, inclusive elementos com exceções possíveis.
 
-Para cada par, `Palette.resolve` consulta `_Group.for_surface`. O grupo
+Para cada par, `Palette.resolve` consulta `_ResolutionGroup.for_surface`. O grupo
 acrescenta os alvos satisfeitos pela superfície ou pelo nome e guarda o
 resultado por superfície durante a vida do quadro. Uma parte oculta ou
 com opacidade declarada zero fica fora do desenho antes do realce. Cada
@@ -979,11 +980,12 @@ _behavior → _definition
 _environment → _definition, _validate
 _material → _definition, _behavior, _ifc, _validate, pygfx (sob demanda)
 _definition → _ifc, _selection, _validate; sob demanda: _runtime, _inspect, _material, _behavior e _environment
-_view → _definition, _behavior, _environment, _style, _selection, _camera, _ifc, _runtime, _validate, presets
+_view → _definition, _behavior, _environment, _style, _selection, _camera, _ifc, _runtime, _validate, presets, _representation
       → _inspect, _viewport, _presentation  (sob demanda)
 _runtime → _definition, _environment, _selection, _ifc, _view
 _selection → _ifc, _definition, _runtime
-_inspect → _definition, _material, _ifc
+_representation → _behavior, _definition, _ifc, _query
+_inspect → _definition, _material, _ifc, _query, _representation
 _ifc → _geometry
 _viewport → _presentation → _material, _meshes, _environment, _view
 _meshes → _geometry

@@ -10,6 +10,7 @@ from ._definition import (
 )
 from ._material import appearance
 from ._query import _Query
+from ._representation import _can_highlight, _feedback_values
 
 
 def describe_style(item, depth=4):
@@ -126,7 +127,6 @@ def explain(view, element, surface):
         from . import presets
 
         layers.insert(0, ("default", presets.default))
-    from ._view import _can_highlight, _feedback_values
 
     protected = set()
     selected = not global_view and element in view.selection()
