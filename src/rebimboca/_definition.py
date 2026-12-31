@@ -563,7 +563,8 @@ def _values(
                     if isinstance(value, _Query):
                         trace(index, path, node, name, None, "unevaluated")
                     else:
-                        trace(index, path, node, name, value, "overridden")
+                        status = "overridden" if name in result else "waiting"
+                        trace(index, path, node, name, value, status)
                 continue
             if conditional:
                 value = PENDING

@@ -327,7 +327,9 @@ Só os conjuntos entram nas dependências de seleção. `_walk` verifica
 os predicados no alvo corrente e `_values` valida os valores calculados
 com o `Setting` de origem. Uma consulta sem dado cede a vez à próxima
 declaração (`missing`). Uma consulta sem o alvo necessário mantém a decisão
-pendente (`pending`). Consultas encobertas permanecem em `query` com
+pendente (`pending`). Valores concretos de prioridade menor ficam em
+`waiting` enquanto a decisão está pendente e em `overridden` quando já
+há uma vencedora. Consultas encobertas permanecem em `query` com
 `status="unevaluated"` e `value=None`, sem executar a função.
 
 `Evaluation` compartilha resultados por identidade da consulta e entidade

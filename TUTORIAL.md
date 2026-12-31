@@ -419,6 +419,7 @@ efeito da seleção. `decisions` lista as contribuições por prioridade
 decrescente. Procure `status == "winner"` para identificar a origem do
 valor apresentado. Uma consulta sem dados (`missing`) pode aparecer antes
 da vencedora. Se faltar a superfície (`pending`), passe `surface=superficie`.
+Um valor em espera (`waiting`) pode vencer se a consulta não encontrar dados.
 Cada entrada traz a camada (`layer`), o valor (`value`), a definição
 (`definition`) e o caminho completo (`path`), inclusive para as demais
 contribuições de materiais e comportamentos.

@@ -434,7 +434,8 @@ O campo `status` explica o resultado de cada contribuição:
 | `status` | Significado |
 |---|---|
 | `winner` | Determinou o valor apresentado, incluindo eventual realce da seleção. |
-| `overridden` | Uma contribuição de prioridade maior prevaleceu ou está pendente. |
+| `overridden` | Uma contribuição de prioridade maior prevaleceu. |
+| `waiting` | O valor aguarda uma decisão de prioridade maior. |
 | `missing` | A consulta retornou `None`; a próxima contribuição pode valer. |
 | `pending` | Falta o alvo necessário para decidir a propriedade. |
 | `unevaluated` | A prioridade dispensou a execução da consulta. |

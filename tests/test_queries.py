@@ -67,9 +67,23 @@ def test_missing_queries_yield_to_winner_or_pending_surface():
     skipped, pending, fallback = report["decisions"]["color"]
     assert pending["status"] == "pending" and pending["definition"] is finish
     assert skipped["status"] == "missing"
-    assert fallback["status"] == "overridden"
+    assert fallback["status"] == "waiting"
+    assert fallback["value"] == "red"
     report = view.explain(wall, surface=frame)
     assert report["decisions"]["color"][1]["value"] == "blue"
+    assert report["decisions"]["color"][2]["status"] == "overridden"
+
+
+def test_waiting_value_wins_when_surface_data_is_missing():
+    base = bim.Material(color="red")
+    finish = bim.Material(color=bim.surface(lambda item: None))
+    view = bim.View("wall", material=(base, finish))
+    choices = view.explain("wall")["decisions"]["color"]
+    assert [d["status"] for d in choices] == ["pending", "waiting"]
+    report = view.explain("wall", surface="frame")
+    choices = report["decisions"]["color"]
+    assert [d["status"] for d in choices] == ["missing", "winner"]
+    assert choices[1]["value"] == report["resolved"]["color"] == "red"
 
 
 def test_explain_never_evaluates_shadowed_queries():
