@@ -136,7 +136,7 @@ def products(model):
             yield product
 
 
-def triangulate(model, elements, *, pool=None):
+def triangulate(model, elements, *, pool=None, progress=None):
     """Map products of one model to surface parts in metres."""
     # STEP identifiers are unique only within their own file.
     selected = {}
@@ -160,7 +160,6 @@ def triangulate(model, elements, *, pool=None):
     from ifcopenshell import geom
     from ifcopenshell.util.shape import get_shape_matrix
 
-    from . import _runtime
     from ._geometry import Occurrence, share
 
     if pool is None:
@@ -174,7 +173,6 @@ def triangulate(model, elements, *, pool=None):
     items = geom.iterator(
         settings, model, num_threads=workers, include=list(selected.values())
     )
-    progress = _runtime.progress_callback()
     for index, item in enumerate(items, 1):
         if progress is not None:
             progress(index, len(selected))
@@ -228,11 +226,13 @@ class GeometryStore:
         self.pool = {}
         self._revision = None
 
-    def prepare(self, model, elements):
+    def prepare(self, model, elements, progress=None):
         missing = elements - self.shapes.keys()
         if missing:
             revision = _revision(model)
-            shapes = triangulate(model, missing, pool=self.pool)
+            shapes = triangulate(
+                model, missing, pool=self.pool, progress=progress
+            )
             # A second view may request new parts after an unannounced
             # edit. Never certify old and new shapes as one revision.
             if not self.shapes:
@@ -279,11 +279,11 @@ class GeometrySource:
         """Return whether every source element is from models."""
         return all(file in models for file in self.files)
 
-    def shapes(self, requested=None):
+    def shapes(self, requested=None, *, progress=None):
         """Return requested shapes, preparing only missing elements."""
         result = {}
         for model, (store, elements) in self.files.items():
             included = elements if requested is None else elements & requested
-            store.prepare(model, included)
+            store.prepare(model, included, progress)
             result.update((e, store.shapes[e]) for e in included)
         return result

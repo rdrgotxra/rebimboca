@@ -20,6 +20,17 @@ _current = local()
 _live_views = WeakSet()
 
 
+def camera_peers(source):
+    """Find views sharing a direct camera and its resolved settings."""
+    settings = source._camera_settings()
+    for view in tuple(_live_views):
+        if view is source or (
+            view.camera == source.camera
+            and view._camera_settings() == settings
+        ):
+            yield view
+
+
 def notify(definition):
     """Find consumers from the dependencies each view already holds."""
     affected = [

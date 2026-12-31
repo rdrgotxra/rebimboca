@@ -293,39 +293,31 @@ class Layout:
         proxy_material = self._proxy_material(material)
         ranges = self._ranges[mesh]
         proxy = self._proxies.get(mesh)
-        if isinstance(mesh, gfx.InstancedMesh):
-            count = len(mesh.instance_buffer.data)
-            if (
-                proxy is None
-                or not isinstance(proxy, gfx.InstancedMesh)
-                or proxy.geometry is not mesh.geometry
-                or len(proxy.instance_buffer.data) != count
-            ):
-                self._drop_proxy(mesh)
-                proxy = gfx.InstancedMesh(mesh.geometry, proxy_material, count)
-                self._proxies[mesh] = proxy
-                self.pick_group.add(proxy)
-            elif proxy.material is not proxy_material:
-                proxy.material = proxy_material
-            proxy.local.position = mesh.local.position
+        instanced = isinstance(mesh, gfx.InstancedMesh)
+        count = len(mesh.instance_buffer.data) if instanced else None
+        if (
+            proxy is None
+            or proxy.geometry is not mesh.geometry
+            or isinstance(proxy, gfx.InstancedMesh) != instanced
+            or (instanced and len(proxy.instance_buffer.data) != count)
+        ):
+            self._drop_proxy(mesh)
+            proxy = (
+                gfx.InstancedMesh(mesh.geometry, proxy_material, count)
+                if instanced
+                else gfx.Mesh(mesh.geometry, proxy_material)
+            )
+            self._proxies[mesh] = proxy
+            self.pick_group.add(proxy)
+        elif proxy.material is not proxy_material:
+            proxy.material = proxy_material
+        proxy.local.position = mesh.local.position
+        if instanced:
             source = mesh.instance_buffer.data["matrix"]
             target = proxy.instance_buffer.data["matrix"]
             if not np.array_equal(target, source):
                 target[:] = source
                 proxy.instance_buffer.update_full()
-        else:
-            if (
-                proxy is None
-                or isinstance(proxy, gfx.InstancedMesh)
-                or proxy.geometry is not mesh.geometry
-            ):
-                self._drop_proxy(mesh)
-                proxy = gfx.Mesh(mesh.geometry, proxy_material)
-                self._proxies[mesh] = proxy
-                self.pick_group.add(proxy)
-            elif proxy.material is not proxy_material:
-                proxy.material = proxy_material
-            proxy.local.position = mesh.local.position
         self._ranges[proxy] = ranges
 
     def pick(self, mesh, face_index, instance_index=None):

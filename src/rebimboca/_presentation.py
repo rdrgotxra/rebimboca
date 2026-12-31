@@ -83,8 +83,8 @@ class Presentation:
         self._palette = Palette()
         self._needs_fit = True
         self._fitted_bounds = None
-        self._shadow_members = None
-        self._shadow_bounds = None
+        self._extent_members = None
+        self._bounds = None
         self._free_camera = gfx.OrthographicCamera()
         self._camera = self._free_camera
         self._framing = self._last_target = None
@@ -156,8 +156,7 @@ class Presentation:
         self._camera = camera
         self._pivot = pivot
 
-    def _frame_camera(self, view, parts, extent):
-        settings = view._camera_settings()
+    def _frame_camera(self, view, parts, extent, settings):
         if not settings and not view.camera:
             if self._camera is not self._free_camera:
                 self._use_camera(self._free_camera, self._free_pivot)
@@ -236,12 +235,7 @@ class Presentation:
         # Only a directly shared camera synchronizes navigation.
         if self.view is None or not self.view.camera:
             return
-        for view in tuple(_runtime._live_views):
-            if (
-                view.camera != self.view.camera
-                or view._camera_settings() != self.view._camera_settings()
-            ):
-                continue
+        for view in _runtime.camera_peers(self.view):
             for port in tuple(view._presentations):
                 if port is self or getattr(port, "_framing", None) is None:
                     continue
@@ -287,17 +281,17 @@ class Presentation:
         """Fit again when the entire scene has been invalidated."""
         self._needs_fit = True
 
-    def _extent(self, parts, fit, shadows):
+    def _extent(self, parts, needed=True):
         """Reuse bounds across finish edits and changes in batching."""
-        if not shadows or not parts:
-            self._shadow_members = self._shadow_bounds = None
-            return bounds(parts) if fit and parts else None
+        if not needed or not parts:
+            self._extent_members = self._bounds = None
+            return None
         # A new placement or tessellation replaces the Occurrence.
         members = frozenset(part.occurrence for part in parts.values())
-        if members != self._shadow_members:
-            self._shadow_bounds = bounds(parts)
-            self._shadow_members = members
-        return self._shadow_bounds
+        if members != self._extent_members:
+            self._bounds = bounds(parts)
+            self._extent_members = members
+        return self._bounds
 
     def _sync(self, view):
         visible, shapes = view._representation()
@@ -308,9 +302,18 @@ class Presentation:
         parts = self._palette.resolve(visible, shapes, shadows=shadows)
         self._parts = parts
         self._camera_pending = False
-        external = bool(view.camera or view._camera_settings())
+        settings = view._camera_settings()
+        external = bool(view.camera or settings)
         fit = self._needs_fit and not external
-        extent = self._extent(parts, fit or external, shadows)
+        extent = self._extent(parts, fit or external or shadows)
+        fit = self._update_layout(parts, fit, extent)
+        self._update_shadows(shadows, extent)
+        self._frame_camera(view, parts, extent, settings)
+        self._order_picking()
+        if parts:
+            self._update_navigation(fit)
+
+    def _update_layout(self, parts, fit, extent):
         if fit and parts:
             low, high = extent
             if self._fitted_bounds is not None:
@@ -322,6 +325,9 @@ class Presentation:
             if fit:
                 self._fitted_bounds = low.copy(), high.copy()
         self._layout.update(parts, reframe=fit, extent=extent)
+        return fit
+
+    def _update_shadows(self, shadows, extent):
         meshes = self._layout.group.children
         self._shadow_pass = (
             shadows
@@ -338,7 +344,8 @@ class Presentation:
             camera = self._sun.shadow.camera
             camera.width = camera.height = span
             camera.depth_range = (span * 0.45, span * 1.55)
-        self._frame_camera(view, parts, extent)
+
+    def _order_picking(self):
         # Pickable colors are written only by pickable batches, but
         # every batch writes depth. Draw pickable batches first so a
         # click can reach selectable geometry behind a non-selectable
@@ -349,8 +356,8 @@ class Presentation:
         # picks last.
         for proxy in self._layout.pick_group.children:
             proxy.render_order = 2
-        if not parts:
-            return
+
+    def _update_navigation(self, fit):
         if fit:
             self._camera.show_object(
                 self._layout.group, view_dir=(-1, 1, -0.8), up=(0, 0, 1)
@@ -378,8 +385,12 @@ class Presentation:
             self._sync(self._view)
             self._pending = False
         elif self._camera_pending and not _runtime.updating():
-            extent = bounds(self._parts) if self._parts else None
-            self._frame_camera(self._view, self._parts, extent)
+            self._frame_camera(
+                self._view,
+                self._parts,
+                self._extent(self._parts),
+                self._view._camera_settings(),
+            )
             self._camera_pending = False
         # Shift the model and camera together before GPU conversion.
         # Keep the controller and picking in the original scene frame.
@@ -484,5 +495,5 @@ class Presentation:
         self._view = None
         self._layout.clear()
         self._parts.clear()
-        self._shadow_members = self._shadow_bounds = None
+        self._extent_members = self._bounds = None
         self._palette = None

@@ -410,7 +410,9 @@ class View:
         """Prepare visible content once for all canvases."""
         if self._frame is None:
             visible = self._visible()
-            shapes = self._geometry.shapes(visible.keys())
+            shapes = self._geometry.shapes(
+                visible.keys(), progress=_runtime.progress_callback()
+            )
             self._frame = visible, shapes
         return self._frame
 

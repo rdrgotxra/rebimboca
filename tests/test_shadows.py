@@ -217,12 +217,14 @@ def test_translucent_wall_passes_sun_until_explicitly_overridden():
         view.close()
 
 
-def test_shadow_bounds_follow_occurrences_not_materials(monkeypatch):
+@pytest.mark.parametrize("shadows", [True, False])
+def test_bounds_follow_occurrences_not_materials(monkeypatch, shadows):
     models, caster, _ = _walls()
     paint = bim.Material()
     view = bim.View(
         source=models,
-        environment=bim.Environment(shadows=True),
+        environment=bim.Environment(shadows=shadows),
+        camera=None if shadows else bim.Camera(width=8),
         material=paint,
     )
     measured = []

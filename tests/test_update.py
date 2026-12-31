@@ -4,7 +4,7 @@ import asyncio
 import gc
 import weakref
 from collections import Counter
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 import numpy as np
 import pytest
@@ -504,7 +504,7 @@ def test_offscreen_update_reuses_shared_shapes_and_defers_closed_files(
         wall.Name = other.Name = "Changed"
         bim.update()
         tri.assert_called_once_with(
-            a, {wall}, pool=second._geometry.files[a][0].pool
+            a, {wall}, pool=second._geometry.files[a][0].pool, progress=ANY
         )
         assert not _viewport._windows[first]._layout.group.children
         assert _viewport._windows[second]._layout.group.children
