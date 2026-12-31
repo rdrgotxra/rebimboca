@@ -453,7 +453,7 @@ Setting.__set__ / __delete__
     └─ _runtime.notify ─► _runtime.refresh ─► Presentation.update
 
 Selection.set ─► cursor._local ─────┐
-bim.update ────► renew_models ──────┴─► _affected_views ─► refresh
+bim.update ────► refresh_inputs ────┴─► _affected_views ─► refresh
 
 Camera._notify
     └─ apresentações inscritas ─► câmera local
@@ -556,12 +556,12 @@ e o recorte de arquivos para o mesmo ciclo de publicação.
 
 Nenhuma chamada reabre o arquivo em disco.
 
-1. `renew_models` cria um `_Cycle`. Ele compartilha o resultado de uma
+1. `refresh_inputs` cria um `_Cycle`. Ele compartilha o resultado de uma
    função dentro do ciclo e detecta dependências cíclicas. As criações
    iniciais de vínculos independentes podem executar a função separadamente.
 2. Uma consulta pode ler outra fonte durante o ciclo. `pending` contém
    os valores locais provisórios e `snapshots` as expressões já lidas.
-   Só após todas as avaliações terem sucesso, `renew_models` publica
+   Só após todas as avaliações terem sucesso, `refresh_inputs` publica
    os novos valores locais e devolve as entradas que mudaram.
 3. `_affected_views` revincula fontes alteradas, inclui consumidores dos
    arquivos verificados e invalida os stores alterados. Uma vista que

@@ -7,7 +7,7 @@ from weakref import WeakSet
 from ._camera import Camera
 from ._environment import Environment
 from ._ifc import invalidate, is_model
-from ._selection import _external, element_set, renew_models
+from ._selection import _external, element_set, refresh_inputs
 
 _current = local()
 _live_views = WeakSet()
@@ -111,7 +111,7 @@ def _update(views, groups, models):
         raise RuntimeError("Cannot call update() during an update")
     _current.updating = True
     try:
-        changed = renew_models(groups)
+        changed = refresh_inputs(groups)
         affected = _affected_views(changed, views=views, models=models)
         _current.windows = [
             port

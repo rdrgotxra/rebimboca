@@ -375,8 +375,12 @@ class Selection(_Expression):
         return self
 
 
-def renew_models(groups):
-    """Publish collected inputs only after every query succeeds."""
+def refresh_inputs(groups):
+    """Refresh previously collected mutable inputs.
+
+    Callers must expand expressions with inputs() before passing them
+    here. Skip cursors and publish sources only if every query succeeds.
+    """
     cycle = _Cycle()
     _current.cycle = cycle
     try:
