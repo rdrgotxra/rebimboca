@@ -392,8 +392,9 @@ def test_failure_does_not_publish_partial_results_or_invalidate_geometry():
     shape = view._geometry.shapes()[wall]
     keys.append("b")
     fail = True
-    with pytest.raises(ValueError, match="invalid study"):
+    with pytest.raises(ValueError, match="invalid study") as error:
         bim.update()
+    assert any(query.__qualname__ in note for note in error.value.__notes__)
     assert "b" not in view.source and "b" not in view.style[0].selection()
     assert view._geometry.shapes()[wall] is shape
     fail = False

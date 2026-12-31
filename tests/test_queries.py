@@ -13,6 +13,14 @@ from rebimboca._material import Palette
 from .models import _two_parts, _wall
 
 
+@pytest.mark.parametrize(
+    "source", [bim.element("Name"), [bim.surface("Name")]]
+)
+def test_value_queries_are_not_content_sources(source):
+    with pytest.raises(TypeError, match="material @"):
+        bim.View(source=source)
+
+
 def test_element_predicate_groups_by_match_until_a_value_needs_the_element():
     read = Mock(side_effect=lambda item: item % 2 == 0)
     predicate = bim.element(read)

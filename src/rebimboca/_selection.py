@@ -5,6 +5,7 @@ from types import BuiltinMethodType, MethodType
 from weakref import WeakSet
 
 from . import _ifc
+from ._query import _Query
 
 # Updates are synchronous. A task created by a query must never
 # inherit the pending snapshot through its copied asyncio context.
@@ -23,6 +24,12 @@ def _elements(selection, active):
 
     if selection is None:
         return
+    if isinstance(selection, _Query):
+        raise TypeError(
+            "Expected elements or a function returning elements. "
+            "Use a value query in a setting or a boolean condition "
+            "such as material @ (query == value)."
+        )
     if isinstance(selection, Contribution):
         raise TypeError(
             "selection expects elements, not Styles, Materials or restrictions"
@@ -97,6 +104,9 @@ class _Cycle:
             self.running.add(key)
             try:
                 self.queries[key] = element_set(function(), self)
+            except Exception as error:
+                error.add_note(f"Evaluating selection query {function!r}")
+                raise
             finally:
                 self.running.remove(key)
         return self.queries[key]

@@ -189,6 +189,7 @@ mostra os modos de composição. Para investigar um resultado:
 ## Sombras solares
 
 ```python
+del vista.style  # Remove a malha sem iluminação do exemplo anterior
 sol = bim.Environment(
     shadows=True, sun_direction=(3, -4, 5), ambient_intensity=0.5
 )
@@ -208,7 +209,7 @@ sol.shadows = False
 | `Environment.shadows` | `False` | Ativa as sombras da luz direcional |
 | `Environment.shadow_bias` | `0.0001` | Deslocamento de profundidade normalizado, não negativo |
 | `Behavior.cast_shadow` | Automático | Só superfícies opacas projetam sombra por padrão |
-| `Behavior.receive_shadow` | `True` | Recebe sombras nas superfícies Phong |
+| `Behavior.receive_shadow` | `True` | Recebe sombras nas superfícies Phong e PBR |
 
 O mapa nativo do pygfx 0.18 cobre o conjunto visível com 1024 × 1024 pixels.
 Se surgirem manchas, aumente `shadow_bias`
@@ -235,6 +236,8 @@ Cada canal da vista aceita uma definição da família correspondente, uma
 somente o canal escolhido. Trocar `style` preserva os ajustes locais.
 
 ```python
+del vista.environment  # Deixa o estilo decidir sobre as sombras
+del vista.behavior
 sol = bim.Environment(shadows=True, sun_intensity=3)
 maquete = bim.Style(material=bim.Material(color="ivory"), environment=sol)
 vista.style = maquete
@@ -323,6 +326,7 @@ a argila fornece as três. Declarações locais vêm depois das fontes.
 Comente uma linha para retirar uma intervenção.
 
 ```python
+portas = modelo.by_type("IfcDoor")
 maquette = bim.Style(material=(argila, vidro @ janelas), name="Maquette")
 vista.style = (
     maquette,
@@ -391,6 +395,7 @@ A função recebe o próprio elemento ou `IfcSurfaceStyle`. Assim, o mesmo
 estilo pode ser usado em vários arquivos.
 
 ```python
+del vista.material
 nome = bim.element("Name")
 externa = bim.element("Pset_WallCommon.IsExternal")
 vista.style = bim.presets.alert @ (nome == "Fachada norte")
@@ -465,6 +470,8 @@ combina um material com `Behavior(selectable=False, cast_shadow=False)`. Para va
 sem alterar seus outros usos, acrescente os ajustes depois dele:
 
 ```python
+del vista.behavior
+entorno = vista.source - paredes
 ghost = bim.presets.ghost
 vista.style = ghost @ entorno
 interativo = bim.Style(
@@ -515,6 +522,7 @@ realce normal. Por padrão, os elementos são selecionáveis, e estilos
 superiores podem restaurar `selectable=True`.
 
 ```python
+portas = modelo.by_type("IfcDoor")
 estudo = bim.Behavior(selectable=False) @ paredes
 del vista.material
 vista.behavior = estudo, bim.Behavior(selectable=True) @ portas
@@ -616,6 +624,11 @@ estilo. Feche as apresentações antes de substituir a célula que as criou.
 capturar os membros atuais em um `frozenset`. A expressão aceita operações
 com entidades, listas, tuplas, geradores, arquivos, consultas e cursores.
 
+Em `material @ "IfcWall"`, a string identifica uma classe IFC. Nas operações
+de conjunto, strings são itens literais. Para obter as paredes selecionadas,
+use `cursor & modelo.by_type("IfcWall")`. Para removê-las da fonte, use
+`vista.source - modelo.by_type("IfcWall")`.
+
 ```python
 terreno = modelo.by_type("IfcSite")
 edificio = vista.source - terreno
@@ -701,6 +714,10 @@ consumidores de dados compartilhados. `bim.update()` reavalia todas as
 consultas vivas. `bim.update(modelo)` limita a verificação geométrica ao
 arquivo indicado e também reavalia todas as consultas. Nenhuma dessas
 operações relê o disco.
+
+Se uma consulta de seleção falhar, a atualização é cancelada antes de
+publicar os novos conjuntos. A exceção identifica a função. Fechar a
+janela preserva os vínculos da vista enquanto ela estiver em uso.
 
 Se o IFC em memória continua igual, a vista reutiliza os triângulos. Qualquer
 edição no arquivo, inclusive de metadados, pode exigir nova triangulação.
@@ -846,7 +863,7 @@ class SectionMaterial(bim.Material):
 
 
 estudo = SectionMaterial(line_width=2.5, hatch="diagonal")
-estudo.resolve(parede)  # {"line_width": 2.5, "hatch": "diagonal"}
+estudo.resolve()  # {"line_width": 2.5, "hatch": "diagonal"}
 ```
 
 A classe base determina onde o `Setting` atua. Para conteúdo, estenda
