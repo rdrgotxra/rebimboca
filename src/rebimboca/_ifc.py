@@ -6,6 +6,24 @@ from hashlib import sha256
 from weakref import WeakValueDictionary
 
 
+def selector_value(target, path, cache):
+    """Parse each path once per frame using IfcOpenShell's grammar."""
+    from ifcopenshell.util import selector
+
+    # The split parser and evaluator are internal to IfcOpenShell 0.9.
+    key = selector, path
+    if key not in cache:
+        try:
+            grammar = selector.get_element_grammar
+            transform = selector.GetElementTransformer
+            evaluate = selector._get_element_value
+        except AttributeError:
+            return selector.get_element_value(target, path)
+        cache[key] = evaluate, transform().transform(grammar.parse(path))
+    evaluate, keys = cache[key]
+    return evaluate(target, keys)
+
+
 def _surface_parts(model, geometry, positions, indices, normals):
     """Split one triangulation by IFC surface style."""
     import numpy as np

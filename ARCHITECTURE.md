@@ -798,7 +798,8 @@ Para cada par, `Palette.resolve` consulta `_Group.for_surface`. O grupo
 acrescenta os alvos satisfeitos pela superfície ou pelo nome e guarda o
 resultado por superfície durante a vida do quadro. Uma parte oculta ou
 com opacidade declarada zero fica fora do desenho antes do realce. Cada
-apresentação mantém sua própria paleta de até 1.024 variantes gráficas.
+apresentação conserva as variantes gráficas do quadro atual e até 1.024
+variantes inativas para reutilização.
 Uma edição visual pode reutilizar os triângulos de `GeometryStore`.
 
 Em [_material.py](src/rebimboca/_material.py), `appearance` usa a cor e

@@ -80,9 +80,9 @@ class _Query:
         if key not in cache:
             if self.parent is None:
                 if isinstance(self.source, str):
-                    from ifcopenshell.util.selector import get_element_value
+                    from ._ifc import selector_value
 
-                    value = get_element_value(target, self.source)
+                    value = selector_value(target, self.source, cache)
                 else:
                     value = self.source(target)
             else:

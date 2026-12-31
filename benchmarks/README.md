@@ -1,5 +1,11 @@
 # Benchmarks
 
+`poetry run python benchmarks/queries.py <ifc> ...` mede a preparação
+de regras e materiais com a geometria disponível. Mostra a mediana de
+cinco passagens após aquecimento e quantas partes reutilizaram o material
+na última passagem. Sem arquivos, executa apenas as escalas sintéticas
+com 1.000 e 1.050 cores.
+
 Sondas locais que dependem de APIs internas e de um adaptador WGPU
 offscreen. Não formam uma suíte automatizada.
 

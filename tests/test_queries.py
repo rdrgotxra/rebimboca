@@ -14,6 +14,43 @@ from .test_ifc import _wall
 from .test_material import _two_parts
 
 
+def test_selector_parses_once_per_frame_and_reads_each_target(monkeypatch):
+    from ifcopenshell.util import selector
+
+    model = ifcopenshell.file()
+    a = model.createIfcWall(Name="red")
+    b = model.createIfcWall(Name="blue")
+    view = bim.View(a, b, material=bim.Material(color=bim.element("Name")))
+    grammar = selector.get_element_grammar
+    parse = Mock(wraps=grammar.parse)
+    monkeypatch.setattr(grammar, "parse", parse)
+    groups = view._visible()
+    assert groups[a].base[0]["color"] == "red"
+    assert groups[b].base[0]["color"] == "blue"
+    parse.assert_called_once_with("Name")
+    a.Name = "green"
+    assert view._visible()[a].base[0]["color"] == "green"
+    assert parse.call_count == 2
+
+
+def test_palette_retains_active_colors_and_bounds_inactive_cache(monkeypatch):
+    from rebimboca import _material
+
+    monkeypatch.setattr(_material, "_CACHE_LIMIT", 2)
+    colors = bim.element(lambda item: item)
+    view = bim.View(
+        "red", "blue", "green", material=bim.Material(color=colors)
+    )
+    palette = Palette()
+    visible = view._visible()
+    shapes = {item: {None: None} for item in visible}
+    first = palette.resolve(visible, shapes)
+    second = palette.resolve(visible, shapes)
+    assert all(first[k].material is second[k].material for k in first)
+    palette.resolve({}, {})
+    assert len(palette._materials) == 2
+
+
 def test_element_paths_missing_values_and_live_cursor():
     model = ifcopenshell.file()
     wall = model.createIfcWall(Name="North")

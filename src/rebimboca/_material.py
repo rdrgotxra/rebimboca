@@ -267,6 +267,7 @@ class Palette:
         """Reuse matching appearances within a presentation."""
         originals = {}
         variants = {}
+        active = set()
         parts = {}
         for element, shape in shapes.items():
             if shape is None:
@@ -286,19 +287,31 @@ class Palette:
                                 surface
                             )
                         variants[pair] = self._variant(
-                            base, presented, originals[surface], shadows
+                            base,
+                            presented,
+                            originals[surface],
+                            shadows,
+                            active,
                         )
                 variant = variants[pair]
                 if variant is not None:
                     parts[element, surface] = Part(occurrence, *variant)
+        excess = len(self._materials) - len(active) - _CACHE_LIMIT
+        if excess > 0:
+            # Keep active finishes even when a scale spans many colors.
+            for key in tuple(self._materials):
+                if key not in active:
+                    del self._materials[key]
+                    excess -= 1
+                    if not excess:
+                        break
         return parts
 
-    def _variant(self, base, presented, original, shadows):
+    def _variant(self, base, presented, original, shadows, active):
         key = appearance(presented, original)
+        active.add(key)
         if key not in self._materials:
             self._materials[key] = _make(key)
-            if len(self._materials) > _CACHE_LIMIT:
-                self._materials.pop(next(iter(self._materials)))
         return (
             self._materials[key],
             shadows and _casts(base, original),
