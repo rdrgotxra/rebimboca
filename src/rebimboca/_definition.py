@@ -557,29 +557,31 @@ def _values(
         domain=domain,
         evaluation=evaluation,
     ):
-        values = node._declared
-        for name, value in values.items():
+        for name, value in node._declared.items():
+            if name in result or name in pending:
+                if trace is not None:
+                    if isinstance(value, _Query):
+                        trace(index, path, node, name, None, "unevaluated")
+                    else:
+                        trace(index, path, node, name, value, "overridden")
+                continue
             if conditional:
                 value = PENDING
             elif isinstance(value, _Query):
-                if name in result or name in pending:
-                    if trace is not None:
-                        trace(index, path, node, {name: value})
-                    continue
                 value = evaluation.read(
                     value, _class_setting(type(node), name)
                 )
                 if value is None:
                     if trace is not None:
-                        trace(index, path, node, {name: _MISSING})
+                        trace(index, path, node, name, None, "missing")
                     continue
-            if trace is not None:
-                trace(index, path, node, {name: value})
-            if name in result or name in pending:
-                continue
             if value is PENDING:
                 pending.add(name)
+                if trace is not None:
+                    trace(index, path, node, name, None, "pending")
                 continue
+            if trace is not None:
+                trace(index, path, node, name, value, "winner")
             if protected is not None and any(
                 isinstance(item, _Restriction)
                 and cursor in inputs(item.groups)

@@ -427,11 +427,22 @@ são valores válidos. Uma face sem acabamento IFC usa as regras gerais.
 
 `vista.resolve(elemento)` omite propriedades cuja decisão depende de
 uma consulta de superfície. `vista.explain(elemento)` marca essas decisões
-com `pending=True`. Passe `surface=acabamento` para avaliar o par.
-Quando um dado não existe, a consulta não contribui e `explain` registra
-a decisão com `missing=True`. Quando há uma vencedora, ela aparece em
-primeiro lugar em `decisions`. Se a primeira entrada tiver `pending=True`
-ou `missing=True`, ainda não há vencedora para essa propriedade.
+com `status="pending"`. Passe `surface=acabamento` para avaliar o par.
+Em `decisions`, as entradas seguem a prioridade da mais alta à mais baixa.
+O campo `status` explica o resultado de cada contribuição:
+
+| `status` | Significado |
+|---|---|
+| `winner` | Determinou o valor apresentado, incluindo eventual realce da seleção. |
+| `overridden` | Uma contribuição de prioridade maior prevaleceu ou está pendente. |
+| `missing` | A consulta retornou `None`; a próxima contribuição pode valer. |
+| `pending` | Falta o alvo necessário para decidir a propriedade. |
+| `unevaluated` | A prioridade dispensou a execução da consulta. |
+
+Nos três últimos casos, `value` é `None`. Para uma consulta declarada
+como valor, `query` conserva a expressão. `resolved` continua mostrando
+o resultado antes do realce da seleção.
+
 Use funções sem efeitos colaterais. Elas são
 avaliadas durante a resolução: uma função que lê geometria pode custar caro
 e roda antes da tesselação da apresentação. Prefira `element` quando o

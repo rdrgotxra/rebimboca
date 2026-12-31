@@ -347,8 +347,9 @@ Todos os presets são `Style`; aplique-os com `vista.style`.
 
 1. Confira `elemento in vista`. Um estilo não recoloca elementos excluídos.
 2. Consulte `vista.explain()` para o fundo e `vista.explain(elemento)` para
-   investigar um elemento. Em `decisions`, a primeira contribuição de cada
-   propriedade vence entre materiais e comportamentos. Cada entrada mostra `layer`,
+   investigar um elemento. Em `decisions`, procure `status == "winner"`
+   para encontrar a origem do valor apresentado. A ordem é de prioridade
+   decrescente, inclusive para consultas sem dados. Cada entrada mostra `layer`,
    `definition`, `value` e o caminho completo em `path`. Antes de editar
    um estilo compartilhado, confira as outras vistas conhecidas que
    podem ser afetadas. Chave ausente em

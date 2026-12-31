@@ -37,7 +37,7 @@ def test_element_paths_missing_values_and_live_cursor():
     assert view.resolve(door) == {}
     assert view.explain(wall)["presented"]["color"] == "blue"
     report = view.explain(door)
-    assert report["decisions"]["selectable"][0]["missing"] is True
+    assert report["decisions"]["selectable"][0]["status"] == "missing"
     assert report["decisions"]["selectable"][0]["query"] is exterior
     assert view._visible()[wall].base[1]["color"] == "blue"
     cursor.set()
@@ -53,21 +53,36 @@ def test_missing_queries_yield_to_winner_or_pending_surface():
     other = bim.Material(color=bim.element(lambda item: None))
     view = bim.View(model, material=(base, missing, other))
     report = view.explain(wall)
-    winner, first, second = report["decisions"]["color"]
+    first, second, winner = report["decisions"]["color"]
+    assert winner["status"] == "winner"
     assert winner["definition"] is base
     assert winner["value"] == report["resolved"]["color"] == "red"
-    assert first["missing"] and first["definition"] is other
-    assert second["missing"] and second["definition"] is missing
+    assert first["status"] == "missing" and first["definition"] is other
+    assert second["status"] == "missing" and second["definition"] is missing
 
     finish = bim.Material(color=bim.surface(lambda item: "blue"))
     view.material = base, finish, missing
     report = view.explain(wall)
     assert "color" not in report["resolved"]
-    pending, skipped, fallback = report["decisions"]["color"]
-    assert pending["pending"] and pending["definition"] is finish
-    assert skipped["missing"] and fallback["definition"] is base
+    skipped, pending, fallback = report["decisions"]["color"]
+    assert pending["status"] == "pending" and pending["definition"] is finish
+    assert skipped["status"] == "missing"
+    assert fallback["status"] == "overridden"
     report = view.explain(wall, surface=frame)
-    assert report["decisions"]["color"][0]["value"] == "blue"
+    assert report["decisions"]["color"][1]["value"] == "blue"
+
+
+def test_explain_never_evaluates_shadowed_queries():
+    read = Mock(side_effect=AssertionError("Unexpected query"))
+    query = bim.element(read)
+    base = bim.Material(color=query)
+    paint = bim.Material(base, color="red")
+    winner, skipped = paint.explain("wall")["decisions"]["color"]
+    assert winner["status"] == "winner"
+    assert skipped["status"] == "unevaluated"
+    assert skipped["value"] is None
+    assert skipped["query"] is query
+    read.assert_not_called()
 
 
 def test_model_update_with_query_resets_framing():
@@ -94,7 +109,7 @@ def test_surface_paths_pending_and_rendered_appearance():
     rule = acrylic @ "ifcwall" @ (transparency > 0)
     view = bim.View(model, style=bim.Style(material=(paper, rule)))
     assert view.resolve(wall) == {"roughness": 0.8}
-    assert view.explain(wall)["decisions"]["color"][0]["pending"]
+    assert view.explain(wall)["decisions"]["color"][0]["status"] == "pending"
     assert view.resolve(wall, surface=frame) == paper.declared
     report = view.explain(wall, surface=glass)
     assert report["resolved"] == {

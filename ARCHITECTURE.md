@@ -283,10 +283,10 @@ Há dois percursos com finalidades distintas:
   uma parede recebe a primeira contribuição mesmo se falhar na segunda.
 
 `explain` registra em `decisions` cada caminho completo, inclusive os de
-uma fonte repetida ou de uma declaração que perdeu prioridade. A vencedora
-aparece primeiro, seguida das demais entradas em ordem de prioridade.
-Se a primeira entrada indica `pending` ou `missing`, a propriedade ficou
-sem vencedora. `definition` identifica o objeto que
+uma fonte repetida ou de uma declaração que perdeu prioridade. O percurso
+mantém a prioridade decrescente. `_values` informa o `status` ao registrar
+cada entrada. Se o realce vencer, `explain` marca a contribuição anterior
+como `overridden` e a da seleção como `winner`. `definition` identifica o objeto que
 declarou o valor. O desenho dispensa esse registro.
 
 ### View como ponto de encontro
@@ -309,7 +309,7 @@ source=None, style=None, material=None, behavior=None, environment=None, camera=
 | `view.camera` | Tupla de ajustes locais; limpar restaura a câmera herdada ou a navegação livre |
 | `view.name`, `view.description` | Rótulo editável usado no título e descrição editável |
 | `view.resolve(element, surface=s)` | Fora da fonte devolve `{"visible": False}`. Dentro, reúne materiais e comportamentos sem realce. Omita `surface` para testar só o elemento |
-| `view.explain(element, surface=s)` | Expõe `content`, `resolved`, `presented` e `decisions`, com `layer`, `definition`, `path` e `value` |
+| `view.explain(element, surface=s)` | Expõe `content`, `resolved`, `presented` e `decisions`, com `layer`, `definition`, `path`, `value` e `status` |
 | `view.resolve()`, `view.explain()` | Consultam decisões globais, como o fundo |
 
 `visible=False` ou `opacity=0` podem ocultar apenas uma superfície.
@@ -326,9 +326,9 @@ consultas adiadas. Uma restrição pode combinar conjuntos e predicados.
 Só os conjuntos entram nas dependências de seleção. `_walk` verifica
 os predicados no alvo corrente e `_values` valida os valores calculados
 com o `Setting` de origem. Uma consulta sem dado cede a vez à próxima
-declaração; na inspeção, a decisão recebe `missing=True`. Na inspeção,
-uma consulta sem o alvo necessário mantém a decisão pendente e impede
-que um valor anterior pareça definitivo.
+declaração (`missing`). Uma consulta sem o alvo necessário mantém a decisão
+pendente (`pending`). Consultas encobertas permanecem em `query` com
+`status="unevaluated"` e `value=None`, sem executar a função.
 
 `Evaluation` compartilha resultados por identidade da consulta e entidade
 durante uma leitura pontual ou quadro. `_visible` inclui o elemento na

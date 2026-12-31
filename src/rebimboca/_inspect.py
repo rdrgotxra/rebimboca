@@ -1,15 +1,9 @@
 """Describe definitions and trace individual display decisions."""
 
 from . import _ifc
-from ._definition import (
-    _MISSING,
-    _Definition,
-    _Restriction,
-    resolve,
-    source_of,
-)
+from ._definition import _Definition, _Restriction, resolve, source_of
 from ._material import appearance
-from ._query import PENDING, _Query
+from ._query import _Query
 
 
 def describe_style(item, depth=4):
@@ -59,29 +53,17 @@ class _Trace:
         self.layers = layers
         self.decisions = {}
 
-    def __call__(self, index, path, node, values):
-        layer = self.layers[index][0]
-        for key, value in values.items():
-            decision = {
-                "layer": layer,
-                "definition": node,
-                "path": path,
-                "value": None
-                if value is PENDING or value is _MISSING
-                else value,
-            }
-            if value is PENDING:
-                decision["pending"] = True
-            if value is _MISSING:
-                decision["missing"] = True
-            if isinstance(node._declared[key], _Query):
-                decision["query"] = node._declared[key]
-            entries = self.decisions.setdefault(key, [])
-            # Missing values yield even to a pending decision.
-            if entries and entries[0].get("missing") and value is not _MISSING:
-                entries.insert(0, decision)
-            else:
-                entries.append(decision)
+    def __call__(self, index, path, node, key, value, status):
+        decision = {
+            "layer": self.layers[index][0],
+            "definition": node,
+            "path": path,
+            "value": value,
+            "status": status,
+        }
+        if isinstance(node._declared[key], _Query):
+            decision["query"] = node._declared[key]
+        self.decisions.setdefault(key, []).append(decision)
 
 
 def _trace(layers, element, surface, *, domain="content", feedback=None):
@@ -164,9 +146,11 @@ def explain(view, element, surface):
         for key, value in feedback["resolved"].items():
             if key not in protected:
                 presented[key] = value
-                report["decisions"].setdefault(key, [])[:0] = feedback[
-                    "decisions"
-                ][key]
+                entries = report["decisions"].setdefault(key, [])
+                for entry in entries:
+                    if entry["status"] == "winner":
+                        entry["status"] = "overridden"
+                entries[:0] = feedback["decisions"][key]
         report["resolved"] = presented
         details = report["appearance"]
         details["resolved"] = presented

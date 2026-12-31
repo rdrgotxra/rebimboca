@@ -27,6 +27,13 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
             report["presented"],
         )
         choices = report["decisions"]["color"]
+        assert [item["status"] for item in choices] == [
+            "winner",
+            "overridden",
+            "overridden",
+        ]
+        assert choices[0]["value"] == report["presented"]["color"]
+        assert choices[1]["value"] == report["resolved"]["color"]
         assert [item["layer"] for item in choices] == [
             "selection",
             "style",
