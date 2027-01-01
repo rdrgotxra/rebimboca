@@ -27,7 +27,7 @@ poetry run rebimboca
 
 No console, substitua o caminho pelo do seu arquivo IFC. O console já
 importa a Rebimboca como `bim`, o IfcOpenShell como `ifc` e as bibliotecas
-`style` (atalho `s`) e `camera` (atalho `c`).
+`style` (`s`), `material` (`m`), `scene` e `camera` (`c`).
 
 ```python
 modelo = ifc.open("projeto.ifc")
@@ -62,7 +62,18 @@ A última declaração aplicável vence **por propriedade**. A câmera é indepe
 | Catálogo | Objetos |
 |---|---|
 | `s` | `maquette`, `ghost`, `hidden`, `visible`, `highlight`, `alert`, `selected`, `default`, `night`, `studio`, `cardboard`, `acrylic`, `glass`, `wood`, `concrete` |
+| `m` | `cardboard`, `acrylic`, `glass`, `wood`, `concrete` |
+| `scene` | `night`, `studio` |
 | `c` | `isometric`, `top` |
+
+Explore acabamentos em `m` e ambientações em `scene`. Os dois catálogos
+compartilham os estilos de `s`. Use `@` para localizar um acabamento e
+aplique a iluminação sem restrição:
+
+```python
+assert m.wood is s.wood and scene.studio is s.studio
+vista.style = s.maquette, m.wood(roughness=0.8) @ "IfcDoor", scene.studio
+```
 
 `s.maquette` aplica papelão às partes opacas ou sem acabamento e
 acrílico com opacidade 0,35 às superfícies com transparência IFC positiva.

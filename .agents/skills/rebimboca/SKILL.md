@@ -35,7 +35,8 @@ description: >-
   `painel = vista.present(canvas)`. Use `painel.view = outra` para trocar
   a vista e `painel.close()` ao descartar.
 - **Abrir uma janela** — Na raiz do projeto, `poetry run rebimboca` inicia um
-  console com `bim`, `ifc`, `style` (`s`) e `camera` (`c`) já importados. Use `bim.View(source=modelo)`.
+  console com `bim`, `ifc`, `style` (`s`), `material` (`m`), `scene` e
+  `camera` (`c`) já importados. Use `bim.View(source=modelo)`.
   `vista.show()` abre ou reutiliza a janela. Em um script comum, a chamada
   bloqueia até a janela fechar. Confira a janela pelo título
   `Rebimboca - <name>` e pelo processo; fechar a janela encerra `show()` com

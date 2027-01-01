@@ -61,7 +61,7 @@ O ponto de entrada é [__init__.py](src/rebimboca/__init__.py). Consulte `__all_
 |---|---|---|
 | `View` | O que estou estudando? | Fonte, estilo, ambiente, cursor e câmera opcional |
 | `Style` | Como representar? | Fontes ordenadas e declarações locais de conteúdo e ambiente |
-| `style`, `camera` | O que posso aplicar diretamente? | Estilos e câmeras compartilhados |
+| `style`, `material`, `scene`, `camera` | O que posso aplicar diretamente? | Estilos e câmeras compartilhados |
 | `Setting` | Como declarar uma propriedade numa subclasse? | Descriptor com validação e notificação |
 | `Selection` | Quais elementos podem mudar por interação? | Cursor mutável e callback opcional |
 | `selection` | Qual cursor as vistas usam por padrão? | Uma instância compartilhada de Selection |
@@ -812,8 +812,11 @@ preservam os valores declarados mesmo quando estão inativos.
 
 ### Presets são objetos compartilhados
 
-Os catálogos `style` e `camera` expõem objetos compartilhados, disponíveis
-como `s` e `c` no console. `presets` reexporta os sete estilos originais.
+`material` define acabamentos e `scene` define ambientações. `style` reexporta
+esses mesmos objetos. A divisão orienta a descoberta; qualquer preset dessas
+coleções aceita todos os ajustes de `Style`. O console oferece `s`, `m` e `c`
+para `style`, `material` e `camera`, além de `scene` por extenso.
+`presets` reexporta os sete estilos originais.
 
 `style.maquette` combina `style.cardboard` e `style.acrylic` com uma
 consulta de superfície. A restrição da maquete afeta os dois acabamentos e
@@ -948,9 +951,10 @@ gráfica ou evitar ciclos durante a importação. O sentido das notificações
 em execução pode ser inverso.
 
 ```text
-__init__ → _definition, _view, _style, _selection, _runtime, _camera, presets, style, camera
+__init__ → _definition, _view, _style, _selection, _runtime, _camera, presets, style, material, scene, camera
 presets → style, _selection, _definition
-style → _style, _definition, _query, _selection, _ifc
+style → material, scene, _style, _definition, _query, _selection, _ifc
+material, scene → _style
 _style → _definition, _validate; sob demanda: _material
 _material → _style, _ifc, pygfx (sob demanda)
 _definition → _ifc, _selection, _validate, _query; sob demanda: _runtime, _inspect, _style e _camera

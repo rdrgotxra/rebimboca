@@ -5,6 +5,8 @@ from ._definition import Setting as _Setting
 from ._query import surface as _surface
 from ._selection import selection as _selection
 from ._style import Style as _Style
+from .material import acrylic, cardboard, concrete, glass, wood
+from .scene import night, studio
 
 __all__ = [
     "acrylic",
@@ -44,31 +46,10 @@ ghost = _Ghost(
     selectable=False,
     cast_shadow=False,
 )
-cardboard = _Style(color="#c4a77d", model="pbr", roughness=0.95, opacity=1)
-acrylic = _Style(color="#c6e3eb", model="pbr", roughness=0.12, opacity=0.35)
-glass = _Style(color="#afcfdf", model="pbr", roughness=0.06, opacity=0.2)
-concrete = _Style(color="#bcbab4", model="pbr", roughness=0.9)
-wood = _Style(color="#ac784f", model="pbr", roughness=0.65)
 
 hidden = _Style(visible=False)
 visible = _Style(visible=True)
 default = _Style(selected @ _selection, background="#e3e9ee")
-
-studio = _Style(
-    background="#f5f2ec",
-    ambient_intensity=0.8,
-    sun_intensity=2,
-    sun_direction=(3, -4, 5),
-    shadows=True,
-)
-night = _Style(
-    background="#070c18",
-    ambient_color="#a8bde8",
-    ambient_intensity=0.45,
-    sun_color="#d6e5ff",
-    sun_intensity=0.8,
-    sun_direction=(-3, 2, 2),
-)
 
 
 def _transparent(surface):

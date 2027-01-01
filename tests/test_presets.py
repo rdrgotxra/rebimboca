@@ -13,6 +13,8 @@ from .models import _two_parts
     ("library", "family"),
     [
         (style, bim.Style),
+        (bim.material, bim.Style),
+        (bim.scene, bim.Style),
         (camera, bim.Camera),
     ],
 )
@@ -20,6 +22,17 @@ def test_each_library_exports_only_its_own_family(library, family):
     assert library.__all__
     for name in library.__all__:
         assert isinstance(getattr(library, name), family)
+
+
+@pytest.mark.parametrize("library", [bim.material, bim.scene])
+def test_collections_share_styles_and_keep_their_editorial_scope(library):
+    for name in library.__all__:
+        preset = getattr(library, name)
+        assert getattr(style, name) is preset
+        values = preset.resolve()
+        assert values
+        for key in values:
+            assert getattr(bim.Style, key).scene is (library is bim.scene)
 
 
 def test_original_presets_share_the_same_objects():

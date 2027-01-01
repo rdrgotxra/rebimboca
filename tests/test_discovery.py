@@ -118,10 +118,10 @@ def test_console_exposes_libraries_without_importing_classes():
         exec(startup.read(), shell)  # noqa: S102
     assert shell["s"] is bim.style and shell["c"] is bim.camera
     assert "bim" in shell
-    for name in ("style", "camera"):
+    assert shell["m"] is bim.material
+    for name in ("style", "material", "scene", "camera"):
         assert shell[name] is getattr(bim, name)
     for name in (
-        "material",
         "behavior",
         "environment",
         "Project",

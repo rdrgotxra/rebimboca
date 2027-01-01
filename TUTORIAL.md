@@ -49,14 +49,17 @@ A mesma vista pode rodar em três ambientes:
 
 ## 2. Explorar o catálogo
 
-No console, `s` abre o catálogo de estilos e `c` o de câmeras. Em scripts:
+No console, explore estilos em `s`, acabamentos em `m`, ambientações em
+`scene` e câmeras em `c`. Em scripts:
 
 ```python
 from rebimboca import camera as c
+from rebimboca import material as m
+from rebimboca import scene
 from rebimboca import style as s
 
 paredes = modelo.by_type("IfcWall")
-vista.style = s.maquette, s.night
+vista.style = s.maquette, m.wood @ "IfcDoor", scene.night
 vista.camera = c.isometric
 vista.style += (s.ghost @ paredes,)
 ```
