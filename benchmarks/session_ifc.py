@@ -65,12 +65,12 @@ def measure(path, offscreen, ifc_class="IfcBeam"):
     }
     cursor = bim.Selection()
     targets = model.by_type(ifc_class)
-    rule = bim.presets.hidden.behavior[0] @ (cursor & targets)
+    rule = bim.presets.hidden @ (cursor & targets)
     views = [
         bim.View(
             source=model,
             selection=bim.Selection(),
-            style=bim.Style(behavior=rule),
+            style=rule,
         )
         for _ in range(4)
     ]

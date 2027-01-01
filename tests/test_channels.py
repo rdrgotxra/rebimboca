@@ -11,14 +11,12 @@ from .models import _wall
 
 
 def test_restricted_scene_is_global_through_nested_styles_and_empty_scopes():
-    paper = bim.Environment(background="ivory", shadows=True)
-    sun = bim.Environment(background="gray", sun_intensity=2)
-    mixed = bim.Style(bim.style.hidden, environment=sun)
+    paper = bim.Style(background="ivory", shadows=True)
+    sun = bim.Style(background="gray", sun_intensity=2)
+    mixed = bim.Style(bim.style.hidden, sun)
     restricted = mixed @ "wall" @ "wall"
     study = bim.Style(restricted)
-    view = bim.View(
-        "wall", "door", style=(bim.Style(environment=paper), study @ [])
-    )
+    view = bim.View("wall", "door", style=(bim.Style(paper), study @ []))
     assert view.resolve("wall") == {}
     assert view.resolve() == {
         "background": "gray",
@@ -44,7 +42,7 @@ def test_environment_only_style_ignores_content_predicates():
         pytest.fail("A global setting must not read an element")
 
     view = bim.View("wall", style=bim.style.night @ bim.element(unexpected))
-    assert view.resolve() == bim.environment.night.resolve()
+    assert view.resolve() == bim.style.night.resolve()
     assert view.resolve("wall") == {}
     assert view.explain("wall")["resolved"] == {}
     assert "wall" in view._visible()
@@ -53,10 +51,10 @@ def test_environment_only_style_ignores_content_predicates():
 def test_replacing_the_representation_preserves_the_camera():
     view = bim.View("wall", style=bim.style.hidden, camera=bim.camera.top)
     view.style = bim.Style(bim.style.concrete, bim.style.night)
-    assert view.resolve("wall") == bim.material.concrete.resolve()
+    assert view.resolve("wall") == bim.style.concrete.resolve()
     assert view.camera == (bim.camera.top,)
     del view.style
-    assert view.resolve() == bim.environment.default.resolve()
+    assert view.resolve() == bim.style.default.resolve()
     assert view.camera == (bim.camera.top,)
 
 
@@ -69,9 +67,6 @@ def test_positional_composition_rejects_replacement_at_declaration():
     "key, family",
     [
         ("style", bim.Style),
-        ("material", bim.Material),
-        ("behavior", bim.Behavior),
-        ("environment", bim.Environment),
         ("camera", bim.Camera),
     ],
 )
@@ -86,9 +81,7 @@ def test_descriptors_share_rules_but_only_views_allow_replacement(key, family):
             continue
         assert isinstance(descriptor, Composition)
         assert descriptor.family is family
-        assert descriptor.restrictions is (
-            family not in (bim.Environment, bim.Camera)
-        )
+        assert descriptor.restrictions is (family is bim.Style)
         assert family.__name__ in descriptor.__doc__
     if local:
         assert local.replaceable
@@ -100,7 +93,7 @@ def test_descriptors_share_rules_but_only_views_allow_replacement(key, family):
 
 
 def test_replacement_rebinds_before_notifying_once(monkeypatch):
-    class Paint(bim.Material):
+    class Paint(bim.Style):
         def __eq__(self, other):
             raise AssertionError("Shared definitions compare by identity")
 
@@ -117,18 +110,18 @@ def test_replacement_rebinds_before_notifying_once(monkeypatch):
 
     monkeypatch.setattr(_runtime, "refresh", observe)
     first, second = Paint(color="red"), Paint(color="red")
-    base = bim.Style(material=first)
+    base = bim.Style(first)
     plan = Plan(style=base)
     plan.style = base
     with pytest.raises(TypeError):
-        plan.style += (bim.Style(material=(bim.Behavior(),)),)
+        plan.style += (bim.Camera(),)
     assert not events
-    plan.style = bim.Style(material=second)
+    plan.style = bim.Style(second)
     assert len(events) == 1
     definitions, scene_only = events[0]
     assert second in definitions and first not in definitions
     assert not scene_only
-    plan.style += (bim.Style(environment=(bim.Environment(shadows=True),)),)
+    plan.style += (bim.Style(bim.Style(shadows=True)),)
     del plan.style
     assert [scene for _, scene in events] == [False, True, False]
 
@@ -136,37 +129,29 @@ def test_replacement_rebinds_before_notifying_once(monkeypatch):
 @pytest.mark.parametrize(
     "key, item",
     [
-        ("material", bim.Material()),
-        ("material", bim.Material() @ "wall"),
-        ("behavior", bim.Behavior()),
-        ("behavior", bim.Behavior() @ "wall"),
-        ("environment", bim.Environment()),
+        ("material", bim.Style()),
+        ("material", bim.Style() @ "wall"),
+        ("behavior", bim.Style()),
+        ("behavior", bim.Style() @ "wall"),
+        ("environment", bim.Style()),
     ],
 )
-def test_style_requires_named_non_style_sources(key, item):
-    with pytest.raises(TypeError, match=f"Style\\({key}="):
-        bim.Style(bim.Style(), item)
-    style = bim.Style(**{key: item})
-    assert style.composition == ()
-    assert getattr(style, key) == (item,)
-    with pytest.raises(AttributeError):
-        setattr(style, key, ())
+def test_style_rejects_obsolete_channels(key, item):
+    with pytest.raises(TypeError, match=key):
+        bim.Style(**{key: item})
+    assert not hasattr(bim.Style(), key)
 
 
 def test_promoting_a_view_preserves_precedence_and_sharing():
-    base = bim.Style(material=bim.Material(color="white", opacity=0.6))
-    accent = bim.Style(material=bim.Material(color="blue")) @ "wall"
-    tint = bim.Material(color="red")
-    scene = bim.Environment(shadows=True)
+    base = bim.Style(bim.Style(color="white", opacity=0.6))
+    accent = bim.Style(bim.Style(color="blue")) @ "wall"
+    tint = bim.Style(color="red")
+    scene = bim.Style(shadows=True)
     view = bim.View(
         source=("wall", "door"),
         style=(
             *(base, accent),
-            bim.Style(
-                material=tint @ "door",
-                behavior=bim.presets.hidden.behavior[0] @ "wall",
-                environment=scene,
-            ),
+            bim.Style(tint @ "door", bim.presets.hidden @ "wall", scene),
         ),
     )
     study = bim.Style(*view.style)
@@ -195,7 +180,7 @@ def test_promoting_a_view_preserves_precedence_and_sharing():
     assert other.explain("door")["decisions"]["color"][0]["path"] == (
         study,
         view.style[-1],
-        view.style[-1].material[0],
+        view.style[-1].composition[0],
     )
     del view.style
     assert view.resolve("door") == {}
@@ -205,7 +190,7 @@ def test_promoting_a_view_preserves_precedence_and_sharing():
 @pytest.mark.parametrize(
     "key, family, wrong",
     [
-        ("style", bim.Style, bim.Material),
+        ("style", bim.Style, bim.Camera),
         ("camera", bim.Camera, bim.Style),
     ],
 )
@@ -236,20 +221,16 @@ def test_channel_normalization_and_atomic_replacement(key, family, wrong):
 
 
 def test_style_layers_preserve_priority_and_retain_paths():
-    sun = bim.Environment(shadows=True, sun_intensity=3)
-    paint = bim.Material(color="ivory")
-    base = bim.Style(material=paint, environment=sun)
-    glass = bim.Material(opacity=0.3) @ "Glass"
-    study = bim.Style(base, material=glass)
+    sun = bim.Style(shadows=True, sun_intensity=3)
+    paint = bim.Style(color="ivory")
+    base = bim.Style(paint, sun)
+    glass = bim.Style(opacity=0.3) @ "Glass"
+    study = bim.Style(base, glass)
     view = bim.View(source="w", style=study)
-    view.style += (bim.Style(material=(bim.Material(color="red") @ "w",)),)
-    view.style += (
-        bim.Style(behavior=(bim.Behavior(selectable=False) @ "Glass",)),
-    )
-    view.style += (bim.Style(environment=(bim.Environment(sun_intensity=1),)),)
-    view.style += (
-        bim.Style(environment=(bim.Environment(background="white"),)),
-    )
+    view.style += (bim.Style(bim.Style(color="red") @ "w"),)
+    view.style += (bim.Style(bim.Style(selectable=False) @ "Glass"),)
+    view.style += (bim.Style(bim.Style(sun_intensity=1)),)
+    view.style += (bim.Style(bim.Style(background="white")),)
     assert view.resolve() == {
         "background": "white",
         "shadows": True,
@@ -264,7 +245,7 @@ def test_style_layers_preserve_priority_and_retain_paths():
     assert [x["layer"] for x in choices] == ["style", "style"]
     assert choices[1]["path"] == (study, base, sun)
     assert view.explain("w")["decisions"]["color"][0]["layer"] == "style"
-    assert study.resolve() == {"color": "ivory"}
+    assert study.resolve() == {"color": "ivory", **sun.declared}
     view.style = study @ "other" @ "w"
     assert view.resolve("w") == {}
     assert view.resolve()["sun_intensity"] == 3
@@ -274,11 +255,11 @@ def test_style_layers_preserve_priority_and_retain_paths():
 
 def test_shared_overrides_and_inherited_shadows_update_open_views():
     model, wall = _wall(0)
-    scene = bim.Environment(shadows=True)
-    paint = bim.Material(color="red")
-    study = bim.Style(environment=scene)
+    scene = bim.Style(shadows=True)
+    paint = bim.Style(color="red")
+    study = bim.Style(scene)
     a, b = [
-        bim.View(source=model, style=(study, bim.Style(material=paint)))
+        bim.View(source=model, style=(study, bim.Style(paint)))
         for _ in range(2)
     ]
     try:
@@ -291,7 +272,7 @@ def test_shared_overrides_and_inherited_shadows_update_open_views():
 
         assert shadows() == [True, True]
         original = a.style
-        a.style += (bim.Style(environment=bim.Environment(shadows=False)),)
+        a.style += (bim.Style(bim.Style(shadows=False)),)
         assert shadows() == [False, True]
         paint.color = "orange"
         assert a.resolve(wall) == b.resolve(wall) == {"color": "orange"}
@@ -300,7 +281,7 @@ def test_shared_overrides_and_inherited_shadows_update_open_views():
         a.style = original
         scene.shadows = True
         assert shadows() == [True, True]
-        a.style = bim.Style(material=bim.Material(color="blue"))
+        a.style = bim.Style(color="blue")
         assert shadows() == [False, True]
         assert a.resolve(wall)["color"] == "blue"
         a.style += (bim.Style(study),)

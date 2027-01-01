@@ -36,33 +36,32 @@ def _image(panel):
 
 
 def test_defaults_and_validation():
-    assert bim.Environment.shadows.default is False
-    assert not bim.Behavior.cast_shadow.has_default
-    assert bim.Behavior.receive_shadow.default is True
+    assert bim.Style.shadows.default is False
+    assert not bim.Style.cast_shadow.has_default
+    assert bim.Style.receive_shadow.default is True
     assert bim.presets.ghost.resolve()["cast_shadow"] is False
     for name in ("cast_shadow", "receive_shadow"):
         with pytest.raises(TypeError, match=name):
-            bim.Behavior(**{name: 1})
+            bim.Style(**{name: 1})
     with pytest.raises(TypeError, match="shadows"):
-        bim.Environment(shadows=1)
+        bim.Style(shadows=1)
     for bad in (False, np.inf, np.nan, -0.1):
         with pytest.raises((TypeError, ValueError), match="shadow_bias"):
-            bim.Environment(shadow_bias=bad)
+            bim.Style(shadow_bias=bad)
 
 
 @pytest.mark.parametrize("origin", [0, 6_000_000])
 def test_sun_cast_and_receive_change_pixels_without_reframing(origin):
     models, caster, receiver = _walls(origin)
-    sun = bim.Environment(sun_direction=(1, -1, 0.2), ambient_intensity=0.2)
-    cast, receive = bim.Behavior(), bim.Behavior()
+    sun = bim.Style(sun_direction=(1, -1, 0.2), ambient_intensity=0.2)
+    cast, receive = bim.Style(), bim.Style()
     view = bim.View(
         source=models,
         style=(
             bim.Style(
-                material=bim.Material(color="white"),
-                behavior=(cast @ caster, receive @ receiver),
+                bim.Style(color="white"), cast @ caster, receive @ receiver
             ),
-            bim.Style(environment=sun),
+            bim.Style(sun),
         ),
     )
     panel = _panel(view)
@@ -102,19 +101,17 @@ def test_sun_cast_and_receive_change_pixels_without_reframing(origin):
 
 def test_surface_rules_split_only_active_batches_and_preserve_picking():
     model, wall, red, blue = _two_parts()
-    scene = bim.Environment()
-    behavior = bim.Behavior(cast_shadow=False, receive_shadow=False)
+    scene = bim.Style()
+    behavior = bim.Style(cast_shadow=False, receive_shadow=False)
     view = bim.View(
         source=model,
         style=(
             bim.Style(
-                material=bim.Material(color="white", opacity=0.5),
-                behavior=(
-                    bim.Behavior(cast_shadow=True) @ blue,
-                    behavior @ wall @ red,
-                ),
+                bim.Style(color="white", opacity=0.5),
+                bim.Style(cast_shadow=True) @ blue,
+                behavior @ wall @ red,
             ),
-            bim.Style(environment=scene),
+            bim.Style(scene),
         ),
     )
     panel = Presentation(view, canvas=RenderCanvas(), key=by_material)
@@ -139,13 +136,11 @@ def test_surface_rules_split_only_active_batches_and_preserve_picking():
 
 def test_shared_environment_and_independent_sun_directions():
     models, _, _ = _walls()
-    scene = bim.Environment(shadows=True, sun_direction=(1, -1, 0.2))
-    a = bim.View(source=models, style=bim.Style(environment=scene))
+    scene = bim.Style(shadows=True, sun_direction=(1, -1, 0.2))
+    a = bim.View(source=models, style=bim.Style(scene))
     b = bim.View(
         source=models,
-        style=bim.Style(
-            environment=bim.Environment(scene, sun_direction=(-1, -1, 0.2))
-        ),
+        style=bim.Style(scene, sun_direction=(-1, -1, 0.2)),
     )
     left, right = _panel(a), _panel(b)
     try:
@@ -167,12 +162,12 @@ def test_auto_cast_uses_ifc_and_explicit_opacity_before_feedback():
     model, wall, glass, frame = _two_parts()
     frame.Styles[0].Transparency = 0
     cursor = bim.Selection()
-    paint = bim.Material()
-    override = bim.Behavior()
+    paint = bim.Style()
+    override = bim.Style()
     view = bim.View(
         source=model,
         selection=cursor,
-        style=bim.Style(material=paint, behavior=override @ glass),
+        style=bim.Style(paint, override @ glass),
     )
     palette = Palette()
 
@@ -201,16 +196,13 @@ def test_auto_cast_uses_ifc_and_explicit_opacity_before_feedback():
 
 def test_translucent_wall_passes_sun_until_explicitly_overridden():
     models, caster, _ = _walls()
-    scene = bim.Environment(shadows=True, sun_direction=(1, -1, 0.2))
-    rule = bim.Behavior()
+    scene = bim.Style(shadows=True, sun_direction=(1, -1, 0.2))
+    rule = bim.Style()
     view = bim.View(
         source=models,
         style=(
-            bim.Style(
-                material=bim.Material(opacity=0.25) @ caster,
-                behavior=rule @ caster,
-            ),
-            bim.Style(environment=scene),
+            bim.Style(bim.Style(opacity=0.25) @ caster, rule @ caster),
+            bim.Style(scene),
         ),
     )
     panel = _panel(view)
@@ -227,13 +219,11 @@ def test_translucent_wall_passes_sun_until_explicitly_overridden():
 @pytest.mark.parametrize("shadows", [True, False])
 def test_bounds_follow_occurrences_not_materials(monkeypatch, shadows):
     models, caster, _ = _walls()
-    paint = bim.Material()
+    paint = bim.Style()
     view = bim.View(
         source=models,
         camera=None if shadows else bim.Camera(width=8),
-        style=bim.Style(
-            environment=bim.Environment(shadows=shadows), material=paint
-        ),
+        style=bim.Style(bim.Style(shadows=shadows), paint),
     )
     measured = []
     original = _presentation.bounds
@@ -249,14 +239,10 @@ def test_bounds_follow_occurrences_not_materials(monkeypatch, shadows):
         paint.color = "red"
         _image(panel)
         base = view.style
-        view.style = bim.Style(
-            *base, behavior=bim.Behavior(cast_shadow=False) @ caster
-        )
+        view.style = bim.Style(*base, bim.Style(cast_shadow=False) @ caster)
         _image(panel)
         assert measured == [2]
-        view.style = bim.Style(
-            *base, behavior=bim.presets.hidden.behavior[0] @ caster
-        )
+        view.style = bim.Style(*base, bim.presets.hidden @ caster)
         _image(panel)
         assert measured == [2, 1]
         view.style = base

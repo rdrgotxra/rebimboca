@@ -8,10 +8,10 @@ import pygfx as gfx
 
 from . import _runtime
 from ._camera import Camera
-from ._environment import Environment
 from ._material import Palette
 from ._meshes import CELL_SIZE, Layout, bounds, by_surface
 from ._selection import _Expression
+from ._style import Style
 from ._view import View
 
 
@@ -430,14 +430,14 @@ class Presentation:
         values = {
             setting.name: props.get(setting.name, setting.default)
             for setting in (
-                Environment.background,
-                Environment.ambient_color,
-                Environment.ambient_intensity,
-                Environment.sun_color,
-                Environment.sun_intensity,
-                Environment.sun_direction,
-                Environment.shadows,
-                Environment.shadow_bias,
+                Style.background,
+                Style.ambient_color,
+                Style.ambient_intensity,
+                Style.sun_color,
+                Style.sun_intensity,
+                Style.sun_direction,
+                Style.shadows,
+                Style.shadow_bias,
             )
         }
         if self._environment == values:

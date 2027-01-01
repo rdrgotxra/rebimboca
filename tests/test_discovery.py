@@ -13,9 +13,7 @@ import rebimboca as bim
 from rebimboca import __main__
 
 
-@pytest.mark.parametrize(
-    "family", [bim.Material, bim.Behavior, bim.Environment, bim.Camera]
-)
+@pytest.mark.parametrize("family", [bim.Style, bim.Camera])
 def test_native_settings_are_explicit_and_documented(family):
     params = inspect.signature(family).parameters
     settings = {
@@ -35,17 +33,12 @@ def test_native_settings_are_explicit_and_documented(family):
         assert setting.doc and setting.doc in help_text
 
 
-def test_environment_errors_point_to_the_correct_view_property():
-    scene = bim.Environment()
-    view = bim.View(style=bim.Style(environment=scene))
-    with pytest.raises(TypeError, match=r"entire view.*Style"):
-        scene @ "wall"
-    with pytest.raises(TypeError, match=r"Style"):
-        view.style = scene
-    for item in (bim.Material(), bim.Style(), bim.Behavior() @ "wall"):
-        with pytest.raises(TypeError, match=r"Style.*Environment"):
-            view.style = bim.Style(environment=item)
-    assert view.style[-1].environment == (scene,)
+def test_global_settings_reject_element_and_surface_queries():
+    for query in (bim.element("Name"), bim.surface("Name")):
+        with pytest.raises(TypeError, match="content setting"):
+            bim.Style(background=query)
+        with pytest.raises(TypeError, match="content setting"):
+            bim.Style().shadows = query
 
 
 def test_view_title_uses_name(monkeypatch):
@@ -90,18 +83,16 @@ def test_names_are_descriptive_and_weak():
 
 
 def test_views_keep_styles_alive():
-    ink = bim.Material(name="Ink", color="red")
+    ink = bim.Style(name="Ink", color="red")
     walls = bim.Selection()
     walls.set("w")
     rule = ink @ walls
-    a = bim.View(
-        style=bim.Style(bim.Style(material=ink), bim.Style(material=rule))
-    )
+    a = bim.View(style=bim.Style(bim.Style(ink), bim.Style(rule)))
     assert a.style[0].name is None
-    assert a.style[0].composition[0].material[0].name == "Ink"
+    assert a.style[0].composition[0].composition[0].name == "Ink"
     assert "name='Ink'" in repr(a)
     del ink
-    assert a.style[0].composition[0].material[0].name == "Ink"
+    assert a.style[0].composition[0].composition[0].name == "Ink"
     ref = weakref.ref(a)
     del a
     gc.collect()
@@ -113,8 +104,8 @@ def test_discovery_does_not_rerun_queries():
     walls = query
     floor = bim.Selection()
     floor.set("w")
-    paper = bim.Material(name="Paper", color="gray")
-    a = bim.View(name="Plan", style=bim.Style(material=paper @ walls @ floor))
+    paper = bim.Style(name="Paper", color="gray")
+    a = bim.View(name="Plan", style=paper @ walls @ floor)
     assert "Plan" in repr(a)
     query.assert_called_once_with()
     a.update()
@@ -127,9 +118,12 @@ def test_console_exposes_libraries_without_importing_classes():
         exec(startup.read(), shell)  # noqa: S102
     assert shell["s"] is bim.style and shell["c"] is bim.camera
     assert "bim" in shell
-    for name in ("style", "material", "behavior", "environment", "camera"):
+    for name in ("style", "camera"):
         assert shell[name] is getattr(bim, name)
     for name in (
+        "material",
+        "behavior",
+        "environment",
         "Project",
         "Selection",
         "Setting",
@@ -154,14 +148,12 @@ def test_console_exposes_libraries_without_importing_classes():
 
 
 def test_name_is_local_metadata_and_can_be_reassigned():
-    paper = bim.Material(name="Paper", opacity=0.5)
-    derived = bim.Style(material=paper)
+    paper = bim.Style(name="Paper", opacity=0.5)
+    derived = bim.Style(paper)
     view = bim.View(style=derived, source="wall")
     assert derived.name is None
     assert paper.declared == view.resolve("wall") == {"opacity": 0.5}
-    assert view.resolve() == {
-        "background": bim.presets.default.environment[0].background
-    }
+    assert view.resolve() == {"background": bim.presets.default.background}
     for obj in (paper, view):
         obj.name = "Other"
         assert obj.name == "Other"
@@ -174,9 +166,9 @@ def test_description_is_optional_free_form_text():
     assert paper.description == text
     assert view.description == ""
     assert text not in repr(paper)
-    assert not hasattr(paper, "declared")
+    assert paper.declared == {}
     assert paper.resolve() == {}
-    assert view.resolve() == bim.presets.default.environment[0].resolve()
+    assert view.resolve() == bim.presets.default.resolve()
     paper.description = "Outra descrição."
     view.description = None
     assert paper.description == "Outra descrição."

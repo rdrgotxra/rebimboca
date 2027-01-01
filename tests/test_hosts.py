@@ -25,11 +25,11 @@ for name in ("rebimboca._session", "rebimboca.console", "rebimboca.marimo",
     sys.modules[name] = None
 import rebimboca as bim
 from rendercanvas.offscreen import RenderCanvas
-ink = bim.Material(color="red")
-view = bim.View(source=lambda: ["w"], style=bim.Style(material=ink))
+ink = bim.Style(color="red")
+view = bim.View(source=lambda: ["w"], style=bim.Style(ink))
 assert hasattr(view, "show")
 assert not hasattr(bim, "session")
-assert "red" in repr(view) and "red" in repr(view.style[-1].material)
+assert "red" in repr(view) and "red" in repr(view.style[-1].composition)
 panel = view.present(RenderCanvas(size=(32, 32)))
 view.update()
 assert view.explain("w")["resolved"] == {"color": "red"}
@@ -74,15 +74,15 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
 
 def test_detached_study_participates_in_general_update_only():
     query = Mock(return_value=["w"])
-    study = core.presets.hidden.behavior[0] @ query
-    view = core.View(style=core.Style(behavior=study))
+    study = core.presets.hidden @ query
+    view = core.View(style=core.Style(study))
     del view.style
     query.return_value = ["door"]
     view.update()
     assert study.selection() == {"w"}
     core.update()
-    view.style = core.Style(behavior=study)
-    assert view.style[-1].behavior[0].selection() == {"door"}
+    view.style = core.Style(study)
+    assert view.style[-1].composition[0].selection() == {"door"}
     assert query.call_count == 2
 
 
@@ -108,9 +108,9 @@ def test_shared_inputs_propagate_without_running_unrelated_queries():
     shared = (core.presets.ghost @ query).selection
     independent = Mock(return_value=["floor"])
     combined = (shared, independent)
-    paper = core.Environment()
-    a = core.View(source=shared, style=core.Style(environment=paper))
-    b = core.View(source=combined, style=core.Style(environment=paper))
+    paper = core.Style()
+    a = core.View(source=shared, style=core.Style(paper))
+    b = core.View(source=combined, style=core.Style(paper))
     other = core.View(source="door")
     ports = [Mock() for _ in range(3)]
     for view, port in zip((a, b, other), ports, strict=True):
@@ -151,12 +151,12 @@ def test_marimo_show_reuses_and_releases_widget(monkeypatch):
     from rebimboca import _viewport
 
     monkeypatch.setattr(_viewport, "RenderCanvas", AnywidgetRenderCanvas)
-    view = core.View(style=core.Style(environment=core.Environment()))
+    view = core.View(style=core.Style())
     try:
         canvas = view.show(size=(100, 80))
         assert isinstance(canvas, AnywidgetRenderCanvas)
         assert view.show() is canvas
-        view.style[-1].environment[0].background = "red"
+        view.style[-1].background = "red"
         first = next(iter(view._presentations))
         assert first._background.material.color_bottom_left == "red"
         canvas.close()

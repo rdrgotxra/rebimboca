@@ -54,10 +54,8 @@ def test_selection_algebra_combines_two_live_cursors():
 
 def test_selection_algebra_composes_as_a_live_style_target():
     cursor = bim.Selection()
-    style = bim.Material(color="red") @ (cursor & {"wall", "door"})
-    view = bim.View(
-        source=("wall", "door", "roof"), style=bim.Style(material=style)
-    )
+    style = bim.Style(color="red") @ (cursor & {"wall", "door"})
+    view = bim.View(source=("wall", "door", "roof"), style=bim.Style(style))
     assert view.resolve("wall") == {}
     cursor.set("wall")
     assert view.resolve("wall") == {"color": "red"}
@@ -95,7 +93,7 @@ def test_augmented_assignment_updates_view_cursor():
     local = bim.View(
         source=["wall", "door"],
         selection=cursor,
-        style=bim.Style(material=bim.Material(color="blue") @ cursor),
+        style=bim.Style(color="blue") @ cursor,
     )
     local.selection |= ["wall"]
     assert local.selection is cursor
@@ -126,8 +124,7 @@ def test_unused_expressions_are_lazy_and_diamonds_share_one_evaluation(
     study = bim.View(
         source=["wall", "door"],
         style=bim.Style(
-            material=bim.presets.alert.material[0] @ shared,
-            behavior=bim.presets.hidden.behavior[0] @ diamond,
+            bim.presets.alert @ shared, bim.presets.hidden @ diamond
         ),
         selection=bim.Selection(),
     )
@@ -179,11 +176,11 @@ def test_source_and_callback_observe_published_expression_once(monkeypatch):
 
 def test_replacing_nested_scope_detaches_its_cursor():
     cursor = bim.Selection()
-    rule = bim.presets.hidden.behavior[0] @ (cursor & {"wall"})
+    rule = bim.presets.hidden @ (cursor & {"wall"})
     study = bim.View(
         source="wall",
         selection=bim.Selection(),
-        style=bim.Style(behavior=rule),
+        style=bim.Style(rule),
     )
     assert set(study._representation()[0]) == {"wall"}
     cursor.set("wall")
@@ -199,7 +196,7 @@ def test_background_reads_skip_element_operations(monkeypatch):
     scope = focus & {"wall"}
     view = bim.View(
         source="wall",
-        style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ scope),
+        style=bim.presets.hidden @ scope,
     )
 
     def unexpected(*args):
@@ -211,12 +208,12 @@ def test_background_reads_skip_element_operations(monkeypatch):
 
 def test_point_reads_agree_with_full_algebra_and_style_resolution():
     cursor = bim.Selection()
-    mixed = (bim.presets.alert.material[0] @ (cursor, "fixed")).selection
+    mixed = (bim.presets.alert @ (cursor, "fixed")).selection
     source = ("fixed", "wall", "door", "beam")
     group = ((mixed | {"door"}) & source) - (cursor & {"beam"})
     study = bim.View(
         source=source,
-        style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ group),
+        style=bim.presets.hidden @ group,
     )
     for members in ((), ("beam", "wall"), ("door",), ("outside",)):
         cursor.set(members)
@@ -231,7 +228,7 @@ def test_point_reads_agree_with_full_algebra_and_style_resolution():
 def test_material_scope_checks_each_target_before_combining_matches():
     cursor = bim.Selection()
     cursor.set("window", "glass")
-    glass = bim.Material(color="blue")
+    glass = bim.Style(color="blue")
     # Matching one different candidate on each side is insufficient.
     empty = (cursor & {"window"}) & (cursor & {"glass"})
     assert (glass @ empty).resolve("window", surface="glass") == {}
@@ -242,11 +239,9 @@ def test_material_scope_checks_each_target_before_combining_matches():
 def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
     cursor = bim.Selection()
     scope = (cursor | {"fixed"}) & {"wall", "door", "fixed"}
-    rule = bim.presets.hidden.behavior[0] @ (scope - {"fixed"})
+    rule = bim.presets.hidden @ (scope - {"fixed"})
     views = [
-        bim.View(
-            source=["wall", "door", "roof"], style=bim.Style(behavior=rule)
-        )
+        bim.View(source=["wall", "door", "roof"], style=bim.Style(rule))
         for _ in range(3)
     ]
     frames = [view._representation() for view in views]
@@ -263,10 +258,8 @@ def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
 
 def test_feedback_survives_unchanged_scope():
     cursor = bim.Selection()
-    rule = bim.presets.hidden.behavior[0] @ (cursor & {"wall"})
-    view = bim.View(
-        source="door", selection=cursor, style=bim.Style(behavior=rule)
-    )
+    rule = bim.presets.hidden @ (cursor & {"wall"})
+    view = bim.View(source="door", selection=cursor, style=bim.Style(rule))
     frame = view._representation()
     cursor.set("door")
     assert view._representation() is not frame
@@ -274,8 +267,8 @@ def test_feedback_survives_unchanged_scope():
 
 def test_surface_change_outside_view_content_invalidates_frame():
     cursor = bim.Selection()
-    glass = bim.Material(color="blue")
-    rule = bim.Style(material=glass @ (cursor & {"glass"}))
+    glass = bim.Style(color="blue")
+    rule = bim.Style(glass @ (cursor & {"glass"}))
     view = bim.View(source="window", style=rule)
     frame = view._representation()
     cursor.set("glass")
@@ -289,7 +282,7 @@ def test_deep_restriction_matches_full_membership_after_edit():
         scope = scope - {"door"}
     view = bim.View(
         source=["wall", "door"],
-        style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ scope),
+        style=bim.presets.hidden @ scope,
     )
     view._representation()
     cursor.set("wall", "door")
@@ -326,7 +319,7 @@ def test_snapshots_compose_across_consumers_without_releasing_members():
     cursor = bim.Selection(on_change=changes.append)
     cursor.set("wall", "terrain")
     source = bim.View(source=cursor).source
-    rule = bim.presets.hidden.behavior[0] @ (cursor & ["wall", "terrain"])
+    rule = bim.presets.hidden @ (cursor & ["wall", "terrain"])
     snapshots = [cursor(), source(), rule.selection(), changes[0]]
     cursor.set("other")
     for fixed in snapshots:

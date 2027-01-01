@@ -37,7 +37,7 @@ def main():
     for path in parser.parse_args().paths:
         view = bim.View(ifcopenshell.open(path))
         shapes = view._geometry.shapes()
-        paint = bim.Material(color="#ff0000")
+        paint = bim.Style(color="#ff0000")
         for label, rule in (
             ("uniform", paint),
             ("class", paint @ (bim.element("class") == "IfcWall")),
@@ -45,19 +45,19 @@ def main():
             ("surface", paint @ (bim.surface("Name") == "Glass")),
         ):
             print(path, label, end=" ")
-            view.style = bim.Style(material=rule)
+            view.style = rule
             measure(view, shapes)
     print("10000 elements, even numbers", end=" ")
     even = bim.element(lambda e: e % 2 == 0)
     view = bim.View(
         range(10000),
-        style=bim.Style(material=bim.Material(color="#123456") @ even),
+        style=bim.Style(color="#123456") @ even,
     )
     measure(view, {e: {None: None} for e in view.source})
     for count in (1000, 1050):
         print(count, "colors", end=" ")
-        paint = bim.Material(color=bim.element(lambda e: f"#{e:06x}"))
-        view = bim.View(range(count), style=bim.Style(material=paint))
+        paint = bim.Style(color=bim.element(lambda e: f"#{e:06x}"))
+        view = bim.View(range(count), style=paint)
         measure(view, {e: {None: None} for e in view.source})
 
 

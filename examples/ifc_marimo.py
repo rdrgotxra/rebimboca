@@ -33,27 +33,23 @@ def _(bim, mo, model):
         for s in surfaces
         if any(key in (s.Name or "").lower() for key in ("glas", "vidro"))
     ]
-    clay = bim.Material(color="#afbaca", shading="flat")
-    glass = bim.Material(color="lightblue", opacity=0.3)
-    scene = bim.Environment(background="#f5f2ec")
-    paper = bim.Style(material=(clay, glass @ glazing), environment=scene)
+    clay = bim.Style(color="#afbaca", shading="flat")
+    glass = bim.style.glass(color="lightblue", opacity=0.3)
+    scene = bim.Style(background="#f5f2ec")
+    paper = bim.Style(clay, glass @ glazing, scene)
     walls = model.by_type("IfcWall")
     left = bim.View(
         model,
         style=(paper, bim.style.alert @ walls),
         selection=cursor,
     )
-    finish = bim.Material()
-    interaction = bim.Behavior()
+    finish = bim.Style()
     right = bim.View(
         model,
         selection=cursor,
-        style=(
-            paper,
-            bim.Style(material=finish @ walls, behavior=interaction @ walls),
-        ),
+        style=(paper, finish @ walls),
     )
-    return cursor, finish, interaction, left, paper, picked, right, scene
+    return cursor, finish, left, paper, picked, right, scene
 
 
 @app.cell
@@ -120,12 +116,12 @@ def _(finish, opacity, unlit, wire):
 
 
 @app.cell
-def _(cast, highlight, interaction, receive, selectable, visible):
-    interaction.visible = visible.value
-    interaction.selectable = selectable.value
-    interaction.highlightable = highlight.value
-    interaction.cast_shadow = {"Sim": True, "Não": False}.get(cast.value)
-    interaction.receive_shadow = receive.value
+def _(cast, highlight, finish, receive, selectable, visible):
+    finish.visible = visible.value
+    finish.selectable = selectable.value
+    finish.highlightable = highlight.value
+    finish.cast_shadow = {"Sim": True, "Não": False}.get(cast.value)
+    finish.receive_shadow = receive.value
 
 
 @app.cell

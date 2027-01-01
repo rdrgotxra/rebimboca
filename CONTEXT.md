@@ -5,11 +5,11 @@
 `presets.default` compõe um ambiente com `selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra
 vencedora de uma propriedade depende desse cursor, a declaração explícita
-prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
+prevalece. Por exemplo, `bim.Style(color="red") @ vista.selection`
 mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
 captura `vista.selection()` continua sujeita ao realce.
 
-`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
+`bim.Style(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
 metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
 aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
 `metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
@@ -33,20 +33,14 @@ de atualização permanece na vista. Veja
 [o contrato interno](ARCHITECTURE.md#o-contrato-de-composition) e
 [os testes de canais](tests/test_channels.py).
 
-`View` aceita `style`, `material`, `behavior`, `camera` e `environment`. Cada canal
-lê uma tupla homogênea de referências. `Style(*estilos)` guarda as bases em
-`composition` e os ajustes locais em `material`, `behavior`, `camera` e `environment`.
-Na vista, os ajustes locais sobrevivem à troca de estilo. O ambiente é global
-e impede restringir o estilo que o contém. Cada família declarativa herda apenas fontes da própria família.
-A última
-declaração aplicável vence por propriedade entre famílias, com os valores
-locais depois das fontes. Assim, trocar a ordem entre um estilo e um
-material pode mudar a cor sem mudar o sombreamento.
+`View` recebe estilos em `style` e câmeras em `camera`. `Style(*estilos)`
+guarda as bases em `composition`. As declarações locais vencem por propriedade.
+`base(color="red")` equivale a `bim.Style(base, color="red")` para um estilo.
+A câmera também pode ser especializada por chamada. Ambos preservam referências.
 
-`resolve(element, surface=...)` consulta o conteúdo conjunto sem realce.
-`view.resolve()` consulta o ambiente efetivo; `style.resolve()` reúne
-apenas o conteúdo irrestrito.
-`material.resolve()` inclui a herança do material.
+`view.resolve(element, surface=...)` consulta o conteúdo sem realce.
+`view.resolve()` consulta o ambiente. `style.resolve()` reúne o ambiente e o
+conteúdo irrestrito. Uma restrição nunca limita as condições globais.
 Valores inativos continuam declarados. A intensidade de emissão Phong
 vale 1 por padrão; preto ou intensidade zero desativam a emissão.
 Sombras solares usam o mapa nativo do pygfx. Só superfícies opacas projetam
@@ -90,7 +84,7 @@ limites. As branches citadas no histórico foram arquivadas em tags
 
 ## Materiais
 
-`_material.py` reúne a declaração pública, a aparência efetiva e a criação
+`_material.py` reúne a aparência efetiva e a criação
 dos materiais pygfx. Cada apresentação conserva sua própria `Palette`.
 A inspeção e o desenho consultam a mesma função `appearance`. A criação
 de um recurso gráfico continua sob demanda. Visibilidade, opacidade e
@@ -192,7 +186,7 @@ intérpretes. Atribuições iguais preservam o valor sem novo aviso.
 
 A pergunta central é o que precisa existir antes de abrir um canvas.
 Uma vista consegue descobrir suas dependências pela composição, inclusive
-as de materiais. Retirar os intérpretes e materiais pygfx de Style.material
+as de materiais. Retirar os intérpretes e materiais pygfx de Style
 eliminou os vínculos descobertos durante o desenho. Essa simplificação
 custou extensibilidade. Consultas vinculadas com @ continuam válidas.
 
@@ -208,7 +202,7 @@ ensaio, restaram zero bytes rastreados e _frame continuou vazio.
 Consultas repetidas pagam o custo de resolver novamente. O ganho de
 compartilhamento entre canvases permanece na preparação do quadro.
 
-A função _material.appearance completa as declarações de Material com os valores IFC.
+A função _material.appearance completa as declarações de Style com os valores IFC.
 A paleta e a explicação por IfcSurfaceStyle usam esse mesmo resultado.
 Em benchmarks/coverage.py, inverter a ordem de desenho de duas paredes
 mudou o resultado de blend e preservou o de weighted_blend. Isso não
@@ -241,9 +235,9 @@ import rebimboca as bim
 arch = ifc.open("architecture.ifc")
 walls = arch.by_type("IfcWall")
 doors = arch.by_type("IfcDoor")
-paper = bim.Environment(background="ivory")
+paper = bim.Style(background="ivory")
 context = bim.presets.ghost @ walls
-review = bim.View(source=arch, name="Revisão", environment=paper)
+review = bim.View(source=arch, name="Revisão", style=paper)
 review.style = (
     context,
     # bim.presets.highlight @ doors,
@@ -273,7 +267,7 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
   continua válido para seleções.
 - **A tupla pertence ao usuário.** Ao receber `rules = base, context`,
   `review.style = rules` preserva `review.style is rules`. Para uma
-  variação editável, use `bim.Style(*rules, material=bim.Material(opacity=0.5))`.
+  variação editável, use `bim.Style(*rules, bim.Style(opacity=0.5))`.
   None e del removem a atribuição. Uma tupla vazia preserva a forma e
   deixa valer o padrão. Listas e tuplas aninhadas são rejeitadas.
 - **A restrição continua distinta.** `regra = base @ walls` cria uma
@@ -292,10 +286,10 @@ ao resultado da execução anterior pode acumulá-las a cada reexecução.
 aparência e comportamento que o compõem. Remover o estilo preserva o ambiente local da vista; remover o ambiente local revela o herdado.
 
 ```python
-flat = bim.Material(shading="flat")
-glass = bim.Material(color="lightblue", opacity=0.3)
+flat = bim.Style(shading="flat")
+glass = bim.Style(color="lightblue", opacity=0.3)
 rule = glass @ "window" @ "glazing"
-paper = bim.Style(material=(flat, rule))
+paper = bim.Style(flat, rule)
 pane = paper.explain("window", surface="glazing")["appearance"]
 frame = paper.explain("window", surface="frame")["appearance"]
 assert pane["resolved"]["opacity"] == 0.3
@@ -313,13 +307,13 @@ assert frame["resolved"] == {"shading": "flat"}
   `view.explain(e, surface=s)["appearance"]`, `resolved` reúne estilos e
   materiais. Uma entidade `IfcSurfaceStyle` permite comparar `original` e
   `effective`. A consulta aceita o par sem verificar a geometria.
-- `Material().shading` vale `None`. O padrão `smooth` entra no desenho.
-  Para mudar o sombreamento, use `Material(shading="flat")`. `.pygfx`
+- `Style().shading` vale `None`. O padrão `smooth` entra no desenho.
+  Para mudar o sombreamento, use `Style(shading="flat")`. `.pygfx`
   fornece uma instância independente por leitura.
 
 ## Caminho da informação
 
-1. Em _definition.py, Setting valida as declarações de Material, Behavior e Environment.
+1. Em _definition.py, Setting valida as declarações de Style e Camera.
    Ler um atributo ausente devolve None. Atribuir None ou usar del
    remove a declaração. Setting._store também serve ao construtor, sem
    emitir avisos na criação. `_walk` percorre primeiro as contribuições
@@ -345,10 +339,9 @@ assert frame["resolved"] == {"shading": "flat"}
    geométrica e ainda reavalia as consultas vivas. Outros consumidores de
    dados alterados podem ser atualizados. Nenhuma operação relê o disco.
 4. _ifc.py extrai e compartilha geometria por arquivo aberto.
-   _geometry.py organiza os buffers e as transformações. _material.py contém o Material público,
-   que declara propriedades parciais. A paleta traduz as declarações
+   _geometry.py organiza os buffers e as transformações. _material.py constrói os materiais nativos. A paleta traduz as declarações
    em materiais por superfície. O reúso de resultados deve respeitar as
-   restrições de ambas as famílias e o realce do elemento.
+   restrições de conteúdo e o realce do elemento.
    _meshes.py organiza os meshes e mantém a correspondência para picking.
 5. _camera.py descreve o ponto de vista. _presentation.py une câmera,
    geometria, materiais e interação por canvas. _viewport.py integra os
@@ -362,15 +355,15 @@ ganhava peso visual com a profundidade. Para um contexto de referência,
 queríamos preservar a leitura do objeto principal mesmo em modelos densos.
 
 Em presets.py, ghost combina um material uniforme sem iluminação com
-opacity=0.25 e Behavior(selectable=False, cast_shadow=False). O material pygfx é criado sob
+opacity=0.25 e Style(selectable=False, cast_shadow=False). O material pygfx é criado sob
 demanda. A máscara Bayer usa a mesma coordenada de tela em todos os meshes.
 Com a mesma cor e cobertura, os fragmentos cobrem as mesmas amostras.
 O teste de profundidade respeita o primeiro plano opaco. O contexto não
 escreve profundidade e permite clicar através dele. Um ghost selecionável
 usa o mecanismo de picking auxiliar já existente.
 
-- `bim.Style(bim.presets.ghost, behavior=bim.Behavior(selectable=True))` permite clicar no contexto.
-- `bim.Material(opacity=0.25)` mantém os acabamentos e admite acumulação.
+- `bim.Style(bim.presets.ghost, bim.Style(selectable=True))` permite clicar no contexto.
+- `bim.Style(opacity=0.25)` mantém os acabamentos e admite acumulação.
   O caminho padrão translúcido continua usando weighted_blend. A exatidão
   física do vidro permanece aberta.
 - A máscara pode ficar aparente conforme a resolução. Silhuetas perdem
@@ -411,10 +404,10 @@ nem garante o mesmo acabamento em toda tela.
   ou de toda a representação. Nenhum desses casos é equivalente a apagar
   uma declaração que ainda tem fontes.
 - A máscara de contexto com cores diferentes ainda exige testes de
-  profundidade e picking. `Material.opacity` mantém a substituição individual.
+  profundidade e picking. `Style.opacity` mantém a substituição individual.
   Não há teto acumulado geral nem renderização intermediária por grupo.
 - Qual produto se beneficia primeiro de PBR e texturas? É possível testar
-  materiais nativos fora da biblioteca antes de ampliar `Material`. Não inferir de um
+  materiais nativos fora da biblioteca antes de ampliar `Style`. Não inferir de um
   `IfcMaterial` construtivo a identidade das faces. Herança de vista e
   câmera, novos conceitos públicos e inventários ficaram fora do núcleo.
 

@@ -71,7 +71,7 @@ def test_view_construction_does_not_choose_a_backend():
 
         bim.View().close()
         assert "pygfx" not in sys.modules
-        bim.View(style=bim.Style(environment=bim.Environment(background="red")))
+        bim.View(style=bim.Style(background="red"))
         assert "rendercanvas.auto" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
@@ -88,8 +88,8 @@ def test_desktop_loop_and_native_close(monkeypatch):
     monkeypatch.setattr(
         _viewport, "loop", SimpleNamespace(run=lambda: runs.append(1))
     )
-    paper = bim.Environment()
-    view = bim.View(style=bim.Style(environment=paper))
+    paper = bim.Style()
+    view = bim.View(style=bim.Style(paper))
     view.show()
     viewport = _viewport._windows[view]
     assert runs == [1]
@@ -100,17 +100,11 @@ def test_desktop_loop_and_native_close(monkeypatch):
         pytest.fail("Background changes must not reconcile geometry")
 
     monkeypatch.setattr(viewport, "_sync", unexpected_sync)
-    assert (
-        material.color_bottom_left
-        == bim.presets.default.environment[0].background
-    )
+    assert material.color_bottom_left == bim.presets.default.background
     paper.background = "blue"
     assert material.color_bottom_left == "blue"
     del paper.background
-    assert (
-        material.color_bottom_left
-        == bim.presets.default.environment[0].background
-    )
+    assert material.color_bottom_left == bim.presets.default.background
 
     async def reuse():
         view.show()
@@ -132,10 +126,10 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     monkeypatch.setattr(_viewport, "RenderCanvas", RenderCanvas)
     monkeypatch.setattr(_presentation.gfx, "WgpuRenderer", lambda canvas: None)
     monkeypatch.setattr(_viewport, "loop", SimpleNamespace(run=lambda: None))
-    paper = bim.Environment(background="blue")
-    review = bim.Environment(paper)
-    top = bim.Environment(background="red")
-    view = bim.View(style=bim.Style(environment=bim.Environment(review, top)))
+    paper = bim.Style(background="blue")
+    review = bim.Style(paper)
+    top = bim.Style(background="red")
+    view = bim.View(style=bim.Style(review, top))
     failed = []
 
     def fail(canvas, draw):
@@ -151,13 +145,13 @@ def test_failed_first_draw_releases_viewport_and_allows_retry(monkeypatch):
     assert not _viewport._windows
     assert not view._presentations
     assert paper in view._dependencies.definitions
-    assert view.style[-1].environment[0].composition == (review, top)
+    assert view.style[-1].composition == (review, top)
     view.show()
     assert (
         _viewport._windows[view]._background.material.color_bottom_left
         == "red"
     )
-    view.style = bim.Style(environment=review)
+    view.style = bim.Style(review)
     assert (
         _viewport._windows[view]._background.material.color_bottom_left
         == "blue"
@@ -210,8 +204,8 @@ def test_notebook_returns_widget_without_running_another_loop():
         _presentation.gfx.WgpuRenderer = lambda canvas: None
 
         async def main():
-            paper = bim.Environment()
-            view = bim.View(style=bim.Style(environment=paper))
+            paper = bim.Style()
+            view = bim.View(style=bim.Style(paper))
             canvas = view.show()
             assert isinstance(canvas, AnywidgetRenderCanvas)
             assert view.show() is canvas

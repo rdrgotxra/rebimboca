@@ -29,16 +29,12 @@ def _check_parts(view, palette, pairs):
 
 def test_nested_order_and_local_overrides_are_per_property():
     model, wall, red, blue = _two_parts()
-    base = bim.Material(color="white", opacity=0.2)
-    finish = bim.Material(bim.Material(shading="flat"), color="lime")
-    override = bim.Material(opacity=0.5)
-    paper = bim.Style(
-        bim.Style(material=base),
-        bim.Style(material=finish @ red),
-        material=override,
-    )
-    glass = bim.Material(opacity=0.7)
-    view = bim.View(source=model, style=bim.Style(paper, material=glass @ red))
+    base = bim.Style(color="white", opacity=0.2)
+    finish = bim.Style(bim.Style(shading="flat"), color="lime")
+    override = bim.Style(opacity=0.5)
+    paper = bim.Style(bim.Style(base), bim.Style(finish @ red), override)
+    glass = bim.Style(opacity=0.7)
+    view = bim.View(source=model, style=bim.Style(paper, glass @ red))
     palette = Palette()
     pairs = [(wall, red), (wall, blue)]
     assert finish.resolve(wall, surface=red) == {
@@ -70,7 +66,7 @@ def test_nested_order_and_local_overrides_are_per_property():
 
 @pytest.mark.parametrize(
     "definition",
-    [lambda **kw: bim.Style(material=bim.Material(**kw)), bim.Material],
+    [lambda **kw: bim.Style(bim.Style(**kw)), bim.Style],
 )
 def test_federated_scopes_match_every_restriction_on_the_pair(definition):
     first, a, red, blue = _two_parts()
@@ -81,13 +77,11 @@ def test_federated_scopes_match_every_restriction_on_the_pair(definition):
     tint = definition(color="lime") @ "Glass"
     local = definition(opacity=0.4) @ red
     rule = definition(opacity=0.6) @ b @ "Glass" @ other
-    base = bim.Style(material=bim.Material(color="white", opacity=1))
+    base = bim.Style(bim.Style(color="white", opacity=1))
     layers = tint, rule, local
     view = bim.View(
         source=(a, b),
-        style=bim.Style(base, material=layers)
-        if definition is bim.Material
-        else bim.Style(base, *layers),
+        style=bim.Style(base, *layers),
     )
     expected = {
         (a, red): ("lime", 0.4),
@@ -108,7 +102,7 @@ def test_federated_scopes_match_every_restriction_on_the_pair(definition):
 
 @pytest.mark.parametrize(
     "definition",
-    [lambda **kw: bim.Style(material=bim.Material(**kw)), bim.Material],
+    [lambda **kw: bim.Style(bim.Style(**kw)), bim.Style],
 )
 def test_live_scopes_on_shared_surfaces_and_unstyled_geometry(definition):
     model, wall, red, blue = _two_parts()
@@ -120,13 +114,11 @@ def test_live_scopes_on_shared_surfaces_and_unstyled_geometry(definition):
     targets = bim.Selection()
     accent = definition(color="lime")
     study = accent @ (targets | "Glass") @ (wall, peer, plain)
-    if definition is bim.Material:
-        study = bim.Style(material=study)
+    if definition is bim.Style:
+        study = bim.Style(study)
     view = bim.View(
         source=(model, plain_model),
-        style=bim.Style(
-            bim.Style(material=bim.Material(color="white", opacity=1)), study
-        ),
+        style=bim.Style(bim.Style(bim.Style(color="white", opacity=1)), study),
     )
     pairs = [(e, s) for e in (wall, peer) for s in (red, blue)]
     pairs.append((plain, None))
@@ -144,18 +136,16 @@ def test_live_scopes_on_shared_surfaces_and_unstyled_geometry(definition):
 def test_visibility_picking_and_selection_follow_each_surface(layout):
     model, wall, red, blue = _two_parts()
     cursor = bim.Selection()
-    restore = bim.Material(opacity=0.5)
-    block = bim.Behavior(visible=False, selectable=False)
+    restore = bim.Style(opacity=0.5)
+    block = bim.Style(visible=False, selectable=False)
     view = bim.View(
         source=model,
         selection=cursor,
         style=bim.Style(
-            material=(
-                bim.Material(color="white", opacity=0),
-                restore @ red,
-                bim.Material(opacity=0.5) @ blue,
-            ),
-            behavior=block @ blue,
+            bim.Style(color="white", opacity=0),
+            restore @ red,
+            bim.Style(opacity=0.5) @ blue,
+            block @ blue,
         ),
     )
     palette = Palette()
@@ -164,7 +154,7 @@ def test_visibility_picking_and_selection_follow_each_surface(layout):
     cursor.set(wall)
     parts = palette.resolve(*view._representation())
     assert parts.keys() == {(wall, red)}
-    selected = gfx.Color(bim.presets.selected.material[0].color)
+    selected = gfx.Color(bim.presets.selected.color)
     assert parts[wall, red].material.color == selected
     restore.opacity = 0
     assert not palette.resolve(*view._representation())

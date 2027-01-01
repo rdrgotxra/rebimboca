@@ -31,13 +31,10 @@ def run():
     model, others = walls()
     view = bim.View(source=model, selection=bim.Selection())
     panel = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
-    view.style = bim.Style(environment=bim.Environment(background="black"))
-    paper = bim.Style(material=bim.Material(color="white"))
+    paper = bim.Style(color="white")
 
-    def sample(*styles, material=None, behavior=None):
-        view.style = bim.Style(
-            paper, *styles, material=material, behavior=behavior
-        )
+    def sample(*styles):
+        view.style = bim.Style(paper, *styles, background="black")
         image = np.asarray(panel.canvas.draw())
         return image[80:120, 80:120, :3].copy()
 
@@ -47,16 +44,11 @@ def run():
             panel._layout.group, view_dir=(0, 1, 0), up=(0, 0, 1)
         )
         modes = ("auto", "solid", "blend", "weighted_blend", "dither", "bayer")
-        cases = {
-            mode: bim.Style(material=bim.Material(blend=mode, opacity=0.25))
-            for mode in modes
-        }
-        cases["opacity"] = bim.Style(material=bim.Material(opacity=0.25))
+        cases = {mode: bim.Style(blend=mode, opacity=0.25) for mode in modes}
+        cases["opacity"] = bim.Style(opacity=0.25)
         cases["ghost"] = bim.presets.ghost
         for name, rule in cases.items():
-            one = sample(
-                rule, behavior=bim.presets.hidden.behavior[0] @ others
-            )
+            one = sample(rule, bim.style.hidden @ others)
             many = sample(rule)
             results[name] = {
                 "one_rgb_mean": round(float(one.mean()), 2),
@@ -79,7 +71,7 @@ def run():
                 },
             )
 
-        paper = bim.Style(behavior=bim.Behavior(selectable=False))
+        paper = bim.Style(selectable=False)
         first = next(iter(view.source - others))
         for depth in (False, True):
             red = masked("red", 0.1, depth)
@@ -91,16 +83,14 @@ def run():
             ):
                 # Test native depth policies separately.
                 sample(
-                    material=(
-                        bim.Material(color="red") @ first,
-                        bim.Material(color="blue") @ others,
+                    *(
+                        bim.Style(color="red") @ first,
+                        bim.Style(color="blue") @ others,
                     ),
                 )
                 for mesh in panel._layout.group.children:
                     element, _ = panel._layout.pick(mesh, 0, 0)
-                    mesh.style = bim.Style(
-                        material=front if element == first else back
-                    )
+                    mesh.material = front if element == first else back
                 image = np.asarray(panel.canvas.draw())[80:120, 80:120, :3]
                 samples[label] = image.mean(axis=(0, 1)).tolist()
                 for mesh in panel._layout.group.children:
@@ -112,12 +102,12 @@ def run():
             results[f"shared_depth_{depth}"] = samples
         # Keep geometry fixed and reverse only the mesh draw order.
         for mode in ("blend", "weighted_blend"):
-            paper = bim.Style(material=bim.Material(opacity=0.4, blend=mode))
+            paper = bim.Style(opacity=0.4, blend=mode)
             sample(
-                behavior=bim.presets.hidden.behavior[0] @ others[1:],
-                material=(
-                    bim.Material(color="red") @ first,
-                    bim.Material(color="blue") @ others[0],
+                bim.style.hidden @ others[1:],
+                *(
+                    bim.Style(color="red") @ first,
+                    bim.Style(color="blue") @ others[0],
                 ),
             )
             meshes = panel._layout.group.children

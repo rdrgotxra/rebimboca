@@ -2,7 +2,6 @@
 
 from . import _ifc
 from ._definition import (
-    _Definition,
     _Restriction,
     depends_on_cursor,
     resolve,
@@ -28,16 +27,9 @@ def describe_style(item, depth=4):
     if depth <= 0:
         return "..."
     values = [describe_style(source, depth - 1) for source in item.composition]
-    if not isinstance(item, _Definition):
-        for key, items in item._channels.items():
-            if items:
-                parts = [describe_style(x, depth - 1) for x in items]
-                text = parts[0] if len(parts) == 1 else f"({', '.join(parts)})"
-                values.append(f"{key}={text}")
     if item.name is not None:
         values.append(f"name={item.name!r}")
-    if isinstance(item, _Definition):
-        values.extend(f"{k}={v!r}" for k, v in item._declared.items())
+    values.extend(f"{k}={v!r}" for k, v in item.declared.items())
     return f"{type(item).__name__}({', '.join(values)})"
 
 
@@ -62,7 +54,7 @@ class _Trace:
 
     def skipped(self, index, path, node, key, pending):
         """Record skipped declarations without reading queries."""
-        value = node._declared[key]
+        value = node.declared[key]
         if isinstance(value, _Query):
             self(index, path, node, key, None, "unevaluated")
         else:
@@ -77,8 +69,8 @@ class _Trace:
             "value": value,
             "status": status,
         }
-        if isinstance(node._declared[key], _Query):
-            decision["query"] = node._declared[key]
+        if isinstance(node.declared[key], _Query):
+            decision["query"] = node.declared[key]
         self.decisions.setdefault(key, []).append(decision)
 
 
@@ -107,7 +99,7 @@ def _trace(layers, element, surface, *, domain="content", feedback=None):
 def explain_definition(item, element, surface):
     family = type(source_of(item)).composition.family
     layer = family.__name__.lower()
-    return _trace(((layer, item),), element, surface)
+    return _trace(((layer, item),), element, surface, domain="all")
 
 
 def explain(view, element, surface):

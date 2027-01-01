@@ -26,10 +26,10 @@ def measure(model, layout):
         canvas.draw()
         for n in (1, 10):
             rules = [
-                bim.Material(color=(i / n, 0.5, 0.8)) @ members[i::n]
+                bim.Style(color=(i / n, 0.5, 0.8)) @ members[i::n]
                 for i in range(n)
             ]
-            base = bim.Style(material=tuple(rules))
+            base = bim.Style(*rules)
             view.style = base
             canvas.draw()
             hits, ghosts = [], []

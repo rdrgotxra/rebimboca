@@ -4,16 +4,16 @@ import rebimboca as bim
 
 
 def test_explain_reports_nested_scope_and_shadowed_declarations():
-    base = bim.Material(color="blue")
-    scene = bim.Environment(background="ivory")
-    red = bim.Material(color="red")
+    base = bim.Style(color="blue")
+    scene = bim.Style(background="ivory")
+    red = bim.Style(color="red")
     rule = red @ "w"
-    top = bim.Style(material=rule) @ ["w", "d"]
+    top = bim.Style(rule) @ ["w", "d"]
     view = bim.View(
         source=["w", "d", "x"],
         style=(
-            bim.Style(bim.Style(material=base), top),
-            bim.Style(environment=scene),
+            bim.Style(bim.Style(base), top),
+            bim.Style(scene),
         ),
     )
     assert view.explain()["decisions"]["background"][0]["definition"] is scene
@@ -50,18 +50,18 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
 
 
 def test_explain_reports_selectable_declarations():
-    study = bim.Behavior(selectable=False) @ "wall"
-    view = bim.View(source="wall", style=bim.Style(behavior=study))
+    study = bim.Style(selectable=False) @ "wall"
+    view = bim.View(source="wall", style=bim.Style(study))
     report = view.explain("wall")
     assert report["presented"]["selectable"] is False
     assert report["decisions"]["selectable"][0]["layer"] == "style"
 
 
 def test_shared_material_layer_has_two_paths_but_one_contribution():
-    clay = bim.Material(color="ivory")
-    glass = bim.Material(opacity=0.3)
-    paper = bim.Style(material=clay)
-    study = bim.Style(paper, bim.Style(material=glass), paper @ "wall")
+    clay = bim.Style(color="ivory")
+    glass = bim.Style(opacity=0.3)
+    paper = bim.Style(clay)
+    study = bim.Style(paper, bim.Style(glass), paper @ "wall")
     report = study.explain("wall")
     assert report["resolved"] == study.resolve("wall")
     assert report["appearance"]["resolved"] == {

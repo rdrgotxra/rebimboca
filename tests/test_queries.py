@@ -24,8 +24,8 @@ def test_value_queries_are_not_content_sources(source):
 def test_element_predicate_groups_by_match_until_a_value_needs_the_element():
     read = Mock(side_effect=lambda item: item % 2 == 0)
     predicate = bim.element(read)
-    paint = bim.Material(color="blue")
-    view = bim.View(range(10), style=bim.Style(material=paint @ predicate))
+    paint = bim.Style(color="blue")
+    view = bim.View(range(10), style=paint @ predicate)
     groups = view._visible()
     assert read.call_count == 10
     assert len(set(groups.values())) == 2
@@ -44,12 +44,12 @@ def test_grouping_preserves_predicate_guards_and_cursor_feedback(nested):
     cursor = bim.Selection()
     cursor.set("a")
     read = Mock(side_effect=lambda item: {"a": True}[item])
-    paint = bim.Material(color="blue")
+    paint = bim.Style(color="blue")
     predicate = bim.element(read)
     if nested:
-        style = bim.Style(material=paint @ predicate) @ cursor
+        style = bim.Style(paint @ predicate) @ cursor
     else:
-        style = bim.Style(material=paint @ cursor @ predicate)
+        style = paint @ cursor @ predicate
     view = bim.View("a", "b", selection=cursor, style=style)
     groups = view._visible()
     assert groups["a"].base[1]["color"] == "blue"
@@ -61,10 +61,8 @@ def test_predicate_grouping_separates_selected_elements_and_missing_data():
     cursor = bim.Selection()
     cursor.set("a")
     predicate = bim.element(lambda item: True if item != "c" else None)
-    rule = bim.Material(color="red") @ predicate
-    view = bim.View(
-        "a", "b", "c", selection=cursor, style=bim.Style(material=rule)
-    )
+    rule = bim.Style(color="red") @ predicate
+    view = bim.View("a", "b", "c", selection=cursor, style=bim.Style(rule))
     groups = view._visible()
     assert groups["a"].base[1]["color"] == "#ff9d00"
     assert groups["b"].base[1]["color"] == "red"
@@ -77,9 +75,7 @@ def test_selector_parses_once_per_frame_and_reads_each_target(monkeypatch):
     model = ifcopenshell.file()
     a = model.createIfcWall(Name="red")
     b = model.createIfcWall(Name="blue")
-    view = bim.View(
-        a, b, style=bim.Style(material=bim.Material(color=bim.element("Name")))
-    )
+    view = bim.View(a, b, style=bim.Style(color=bim.element("Name")))
     grammar = selector.get_element_grammar
     parse = Mock(wraps=grammar.parse)
     monkeypatch.setattr(grammar, "parse", parse)
@@ -101,7 +97,7 @@ def test_palette_retains_active_colors_and_bounds_inactive_cache(monkeypatch):
         "red",
         "blue",
         "green",
-        style=bim.Style(material=bim.Material(color=colors)),
+        style=bim.Style(color=colors),
     )
     palette = Palette()
     visible = view._visible()
@@ -122,15 +118,13 @@ def test_element_paths_missing_values_and_live_cursor():
     exterior = bim.element("Pset_WallCommon.IsExternal")
     cursor = bim.Selection()
     cursor.set(wall, door)
-    ink = bim.Material(color="blue")
+    ink = bim.Style(color="blue")
     rule = ink @ cursor @ (bim.element("Name") == "North")
     view = bim.View(
         wall,
         door,
         selection=cursor,
-        style=bim.Style(
-            material=rule, behavior=bim.Behavior(selectable=exterior)
-        ),
+        style=bim.Style(rule, bim.Style(selectable=exterior)),
     )
     expected = {"color": "blue", "selectable": False}
     assert view.resolve(wall) == expected
@@ -148,10 +142,10 @@ def test_element_paths_missing_values_and_live_cursor():
 
 def test_missing_queries_yield_to_winner_or_pending_surface():
     model, wall, frame, _ = _two_parts()
-    base = bim.Material(color="red")
-    missing = bim.Material(color=bim.element(lambda item: None))
-    other = bim.Material(color=bim.element(lambda item: None))
-    view = bim.View(model, style=bim.Style(material=(base, missing, other)))
+    base = bim.Style(color="red")
+    missing = bim.Style(color=bim.element(lambda item: None))
+    other = bim.Style(color=bim.element(lambda item: None))
+    view = bim.View(model, style=bim.Style(base, missing, other))
     report = view.explain(wall)
     first, second, winner = report["decisions"]["color"]
     assert winner["status"] == "winner"
@@ -160,8 +154,8 @@ def test_missing_queries_yield_to_winner_or_pending_surface():
     assert first["status"] == "missing" and first["definition"] is other
     assert second["status"] == "missing" and second["definition"] is missing
 
-    finish = bim.Material(color=bim.surface(lambda item: "blue"))
-    view.style = bim.Style(material=(base, finish, missing))
+    finish = bim.Style(color=bim.surface(lambda item: "blue"))
+    view.style = bim.Style(base, finish, missing)
     report = view.explain(wall)
     assert "color" not in report["resolved"]
     skipped, pending, fallback = report["decisions"]["color"]
@@ -175,9 +169,9 @@ def test_missing_queries_yield_to_winner_or_pending_surface():
 
 
 def test_waiting_value_wins_when_surface_data_is_missing():
-    base = bim.Material(color="red")
-    finish = bim.Material(color=bim.surface(lambda item: None))
-    view = bim.View("wall", style=bim.Style(material=(base, finish)))
+    base = bim.Style(color="red")
+    finish = bim.Style(color=bim.surface(lambda item: None))
+    view = bim.View("wall", style=bim.Style(base, finish))
     choices = view.explain("wall")["decisions"]["color"]
     assert [d["status"] for d in choices] == ["pending", "waiting"]
     report = view.explain("wall", surface="frame")
@@ -189,8 +183,8 @@ def test_waiting_value_wins_when_surface_data_is_missing():
 def test_explain_never_evaluates_shadowed_queries():
     read = Mock(side_effect=AssertionError("Unexpected query"))
     query = bim.element(read)
-    base = bim.Material(color=query)
-    paint = bim.Material(base, color="red")
+    base = bim.Style(color=query)
+    paint = bim.Style(base, color="red")
     winner, skipped = paint.explain("wall")["decisions"]["color"]
     assert winner["status"] == "winner"
     assert skipped["status"] == "unevaluated"
@@ -202,9 +196,7 @@ def test_explain_never_evaluates_shadowed_queries():
 def test_model_update_with_query_resets_framing():
     model, _ = _wall(0)
     view = bim.View(source=model)
-    view.style = bim.Style(
-        material=bim.Material(color=bim.element(lambda item: "gray"))
-    )
+    view.style = bim.Style(color=bim.element(lambda item: "gray"))
     port = Mock()
     view._presentations.add(port)
     try:
@@ -218,9 +210,9 @@ def test_model_update_with_query_resets_framing():
 def test_surface_winner_skips_element_fallback_in_frame(key, value):
     model, wall, frame, glass = _two_parts()
     read = Mock(side_effect=AssertionError("Unexpected fallback"))
-    base = bim.Material(**{key: bim.element(read)})
-    finish = bim.Material(**{key: bim.surface(lambda item: value)})
-    view = bim.View(model, style=bim.Style(material=(base, finish)))
+    base = bim.Style(**{key: bim.element(read)})
+    finish = bim.Style(**{key: bim.surface(lambda item: value)})
+    view = bim.View(model, style=bim.Style(base, finish))
     parts = Palette().resolve(*view._representation())
     for surface in (frame, glass):
         assert view.resolve(wall, surface=surface) == {key: value}
@@ -234,11 +226,11 @@ def test_pending_cursor_rule_defers_only_the_affected_highlight():
     cursor = bim.Selection()
     cursor.set(wall)
     rule = (
-        bim.Material(color="blue")
+        bim.Style(color="blue")
         @ cursor
         @ bim.surface(lambda item: item == glass)
     )
-    view = bim.View(model, selection=cursor, style=bim.Style(material=rule))
+    view = bim.View(model, selection=cursor, style=bim.Style(rule))
     report = view.explain(wall)
     assert report["presented"] == {"opacity": 1}
     choices = report["decisions"]["color"]
@@ -260,8 +252,8 @@ def test_pending_highlight_preserves_the_resolved_color():
         "wall",
         selection=cursor,
         style=bim.Style(
-            material=bim.Material(color="red"),
-            behavior=bim.Behavior(highlightable=bim.surface(lambda s: False)),
+            bim.Style(color="red"),
+            bim.Style(highlightable=bim.surface(lambda s: False)),
         ),
     )
     report = view.explain("wall")
@@ -277,12 +269,12 @@ def test_surface_paths_pending_and_rendered_appearance():
     model, wall, frame, glass = _two_parts()
     frame.Styles[0].Transparency = 0.0
     transparency = bim.surface("Styles.0.Transparency")
-    paper = bim.Material(color="ivory", roughness=0.8)
-    acrylic = bim.Material(
+    paper = bim.Style(color="ivory", roughness=0.8)
+    acrylic = bim.Style(
         color="cyan", opacity=transparency.map(lambda t: 1 - t)
     )
     rule = acrylic @ "ifcwall" @ (transparency > 0)
-    view = bim.View(model, style=bim.Style(material=(paper, rule)))
+    view = bim.View(model, style=bim.Style(paper, rule))
     assert view.resolve(wall) == {"roughness": 0.8}
     assert view.explain(wall)["decisions"]["color"][0]["status"] == "pending"
     assert view.resolve(wall, surface=frame) == paper.declared
@@ -298,12 +290,12 @@ def test_surface_paths_pending_and_rendered_appearance():
     assert parts[wall, frame].material.color == "ivory"
     assert parts[wall, glass].material.color == "cyan"
     before = view.render(size=(160, 120))
-    view.style = bim.Style(behavior=bim.Behavior(visible=transparency == 0))
+    view.style = bim.Style(visible=transparency == 0)
     assert set(Palette().resolve(*view._representation())) == {(wall, frame)}
     assert not np.array_equal(before, view.render(size=(160, 120)))
     view.style = bim.presets.hidden, bim.presets.visible @ (transparency > 0)
     assert set(Palette().resolve(*view._representation())) == {(wall, glass)}
-    view.style = bim.Style(behavior=bim.Behavior(visible=False))
+    view.style = bim.Style(visible=False)
     assert not view._visible()
 
 
@@ -318,15 +310,13 @@ def test_shared_queries_refresh_and_handle_multiple_files():
         return values[item]
 
     amount = bim.element(read)
-    paint = bim.Material(opacity=amount)
+    paint = bim.Style(opacity=amount)
     view = bim.View(
         left,
         right,
         style=bim.Style(
-            material=(
-                paint @ (amount >= 0) @ (amount <= 1),
-                bim.Material(color="green") @ (amount > 0.5),
-            )
+            paint @ (amount >= 0) @ (amount <= 1),
+            bim.Style(color="green") @ (amount > 0.5),
         ),
     )
     groups, _ = view._representation()
@@ -351,9 +341,9 @@ def test_surface_function_shared_across_groups_and_missing_fallback():
     glass.Name = "Glass"
     frame.Name = None
     name = bim.surface(read)
-    base = bim.Material(color="red")
-    paint = bim.Material(base)
-    view = bim.View(wall, other, style=bim.Style(material=paint))
+    base = bim.Style(color="red")
+    paint = bim.Style(base)
+    view = bim.View(wall, other, style=bim.Style(paint))
     paint.color = name.map(
         lambda value: "blue" if value == "Glass" else "gray"
     )
@@ -371,16 +361,16 @@ def test_surface_function_shared_across_groups_and_missing_fallback():
 def test_query_validation_and_shadowing():
     target = ifcopenshell.file().createIfcWall()
     invalid = bim.element(lambda item: 2)
-    paint = bim.Material(opacity=invalid)
+    paint = bim.Style(opacity=invalid)
     assert paint.resolve() == {}
     with pytest.raises((ValueError, TypeError)) as error:
         paint.resolve(target)
     assert "IfcWall" in error.value.__notes__[0]
-    assert bim.Material(paint, opacity=0).resolve(target) == {"opacity": 0}
+    assert bim.Style(paint, opacity=0).resolve(target) == {"opacity": 0}
     with pytest.raises(TypeError, match="boolean"):
         (paint @ invalid).resolve(target)
     with pytest.raises(TypeError):
-        bim.Environment(background=invalid)
+        bim.Style(background=invalid)
     with pytest.raises(TypeError):
         bool(invalid > 0)
     with pytest.raises(TypeError):

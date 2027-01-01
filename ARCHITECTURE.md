@@ -26,7 +26,7 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
 ```text
                          DEFINIÇÕES
   arquivo, elementos, função ──► View.source
-  Material, Behavior, Environment ► Style ► View.style
+  Style ───────────────────────► View.style
   Selection ───────────────────► View.selection ◄──────────┐
   Camera opcional ─────────────► View.camera              │
                                   │                       │
@@ -55,26 +55,23 @@ Alterações de fundo preservam o quadro.
 
 ### A superfície pública inteira
 
-O ponto de entrada é [__init__.py](src/rebimboca/__init__.py). Há treze
-nomes em `__all__`. Alguns outros objetos chegam ao usuário como resultados.
+O ponto de entrada é [__init__.py](src/rebimboca/__init__.py). Consulte `__all__` para os nomes públicos. Alguns outros objetos chegam ao usuário como resultados.
 
 | Nome | Pergunta do usuário | Estado ou operação correspondente |
 |---|---|---|
 | `View` | O que estou estudando? | Fonte, estilo, ambiente, cursor e câmera opcional |
-| `Style` | Como organizar o conteúdo? | Fontes ordenadas, sem Settings |
-| `Environment` | Em que ambiente? | Fundo e outras condições globais |
-| `Behavior` | Como o conteúdo participa? | Visibilidade, clique e realce automático |
+| `Style` | Como representar? | Fontes ordenadas e declarações locais de conteúdo e ambiente |
+| `style`, `camera` | O que posso aplicar diretamente? | Estilos e câmeras compartilhados |
 | `Setting` | Como declarar uma propriedade numa subclasse? | Descriptor com validação e notificação |
 | `Selection` | Quais elementos podem mudar por interação? | Cursor mutável e callback opcional |
 | `selection` | Qual cursor as vistas usam por padrão? | Uma instância compartilhada de Selection |
 | `update` | Quando reler consultas e invalidar geometria? | Um ciclo síncrono com arquivos opcionais |
-| `Material` | Como pintar o conteúdo? | Materiais irrestritos e declarações locais |
 | `Camera` | Como compartilhar um ponto de vista? | Projeção e enquadramento declarativos |
 | `presets` | Como começar com uma intenção conhecida? | Módulo com sete presets compartilhados |
 | `element` | Como consultar um produto? | Caminho IFC ou função por elemento |
 | `surface` | Como consultar um acabamento? | Caminho IFC ou função por superfície |
 
-`style @ alvo` e `material @ alvo` devolvem uma `_Restriction`.
+`estilo @ alvo` devolve uma `_Restriction`.
 Operações entre seleções devolvem conjuntos vinculados.
 `view.present(canvas)` devolve uma
 `Presentation`. Nenhum desses tipos precisa ser importado para usar o
@@ -89,19 +86,17 @@ extração geométrica desta versão reconhece entidades IFC.
 ```python
 import rebimboca as bim
 
-base = bim.Material(color="gray", opacity=0.6)
-red = bim.Material(color="red")
+base = bim.Style(color="gray", opacity=0.6)
+red = bim.Style(color="red")
 walls = red @ {"wall"}
 cursor = bim.Selection()
 rules = base, walls
 plan = bim.View(
-    source=["wall", "door"], style=bim.Style(material=rules), selection=cursor
+    source=["wall", "door"], style=bim.Style(*rules), selection=cursor
 )
-detail = bim.View(
-    source=cursor, style=bim.Style(material=base), selection=cursor
-)
+detail = bim.View(source=cursor, style=bim.Style(base), selection=cursor)
 
-assert plan.style[0].material is rules
+assert plan.style[0].composition == rules
 assert plan.resolve("wall") == {"color": "red", "opacity": 0.6}
 assert plan.resolve("door") == {"color": "gray", "opacity": 0.6}
 assert detail.source() == frozenset()
@@ -110,7 +105,7 @@ cursor.set("wall")
 assert detail.source() == {"wall"}
 assert plan.resolve("wall")["color"] == "red"
 report = plan.explain("wall")
-assert report["presented"]["color"] == bim.presets.selected.material[0].color
+assert report["presented"]["color"] == bim.presets.selected.color
 assert [d["layer"] for d in report["decisions"]["color"]] == [
     "selection",
     "style",
@@ -128,9 +123,9 @@ setas. Ao terminar o exemplo, apague somente a entrada `color` de `red`.
 O vínculo entre a restrição e o estilo continua existindo.
 
 ```text
-plan.style[0].material ─► (base, walls) ─► walls.source ─► red
+plan.style[0].composition ─► (base, walls) ─► walls.source ─► red
                 │              walls.selection() = {"wall"}
-detail.style[0].material ───┘
+detail.style[0].composition ───┘
 plan.selection ───┐
 detail.selection ─┼─► cursor ─► frozenset atual
 _ViewSource ──────┘  (detail.source)
@@ -150,31 +145,16 @@ janela foi criada.
 
 ### Composição e declarações
 
-Em [_definition.py](src/rebimboca/_definition.py), `_Node` guarda nome,
-descrição e fontes fixas. `_Definition` acrescenta as declarações editáveis
-por `Setting`. `Material`, `Behavior`, `Camera` e `Environment` só herdam fontes
-irrestritas da própria família. `_Content` oferece `@` e consultas por alvo
-a `Material`, `Behavior`, `Style` e `_Restriction`.
-
-`Style` é um `_Node` sem Settings. `composition` guarda apenas os estilos
-posicionais, inclusive os restritos. Os canais `material`, `behavior` e `environment` guardam as
-tuplas locais aplicadas após as bases. As fontes de `Style` são fixas.
-A vista aceita a substituição independente de `style` e `camera`.
+Em [_definition.py](src/rebimboca/_definition.py), `_Definition` guarda
+nome, descrição, fontes fixas e declarações. `Style` e `Camera` compartilham
+a validação e a especialização: `base(*fontes, **valores)` cria uma instância
+da mesma classe com `base` como primeira fonte. Edições continuam vivas.
 
 ### O contrato de `Composition`
 
-O descritor interno `Composition` valida tanto as bases posicionais quanto
-os canais nomeados. Sem família explícita, a classe que declara o descritor
-define a família das bases. `Material`, `Behavior`, `Camera` e `Environment` usam
-`composition = Composition()`. Em `Style` e `View`, leia os contratos assim:
-
-| Entrada | `Style` (fixa) | `View` (substituível) |
-|---|---|---|
-| Estilos | `composition = Composition(restrictions=True)` | `style = Composition(Style, restrictions=True, replaceable=True)` |
-| Acabamento | `material = Composition(Material, restrictions=True)` | — |
-| Participação | `behavior = Composition(Behavior, restrictions=True)` | — |
-| Ambiente | `environment = Composition(Environment)` | — |
-| Câmera | — | `camera = Composition(Camera, replaceable=True)` |
+`Style` aceita estilos e restrições. `Camera` aceita apenas câmeras.
+As bases posicionais ficam em `composition`. A vista usa dois descritores
+substituíveis: `style` e `camera`. Ambos devolvem tuplas homogêneas.
 
 `channels()` valida as entradas dos construtores sem notificar observadores.
 Na edição de uma vista, o descritor valida a sequência inteira antes da
@@ -194,11 +174,10 @@ segue as bases inclusive através de restrições, sem testar os predicados.
 `explain()` preserva os caminhos. A câmera é resolvida só em `view.camera`.
 
 ```python
-study = bim.Style(material=(base, walls), name="Study")
-scene = bim.Environment(background="ivory")
-plan.style = bim.Style(study, environment=scene)
-assert study.composition == ()
-assert study.material == (base, walls)
+study = bim.Style(base, walls, name="Study")
+scene = bim.Style(background="ivory")
+plan.style = bim.Style(study, scene)
+assert study.composition == (base, walls)
 assert plan.resolve() == scene.declared == {"background": "ivory"}
 assert study.resolve() == base.resolve()
 assert study.resolve("wall") == base.resolve()
@@ -209,30 +188,29 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 
 | Expressão | Onde o dado está | O que significa |
 |---|---|---|
-| `style.composition`, `material.composition` | `_composition` | Tupla de referências em ordem de aplicação |
+| `style.composition`, `camera.composition` | `_composition` | Tupla de referências em ordem de aplicação |
 | `style.name`, `style.description` | `_name`, `_description` | Rótulo editável e descrição editável |
-| `scene.background` | `_declared` | Declaração para a vista inteira |
+| `scene.background` | `_scene` | Declaração para a vista inteira |
 | `visible`, `selectable`, `color`, `opacity` | `_declared` | Declarações de conteúdo, aplicáveis também por superfície |
-| `material.declared` | `_declared.copy()` | Uma cópia rasa das declarações locais |
-| `style.resolve()` | Resultado transitório | Conteúdo irrestrito |
-| `material.resolve()` | Resultado transitório | Propriedades gráficas locais e herdadas |
+| `style.declared` | `_declared + _scene` | Uma cópia rasa das declarações locais |
+| `style.resolve()` | Resultado transitório | Ambiente e conteúdo irrestrito |
 | `style.resolve(element, surface=s)` | Resultado transitório | Conteúdo conjunto de estilos e materiais para o par |
 | `rule = style @ elements` | `rule.source`, `rule.selection` | Par imutável com referências vivas |
 | `rule @ other` | Nova restrição | Mesma definição e todos os vínculos em `selections` |
-| `rule.resolve(element)` | Mesmo resolvedor | Fora do alcance, devolve um dicionário vazio |
+| `rule.resolve(element)` | Mesmo resolvedor | Fora do alcance, mantém apenas a cena |
 
-O alcance de `@` importa. Em `Style(material=(base @ walls_set, Material(opacity=0.4)))`, a
-opacidade vale para todos. Em `Material(base, opacity=0.4) @ walls_set`,
-toda a intervenção fica restrita. O ambiente não aceita `@`.
+O alcance de `@` importa. Em `Style(base @ walls_set, Style(opacity=0.4))`, a
+opacidade vale para todos. Em `Style(base, opacity=0.4) @ walls_set`,
+toda a intervenção fica restrita. As propriedades globais ignoram o alcance de `@`.
 
-**Como ler um descriptor.** Em `Material.opacity`, Python chama
+**Como ler um descriptor.** Em `Style.opacity`, Python chama
 `Setting.__get__` sem instância e devolve o descriptor. Em `base.opacity`,
 o mesmo método consulta somente o dicionário local. `__set_name__` registra
 o nome na criação da classe. `__set__` valida e armazena antes de notificar.
 `None` e `del` passam por `__delete__`. Zero e falso são declarações reais.
 
 ```python
-class Drawing(bim.Material):
+class Drawing(bim.Style):
     line_weight = bim.Setting(
         int,
         default=1,
@@ -248,19 +226,12 @@ assert Drawing.line_weight.default == 1
 assert drawing.resolve("wall") == {}
 ```
 
-`Setting(rule, *, default=..., doc=None)` aceita
-um tipo ou uma função de validação e transformação. Cada definição armazena
-as declarações locais em `_declared`. `_walk` atravessa os agrupamentos e
-entrega ao resolvedor apenas as definições com capacidade de declarar.
-
-Use `Material` para aparência, `Behavior` para participação no desenho e
-no picking e `Environment` para condições da cena. O resultado de conteúdo
-é um dicionário plano: Settings de conteúdo com o mesmo nome disputam a
-mesma chave. Geração de geometria, transformações e anotações
-exigem examinar suas próprias dependências antes de escolher uma família.
-Mantenha os parâmetros nativos explícitos nos construtores para preservar
-as sugestões do editor e `help()`. As dicas de erro consultam os próprios
-descriptors das famílias.
+`Setting(rule, *, scene=False, default=..., doc=None)` aceita um tipo ou
+validador. As declarações locais ficam em `_declared` (conteúdo ou câmera)
+e `_scene` (ambiente). `declared` reúne ambos em uma cópia. `Style.resolve()`
+e `Style.explain()` consultam os dois domínios. `View.resolve()` consulta o
+ambiente; com alvo, consulta só o conteúdo. Uma edição de cena notifica as
+apresentações sem invalidar a resolução de conteúdo.
 
 Omissão do default e default explícito igual a
 None são distinguíveis por `has_default`. O default é metadado para quem
@@ -271,7 +242,7 @@ O exemplo acima, por si só, não desenha linhas.
 
 Leia a composição da esquerda para a direita, com os valores locais de
 cada definição depois de suas fontes. A última declaração aplicável vence
-**por propriedade** entre as duas famílias. Editar uma fonte preserva sua
+**por propriedade**. Editar uma fonte preserva sua
 posição. Para calcular o mesmo resultado em ordem de prioridade, basta
 visitar as contribuições da direita para a esquerda, consultar os valores
 locais antes das fontes e guardar o primeiro valor de cada propriedade.
@@ -282,7 +253,7 @@ Há dois percursos com finalidades distintas:
   vazias e regras fora do alcance atual. Cada definição entra uma vez nas
   dependências da vista. Todos os alvos de `@` contam para a invalidação.
 - `_walk` visita apenas as contribuições aplicáveis. Teste o alcance
-  antes de descartar uma definição repetida: em `Style(material=(red, red @ doors))`,
+  antes de descartar uma definição repetida: em `Style(red, red @ doors)`,
   uma parede recebe a primeira contribuição mesmo se falhar na segunda.
 
 `explain` registra em `decisions` cada caminho completo, inclusive os de
@@ -478,7 +449,7 @@ usa sua paleta para os recursos gráficos por superfície.
 `bim.update()` explícito mantém a sincronização imediata para comunicar
 erros de extração ao chamador.
 
-**Limite de `view_only`.** Edições e substituições de `Camera` e `Environment`
+**Limite de `view_only`.** Edições e substituições de câmera e condições globais
 preservam `View._representation()`. Em cada apresentação, alternar `shadows`
 agenda `_sync` para reagrupar as ocorrências conforme `cast_shadow` e
 `receive_shadow`. Os flags pertencem à malha e ficam fora da chave de
@@ -532,7 +503,7 @@ entre **quem pode mudar** e **qual conjunto se aplica**. Considere
 - O realce do cursor e a mudança da fonte podem exigir o redesenho por
   conta própria. Vistas sem quadro nem apresentação dispensam o teste
   dos alcances. Consultas externas seguem a invalidação conservadora.
-- A representação precisa dos alcances completos das duas famílias.
+- A representação precisa dos alcances completos das restrições.
   Compartilhar resultados entre elementos exige levar em conta a pertinência
   a cada alvo, a superfície consultada e o realce da seleção.
 - Se a expressão for a fonte de uma vista, seus membros precisam estar
@@ -600,7 +571,7 @@ import ifcopenshell as ifc
 model = ifc.open("architecture.ifc")
 walls = model.by_type("IfcWall")
 facade = bim.View(source=walls, name="Fachada")
-facade.material = bim.Material(color="ivory")
+facade.style = bim.Style(color="ivory")
 image = facade.render(size=(640, 480))
 assert image.shape == (480, 640, 4)
 ```
@@ -732,21 +703,18 @@ Qual material vai desenhar cada superfície dessa parede?
 | `IfcMaterial` | Descrever uma associação construtiva | Consultado pelo usuário no modelo |
 | `IfcSurfaceStyle` | Identificar um acabamento visual de origem | `_ifc._surface_parts` e `surface_appearance` |
 | `Style.composition` | Distribuir acabamentos e intervenções | Estilos de referência em ordem |
-| `bim.Material` | Compor propriedades parciais | Aparência |
-| `bim.Behavior` | Controlar a participação | Visibilidade e seleção por clique |
+| `bim.Style` | Compor declarações e restrições | Acabamento, participação e ambiente |
 | `gfx.MeshAbstractMaterial` | Desenhar a superfície | Material nativo criado ou reutilizado por `Palette` |
 
 ### Percorra uma janela com dois acabamentos
 
 ```python
-clay = bim.Material(shading="flat", color="ivory")
-glass = bim.Material(color="blue", opacity=0.3)
+clay = bim.Style(shading="flat", color="ivory")
+glass = bim.Style(color="blue", opacity=0.3)
 rule = glass @ {"window"} @ {"glazing"}
-paper = bim.Style(material=(clay, rule))
-analysis = bim.Material(color="orange", opacity=0.6)
-example = bim.View(
-    source=["window"], style=(bim.Style(material=analysis), paper)
-)
+paper = bim.Style(clay, rule)
+analysis = bim.Style(color="orange", opacity=0.6)
+example = bim.View(source=["window"], style=(bim.Style(analysis), paper))
 report = example.explain("window", surface="glazing")
 assert report["appearance"]["resolved"] == {
     "color": "blue",
@@ -755,7 +723,7 @@ assert report["appearance"]["resolved"] == {
 }
 assert report["presented"] == example.resolve("window", surface="glazing")
 assert report["decisions"]["color"][0]["definition"] is glass
-example.style = bim.Style(paper, material=analysis)
+example.style = bim.Style(paper, analysis)
 assert example.resolve("window", surface="glazing") == {
     "color": "orange",
     "opacity": 0.6,
@@ -768,8 +736,7 @@ assert frame["resolved"] == door["resolved"] == clay.declared
 
 `rule.source` aponta para `glass`. Os alcances ficam em `rule.selections`.
 Com um único conjunto, `rule.selection` dá acesso direto a ele. Com vários
-alvos, o acesso singular levanta `AttributeError`. Para `Style`, `Behavior` e
-`Material`, cada alvo deve conter o elemento, a superfície ou o nome exato
+alvos, o acesso singular levanta `AttributeError`. Para `Style`, cada alvo deve conter o elemento, a superfície ou o nome exato
 de um `IfcSurfaceStyle`. A janela satisfaz o primeiro alvo e o vidro o
 segundo. A interseção dos conjuntos seria vazia. O nome distingue maiúsculas
 e pode atingir superfícies de arquivos diferentes.
@@ -830,14 +797,13 @@ para a próxima edição. `ghost` declara `model="unlit"`; `screen_bayer`
 é uma política de cobertura interna, independente do modelo de luz.
 `_make` constrói o material nativo somente se a variante faltar no cache.
 
-O preset `ghost` agrupa `Behavior(selectable=False, cast_shadow=False)` e uma especialização
-privada de `Material` com `screen_mask=True`. `MeshBasicMaterial` desenha
+O preset `ghost` declara `selectable=False`, `cast_shadow=False` e uma máscara de cobertura `screen_mask=True` em uma subclasse privada de `Style`. `MeshBasicMaterial` desenha
 o modelo sem iluminação e `MeshPhongMaterial` o modelo padrão. `clay.pygfx`
 constrói uma prévia independente sem IFC. Atribuir funções e
 materiais nativos ao estilo deixou de ser suportado. Isso eliminou
 a introspecção de construtores e as dependências descobertas no desenho.
 
-`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
+`bim.Style(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
 metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
 aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
 `metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
@@ -845,19 +811,16 @@ preservam os valores declarados mesmo quando estão inativos.
 
 ### Presets são objetos compartilhados
 
-Os módulos públicos `material`, `behavior`, `environment` e `camera`
-constroem instâncias das respectivas famílias. `style` compõe essas mesmas
-referências. `presets` reexporta os sete estilos originais por compatibilidade.
-O console importa as cinco bibliotecas. A resolução usa os mesmos canais,
-restrições e regras de precedência que as declarações do usuário.
+Os catálogos `style` e `camera` expõem objetos compartilhados, disponíveis
+como `s` e `c` no console. `presets` reexporta os sete estilos originais.
 
-`style.maquette` combina `material.cardboard` e `material.acrylic` com uma
+`style.maquette` combina `style.cardboard` e `style.acrylic` com uma
 consulta de superfície. A restrição da maquete afeta os dois acabamentos. Qualquer ambiente acrescentado ao estilo se aplica à vista inteira.
 
 `presets.default` compõe um ambiente com `selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra
 vencedora de uma propriedade depende desse cursor, a declaração explícita
-prevalece. Por exemplo, `bim.Material(color="red") @ vista.selection`
+prevalece. Por exemplo, `bim.Style(color="red") @ vista.selection`
 mantém a cor vermelha e recebe opacidade 1. Uma cor geral ou aplicada a uma
 captura `vista.selection()` continua sujeita ao realce.
 
@@ -870,7 +833,7 @@ captura `vista.selection()` continua sujeita ao realce.
 | `selected` | Realce automático `#ff9d00`, opacidade 1 |
 | `ghost` | Material uniforme sem iluminação, opacidade 0,25, clique atravessável |
 
-`Style(presets.ghost, behavior=Behavior(selectable=True))` cria uma variação. Editar o próprio
+`presets.ghost(selectable=True)` cria uma variação. Editar o próprio
 preset afeta todos os usos. Aplicar apenas uma cor por cima de ghost
 preserva as outras propriedades, inclusive a passagem do clique.
 
@@ -887,7 +850,7 @@ opaco e o clique com e sem seleção habilitada.
 
 ### O ponto de vista compartilhado
 
-`Camera` segue as mesmas regras de herança e edição de `Material`.
+`Camera` segue as mesmas regras de herança e edição de `Style`.
 A apresentação enquadra a geometria visível e usa o centro dos limites como
 pivô quando faltam posição e alvo. `direction` aponta do observador para a cena.
 Com `position` e `target`, esses dois pontos definem a direção.
@@ -983,22 +946,20 @@ gráfica ou evitar ciclos durante a importação. O sentido das notificações
 em execução pode ser inverso.
 
 ```text
-__init__ → _definition, _view, _style, _selection, _runtime, _camera, _material, _behavior, _environment, presets
+__init__ → _definition, _view, _style, _selection, _runtime, _camera, presets, style, camera
 presets → style, _selection, _definition
-style → material, behavior, environment, _style, _query, _selection, _ifc
-_style → _definition, _material, _behavior
-_behavior → _definition
-_environment → _definition, _validate
-_material → _definition, _behavior, _ifc, _validate, pygfx (sob demanda)
-_definition → _ifc, _selection, _validate; sob demanda: _runtime, _inspect, _material, _behavior e _environment
-_view → _definition, _behavior, _environment, _style, _selection, _camera, _ifc, _runtime, _validate, presets, _representation
+style → _style, _definition, _query, _selection, _ifc
+_style → _definition, _validate; sob demanda: _material
+_material → _style, _ifc, pygfx (sob demanda)
+_definition → _ifc, _selection, _validate, _query; sob demanda: _runtime, _inspect, _style e _camera
+_view → _definition, _style, _selection, _camera, _ifc, _runtime, _validate, presets, _representation
       → _inspect, _viewport, _presentation  (sob demanda)
-_runtime → _camera, _environment, _selection, _ifc
+_runtime → _camera, _selection, _ifc
 _selection → _ifc, _definition, _runtime
-_representation → _behavior, _definition, _ifc, _query
+_representation → _style, _definition, _ifc, _query
 _inspect → _definition, _material, _ifc, _query, _representation
 _ifc → _geometry
-_viewport → _presentation → _material, _meshes, _environment, _view
+_viewport → _presentation → _material, _meshes, _style, _view
 _meshes → _geometry
 ```
 
@@ -1006,7 +967,7 @@ _meshes → _geometry
 
 | Leia primeiro | Experimento ou pergunta de controle | Testes para consultar |
 |---|---|---|
-| [Setting](src/rebimboca/_definition.py), [Style](src/rebimboca/_style.py) e [Material](src/rebimboca/_material.py) | Como um valor local ausente ainda permite uma resposta efetiva? | [Definições](tests/test_definitions.py) e [estilos](tests/test_styles.py) |
+| [Setting](src/rebimboca/_definition.py), [Style](src/rebimboca/_style.py) e [Palette](src/rebimboca/_material.py) | Como um valor local ausente ainda permite uma resposta efetiva? | [Definições](tests/test_definitions.py) e [estilos](tests/test_styles.py) |
 | [View](src/rebimboca/_view.py) e [inspeção](src/rebimboca/_inspect.py) | Desenhe duas vistas com uma única fonte de cor. Apague a contribuição vencedora | [Vistas](tests/test_view.py) e [decisões](tests/test_inspect.py) |
 | [Seleções](src/rebimboca/_selection.py) | Compare uma lista, uma função, um cursor e o resultado de chamar o cursor | [Álgebra](tests/test_selection_algebra.py) |
 | [Atualização](src/rebimboca/_runtime.py) | Qual ação muda membros sem limpar triângulos? | [Ciclos](tests/test_update.py) |

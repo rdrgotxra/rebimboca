@@ -10,9 +10,7 @@ import rebimboca as bim
 
 
 def test_membership_is_independent_of_visibility():
-    view = bim.View(
-        source="wall", style=bim.Style(behavior=bim.presets.hidden.behavior[0])
-    )
+    view = bim.View(source="wall", style=bim.Style(bim.presets.hidden))
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
@@ -56,7 +54,7 @@ def test_content_rejects_styles_and_keeps_previous_value():
     for value in (
         bim.Style(),
         bim.presets.ghost,
-        bim.presets.hidden.behavior[0],
+        bim.presets.hidden,
         mixed,
         generated,
     ):
@@ -89,7 +87,7 @@ def test_python_selections_do_not_import_ifcopenshell():
 
 
 def test_empty_source_represents_nothing():
-    view = bim.View(style=bim.Style(behavior=bim.presets.visible.behavior[0]))
+    view = bim.View(style=bim.Style(bim.presets.visible))
     assert view.resolve("w1") == {"visible": False}
 
 
@@ -103,7 +101,7 @@ def test_source_limits_the_universe():
 def test_content_does_not_affect_view_wide_resolution():
     view = bim.View(
         source={"w1"},
-        style=bim.Style(environment=bim.Environment(background="ivory")),
+        style=bim.Style(background="ivory"),
     )
     assert view.resolve() == {"background": "ivory"}
 
@@ -139,7 +137,7 @@ def test_invalid_nested_selection_preserves_previous_value():
     view = bim.View(source="wall")
     before = view.source()
     with pytest.raises(TypeError, match="not Styles"):
-        view.source = (["w1"], [("d1", bim.presets.hidden.behavior[0])])
+        view.source = (["w1"], [("d1", bim.presets.hidden)])
     assert view.source() == before
 
 
@@ -209,10 +207,10 @@ def test_material_can_exclude_ifc_terrain_from_view_source():
     wall = model.create_entity("IfcWall")
     terrain = tuple(model.by_type("IfcSite"))
     view = bim.View(source=[wall, site])
-    white = bim.Material(color="white")
-    view.style = bim.Style(material=white @ (view.source - terrain))
-    assert view.style[-1].material[0].resolve(wall) == {"color": "white"}
-    assert view.style[-1].material[0].resolve(site) == {}
+    white = bim.Style(color="white")
+    view.style = white @ (view.source - terrain)
+    assert view.resolve(wall) == {"color": "white"}
+    assert view.resolve(site) == {}
     assert (view.source - site)() == {wall}
     assert (view.source - model.by_type("IfcSite"))() == {wall}
 

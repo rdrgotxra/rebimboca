@@ -41,7 +41,7 @@ def test_ifc_strings_are_shared_by_point_and_frame_resolution():
     concrete = material.add_material(model, name="Concrete")
     material.assign_material(model, products=[kind], material=concrete)
     red.Name = "Finish"
-    ink = bim.Material(color="lime")
+    ink = bim.Style(color="lime")
     view = bim.View(model)
     for key in (
         "ifcwall",
@@ -53,13 +53,13 @@ def test_ifc_strings_are_shared_by_point_and_frame_resolution():
         kind.GlobalId,
         concrete.Name,
     ):
-        view.style = bim.Style(material=ink @ key @ "Finish")
+        view.style = ink @ key @ "Finish"
         assert view.resolve(wall, surface=red) == ink.declared
         assert view.explain(wall, surface=blue)["resolved"] == {}
         parts = Palette().resolve(*view._representation())
         assert parts[wall, red].material.color == "lime"
         assert parts[wall, blue].material.color == "blue"
-    view.style = bim.Style(material=ink @ "concrete")
+    view.style = ink @ "concrete"
     assert view.resolve(wall) == {}
 
 
@@ -77,14 +77,14 @@ def test_preset_styles_and_live_feedback_precedence():
     expected = {"color": "#ff6347", "opacity": 1}
     assert view.explain("a")["presented"] == expected
     assert view._visible()["a"].base[1] == expected
-    view.style = bim.Style(material=bim.Material(color="pink") @ cursor())
+    view.style = bim.Style(color="pink") @ cursor()
     assert view.explain("a")["presented"] == bim.presets.selected.resolve()
-    view.style += (bim.Style(behavior=bim.Behavior(highlightable=False)),)
+    view.style += (bim.Style(bim.Style(highlightable=False)),)
     assert view.explain("a")["presented"]["color"] == "pink"
 
 
 def test_pbr_variants_and_rendering():
-    paint = bim.Material(
+    paint = bim.Style(
         model="pbr", metallic=0.25, roughness=0.7, shading="flat", opacity=0.8
     )
     native = paint.pygfx
@@ -103,9 +103,7 @@ def test_pbr_variants_and_rendering():
     model, wall = _wall(0)
     view = bim.View(
         model,
-        style=bim.Style(
-            material=paint, environment=bim.Environment(shadows=True)
-        ),
+        style=bim.Style(paint, bim.Style(shadows=True)),
     )
     part = Palette().resolve(*view._representation(), shadows=True)[wall, None]
     assert (

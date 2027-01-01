@@ -112,7 +112,7 @@ class View:
 
         def content(items):
             return tuple(
-                id(item) for item in items if source_of(item)._content_sources
+                id(item) for item in items if source_of(item)._has_content
             )
 
         scene_only = content(previous) == content(items)
@@ -300,10 +300,13 @@ class View:
         roots = [
             *self._layers(),
             self._selection_rule.source,
-            *presets.default.environment,
             *self.camera,
         ]
         self._dependencies = dependencies(roots)
+        # The implicit scene must not subscribe to the default cursor.
+        self._dependencies.definitions.update(
+            dependencies((presets.default,)).definitions
+        )
         self._bind_target()
         self._style_inputs = inputs(self._dependencies.scopes)
 

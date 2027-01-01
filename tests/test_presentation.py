@@ -89,8 +89,8 @@ def test_failed_canvas_attachment_closes_only_that_canvas(monkeypatch):
 
 
 def test_two_panels_follow_style_until_individually_closed():
-    paper = bim.Environment()
-    view = bim.View(style=bim.Style(environment=paper))
+    paper = bim.Style()
+    view = bim.View(style=bim.Style(paper))
     first, second = (view.present(RenderCanvas()) for _ in range(2))
     try:
         assert len(view._presentations) == 2
@@ -137,7 +137,7 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
     peer = bim.View(
         source=model,
         selection=bim.Selection(),
-        style=bim.Style(environment=bim.Environment()),
+        style=bim.Style(),
     )
     a, b = [view.present(RenderCanvas(size=(96, 96))) for _ in range(2)]
     try:
@@ -157,7 +157,7 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
         np.testing.assert_array_equal(initial, b.canvas.draw())
         view.close()
         assert a.view is None and not b.canvas.get_closed()
-        peer.style[-1].environment[0].background = "red"
+        peer.style[-1].background = "red"
         assert b._background.material.color_bottom_left == "red"
         b.close()
         assert not peer._presentations
@@ -221,11 +221,11 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
 
         click_at()
         assert bim.selection() == {front}
-        view.style = bim.Style(behavior=bim.Behavior(selectable=False) @ front)
+        view.style = bim.Style(selectable=False) @ front
         bim.selection.set()
         click_at()
         assert bim.selection() == {back}
-        view.style = bim.Style(behavior=bim.Behavior(selectable=False))
+        view.style = bim.Style(selectable=False)
         click_at()
         assert not bim.selection()
         bim.selection.set(front)
@@ -249,9 +249,7 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
     matrix = np.eye(4)
     matrix[:3, 3] = (0, -1.5, 1)
     geometry.edit_object_placement(model, product=back, matrix=matrix)
-    view = bim.View(
-        source=model, style=bim.Style(material=bim.Material(opacity=0.4))
-    )
+    view = bim.View(source=model, style=bim.Style(opacity=0.4))
     try:
         view.show()
         port = _viewport._windows[view]
@@ -272,12 +270,9 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
         assert bim.selection() == {front}
         bim.selection.set()
         view.style = bim.Style(
-            bim.Style(
-                material=bim.Material(opacity=0.4),
-                behavior=bim.Behavior(selectable=False),
-            )
+            bim.Style(bim.Style(opacity=0.4), bim.Style(selectable=False))
             @ front,
-            material=bim.Material(opacity=0.4) @ back,
+            bim.Style(opacity=0.4) @ back,
         )
         port._canvas.draw()
         click(port._renderer, x, y)
@@ -288,9 +283,7 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
 
 
 def test_save_writes_rgba_png(tmp_path):
-    view = bim.View(
-        style=bim.Style(environment=bim.Environment(background="#112233"))
-    )
+    view = bim.View(style=bim.Style(background="#112233"))
     path = tmp_path / "view.png"
     view.save(path, size=(8, 6))
     data = path.read_bytes()
@@ -344,7 +337,7 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         walls.append(wall)
 
     ghost = bim.presets.ghost
-    ink = bim.Material(color="red")
+    ink = bim.Style(color="red")
     cursor = bim.Selection()
     view = bim.View(source=model, selection=cursor)
     port = Presentation(view, canvas=RenderCanvas(size=(200, 200)), key=layout)
@@ -353,26 +346,21 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
             port._layout.group, view_dir=(0, 1, 0), up=(0, 0, 1)
         )
 
-        def draw(*styles, material=None, behavior=None):
-            view.style = bim.Style(
-                *styles, material=material, behavior=behavior
-            )
+        def draw(*styles):
+            view.style = bim.Style(*styles, background="black")
             return np.asarray(port.canvas.draw()).copy()
 
-        view.style = bim.Style(environment=bim.Environment(background="black"))
-        one = draw(ghost, behavior=bim.presets.hidden.behavior[0] @ walls[1:])
+        one = draw(ghost, bim.presets.hidden @ walls[1:])
         many = draw(ghost)
         assert many[80:120, 80:120, 0].mean() > 10
         np.testing.assert_array_equal(one, many)
         assert not port._layout.pick_group.children
 
-        solid = draw(
-            material=ink, behavior=bim.presets.hidden.behavior[0] @ walls[1:]
-        )
-        behind = draw(bim.Style(material=ink), ghost @ walls[1:])
+        solid = draw(ink, bim.presets.hidden @ walls[1:])
+        behind = draw(bim.Style(ink), ghost @ walls[1:])
         np.testing.assert_array_equal(behind, solid)
         context = ghost @ walls[:-1]
-        mixed = draw(context, material=ink @ walls[-1])
+        mixed = draw(context, ink @ walls[-1])
         center = mixed[80:120, 80:120]
         assert 0 < center[:, :, 1].mean() < 120
         assert center[:, :, 0].mean() > 120
@@ -382,8 +370,8 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         cursor.set()
         draw(
             context,
-            material=ink @ walls[-1],
-            behavior=bim.Behavior(selectable=True),
+            ink @ walls[-1],
+            bim.Style(selectable=True),
         )
         click(port._renderer, 100, 100)
         assert cursor() == {front}

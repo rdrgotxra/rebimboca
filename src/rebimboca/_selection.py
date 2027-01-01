@@ -32,7 +32,7 @@ def _elements(selection, active):
         )
     if isinstance(selection, Contribution):
         raise TypeError(
-            "selection expects elements, not Styles, Materials or restrictions"
+            "selection expects elements, not Styles, Cameras or restrictions"
         )
     if (
         _ifc.is_model(selection)

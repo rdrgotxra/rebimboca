@@ -31,13 +31,15 @@ class Setting:
     the accepted value. Stored callables are data: resolution returns
     them without invoking them. ``default`` and ``doc`` are optional
     read-only metadata for consumers; an absent declaration is never
-    filled with ``default`` by resolve().
+    filled with ``default`` by resolve(). Set scene=True for global
+    properties that ignore content restrictions.
     """
 
     def __init__(
         self,
         rule,
         *,
+        scene=False,
         default=_MISSING,
         doc=None,
     ):
@@ -65,11 +67,19 @@ class Setting:
             raise TypeError(
                 f"default expects {rule.__name__} for this Setting"
             )
+        if not isinstance(scene, bool):
+            raise TypeError("scene expects bool")
+        self._scene = scene
         self.rule = rule
         self._default = default
         self._doc = doc
         if doc:
             self.__doc__ = doc
+
+    @property
+    def scene(self):
+        """Whether the declaration applies to the entire scene."""
+        return self._scene
 
     @property
     def default(self):
@@ -99,15 +109,14 @@ class Setting:
                 f"Setting {name!r} conflicts with {base.__name__}.{name}"
             )
         if not issubclass(owner, _Definition):
-            raise TypeError(
-                "Style only groups sources and cannot declare settings"
-            )
+            raise TypeError("Settings require a declarative definition")
         self.name = name
 
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        return instance._declared.get(self.name)
+        values = instance._scene if self.scene else instance._declared
+        return values.get(self.name)
 
     def _validate(self, value):
         if not isinstance(self.rule, type):
@@ -118,12 +127,12 @@ class Setting:
 
     def _store(self, instance, value):
         """Store a valid declaration and report changes."""
-        values = instance._declared
+        values = instance._scene if self.scene else instance._declared
         if value is None:
             return values.pop(self.name, _MISSING) is not _MISSING
         if isinstance(value, _Query):
-            if not isinstance(instance, _Content):
-                raise TypeError("Queries require a Material or Behavior")
+            if self.scene or not isinstance(instance, _Content):
+                raise TypeError("Queries require a content setting")
         else:
             value = self._validate(value)
         previous = values.get(self.name, _MISSING)
@@ -134,7 +143,7 @@ class Setting:
         if self._store(instance, value):
             from ._runtime import notify
 
-            notify(instance)
+            notify(instance, scene=self.scene)
 
     def __delete__(self, instance):
         self.__set__(instance, None)
@@ -158,12 +167,10 @@ def _declares_setting(cls, name):
 
 def _setting_hint(cls, name):
     """Suggest the owner of a misplaced built-in setting."""
-    from ._behavior import Behavior
     from ._camera import Camera
-    from ._environment import Environment
-    from ._material import Material
+    from ._style import Style
 
-    for family in (Material, Behavior, Environment, Camera):
+    for family in (Style, Camera):
         if not issubclass(cls, family) and _class_setting(family, name):
             location = f"view.{family.__name__.lower()}"
             return (
@@ -233,52 +240,16 @@ class Composition:
 def _composition_error(channel, item):
     """Explain how to move a misplaced contribution to its channel."""
     name = channel.family.__name__
-    source = source_of(item)
-    family = (
-        type(source).composition.family.__name__
-        if isinstance(source, _Node)
-        else None
-    )
     if not channel.positional:
-        owner = channel.owner.__name__
-        if not channel.replaceable:
-            return (
-                f"{owner}({channel.name}=...) expects {name} "
-                "or a flat tuple of that family."
-            )
-        hint = ""
-        if family:
-            suggested = family.lower()
-            if hasattr(channel.owner, suggested):
-                hint = f" Use {owner.lower()}.{suggested}."
-            elif suggested in ("material", "behavior", "environment"):
-                hint = f" Use Style({suggested}=...)."
         return (
             f"Expected {name} or a flat tuple of {name} "
-            f"in {owner.lower()}.{channel.name}.{hint}"
+            f"in view.{channel.name}."
         )
     if isinstance(item, tuple):
         return (
             f"Expected individual {name} sources. "
             f"Use {name}(*sources) to unpack a tuple."
         )
-    if channel.restrictions and family == "Camera":
-        return "Expected Style. Assign a Camera to view.camera."
-    if channel.restrictions and isinstance(source, _Definition):
-        return (
-            f"Expected Style as a positional source. "
-            f"Use Style({family.lower()}=...) for {family}."
-        )
-    if isinstance(item, _Restriction) and not channel.restrictions:
-        key = family.lower()
-        return (
-            f"Expected unrestricted {name} sources. "
-            f"Use Style({key}={key} @ targets)."
-        )
-    from ._environment import _GLOBAL_ONLY, Environment
-
-    if isinstance(source, Environment):
-        return _GLOBAL_ONLY
     return f"Expected {name} in composition"
 
 
@@ -290,15 +261,46 @@ def channels(owner, **values):
     }
 
 
-class _Node:
+class _Definition:
     """Keep the identity and fixed sources of a composition."""
 
-    __slots__ = ("__weakref__", "_composition", "_description", "_name")
+    __slots__ = (
+        "__weakref__",
+        "_composition",
+        "_declared",
+        "_description",
+        "_name",
+        "_scene",
+    )
 
-    def __init__(self, sources, name, description):
+    def __init__(self, sources, name, description, **settings):
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._composition = type(self).composition.validate(sources)
+
+        self._declared = {}
+        self._scene = {}
+        for key, value in settings.items():
+            setting = _class_setting(type(self), key)
+            if setting is None:
+                if value is None and _declares_setting(type(self), key):
+                    continue
+                self._unknown(key)
+            if value is not None:
+                # A new definition cannot have consumers yet.
+                setting._store(self, value)
+
+    @property
+    def declared(self):
+        """A copy of the local declarations on this definition."""
+        return self._declared | self._scene
+
+    def _is_empty(self):
+        return not self._composition and not self._declared and not self._scene
+
+    def __call__(self, *sources, **settings):
+        """Derive a definition without editing its shared sources."""
+        return type(self)(self, *sources, **settings)
 
     def _unknown(self, key):
         hint = _setting_hint(type(self), key)
@@ -341,41 +343,27 @@ class _Node:
 
         return describe_style(self)
 
-    def _is_empty(self):
-        return not self._composition
-
-
-class _Definition(_Node):
-    """Add editable declarations to a homogeneous composition."""
-
-    __slots__ = ("_declared",)
-
-    def __init__(self, sources, name, description, **settings):
-        super().__init__(sources, name, description)
-        self._declared = {}
-        for key, value in settings.items():
-            setting = _class_setting(type(self), key)
-            if setting is None:
-                if value is None and _declares_setting(type(self), key):
-                    continue
-                self._unknown(key)
-            if value is not None:
-                # A new definition cannot have consumers yet.
-                setting._store(self, value)
-
-    @property
-    def declared(self):
-        """A copy of the local declarations on this definition."""
-        return self._declared.copy()
-
-    def _is_empty(self):
-        return not self._composition and not self._declared
-
 
 class _Content:
     """Resolve and restrict a graphical contribution."""
 
     __slots__ = ()
+
+    @property
+    def _has_content(self):
+        """Whether this style tree currently declares content."""
+        if self._declared or not self._composition:
+            return bool(self._declared)
+        pending = [self]
+        seen = set()
+        while pending:
+            node = pending.pop()
+            if node._declared:
+                return True
+            if node not in seen:
+                seen.add(node)
+                pending.extend(map(source_of, node.composition))
+        return False
 
     def __matmul__(self, target) -> _Restriction:
         """Restrict a shared definition to a set or a predicate."""
@@ -383,7 +371,7 @@ class _Content:
 
     def resolve(self, element=None, *, surface=None):
         """Resolve unrestricted content or a specific target."""
-        return resolve((self,), element, surface)
+        return resolve((self,), element, surface, domain="all")
 
     def explain(self, element=None, *, surface=None):
         """Trace the winning and shadowed declarations."""
@@ -406,12 +394,6 @@ class _Restriction(_Content):
     @property
     def groups(self):
         return tuple(s for s in self.selections if isinstance(s, _Expression))
-
-    @property
-    def has_content(self):
-        return isinstance(self.source, _Definition) or bool(
-            self.source._content_sources
-        )
 
     def _match(self, matches, possible, evaluation):
         if matches is None:
@@ -453,7 +435,7 @@ class _Restriction(_Content):
         return describe_style(self)
 
 
-Contribution = _Node | _Restriction
+Contribution = _Definition | _Restriction
 
 
 def as_tuple(value):
@@ -478,7 +460,7 @@ def _walk(
 ):
     """Visit local declarations before their sources, last layer first.
 
-    Without a target, skip entire restricted subtrees. Inspection
+    For content without a target, skip restricted subtrees. Inspection
     preserves each path through a shared definition. Before tessellation
     a surface may still satisfy a condition that the element missed.
     """
@@ -490,7 +472,7 @@ def _walk(
         path = parent + (item,) if paths else ()
         # Restrictions only filter content, including inherited styles.
         if domain == "content" and isinstance(item, _Restriction):
-            if not item.has_content:
+            if not item.source._has_content:
                 continue
             guarded = conditional and possible is not None
             match = item._match(
@@ -505,14 +487,10 @@ def _walk(
             if key in visited:
                 continue
             visited.add(key)
-        if isinstance(node, _Definition):
-            yield node, index, path, conditional
-        children = (
-            node._composition
-            if isinstance(node, _Definition)
-            else getattr(node, f"_{domain}_sources")
+        yield node, index, path, conditional
+        pending.extend(
+            (s, index, path, conditional) for s in node._composition
         )
-        pending.extend((s, index, path, conditional) for s in children)
 
 
 def resolve(
@@ -525,6 +503,9 @@ def resolve(
     feedback=None,
 ):
     """Resolve one point without expanding live selections."""
+    if domain == "all":
+        content = resolve(sources, element, surface, trace=trace)
+        return content | resolve(sources, trace=trace, domain="scene")
     evaluation = Evaluation(element, surface, {}, inspect=True)
     if element is None and surface is None:
         return _values(
@@ -564,7 +545,7 @@ def _values(
     evaluation=None,
     possible=None,
 ):
-    """Keep the first applicable value per property across families."""
+    """Keep the first applicable value per property."""
     result = {}
     protected = None
     if feedback is not None:
@@ -579,7 +560,8 @@ def _values(
         domain=domain,
         evaluation=evaluation,
     ):
-        for name, value in node._declared.items():
+        declarations = node._scene if domain == "scene" else node._declared
+        for name, value in declarations.items():
             if possible is not None and name not in ("visible", "opacity"):
                 continue
             if name in result or name in pending:
@@ -617,7 +599,7 @@ def depends_on_cursor(path, cursor):
 
 
 class _Dependencies(NamedTuple):
-    definitions: set[_Node]
+    definitions: set[_Definition]
     scopes: set[_Expression]
     predicates: tuple[_Query, ...]
 
@@ -626,7 +608,6 @@ class _Dependencies(NamedTuple):
         return {
             value.domain
             for node in self.definitions
-            if isinstance(node, _Definition)
             for value in node._declared.values()
             if isinstance(value, _Query)
         }
@@ -642,19 +623,12 @@ def dependencies(sources):
         item = pending.pop()
         if isinstance(item, _Restriction):
             scopes.update(item.groups)
-            if item.has_content:
-                for scope in item.selections:
-                    if isinstance(scope, _Query):
-                        predicates[id(scope)] = scope
+            for scope in item.selections:
+                if isinstance(scope, _Query):
+                    predicates[id(scope)] = scope
             item = item.source
-        if not isinstance(item, _Node) or item in definitions:
+        if not isinstance(item, _Definition) or item in definitions:
             continue
         definitions.add(item)
-        if isinstance(item, _Definition):
-            pending.extend(item._composition)
-        else:
-            pending.extend(item.composition)
-            pending.extend(item.material)
-            pending.extend(item.behavior)
-            pending.extend(item.environment)
+        pending.extend(item.composition)
     return _Dependencies(definitions, scopes, tuple(predicates.values()))

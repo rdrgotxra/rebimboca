@@ -5,7 +5,6 @@ from time import monotonic
 from weakref import WeakSet
 
 from ._camera import Camera
-from ._environment import Environment
 from ._ifc import invalidate, is_model
 from ._selection import _external, element_set, refresh_inputs
 
@@ -24,7 +23,7 @@ def camera_peers(source):
             yield view
 
 
-def notify(definition):
+def notify(definition, *, scene=False):
     """Find consumers from the dependencies each view already holds."""
     affected = [
         view
@@ -35,9 +34,7 @@ def notify(definition):
         for view in affected:
             view._bind_target()
     if affected:
-        refresh(
-            affected, view_only=isinstance(definition, (Camera, Environment))
-        )
+        refresh(affected, view_only=scene or isinstance(definition, Camera))
 
 
 def updating():

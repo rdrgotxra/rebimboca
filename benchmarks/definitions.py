@@ -18,7 +18,7 @@ class Surface:
 
 
 def measure(model, material):
-    view = bim.View(source=model.keys(), style=bim.Style(material=material))
+    view = bim.View(source=model.keys(), style=material)
     palette = Palette()
     samples = []
     for _ in range(9):
@@ -42,21 +42,21 @@ def measure(model, material):
 def run():
     surfaces = [Surface() for _ in range(100)]
     shapes = {i: {surfaces[i % 10]: None} for i in range(5000)}
-    flat = bim.Material(shading="flat")
+    flat = bim.Style(shading="flat")
     cases = {"ifc": None, "flat": flat}
     if hasattr(flat, "resolve"):
         for count in (1, 10, 100):
             rules = tuple(
-                bim.Material(color="blue") @ s for s in surfaces[:count]
+                bim.Style(color="blue") @ s for s in surfaces[:count]
             )
             cases[f"surfaces_{count}"] = (flat, *rules)
         cases["mixed_10"] = (
             *cases["surfaces_10"],
-            bim.Material(color="green") @ range(50),
+            bim.Style(color="green") @ range(50),
         )
         cases["highlight_100"] = (
             *cases["surfaces_100"],
-            bim.presets.highlight.material[0] @ range(50),
+            bim.presets.highlight @ range(50),
         )
     return {
         "python": platform.python_version(),

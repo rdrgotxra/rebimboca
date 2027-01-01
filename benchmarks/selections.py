@@ -17,7 +17,7 @@ def elapsed(start):
 def measure(use, size=5000, depth=24):
     cursor = bim.Selection()
     cursor.set(range(size))
-    allowed = (bim.presets.hidden.behavior[0] @ range(size)).selection
+    allowed = (bim.presets.hidden @ range(size)).selection
     gc.collect()
     tracemalloc.start()
     group = cursor
@@ -37,7 +37,7 @@ def measure(use, size=5000, depth=24):
         view = bim.View(
             source=range(size),
             selection=bim.Selection(),
-            style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ group),
+            style=bim.presets.hidden @ group,
         )
     else:
         view = None

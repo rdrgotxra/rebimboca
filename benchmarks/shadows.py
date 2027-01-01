@@ -14,11 +14,9 @@ import rebimboca as bim
 
 
 def measure(model):
-    paint = bim.Material(color="ivory", opacity=1)
-    scene = bim.Environment()
-    view = bim.View(
-        source=model, style=bim.Style(material=paint, environment=scene)
-    )
+    paint = bim.Style(color="ivory", opacity=1)
+    scene = bim.Style()
+    view = bim.View(source=model, style=bim.Style(paint, scene))
     panel = view.present(RenderCanvas(size=(400, 300), pixel_ratio=1))
     results = {}
     try:

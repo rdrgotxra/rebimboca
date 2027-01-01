@@ -49,8 +49,8 @@ def test_only_presentation_requests_missing_included_geometry(calls):
 @pytest.mark.parametrize(
     "mask",
     [
-        bim.Style(behavior=bim.presets.hidden.behavior[0]),
-        bim.Style(material=bim.Material(opacity=0)),
+        bim.Style(bim.presets.hidden),
+        bim.Style(bim.Style(opacity=0)),
     ],
 )
 def test_hidden_products_are_prepared_only_when_revealed(calls, mask):
@@ -81,36 +81,27 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
     other = model.create_entity("IfcWall", Representation=wall.Representation)
     view = bim.View(
         source=model,
-        style=bim.Style(
-            behavior=(
-                bim.presets.hidden.behavior[0],
-                bim.presets.visible.behavior[0] @ wall,
-            )
-        ),
+        style=bim.Style(bim.presets.hidden, bim.presets.visible @ wall),
     )
     view._representation()
     assert calls == [{wall}]
-    candidate = bim.presets.visible.behavior[0] @ "glass"
-    view.style = bim.Style(
-        behavior=(candidate, bim.presets.hidden.behavior[0])
-    )
+    candidate = bim.presets.visible @ "glass"
+    view.style = bim.Style(candidate, bim.presets.hidden)
     assert not view._visible()
-    view.style = bim.Style(
-        behavior=(bim.presets.hidden.behavior[0], candidate @ other)
-    )
+    view.style = bim.Style(bim.presets.hidden, candidate @ other)
     assert set(view._visible()) == {other}
 
 
 def test_shared_reveal_only_visits_each_definite_and_possible_path_once():
-    reveal = bim.Behavior(visible=True)
-    shared = bim.Style(behavior=(reveal @ "glass", reveal))
+    reveal = bim.Style(visible=True)
+    shared = bim.Style(reveal @ "glass", reveal)
     for _ in range(32):
         shared = bim.Style(shared, shared)
     view = bim.View(
         source="wall",
         style=bim.Style(
             shared,
-            bim.Style(behavior=bim.presets.hidden.behavior[0]),
+            bim.Style(bim.presets.hidden),
             shared @ "glass",
         ),
     )

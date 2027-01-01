@@ -3,9 +3,9 @@
 from functools import cached_property
 
 from . import _ifc
-from ._behavior import Behavior
 from ._definition import _Restriction, _values
 from ._query import Evaluation
+from ._style import Style
 
 
 def _group_predicate(layers, predicates, values):
@@ -20,24 +20,24 @@ def _group_predicate(layers, predicates, values):
     while pending:
         layer = pending.pop()
         if isinstance(layer, _Restriction):
-            if layer.has_content and layer.selections[0] is predicate:
+            if layer.selections[0] is predicate and layer.source._has_content:
                 return predicate
         elif layer not in seen:
             seen.add(layer)
-            pending.extend(getattr(layer, "_content_sources", ()))
+            pending.extend(layer.composition)
     return None
 
 
 def _is_visible(props):
     return (
-        props.get("visible", Behavior.visible.default)
+        props.get("visible", Style.visible.default)
         and props.get("opacity") != 0
     )
 
 
 def _can_highlight(props):
     return _is_visible(props) and props.get(
-        "highlightable", Behavior.highlightable.default
+        "highlightable", Style.highlightable.default
     )
 
 

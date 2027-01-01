@@ -20,13 +20,7 @@ if __name__ == "__main__":
         import ifcopenshell as ifc  # noqa: F401
 
         import rebimboca as bim  # noqa: F401
-        from rebimboca import (  # noqa: F401
-            behavior,
-            camera,
-            environment,
-            material,
-            style,
-        )
+        from rebimboca import camera, style
 
         s, c = style, camera
     else:

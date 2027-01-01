@@ -14,11 +14,11 @@ from .models import _cylinder, _two_parts
 @pytest.mark.parametrize(
     ("family", "name"),
     [
-        (bim.Material, "shininess"),
-        (bim.Material, "wireframe_thickness"),
-        (bim.Material, "emissive_intensity"),
-        (bim.Environment, "ambient_intensity"),
-        (bim.Environment, "sun_intensity"),
+        (bim.Style, "shininess"),
+        (bim.Style, "wireframe_thickness"),
+        (bim.Style, "emissive_intensity"),
+        (bim.Style, "ambient_intensity"),
+        (bim.Style, "sun_intensity"),
     ],
 )
 def test_numeric_settings_reject_invalid_edits(family, name):
@@ -32,27 +32,27 @@ def test_numeric_settings_reject_invalid_edits(family, name):
 def test_setting_validation_and_normalized_sun_direction():
     for bad in ((0, 0, 0), (1, 2), (1, 2, 3, 4), (0, np.nan, 1), (True, 0, 0)):
         with pytest.raises((ValueError, TypeError), match="sun_direction"):
-            bim.Environment(sun_direction=bad)
-    base = bim.Environment(sun_direction=[0, 3, 4])
-    scene = bim.Environment(base, sun_direction=(0, 0, -5))
+            bim.Style(sun_direction=bad)
+    base = bim.Style(sun_direction=[0, 3, 4])
+    scene = bim.Style(base, sun_direction=(0, 0, -5))
     assert scene.sun_direction == (0, 0, -1)
     del scene.sun_direction
     assert scene.resolve() == {"sun_direction": (0, 0.6, 0.8)}
-    assert bim.Environment().resolve() == bim.Material().resolve() == {}
+    assert bim.Style().resolve() == bim.Style().resolve() == {}
     with pytest.raises(ValueError, match="model"):
-        bim.Material(model="flat")
+        bim.Style(model="flat")
     with pytest.raises(ValueError, match="wireframe_thickness"):
-        bim.Material(wireframe_thickness=0)
+        bim.Style(wireframe_thickness=0)
     with pytest.raises(TypeError, match="highlightable"):
-        bim.Behavior(highlightable=1)
+        bim.Style(highlightable=1)
     with pytest.raises(TypeError, match="wireframe"):
-        bim.Material(wireframe=1)
+        bim.Style(wireframe=1)
 
 
 def test_inactive_settings_survive_without_fragmenting_palette():
     model, wall, red, blue = _two_parts()
-    paint = bim.Material(model="unlit", color="white", opacity=1)
-    detail = bim.Material(
+    paint = bim.Style(model="unlit", color="white", opacity=1)
+    detail = bim.Style(
         shading="flat",
         shininess=75,
         specular=gfx.Color("orange"),
@@ -60,9 +60,7 @@ def test_inactive_settings_survive_without_fragmenting_palette():
         emissive_intensity=2,
         wireframe_thickness=3,
     )
-    view = bim.View(
-        source=model, style=bim.Style(material=(paint, detail @ red))
-    )
+    view = bim.View(source=model, style=bim.Style(paint, detail @ red))
     palette = Palette()
     parts = palette.resolve(*view._representation())
     unlit = parts[wall, red].material
@@ -85,15 +83,15 @@ def test_inactive_settings_survive_without_fragmenting_palette():
 
 def test_black_and_disabled_emission_share_the_original_palette_entry():
     model, wall, red, _ = _two_parts()
-    paint = bim.Material()
-    view = bim.View(source=model, style=bim.Style(material=paint))
+    paint = bim.Style()
+    view = bim.View(source=model, style=bim.Style(paint))
     palette = Palette()
 
     def native():
         return palette.resolve(*view._representation())[wall, red].material
 
     original = native()
-    assert bim.Material.emissive_intensity.default == 1
+    assert bim.Style.emissive_intensity.default == 1
     assert paint.resolve() == {}
     paint.emissive_intensity = 4
     for black in ("black", "#000", (0, 0, 0), gfx.Color("black")):
@@ -113,13 +111,9 @@ def test_black_and_disabled_emission_share_the_original_palette_entry():
 
 def test_live_lighting_emission_and_wireframe_pixels():
     model, _ = _cylinder()
-    paint = bim.Material(color="gray")
-    scene = bim.Environment(
-        background="black", ambient_intensity=0, sun_intensity=0
-    )
-    view = bim.View(
-        source=model, style=bim.Style(material=paint, environment=scene)
-    )
+    paint = bim.Style(color="gray")
+    scene = bim.Style(background="black", ambient_intensity=0, sun_intensity=0)
+    view = bim.View(source=model, style=bim.Style(paint, scene))
     port = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
 
     def draw():
@@ -169,14 +163,13 @@ def test_live_lighting_emission_and_wireframe_pixels():
 def test_highlight_is_independent_of_click_and_explicit_cursor_rules():
     model, wall, red, blue = _two_parts()
     cursor = bim.Selection()
-    behavior = bim.Behavior(highlightable=False)
-    manual = bim.Material(color="lime") @ cursor
+    behavior = bim.Style(highlightable=False)
+    manual = bim.Style(color="lime") @ cursor
     view = bim.View(
         source=model,
         selection=cursor,
         style=bim.Style(
-            material=manual,
-            behavior=(behavior @ red, bim.Behavior(selectable=False) @ blue),
+            manual, behavior @ red, bim.Style(selectable=False) @ blue
         ),
     )
     cursor.set(wall)

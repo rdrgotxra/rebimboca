@@ -22,9 +22,9 @@ def elapsed(start):
 def measure(model, layout):
     """Alternate uniform and mapped Phong finishes after warm-up."""
     surfaces = model.by_type("IfcSurfaceStyle")
-    white = bim.Material(color="white", opacity=1, shading="flat")
+    white = bim.Style(color="white", opacity=1, shading="flat")
     mapped = tuple(
-        bim.Material(
+        bim.Style(
             color=((i + 1) / len(surfaces), 0.3, 0.5),
             opacity=1,
             shading="flat",
@@ -33,7 +33,7 @@ def measure(model, layout):
         for i, surface in enumerate(surfaces)
     )
     start = perf_counter()
-    view = bim.View(source=model, style=bim.Style(material=white))
+    view = bim.View(source=model, style=white)
     stats = {
         "layout": ("Batched" if layout is by_material else "BySurface"),
         "create_ms": elapsed(start),
@@ -51,7 +51,7 @@ def measure(model, layout):
             stats["uniform"] = len(group.children)
             stats["adapter"] = port._renderer.device.adapter.info["device"]
             before = {m.geometry for m in group.children}
-            view.style = bim.Style(material=mapped)
+            view.style = mapped
             assert not np.array_equal(frame, canvas.draw())
             stats["mapped"] = len(group.children)
             stats["retained"] = sum(
@@ -61,7 +61,7 @@ def measure(model, layout):
             stats["assignment_ms"] = []
             for value in (white, mapped) * 5:
                 start = perf_counter()
-                view.style = bim.Style(material=value)
+                view.style = value
                 stats["assignment_ms"].append(elapsed(start))
                 canvas.draw()
                 stats["switch_ms"].append(elapsed(start))
