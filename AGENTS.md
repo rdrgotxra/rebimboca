@@ -4,8 +4,9 @@ For IFC exploration, visualization or rendering, load the `rebimboca`
 skill in `.agents/skills/rebimboca/SKILL.md`. Read it directly if your
 client has no skill tool.
 
-For development, keep the public API small. Read ARCHITECTURE.md and
-CONTEXT.md. Keep shared declaration logic in _definition.py. View has two replaceable tuple channels: style and camera.
+For development, keep the public API small. Read README.md for usage.
+Keep shared declaration logic in _definition.py. View has two replaceable
+tuple channels: style and camera.
 Style composes styles and restrictions positionally; local Settings follow
 all sources. Camera composes cameras only. Calling either object derives a
 new instance with the original as its first shared source. Style holds
