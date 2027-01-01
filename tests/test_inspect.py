@@ -10,9 +10,11 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
     rule = red @ "w"
     top = bim.Style(material=rule) @ ["w", "d"]
     view = bim.View(
-        environment=scene,
         source=["w", "d", "x"],
-        style=bim.Style(bim.Style(material=base), top),
+        style=(
+            bim.Style(bim.Style(material=base), top),
+            bim.Style(environment=scene),
+        ),
     )
     assert view.explain()["decisions"]["background"][0]["definition"] is scene
     assert view.explain("x")["content"] == "included"
@@ -49,10 +51,10 @@ def test_explain_reports_nested_scope_and_shadowed_declarations():
 
 def test_explain_reports_selectable_declarations():
     study = bim.Behavior(selectable=False) @ "wall"
-    view = bim.View(source="wall", behavior=study)
+    view = bim.View(source="wall", style=bim.Style(behavior=study))
     report = view.explain("wall")
     assert report["presented"]["selectable"] is False
-    assert report["decisions"]["selectable"][0]["layer"] == "behavior"
+    assert report["decisions"]["selectable"][0]["layer"] == "style"
 
 
 def test_shared_material_layer_has_two_paths_but_one_contribution():

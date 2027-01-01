@@ -47,10 +47,11 @@ def _(bim, mo, model):
     interaction = bim.Behavior()
     right = bim.View(
         model,
-        style=paper,
-        material=finish @ walls,
-        behavior=interaction @ walls,
         selection=cursor,
+        style=(
+            paper,
+            bim.Style(material=finish @ walls, behavior=interaction @ walls),
+        ),
     )
     return cursor, finish, interaction, left, paper, picked, right, scene
 

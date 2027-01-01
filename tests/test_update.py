@@ -229,7 +229,9 @@ def test_live_selection_reuses_other_queries_and_preserves_snapshots():
         view = bim.View(source=bim.selection)
         other = bim.View(
             source=query,
-            behavior=bim.presets.hidden.behavior[0] @ bim.selection,
+            style=bim.Style(
+                behavior=bim.presets.hidden.behavior[0] @ bim.selection
+            ),
         )
         query.reset_mock()
         bim.selection.set("b", "c")
@@ -426,7 +428,10 @@ def test_targeted_update_refreshes_queries_across_files_once(monkeypatch):
     other, column = _wall(1)
     keys = []
     view = bim.View(
-        source=other, behavior=bim.presets.hidden.behavior[0] @ (lambda: keys)
+        source=other,
+        style=bim.Style(
+            behavior=bim.presets.hidden.behavior[0] @ (lambda: keys)
+        ),
     )
     both = bim.View(source=(model, other))
     before = both._geometry.shapes()
@@ -491,7 +496,10 @@ def test_offscreen_update_reuses_shared_shapes_and_defers_closed_files(
     b, other = _wall(4)
     hidden = []
     first = bim.View(
-        source=a, behavior=bim.presets.hidden.behavior[0] @ (lambda: hidden)
+        source=a,
+        style=bim.Style(
+            behavior=bim.presets.hidden.behavior[0] @ (lambda: hidden)
+        ),
     )
     second = bim.View(source=wall)
     closed = bim.View(source=b)
@@ -526,7 +534,7 @@ def test_bound_method_runs_once_and_its_generator_is_shared():
 
     query = Query()
     style = bim.presets.hidden.behavior[0] @ query.walls
-    view = bim.View(source=query.walls, behavior=style)
+    view = bim.View(source=query.walls, style=bim.Style(behavior=style))
     query.calls = 0
     bim.update()
     assert query.calls == 1
@@ -566,7 +574,7 @@ def test_global_update_follows_live_bindings_and_skips_snapshots():
     a = bim.View(source=query)
     b = bim.View(style=bim.presets.ghost @ query)
     rule = bim.presets.hidden.behavior[0] @ query @ ["door"]
-    c = bim.View(source=["door"], behavior=rule)
+    c = bim.View(source=["door"], style=bim.Style(behavior=rule))
     fixed = bim.View(source=query())
     independent = bim.View(source=other)
     detached = bim.presets.ghost @ query
@@ -584,7 +592,7 @@ def test_global_update_follows_live_bindings_and_skips_snapshots():
     )
     assert c.resolve("door") == {"visible": False}
     assert fixed.source() == {"wall"} and independent.source() == {"floor"}
-    del c.behavior
+    del c.style
     assert c.resolve("door") == {}
 
 
@@ -716,7 +724,9 @@ def test_unchanged_scope_preserves_unrelated_geometry_and_framing():
     target = bim.View(source=group)
     consumer = bim.View(
         source=(wall, group & {wall}),
-        behavior=bim.presets.hidden.behavior[0] @ (group & {wall}),
+        style=bim.Style(
+            behavior=bim.presets.hidden.behavior[0] @ (group & {wall})
+        ),
     )
     peer = bim.View(source=model)
     port = Mock()
@@ -747,7 +757,7 @@ def test_failed_query_cannot_bind_pending_members_to_a_view():
     rule = bim.presets.hidden.behavior[0] @ query
     items[:] = ["new"]
     with pytest.raises(ValueError, match="cancel"):
-        bim.View(behavior=rule).update()
+        bim.View(style=bim.Style(behavior=rule)).update()
     assert dest.source() == created[0].source() == group() == {"old"}
 
 
@@ -771,8 +781,8 @@ def test_style_change_on_peer_redraws_without_clearing_its_model():
     model, wall = _wall(0)
     items = []
     rule = bim.presets.hidden.behavior[0] @ items.copy
-    target = bim.View(behavior=rule)
-    peer = bim.View(source=model, behavior=rule)
+    target = bim.View(style=bim.Style(behavior=rule))
+    peer = bim.View(source=model, style=bim.Style(behavior=rule))
     port = Mock()
     peer._presentations.add(port)
     shape = peer._geometry.shapes()[wall]
@@ -802,7 +812,7 @@ def test_cancelled_query_keeps_new_views_bound_to_confirmed_geometry():
     rule = bim.presets.hidden.behavior[0] @ query
     items[:] = [new]
     with pytest.raises(ValueError, match="cancel"):
-        bim.View(behavior=rule).update()
+        bim.View(style=bim.Style(behavior=rule)).update()
 
     for view in created:
         assert view.source() == {old}

@@ -6,7 +6,7 @@ from . import _validate
 from ._definition import Composition, Setting, _Definition, resolve
 
 _GLOBAL_ONLY = (
-    "Environment applies to the entire view. Assign it to view.environment."
+    "Environment applies to the entire view. Use Style(environment=...)."
 )
 
 

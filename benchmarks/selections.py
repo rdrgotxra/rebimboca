@@ -36,8 +36,8 @@ def measure(use, size=5000, depth=24):
     elif use == "style":
         view = bim.View(
             source=range(size),
-            behavior=bim.presets.hidden.behavior[0] @ group,
             selection=bim.Selection(),
+            style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ group),
         )
     else:
         view = None

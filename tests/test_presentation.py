@@ -90,7 +90,7 @@ def test_failed_canvas_attachment_closes_only_that_canvas(monkeypatch):
 
 def test_two_panels_follow_style_until_individually_closed():
     paper = bim.Environment()
-    view = bim.View(environment=paper)
+    view = bim.View(style=bim.Style(environment=paper))
     first, second = (view.present(RenderCanvas()) for _ in range(2))
     try:
         assert len(view._presentations) == 2
@@ -135,7 +135,9 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
     cursor = bim.Selection()
     view = bim.View(source=model, selection=cursor)
     peer = bim.View(
-        source=model, environment=bim.Environment(), selection=bim.Selection()
+        source=model,
+        selection=bim.Selection(),
+        style=bim.Style(environment=bim.Environment()),
     )
     a, b = [view.present(RenderCanvas(size=(96, 96))) for _ in range(2)]
     try:
@@ -155,7 +157,7 @@ def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
         np.testing.assert_array_equal(initial, b.canvas.draw())
         view.close()
         assert a.view is None and not b.canvas.get_closed()
-        peer.environment[0].background = "red"
+        peer.style[-1].environment[0].background = "red"
         assert b._background.material.color_bottom_left == "red"
         b.close()
         assert not peer._presentations
@@ -219,11 +221,11 @@ def test_non_selectable_element_lets_click_reach_element_behind(monkeypatch):
 
         click_at()
         assert bim.selection() == {front}
-        view.behavior = bim.Behavior(selectable=False) @ front
+        view.style = bim.Style(behavior=bim.Behavior(selectable=False) @ front)
         bim.selection.set()
         click_at()
         assert bim.selection() == {back}
-        view.behavior = bim.Behavior(selectable=False)
+        view.style = bim.Style(behavior=bim.Behavior(selectable=False))
         click_at()
         assert not bim.selection()
         bim.selection.set(front)
@@ -247,7 +249,9 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
     matrix = np.eye(4)
     matrix[:3, 3] = (0, -1.5, 1)
     geometry.edit_object_placement(model, product=back, matrix=matrix)
-    view = bim.View(source=model, material=bim.Material(opacity=0.4))
+    view = bim.View(
+        source=model, style=bim.Style(material=bim.Material(opacity=0.4))
+    )
     try:
         view.show()
         port = _viewport._windows[view]
@@ -284,7 +288,9 @@ def test_translucent_selectable_surfaces_pick_nearest_element(
 
 
 def test_save_writes_rgba_png(tmp_path):
-    view = bim.View(environment=bim.Environment(background="#112233"))
+    view = bim.View(
+        style=bim.Style(environment=bim.Environment(background="#112233"))
+    )
     path = tmp_path / "view.png"
     view.save(path, size=(8, 6))
     data = path.read_bytes()
@@ -353,7 +359,7 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
             )
             return np.asarray(port.canvas.draw()).copy()
 
-        view.environment = bim.Environment(background="black")
+        view.style = bim.Style(environment=bim.Environment(background="black"))
         one = draw(ghost, behavior=bim.presets.hidden.behavior[0] @ walls[1:])
         many = draw(ghost)
         assert many[80:120, 80:120, 0].mean() > 10

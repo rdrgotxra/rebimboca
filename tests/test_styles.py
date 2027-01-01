@@ -188,7 +188,7 @@ def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
         computed = bim.Setting(object)
 
     style = Dynamic()
-    view = bim.View(source="wall", material=style)
+    view = bim.View(source="wall", style=bim.Style(material=style))
 
     def compute(view, element):
         return True
@@ -196,7 +196,7 @@ def test_reassigning_same_callable_does_not_notify_twice(monkeypatch):
     style.computed = compute
     style.computed = compute
     assert len(calls) == 1
-    assert view.material == (style,)
+    assert view.style[-1].material == (style,)
 
 
 def test_setting_handles_array_values_and_ambiguous_equality():
@@ -267,7 +267,7 @@ def test_custom_callable_setting_is_data_not_evaluation():
         computed = bim.Setting(object, doc="Consumer evaluates.")
 
     dynamic = Dynamic(computed=compute)
-    view = bim.View(source="wall", material=dynamic)
+    view = bim.View(source="wall", style=bim.Style(material=dynamic))
     assert view.resolve("wall") == {"computed": compute}
     report = view.explain("wall")
     assert report["presented"]["computed"] is compute
@@ -742,12 +742,14 @@ def test_environment_cannot_be_distributed_or_used_as_content():
     paper = bim.Environment(background="ivory")
     with pytest.raises(TypeError):
         paper @ "wall"
-    with pytest.raises(TypeError):
-        bim.Style(environment=paper) @ "wall"
+    assert (
+        bim.View(style=bim.Style(environment=paper) @ "wall").resolve()
+        == paper.resolve()
+    )
     with pytest.raises(TypeError):
         bim.View(style=paper)
     with pytest.raises(TypeError):
-        bim.View(environment=bim.Style())
+        bim.View(style=bim.Style(environment=bim.Style()))
 
 
 def test_restricted_composition_keeps_live_behavior_and_independent_scene():
@@ -757,7 +759,9 @@ def test_restricted_composition_keeps_live_behavior_and_independent_scene():
     scene = Studio(background="ivory", exposure=1.5)
     behavior = bim.Behavior()
     facade = bim.Style(behavior=behavior @ "Glass")
-    view = bim.View(source=["a", "b"], style=facade @ "a", environment=scene)
+    view = bim.View(
+        source=["a", "b"], style=(facade @ "a", bim.Style(environment=scene))
+    )
     behavior.selectable = False
     scene.exposure = 2.0
     assert view.resolve() == {"background": "ivory", "exposure": 2.0}
@@ -811,8 +815,10 @@ def test_inherited_custom_settings_follow_view_and_element_scope():
         detail.paper_size = "A4"
     plan = bim.View(
         source=("wall", "door"),
-        style=bim.Style(material=(ink, detail)),
-        environment=paper,
+        style=(
+            bim.Style(material=(ink, detail)),
+            bim.Style(environment=paper),
+        ),
     )
     assert plan.resolve()["paper_size"] == "A3"
     detail.source.width = 0

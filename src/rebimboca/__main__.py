@@ -27,5 +27,7 @@ if __name__ == "__main__":
             material,
             style,
         )
+
+        s, c = style, camera
     else:
         main()

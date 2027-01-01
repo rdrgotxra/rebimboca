@@ -251,6 +251,8 @@ def _composition_error(channel, item):
             suggested = family.lower()
             if hasattr(channel.owner, suggested):
                 hint = f" Use {owner.lower()}.{suggested}."
+            elif suggested in ("material", "behavior", "environment"):
+                hint = f" Use Style({suggested}=...)."
         return (
             f"Expected {name} or a flat tuple of {name} "
             f"in {owner.lower()}.{channel.name}.{hint}"
@@ -260,6 +262,8 @@ def _composition_error(channel, item):
             f"Expected individual {name} sources. "
             f"Use {name}(*sources) to unpack a tuple."
         )
+    if channel.restrictions and family == "Camera":
+        return "Expected Style. Assign a Camera to view.camera."
     if channel.restrictions and isinstance(source, _Definition):
         return (
             f"Expected Style as a positional source. "
@@ -403,6 +407,12 @@ class _Restriction(_Content):
     def groups(self):
         return tuple(s for s in self.selections if isinstance(s, _Expression))
 
+    @property
+    def has_content(self):
+        return isinstance(self.source, _Definition) or bool(
+            self.source._content_sources
+        )
+
     def _match(self, matches, possible, evaluation):
         if matches is None:
             return False
@@ -478,7 +488,10 @@ def _walk(
     while pending:
         item, index, parent, conditional = pending.pop()
         path = parent + (item,) if paths else ()
-        if isinstance(item, _Restriction):
+        # Restrictions only filter content, including inherited styles.
+        if domain == "content" and isinstance(item, _Restriction):
+            if not item.has_content:
+                continue
             guarded = conditional and possible is not None
             match = item._match(
                 matches, possible, None if guarded else evaluation
@@ -629,9 +642,10 @@ def dependencies(sources):
         item = pending.pop()
         if isinstance(item, _Restriction):
             scopes.update(item.groups)
-            for scope in item.selections:
-                if isinstance(scope, _Query):
-                    predicates[id(scope)] = scope
+            if item.has_content:
+                for scope in item.selections:
+                    if isinstance(scope, _Query):
+                        predicates[id(scope)] = scope
             item = item.source
         if not isinstance(item, _Node) or item in definitions:
             continue
@@ -639,7 +653,8 @@ def dependencies(sources):
         if isinstance(item, _Definition):
             pending.extend(item._composition)
         else:
-            pending.extend(item._content_sources)
+            pending.extend(item.composition)
+            pending.extend(item.material)
+            pending.extend(item.behavior)
             pending.extend(item.environment)
-            pending.extend(item.camera)
     return _Dependencies(definitions, scopes, tuple(predicates.values()))

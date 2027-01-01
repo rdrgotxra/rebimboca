@@ -37,17 +37,15 @@ def test_native_settings_are_explicit_and_documented(family):
 
 def test_environment_errors_point_to_the_correct_view_property():
     scene = bim.Environment()
-    view = bim.View(environment=scene)
-    with pytest.raises(TypeError, match=r"entire view.*view\.environment"):
+    view = bim.View(style=bim.Style(environment=scene))
+    with pytest.raises(TypeError, match=r"entire view.*Style"):
         scene @ "wall"
-    with pytest.raises(TypeError, match=r"view\.environment"):
+    with pytest.raises(TypeError, match=r"Style"):
         view.style = scene
-    with pytest.raises(TypeError, match="Environment"):
-        bim.Style(material=bim.Material(), environment=scene) @ "wall"
     for item in (bim.Material(), bim.Style(), bim.Behavior() @ "wall"):
-        with pytest.raises(TypeError, match=r"Environment.*view\.environment"):
-            view.environment = item
-    assert view.environment == (scene,) and view.style == ()
+        with pytest.raises(TypeError, match=r"Style.*Environment"):
+            view.style = bim.Style(environment=item)
+    assert view.style[-1].environment == (scene,)
 
 
 def test_view_title_uses_name(monkeypatch):
@@ -116,7 +114,7 @@ def test_discovery_does_not_rerun_queries():
     floor = bim.Selection()
     floor.set("w")
     paper = bim.Material(name="Paper", color="gray")
-    a = bim.View(name="Plan", material=paper @ walls @ floor)
+    a = bim.View(name="Plan", style=bim.Style(material=paper @ walls @ floor))
     assert "Plan" in repr(a)
     query.assert_called_once_with()
     a.update()
@@ -127,6 +125,7 @@ def test_console_exposes_libraries_without_importing_classes():
     shell = {"__name__": "__main__", "__spec__": None}
     with open(__main__.__file__) as startup:
         exec(startup.read(), shell)  # noqa: S102
+    assert shell["s"] is bim.style and shell["c"] is bim.camera
     assert "bim" in shell
     for name in ("style", "material", "behavior", "environment", "camera"):
         assert shell[name] is getattr(bim, name)

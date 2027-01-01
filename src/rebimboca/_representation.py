@@ -13,11 +13,18 @@ def _group_predicate(layers, predicates, values):
     if values or len(predicates) != 1:
         return None
     predicate = predicates[0]
-    if predicate.domain == "element" and any(
-        isinstance(layer, _Restriction) and layer.selections[0] is predicate
-        for layer in layers
-    ):
-        return predicate
+    if predicate.domain != "element":
+        return None
+    pending = list(layers)
+    seen = set()
+    while pending:
+        layer = pending.pop()
+        if isinstance(layer, _Restriction):
+            if layer.has_content and layer.selections[0] is predicate:
+                return predicate
+        elif layer not in seen:
+            seen.add(layer)
+            pending.extend(getattr(layer, "_content_sources", ()))
     return None
 
 

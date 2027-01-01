@@ -89,8 +89,8 @@ def _(mo):
 @app.cell
 def _(bim, model, opacity, vista):
     windows = model.by_type("IfcWindow")
-    vista.material = (
-        bim.Material(color="#ffd489", opacity=opacity.value) @ windows
+    vista.style = bim.Style(
+        material=bim.Material(color="#ffd489", opacity=opacity.value) @ windows
     )
 
 
@@ -164,12 +164,12 @@ Com `position` e `target`, esses dois pontos definem a direção.
 ```python
 base = bim.Camera(projection="perspective", fov=45)
 orbita = bim.Camera(base, target=vista.selection)
-vista.style = bim.Style(camera=orbita)
-vista.camera = bim.Camera(zoom=1.2)  # Ajuste local sobre o estilo
+vista.camera = orbita
+vista.camera = bim.Camera(orbita, zoom=1.2)
 base.projection = "orthographic"  # Preserva fov para a próxima perspectiva
 orbita.direction = (0, 0, -1)
 orbita.up = (0, 1, 0)
-del vista.camera  # Restaura a câmera do estilo
+del vista.camera  # Volta à navegação livre
 ```
 
 `target` aceita coordenadas de mundo, um produto, um conjunto, `vista.source`,
@@ -178,11 +178,10 @@ centro dos limites das partes visíveis do conjunto. Se ele ficar vazio, cada
 apresentação conserva o último centro válido durante o vínculo. `width` e
 `height` dimensionam a projeção; `depth_range` define os planos de recorte.
 
-A navegação por mouse preserva as declarações. Câmeras de estilo permitem
-navegação independente. Para sincronizar a navegação entre vistas abertas,
+A navegação por mouse preserva as declarações. Para sincronizar a navegação entre vistas abertas,
 atribua a mesma câmera diretamente às duas, com as mesmas propriedades
 efetivas. `render()` cria outra apresentação a partir da declaração.
-Sem câmera local ou herdada, cada apresentação usa sua câmera livre.
+Sem câmera declarada, cada apresentação usa sua câmera livre.
 
 ## Distinguir seleção, estilo e representação de trabalho
 
@@ -195,7 +194,7 @@ abaixo usam o cursor da vista.
 - **Selecionar** — `vista.selection.set(*elementos)` substitui a seleção
   desse cursor; sem argumentos, limpa.
 - **Consultar** — `vista.selection()` lê a seleção atual desse cursor.
-- **Iluminar** — `vista.environment = bim.Environment(sun_direction=(3, -4, 8), ambient_intensity=1.4)`.
+- **Iluminar** — `vista.style = bim.Style(*vista.style, environment=(bim.Environment(sun_direction=(3, -4, 8), ambient_intensity=1.4)))`.
   O vetor aponta para o sol. `sun_intensity=0` desliga a luz direcional.
 - **Sombras solares** — `bim.Environment(shadows=True)`.
   Só superfícies opacas projetam sombra por padrão. Para forçar uma sombra
@@ -210,10 +209,10 @@ abaixo usam o cursor da vista.
   desliga apenas o realce automático.
 - **Editar o ambiente** — `papel.background = "ivory"` afeta todas as vistas
   que herdam o fundo de `papel`.
-- **Variar o ambiente** — `vista.environment = bim.Environment(papel, background="white")`.
+- **Variar o ambiente** — `vista.style = bim.Style(*vista.style, environment=(bim.Environment(papel, background="white")))`.
 - **Compor um estudo** — `vista.style = bim.Style(base, material=regra)`.
-- **Ajustar localmente** — `vista.material = tinta @ grupo` ou `vista.behavior = regra`.
-- **Remover o ajuste** — `del vista.material` ou `del vista.behavior`.
+- **Ajustar localmente** — `vista.style = bim.Style(*vista.style, material=(tinta @ grupo))` ou `vista.style = bim.Style(*vista.style, behavior=(regra))`.
+- **Remover o ajuste** — `del vista.style`.
 
 Clique seleciona. Shift + clique alterna um elemento. `presets.default` compõe um ambiente com `selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra
@@ -232,26 +231,27 @@ atual. Se estiver vazio, confira o alvo antes de criar o estudo.
 
 ```python
 alvos = vista.selection()
-anterior = vista.material
-vista.material += (bim.Material(color="yellow", opacity=0.5) @ alvos,)
+anterior = vista.style
+vista.style += (
+    bim.Style(material=bim.Material(color="yellow", opacity=0.5) @ alvos),
+)
 ```
 
 Se o objetivo for ver a cor aplicada e a seleção puder ser desfeita, use
 `vista.selection.set()`. Se o usuário quiser manter a seleção, explique
-o realce. Para voltar ao estilo anterior, use `vista.material = anterior`.
+o realce. Para voltar ao estilo anterior, use `vista.style = anterior`.
 Isso recupera a referência guardada, inclusive alterações posteriores no
 objeto compartilhado.
 
 ## Compor e editar sem efeitos inesperados
 
 - `style`, `material`, `behavior` e `environment` leem tuplas homogêneas.
-  `bim.Style(*estilos)` aceita apenas estilos como bases. Use os canais nomeados para outras famílias. Os ajustes locais da vista
-  sobrevivem à troca de estilo. Estilos com ambiente rejeitam `@`.
+  `bim.Style(*estilos)` aceita apenas estilos como bases. Use os canais nomeados para outras famílias. O ambiente permanece global sob `@`.
   `Style` só organiza fontes. Edite a aparência no material e a visibilidade
   e o clique no comportamento. `del m.opacity` restaura a herança.
   `estilo.resolve()` reúne conteúdo irrestrito e `estilo.resolve(elemento)`
   inclui regras aplicáveis. `vista.resolve()` consulta o ambiente efetivo.
-  `Environment` não aceita `@`. `del vista.environment` restaura o ambiente herdado.
+  `Environment` não aceita `@`. `del vista.style` restaura o padrão.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.source is estilo` é verdadeiro. Editar as fontes de `estilo` afeta todos os
   usos, inclusive outras vistas. Isso também vale para
@@ -364,7 +364,7 @@ variação local, use `bim.Material(material.wood, roughness=0.8)`.
 3. Confira `elemento in vista.selection()`. O realce automático fica fora de
    `resolve`. Uma regra explícita com `@ vista.selection` entra na resolução.
 4. Consulte `vista.explain(elemento, surface=superficie)["appearance"]`.
-   Use `vista.material = argila, vidro @ janelas @ vidros` ou
+   Use `vista.style = bim.Style(*vista.style, material=(argila, vidro @ janelas @ vidros))` ou
    `bim.Style(material=(argila, vidro @ janelas @ vidros))`.
    `Material(*fontes)` aceita apenas materiais irrestritos. A tupla
    `composition` preserva as referências em `Style` e `Material`.

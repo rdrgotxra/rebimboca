@@ -53,13 +53,13 @@ def test_ifc_strings_are_shared_by_point_and_frame_resolution():
         kind.GlobalId,
         concrete.Name,
     ):
-        view.material = ink @ key @ "Finish"
+        view.style = bim.Style(material=ink @ key @ "Finish")
         assert view.resolve(wall, surface=red) == ink.declared
         assert view.explain(wall, surface=blue)["resolved"] == {}
         parts = Palette().resolve(*view._representation())
         assert parts[wall, red].material.color == "lime"
         assert parts[wall, blue].material.color == "blue"
-    view.material = ink @ "concrete"
+    view.style = bim.Style(material=ink @ "concrete")
     assert view.resolve(wall) == {}
 
 
@@ -77,9 +77,9 @@ def test_preset_styles_and_live_feedback_precedence():
     expected = {"color": "#ff6347", "opacity": 1}
     assert view.explain("a")["presented"] == expected
     assert view._visible()["a"].base[1] == expected
-    view.material = bim.Material(color="pink") @ cursor()
+    view.style = bim.Style(material=bim.Material(color="pink") @ cursor())
     assert view.explain("a")["presented"] == bim.presets.selected.resolve()
-    view.behavior = bim.Behavior(highlightable=False)
+    view.style += (bim.Style(behavior=bim.Behavior(highlightable=False)),)
     assert view.explain("a")["presented"]["color"] == "pink"
 
 
@@ -102,7 +102,10 @@ def test_pbr_variants_and_rendering():
                 setattr(paint, name, bad)
     model, wall = _wall(0)
     view = bim.View(
-        model, material=paint, environment=bim.Environment(shadows=True)
+        model,
+        style=bim.Style(
+            material=paint, environment=bim.Environment(shadows=True)
+        ),
     )
     part = Palette().resolve(*view._representation(), shadows=True)[wall, None]
     assert (
@@ -126,11 +129,10 @@ def test_camera_inheritance_framing_and_live_target(monkeypatch):
     cursor = bim.Selection()
     base = bim.Camera("perspective", fov=37)
     camera = bim.Camera(base, target=cursor)
-    style = bim.Style(bim.Style(camera=camera))
-    with pytest.raises(TypeError, match="Camera"):
-        style @ wall
+    with pytest.raises(TypeError, match="camera"):
+        bim.Style(camera=camera)
     assert camera.explain()["decisions"]["fov"][0]["definition"] is base
-    view = bim.View(model, style=style)
+    view = bim.View(model, camera=camera)
     assert view.resolve().keys() == {"background"}
     trace = view.explain()["camera"]
     assert trace["resolved"] == camera.resolve()
@@ -165,7 +167,7 @@ def test_camera_inheritance_framing_and_live_target(monkeypatch):
             port.canvas.draw()
             assert port._controller.target == pytest.approx((0, 0, 0))
             assert port._camera.world.forward == pytest.approx((0, 0, 1))
-            del view.camera
+            view.camera = camera
             base.projection = "perspective"
             port.canvas.draw()
             assert port._camera.fov == 37

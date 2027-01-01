@@ -47,180 +47,47 @@ A mesma vista pode rodar em três ambientes:
 - **Script/headless**: `vista.render()` ou `vista.save()` produzem uma
   imagem sem abrir janela.
 
-## 2. O modelo mental: prancha e ficha
+## 2. Explorar o catálogo
 
-Para usar bem a Rebimboca, vale separar quatro conceitos.
-
-| Conceito | Metáfora | O que faz |
-|---|---|---|
-| `View` | prancha | escolhe quais elementos entram e qual estilo aplica |
-| `Style` | ficha de apresentação | organiza as contribuições em ordem |
-| `Material` | acabamento | define a aparência |
-| `Behavior` | participação | controla visibilidade e clique |
-| `Environment` | ambiente | define o fundo |
-| `Selection` | cursor de seleção | guarda os elementos clicados e pode ser compartilhado entre vistas |
-
-O fundo inicial vem de `environment.default`. A vista conserva a aparência
-original do IFC onde o estilo não a substitui.
+No console, `s` abre o catálogo de estilos e `c` o de câmeras. Em scripts:
 
 ```python
+from rebimboca import camera as c
+from rebimboca import style as s
+
 paredes = modelo.by_type("IfcWall")
-vista.environment = bim.Environment(background="#f5f2ec")
-maquette = bim.Style(material=bim.Material(shading="flat"))
-
-# Estudo temporário: paredes translúcidas
-vista.style = maquette, (style.ghost @ paredes)
-
-# Trocar por outro destaque
-vista.style = maquette
-vista.material = bim.Material(color="tomato") @ paredes
-
-# Remover o destaque, preservando a representação de trabalho
-del vista.material
+vista.style = s.maquette, s.night
+vista.camera = c.isometric
+vista.style += (s.ghost @ paredes,)
 ```
 
-**Dica:** use uma tupla para experimentar sem estragar a base. Guarde
-`maquette` numa variável e reatribua `vista.style` a partir dela.
+Trocar `vista.style` substitui toda a representação. A câmera e a seleção
+permanecem independentes. Guarde `anterior = vista.style` para voltar.
 
-## 3. A ficha de apresentação (`Style`)
-
-Um `Style` é uma composição ordenada sem Settings próprios. Você pode criar fichas pequenas
-e combiná-las. Passe os estilos de referência em ordem, depois os ajustes locais:
+## 3. Criar uma representação
 
 ```python
-azul = bim.Material(color="blue")
-geral = bim.Style(
-    material=(azul @ paredes, bim.Material(opacity=0.5))
-)  # opacidade geral
-local = bim.Material(azul, opacity=0.5) @ paredes  # só nas paredes
-vista.material = local
+noite = bim.Style(s.maquette, s.night)
+vista.style = noite @ paredes
 ```
 
-As regras de composição são simples:
-
-1. **A última declaração aplicável vence** por propriedade entre materiais e comportamentos:
-   `vista.style = base, ajuste` aplica `ajuste` depois de `base`.
-2. **A declaração local vence sua fonte**:
-   `bim.Material(azul, color="red")` declara vermelho localmente.
-3. **`@` restringe a aplicação**:
-   `estilo @ elementos` aplica todas as contribuições ao conjunto.
-   O ambiente e estilos que o incluem, mesmo indiretamente, rejeitam `@`.
-4. **A tupla preserva as referências.** Ela não possui declarações locais.
-   Para criar uma ficha com ajustes próprios, use
-   `bim.Style(maquette, ghost, material=bim.Material(opacity=0.5))`.
-
-Use `Behavior` para as três primeiras propriedades e `Material` para as demais:
-
-- `visible`: mostra ou esconde a parte atingida;
-- `selectable`: controla se um clique nessa parte seleciona o elemento;
-- `highlightable`: permite o realce automático sem alterar a seleção;
-- `opacity`: opacidade que substitui a original;
-- `color`: cor uniforme sobre a aparência IFC.
-
-`Environment` define o fundo e as luzes da vista inteira. Experimente
-apagar as luzes e alternar entre emissão própria e uma cor uniforme:
+O recorte se aplica ao conteúdo. O ambiente continua global mesmo quando
+nenhuma parede corresponde. Para editar as propriedades, guarde as fontes:
 
 ```python
-cena = bim.Environment(
-    background="black", ambient_intensity=0, sun_intensity=0
+acabamento = bim.Material(color="ivory", model="pbr", roughness=0.8)
+sol = bim.Environment(shadows=True)
+interacao = bim.Behavior(selectable=False)
+vista.style = bim.Style(
+    noite, material=acabamento @ paredes, behavior=interacao, environment=sol
 )
-acabamento = bim.Material(color="ivory", emissive="tomato")
-vista.environment = cena
-vista.material = acabamento
-acabamento.emissive_intensity = 0  # Apaga, preservando a cor de emissão
-del acabamento.emissive_intensity  # Volta à intensidade padrão 1
-acabamento.model = "unlit"  # Marfim, mesmo no escuro
-acabamento.wireframe = True  # Triângulos da geometria IFC
-acabamento.wireframe = False
-del acabamento.model  # Phong volta a usar a emissão
-del vista.environment
+acabamento.opacity = 0.5
+sol.shadows = False
+del acabamento.opacity
 ```
 
-Para comparar sombras, escolha uma direção oblíqua e observe o encontro
-entre paredes e lajes. Experimente cada linha com a janela aberta:
-
-```python
-sol = bim.Environment(
-    shadows=True, sun_direction=(3, -4, 4), ambient_intensity=0.4
-)
-paredes_ao_sol = bim.Behavior()
-vista.environment = sol
-vista.material = bim.Material(color="ivory", opacity=1)
-vista.behavior = paredes_ao_sol @ paredes
-sol.sun_direction = (-3, 4, 4)
-paredes_ao_sol.cast_shadow = False
-paredes_ao_sol.receive_shadow = False
-del vista.environment
-```
-
-Para experimentar um acabamento, use `Material` diretamente na vista.
-Para combinar famílias, use `bim.Style(material=tinta, behavior=clique)`. Para materiais, use `vista.material`:
-
-```python
-argila = bim.Material(color="ivory", shading="flat")
-vista.material = argila
-regras = argila, bim.Material(color="#ff6347") @ paredes
-vista.material = regras
-estudo = bim.Style(material=regras)
-vista.environment = bim.Environment(background="linen")
-del vista.material
-vista.style = estudo
-assert estudo.material == regras
-assert vista.resolve() == {"background": "linen"}
-```
-
-As fontes são fixas. Para experimentar outra composição, reatribua
-`vista.style`. Para ajustar a argila em todos os usos, edite `argila.color`.
-Nas paredes, a cor de `alert` vence e o sombreamento continua `flat`.
-Inverta as fontes em `vista.material = regras[1], argila`
-e as paredes voltam ao marfim.
-
-`bim.Material(model="pbr", roughness=0.35, metallic=0.8)` usa o modelo
-metallic-roughness do `MeshStandardMaterial` do pygfx. Os dois fatores
-aceitam valores de 0 a 1, com padrões 0,5 e 0. `metallic` corresponde a
-`metalness` no pygfx. Phong continua sendo o padrão. Os três modelos
-preservam os valores declarados mesmo quando estão inativos.
-
-Os nomes em minúsculas dão acesso a objetos prontos. Aplique cada um ao
-canal correspondente. Para criar uma variação, use o construtor da família:
-
-```python
-vista.style = style.maquette
-vista.material = bim.Material(material.wood, roughness=0.8) @ "IfcDoor"
-vista.behavior = behavior.hidden @ "IfcRoof"
-vista.environment = environment.studio
-vista.camera = camera.isometric
-```
-
-A maquete usa `material.cardboard` e troca o acabamento das partes
-transparentes por `material.acrylic`. Para voltar à navegação livre e
-realçar as paredes sobre um contexto claro:
-
-```python
-del vista.material
-del vista.behavior
-del vista.environment
-del vista.camera
-vista.style = style.ghost, style.highlight @ paredes
-```
-
-O realce troca a cor. As paredes ainda herdam a opacidade e o comportamento
-de `style.ghost`. Para manter as paredes com o acabamento IFC, use
-`vista.style = style.ghost @ (vista.source - paredes)`.
-
-Os presets são compartilhados. Para editar uma variação de `ghost`,
-acrescente referências próprias e ajuste-as com a vista aberta:
-
-```python
-acabamento = bim.Material(opacity=0.6)
-interacao = bim.Behavior(selectable=True)
-vista.style = (
-    bim.Style(style.ghost, material=acabamento, behavior=interacao) @ paredes
-)
-interacao.selectable = False
-acabamento.opacity = 0.4
-del interacao.selectable  # Volta a seguir o preset
-```
+A última declaração aplicável vence por propriedade. As bases são fixas e
+as definições editáveis são compartilhadas entre todos os usos.
 
 ## 4. Explorando o IFC
 
@@ -332,7 +199,10 @@ internas = set(paredes) - set(externas)
 Vincular um estilo à seleção cria uma regra viva:
 
 ```python
-vista.material = bim.Material(color="tomato", opacity=0.5) @ bim.selection
+vista.style = bim.Style(
+    *vista.style,
+    material=(bim.Material(color="tomato", opacity=0.5) @ bim.selection),
+)
 ```
 
 Agora, cada novo clique atualiza a regra. Para uma regra fixa, parando no
@@ -340,10 +210,12 @@ conjunto atual:
 
 ```python
 alvos = vista.selection()
-anterior = vista.material
-vista.material += (bim.Material(color="yellow", opacity=0.5) @ alvos,)
+anterior = vista.style
+vista.style += (
+    bim.Style(material=bim.Material(color="yellow", opacity=0.5) @ alvos),
+)
 # depois, para voltar:
-vista.material = anterior
+vista.style = anterior
 ```
 
 ### Vistas com seleção compartilhada
@@ -393,7 +265,9 @@ cursor = bim.Selection(on_change=mostrar_selecao)
 ### Impedir o clique sem esconder
 
 ```python
-vista.behavior = bim.Behavior(selectable=False) @ paredes
+vista.style = bim.Style(
+    *vista.style, behavior=(bim.Behavior(selectable=False) @ paredes)
+)
 ```
 
 O clique atravessa essas paredes e pode selecionar o que está atrás. A
@@ -467,7 +341,7 @@ função é executada uma única vez, mesmo que várias vistas dependam dela.
 - Nenhuma dessas operações relê o arquivo do disco.
 
 **Dica:** para respostas reativas, componha sempre a partir de uma base
-estável. Não faça `vista.material += (regra,)` em célula que
+estável. Não faça `vista.style += (estudo,)` em célula que
 reexecuta, pois os estudos se acumulam; guarde as partes em variáveis.
 
 ## 8. Imagens, relatórios e renderização headless
@@ -491,11 +365,11 @@ opções.
 
 ```python
 # Exemplo de fluxo para um relatório
-vista.material = bim.Material(color="#ff9e64", opacity=0.9) @ modelo.by_type(
-    "IfcWindow"
+vista.style = bim.Style(
+    material=bim.Material(color="#ff9e64", opacity=0.9) @ "IfcWindow"
 )
 vista.save("relatorio.png", size=(1600, 1000))
-vista.material = None
+del vista.style
 ```
 
 **Dica:** `render()` usa uma apresentação temporária; ele não altera a
@@ -526,8 +400,8 @@ opacidade
 
 ```python
 paredes = modelo.by_type("IfcWall")
-vista.material = (
-    bim.Material(color="#ffd489", opacity=opacidade.value) @ paredes
+vista.style = bim.Style(
+    material=bim.Material(color="#ffd489", opacity=opacidade.value) @ paredes
 )
 ```
 
@@ -577,12 +451,12 @@ Com `position` e `target`, esses dois pontos definem a direção.
 ```python
 base = bim.Camera(projection="perspective", fov=45)
 orbita = bim.Camera(base, target=vista.selection)
-vista.style = bim.Style(camera=orbita)
-vista.camera = bim.Camera(zoom=1.2)  # Ajuste local sobre o estilo
+vista.camera = orbita
+vista.camera = bim.Camera(orbita, zoom=1.2)
 base.projection = "orthographic"  # Preserva fov para a próxima perspectiva
 orbita.direction = (0, 0, -1)
 orbita.up = (0, 1, 0)
-del vista.camera  # Restaura a câmera do estilo
+del vista.camera  # Volta à navegação livre
 ```
 
 `target` aceita coordenadas de mundo, um produto, um conjunto, `vista.source`,
@@ -591,11 +465,10 @@ centro dos limites das partes visíveis do conjunto. Se ele ficar vazio, cada
 apresentação conserva o último centro válido durante o vínculo. `width` e
 `height` dimensionam a projeção; `depth_range` define os planos de recorte.
 
-A navegação por mouse preserva as declarações. Câmeras de estilo permitem
-navegação independente. Para sincronizar a navegação entre vistas abertas,
+A navegação por mouse preserva as declarações. Para sincronizar a navegação entre vistas abertas,
 atribua a mesma câmera diretamente às duas, com as mesmas propriedades
 efetivas. `render()` cria outra apresentação a partir da declaração.
-Sem câmera local ou herdada, cada apresentação usa sua câmera livre.
+Sem câmera declarada, cada apresentação usa sua câmera livre.
 `vista.explain()["camera"]` mostra os valores declarados efetivos e suas origens.
 
 ## 11. Receitas para estudos visuais
@@ -621,7 +494,9 @@ captura `vista.selection()` continua sujeita ao realce.
 
 ```python
 forros = modelo.by_type("IfcCovering")
-vista.material = bim.Material(color="red", opacity=1) @ forros
+vista.style = bim.Style(
+    *vista.style, material=(bim.Material(color="red", opacity=1) @ forros)
+)
 ```
 
 ### Transformar o modelo em um estudo noturno ou temático
@@ -633,7 +508,9 @@ paleta = (
     bim.Material(color="#1a2036") @ modelo.by_type("IfcSlab"),
 )
 vista.style = bim.Style(material=paleta)
-vista.environment = bim.Environment(background="#0b1020")
+vista.style = bim.Style(
+    *vista.style, environment=(bim.Environment(background="#0b1020"))
+)
 ```
 
 ### Reduzir o peso visual do contexto
@@ -691,9 +568,11 @@ print([s.Name for s in superficies])
 vidros = [s for s in superficies if "vidro" in (s.Name or "").lower()]
 janelas = modelo.by_type("IfcWindow")
 papel = bim.Style(material=(argila, vidro @ janelas @ vidros))
-vista.environment = bim.Environment(background="ivory")
-vista.style = papel
-vista.material = bim.Material(color="tomato") @ paredes
+vista.style = bim.Style(
+    papel,
+    environment=bim.Environment(background="ivory"),
+    material=bim.Material(color="tomato") @ paredes,
+)
 if janelas and vidros:
     print(vista.explain(janelas[0], surface=vidros[0])["appearance"])
 ```
@@ -706,7 +585,7 @@ O mesmo recorte funciona com `visible=False` ou `opacity=0.5`.
 
 A consulta aceita o par indicado.
 Só a geometria extraída confirma quais pares existem. Uma lista vazia
-não afeta nada. Use apenas `vista.material = vidro @ vidros` para manter
+não afeta nada. Use apenas `vista.style = bim.Style(*vista.style, material=(vidro @ vidros))` para manter
 os outros acabamentos do arquivo, sem a base de argila. Uma função sem
 argumentos depois de `@` pode renovar a seleção com `bim.update()`.
 
@@ -714,7 +593,7 @@ argumentos depois de `@` pode renovar a seleção com `bim.update()`.
 
 ```python
 plano = bim.Material(shading="flat")
-vista.material = plano
+vista.style = bim.Style(*vista.style, material=(plano))
 plano.opacity = 1
 del plano.opacity
 ```
@@ -725,13 +604,14 @@ em definições e monte as regras explicitamente.
 
 ```python
 tabela = {s: vidro for s in vidros}
-vista.material = tuple(m @ s for s, m in tabela.items())
+vista.style = bim.Style(
+    *vista.style, material=(tuple(m @ s for s, m in tabela.items()))
+)
 ```
 
 `argila.pygfx` produz uma prévia nativa independente para uso externo,
 com branco e opaco como padrões sem IFC. `Material` recebe apenas
-materiais irrestritos. Distribua os acabamentos com `Style` ou
-diretamente em `vista.material`. Usar uma instância pygfx ou
+materiais irrestritos. Distribua os acabamentos com `Style(material=...)`. Usar uma instância pygfx ou
 função diretamente como camada de `vista.style` levanta `TypeError`.
 
 ### Comparar duas opções
@@ -740,12 +620,12 @@ função diretamente como camada de `vista.style` levanta `TypeError`.
 opcao_a = bim.View(
     source=modelo,
     name="Opção A",
-    environment=bim.Environment(background="ivory"),
+    style=bim.Style(environment=bim.Environment(background="ivory")),
 )
 opcao_b = bim.View(
     source=modelo,
     name="Opção B",
-    environment=bim.Environment(background="#0b1020"),
+    style=bim.Style(environment=bim.Environment(background="#0b1020")),
 )
 ```
 

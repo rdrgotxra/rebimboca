@@ -121,8 +121,7 @@ def explain(view, element, surface):
         }
 
     global_view = element is None and surface is None
-    names = ("style", "environment") if global_view else view._content_channels
-    layers = [(key, item) for key in names for item in getattr(view, key)]
+    layers = [("style", item) for item in view.style]
     if global_view:
         from . import presets
 
@@ -139,8 +138,7 @@ def explain(view, element, surface):
     )
     resolved = report["resolved"]
     if global_view:
-        cameras = [("style", item) for item in view.style]
-        cameras.extend(("camera", item) for item in view.camera)
+        cameras = [("camera", item) for item in view.camera]
         camera_trace = _Trace(cameras)
         settings = resolve(
             [root for _, root in cameras], domain="camera", trace=camera_trace

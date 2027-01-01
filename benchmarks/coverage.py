@@ -31,7 +31,7 @@ def run():
     model, others = walls()
     view = bim.View(source=model, selection=bim.Selection())
     panel = view.present(RenderCanvas(size=(200, 200), pixel_ratio=1))
-    view.environment = bim.Environment(background="black")
+    view.style = bim.Style(environment=bim.Environment(background="black"))
     paper = bim.Style(material=bim.Material(color="white"))
 
     def sample(*styles, material=None, behavior=None):
@@ -98,7 +98,9 @@ def run():
                 )
                 for mesh in panel._layout.group.children:
                     element, _ = panel._layout.pick(mesh, 0, 0)
-                    mesh.material = front if element == first else back
+                    mesh.style = bim.Style(
+                        material=front if element == first else back
+                    )
                 image = np.asarray(panel.canvas.draw())[80:120, 80:120, :3]
                 samples[label] = image.mean(axis=(0, 1)).tolist()
                 for mesh in panel._layout.group.children:

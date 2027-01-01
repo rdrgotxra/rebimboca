@@ -26,7 +26,7 @@ calcular um único triângulo. O ponto em que a resposta vira uma imagem
 ```text
                          DEFINIÇÕES
   arquivo, elementos, função ──► View.source
-  Style ► View.style; Material ► View.material; Behavior ► View.behavior
+  Material, Behavior, Environment ► Style ► View.style
   Selection ───────────────────► View.selection ◄──────────┐
   Camera opcional ─────────────► View.camera              │
                                   │                       │
@@ -94,10 +94,14 @@ red = bim.Material(color="red")
 walls = red @ {"wall"}
 cursor = bim.Selection()
 rules = base, walls
-plan = bim.View(source=["wall", "door"], material=rules, selection=cursor)
-detail = bim.View(source=cursor, material=base, selection=cursor)
+plan = bim.View(
+    source=["wall", "door"], style=bim.Style(material=rules), selection=cursor
+)
+detail = bim.View(
+    source=cursor, style=bim.Style(material=base), selection=cursor
+)
 
-assert plan.material is rules
+assert plan.style[0].material is rules
 assert plan.resolve("wall") == {"color": "red", "opacity": 0.6}
 assert plan.resolve("door") == {"color": "gray", "opacity": 0.6}
 assert detail.source() == frozenset()
@@ -109,8 +113,8 @@ report = plan.explain("wall")
 assert report["presented"]["color"] == bim.presets.selected.material[0].color
 assert [d["layer"] for d in report["decisions"]["color"]] == [
     "selection",
-    "material",
-    "material",
+    "style",
+    "style",
 ]
 
 cursor.set()
@@ -124,9 +128,9 @@ setas. Ao terminar o exemplo, apague somente a entrada `color` de `red`.
 O vínculo entre a restrição e o estilo continua existindo.
 
 ```text
-plan.material ─► (base, walls) ─► walls.source ─► red
+plan.style[0].material ─► (base, walls) ─► walls.source ─► red
                 │              walls.selection() = {"wall"}
-detail.material ───┘
+detail.style[0].material ───┘
 plan.selection ───┐
 detail.selection ─┼─► cursor ─► frozenset atual
 _ViewSource ──────┘  (detail.source)
@@ -153,10 +157,9 @@ irrestritas da própria família. `_Content` oferece `@` e consultas por alvo
 a `Material`, `Behavior`, `Style` e `_Restriction`.
 
 `Style` é um `_Node` sem Settings. `composition` guarda apenas os estilos
-posicionais, inclusive os restritos. Os canais `material`, `behavior`, `camera` e
-`environment` guardam as tuplas locais, aplicadas após as bases. Em `Style`,
-as cinco sequências são fixas. Na vista, `view.style` guarda as bases e os
-quatro canais locais podem ser substituídos independentemente delas.
+posicionais, inclusive os restritos. Os canais `material`, `behavior` e `environment` guardam as
+tuplas locais aplicadas após as bases. As fontes de `Style` são fixas.
+A vista aceita a substituição independente de `style` e `camera`.
 
 ### O contrato de `Composition`
 
@@ -168,9 +171,10 @@ define a família das bases. `Material`, `Behavior`, `Camera` e `Environment` us
 | Entrada | `Style` (fixa) | `View` (substituível) |
 |---|---|---|
 | Estilos | `composition = Composition(restrictions=True)` | `style = Composition(Style, restrictions=True, replaceable=True)` |
-| Acabamento | `material = Composition(Material, restrictions=True)` | `material = Composition(Material, restrictions=True, replaceable=True)` |
-| Participação | `behavior = Composition(Behavior, restrictions=True)` | `behavior = Composition(Behavior, restrictions=True, replaceable=True)` |
-| Ambiente | `environment = Composition(Environment)` | `environment = Composition(Environment, replaceable=True)` |
+| Acabamento | `material = Composition(Material, restrictions=True)` | — |
+| Participação | `behavior = Composition(Behavior, restrictions=True)` | — |
+| Ambiente | `environment = Composition(Environment)` | — |
+| Câmera | — | `camera = Composition(Camera, replaceable=True)` |
 
 `channels()` valida as entradas dos construtores sem notificar observadores.
 Na edição de uma vista, o descritor valida a sequência inteira antes da
@@ -185,15 +189,14 @@ um descritor adicional por si só não inclui a família na resolução.
 
 ### Resolução de conteúdo e ambiente
 
-O mesmo `_walk` segue as fontes de conteúdo, câmera ou ambiente de cada `Style`,
-preservando caminhos em `explain`. A consulta global começa em `presets.default`,
-segue os estilos e termina em `view.environment`. Um estilo com ambiente ou câmera,
-mesmo aninhado, rejeita `@`. As fontes fixas permitem verificar isso na criação.
+`_walk` percorre o conteúdo e o ambiente separadamente. No domínio global,
+segue as bases inclusive através de restrições, sem testar os predicados.
+`explain()` preserva os caminhos. A câmera é resolvida só em `view.camera`.
 
 ```python
 study = bim.Style(material=(base, walls), name="Study")
 scene = bim.Environment(background="ivory")
-plan.environment = scene
+plan.style = bim.Style(study, environment=scene)
 assert study.composition == ()
 assert study.material == (base, walls)
 assert plan.resolve() == scene.declared == {"background": "ivory"}
@@ -294,7 +297,7 @@ propriedade afetada fica em `waiting` e fora de `presented` até a decisão.
 ### View como ponto de encontro
 
 A assinatura é `View(*sources, name=None, description=None, selection=None,
-source=None, style=None, material=None, behavior=None, environment=None, camera=None)`. Consulte
+source=None, style=None, camera=None)`. Consulte
 [_view.py](src/rebimboca/_view.py) e [_inspect.py](src/rebimboca/_inspect.py).
 
 | Operação | Consequência |
@@ -302,13 +305,10 @@ source=None, style=None, material=None, behavior=None, environment=None, camera=
 | `view.source = value` | Vincula uma definição e, se o conjunto mudou, refaz a ligação geométrica |
 | `view.source` | Expressão da vista. Os operadores aumentados substituem essa expressão sem editar o cursor |
 | `view.source()`, `element in view` | Leem o conjunto atual antes da visibilidade. `del view.source` esvazia a vista |
-| `view.style = a, b` | Compõe estilos de referência em ordem, preservando ajustes locais |
-| `view.material`, `view.behavior` | Ajustes locais de aparência e participação por alvo |
-| `view.environment = scene` | Sobrepõe o ambiente aos estilos sem reconstruir o conteúdo |
-| `del view.environment` | Volta ao ambiente herdado dos estilos e de `presets.default` |
-| `del view.style` | Remove só os estilos de referência |
+| `view.style = a, b` | Compõe estilos de referência em ordem |
+| `del view.style` | Restaura o padrão sem alterar a câmera |
 | `view.selection` | Cursor escolhido na criação. Pode ser modificado, mas não substituído |
-| `view.camera` | Tupla de ajustes locais; limpar restaura a câmera herdada ou a navegação livre |
+| `view.camera` | Tupla de ajustes locais; limpar restaura a navegação livre |
 | `view.name`, `view.description` | Rótulo editável usado no título e descrição editável |
 | `view.resolve(element, surface=s)` | Fora da fonte devolve `{"visible": False}`. Dentro, reúne materiais e comportamentos sem realce. Omita `surface` para testar só o elemento |
 | `view.explain(element, surface=s)` | Expõe `content`, `resolved`, `presented` e `decisions`, com `layer`, `definition`, `path`, `value` e `status` |
@@ -852,8 +852,7 @@ O console importa as cinco bibliotecas. A resolução usa os mesmos canais,
 restrições e regras de precedência que as declarações do usuário.
 
 `style.maquette` combina `material.cardboard` e `material.acrylic` com uma
-consulta de superfície. A câmera e o ambiente são independentes, portanto
-é possível restringir a maquete com `@`.
+consulta de superfície. A restrição da maquete afeta os dois acabamentos. Qualquer ambiente acrescentado ao estilo se aplica à vista inteira.
 
 `presets.default` compõe um ambiente com `selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra
@@ -896,12 +895,12 @@ Com `position` e `target`, esses dois pontos definem a direção.
 ```python
 base = bim.Camera(projection="perspective", fov=45)
 orbita = bim.Camera(base, target=vista.selection)
-vista.style = bim.Style(camera=orbita)
-vista.camera = bim.Camera(zoom=1.2)  # Ajuste local sobre o estilo
+vista.camera = orbita
+vista.camera = bim.Camera(orbita, zoom=1.2)
 base.projection = "orthographic"  # Preserva fov para a próxima perspectiva
 orbita.direction = (0, 0, -1)
 orbita.up = (0, 1, 0)
-del vista.camera  # Restaura a câmera do estilo
+del vista.camera  # Volta à navegação livre
 ```
 
 `target` aceita coordenadas de mundo, um produto, um conjunto, `vista.source`,
@@ -910,11 +909,10 @@ centro dos limites das partes visíveis do conjunto. Se ele ficar vazio, cada
 apresentação conserva o último centro válido durante o vínculo. `width` e
 `height` dimensionam a projeção; `depth_range` define os planos de recorte.
 
-A navegação por mouse preserva as declarações. Câmeras de estilo permitem
-navegação independente. Para sincronizar a navegação entre vistas abertas,
+A navegação por mouse preserva as declarações. Para sincronizar a navegação entre vistas abertas,
 atribua a mesma câmera diretamente às duas, com as mesmas propriedades
 efetivas. `render()` cria outra apresentação a partir da declaração.
-Sem câmera local ou herdada, cada apresentação usa sua câmera livre.
+Sem câmera declarada, cada apresentação usa sua câmera livre.
 `vista.explain()["camera"]` mostra os valores declarados efetivos e suas origens.
 
 ### Escolha do ambiente

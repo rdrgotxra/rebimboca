@@ -55,7 +55,9 @@ def test_selection_algebra_combines_two_live_cursors():
 def test_selection_algebra_composes_as_a_live_style_target():
     cursor = bim.Selection()
     style = bim.Material(color="red") @ (cursor & {"wall", "door"})
-    view = bim.View(source=("wall", "door", "roof"), material=style)
+    view = bim.View(
+        source=("wall", "door", "roof"), style=bim.Style(material=style)
+    )
     assert view.resolve("wall") == {}
     cursor.set("wall")
     assert view.resolve("wall") == {"color": "red"}
@@ -93,7 +95,7 @@ def test_augmented_assignment_updates_view_cursor():
     local = bim.View(
         source=["wall", "door"],
         selection=cursor,
-        material=bim.Material(color="blue") @ cursor,
+        style=bim.Style(material=bim.Material(color="blue") @ cursor),
     )
     local.selection |= ["wall"]
     assert local.selection is cursor
@@ -178,11 +180,15 @@ def test_source_and_callback_observe_published_expression_once(monkeypatch):
 def test_replacing_nested_scope_detaches_its_cursor():
     cursor = bim.Selection()
     rule = bim.presets.hidden.behavior[0] @ (cursor & {"wall"})
-    study = bim.View(source="wall", behavior=rule, selection=bim.Selection())
+    study = bim.View(
+        source="wall",
+        selection=bim.Selection(),
+        style=bim.Style(behavior=rule),
+    )
     assert set(study._representation()[0]) == {"wall"}
     cursor.set("wall")
     assert not study._representation()[0]
-    del study.behavior
+    del study.style
     frame = study._representation()
     cursor.set()
     assert study._representation() is frame
@@ -192,7 +198,8 @@ def test_background_reads_skip_element_operations(monkeypatch):
     focus = bim.Selection()
     scope = focus & {"wall"}
     view = bim.View(
-        source="wall", behavior=bim.presets.hidden.behavior[0] @ scope
+        source="wall",
+        style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ scope),
     )
 
     def unexpected(*args):
@@ -208,7 +215,8 @@ def test_point_reads_agree_with_full_algebra_and_style_resolution():
     source = ("fixed", "wall", "door", "beam")
     group = ((mixed | {"door"}) & source) - (cursor & {"beam"})
     study = bim.View(
-        source=source, behavior=bim.presets.hidden.behavior[0] @ group
+        source=source,
+        style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ group),
     )
     for members in ((), ("beam", "wall"), ("door",), ("outside",)):
         cursor.set(members)
@@ -236,7 +244,9 @@ def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
     scope = (cursor | {"fixed"}) & {"wall", "door", "fixed"}
     rule = bim.presets.hidden.behavior[0] @ (scope - {"fixed"})
     views = [
-        bim.View(source=["wall", "door", "roof"], behavior=rule)
+        bim.View(
+            source=["wall", "door", "roof"], style=bim.Style(behavior=rule)
+        )
         for _ in range(3)
     ]
     frames = [view._representation() for view in views]
@@ -254,7 +264,9 @@ def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
 def test_feedback_survives_unchanged_scope():
     cursor = bim.Selection()
     rule = bim.presets.hidden.behavior[0] @ (cursor & {"wall"})
-    view = bim.View(source="door", selection=cursor, behavior=rule)
+    view = bim.View(
+        source="door", selection=cursor, style=bim.Style(behavior=rule)
+    )
     frame = view._representation()
     cursor.set("door")
     assert view._representation() is not frame
@@ -277,7 +289,7 @@ def test_deep_restriction_matches_full_membership_after_edit():
         scope = scope - {"door"}
     view = bim.View(
         source=["wall", "door"],
-        behavior=bim.presets.hidden.behavior[0] @ scope,
+        style=bim.Style(behavior=bim.presets.hidden.behavior[0] @ scope),
     )
     view._representation()
     cursor.set("wall", "door")

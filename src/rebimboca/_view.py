@@ -3,12 +3,15 @@
 from weakref import WeakSet, ref
 
 from . import _runtime, _validate, presets
-from ._behavior import Behavior
 from ._camera import Camera
-from ._definition import Composition, channels, dependencies, resolve
-from ._environment import Environment
+from ._definition import (
+    Composition,
+    channels,
+    dependencies,
+    resolve,
+    source_of,
+)
 from ._ifc import GeometrySource
-from ._material import Material
 from ._representation import visible_groups
 from ._selection import (
     Selection,
@@ -41,8 +44,6 @@ class _ViewSource(_Source):
 class View:
     """Link content to a style, environment, camera and cursor."""
 
-    _content_channels = ("style", "material", "behavior")
-
     __slots__ = (
         "__weakref__",
         "_camera_inputs",
@@ -69,9 +70,6 @@ class View:
         selection=None,
         source=None,
         style=None,
-        material=None,
-        behavior=None,
-        environment=None,
         camera=None,
     ):
         if sources:
@@ -84,9 +82,6 @@ class View:
         self._channels = channels(
             type(self),
             style=style,
-            material=material,
-            behavior=behavior,
-            environment=environment,
             camera=camera,
         )
         if selection is None:
@@ -104,17 +99,24 @@ class View:
         _runtime._live_views.add(self)
 
     style = Composition(Style, restrictions=True, replaceable=True)
-    material = Composition(Material, restrictions=True, replaceable=True)
-    behavior = Composition(Behavior, restrictions=True, replaceable=True)
-    environment = Composition(Environment, replaceable=True)
     camera = Composition(Camera, replaceable=True)
 
     def _composition_changed(self, channel, previous, items):
         self._bind_layers()
-        if channel.family in (Environment, Camera):
+
+        if channel.family is Camera:
             _runtime.refresh((self,), view_only=True)
-        elif any(not item._is_empty() for item in previous + items):
-            _runtime.refresh((self,))
+            return
+        if all(item._is_empty() for item in previous + items):
+            return
+
+        def content(items):
+            return tuple(
+                id(item) for item in items if source_of(item)._content_sources
+            )
+
+        scene_only = content(previous) == content(items)
+        _runtime.refresh((self,), view_only=scene_only)
 
     @property
     def source(self):
@@ -178,17 +180,13 @@ class View:
             port.reset_framing()
 
     def _layers(self):
-        return tuple(
-            item
-            for key in self._content_channels
-            for item in getattr(self, key)
-        )
+        return self.style
 
     def _environments(self):
-        return (presets.default, *self.style, *self.environment)
+        return (presets.default, *self.style)
 
     def _camera_settings(self):
-        return resolve(self.style + self.camera, domain="camera")
+        return resolve(self.camera, domain="camera")
 
     def _bind_target(self):
         target = self._camera_settings().get("target")
@@ -303,7 +301,6 @@ class View:
             *self._layers(),
             self._selection_rule.source,
             *presets.default.environment,
-            *self.environment,
             *self.camera,
         ]
         self._dependencies = dependencies(roots)

@@ -81,17 +81,23 @@ def test_only_a_surface_can_reveal_an_otherwise_hidden_product(calls):
     other = model.create_entity("IfcWall", Representation=wall.Representation)
     view = bim.View(
         source=model,
-        behavior=(
-            bim.presets.hidden.behavior[0],
-            bim.presets.visible.behavior[0] @ wall,
+        style=bim.Style(
+            behavior=(
+                bim.presets.hidden.behavior[0],
+                bim.presets.visible.behavior[0] @ wall,
+            )
         ),
     )
     view._representation()
     assert calls == [{wall}]
     candidate = bim.presets.visible.behavior[0] @ "glass"
-    view.behavior = candidate, bim.presets.hidden.behavior[0]
+    view.style = bim.Style(
+        behavior=(candidate, bim.presets.hidden.behavior[0])
+    )
     assert not view._visible()
-    view.behavior = bim.presets.hidden.behavior[0], candidate @ other
+    view.style = bim.Style(
+        behavior=(bim.presets.hidden.behavior[0], candidate @ other)
+    )
     assert set(view._visible()) == {other}
 
 

@@ -67,7 +67,11 @@ def measure(path, offscreen, ifc_class="IfcBeam"):
     targets = model.by_type(ifc_class)
     rule = bim.presets.hidden.behavior[0] @ (cursor & targets)
     views = [
-        bim.View(source=model, behavior=rule, selection=bim.Selection())
+        bim.View(
+            source=model,
+            selection=bim.Selection(),
+            style=bim.Style(behavior=rule),
+        )
         for _ in range(4)
     ]
     start = perf_counter()

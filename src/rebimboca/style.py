@@ -9,16 +9,30 @@ from ._selection import selection as _selection
 from ._style import Style as _Style
 
 __all__ = [
+    "acrylic",
     "alert",
+    "cardboard",
+    "concrete",
     "default",
     "ghost",
+    "glass",
     "hidden",
     "highlight",
     "maquette",
+    "night",
     "selected",
+    "studio",
     "visible",
+    "wood",
 ]
 
+acrylic = _Style(material=_material.acrylic)
+cardboard = _Style(material=_material.cardboard)
+concrete = _Style(material=_material.concrete)
+glass = _Style(material=_material.glass)
+wood = _Style(material=_material.wood)
+studio = _Style(environment=_environment.studio)
+night = _Style(environment=_environment.night)
 selected = _Style(material=_material.selected)
 default = _Style(selected @ _selection, environment=_environment.default)
 highlight = _Style(material=_material.highlight)

@@ -45,18 +45,19 @@ def main():
             ("surface", paint @ (bim.surface("Name") == "Glass")),
         ):
             print(path, label, end=" ")
-            view.material = rule
+            view.style = bim.Style(material=rule)
             measure(view, shapes)
     print("10000 elements, even numbers", end=" ")
     even = bim.element(lambda e: e % 2 == 0)
     view = bim.View(
-        range(10000), material=bim.Material(color="#123456") @ even
+        range(10000),
+        style=bim.Style(material=bim.Material(color="#123456") @ even),
     )
     measure(view, {e: {None: None} for e in view.source})
     for count in (1000, 1050):
         print(count, "colors", end=" ")
         paint = bim.Material(color=bim.element(lambda e: f"#{e:06x}"))
-        view = bim.View(range(count), material=paint)
+        view = bim.View(range(count), style=bim.Style(material=paint))
         measure(view, {e: {None: None} for e in view.source})
 
 

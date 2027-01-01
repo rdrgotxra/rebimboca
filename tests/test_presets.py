@@ -40,11 +40,15 @@ def test_local_variations_preserve_shared_presets():
     view = bim.View(
         "wall",
         "door",
-        style=style.ghost,
-        material=paint @ "door",
-        behavior=behavior.hidden @ "wall",
         camera=camera.top,
-        environment=environment.studio,
+        style=(
+            style.ghost,
+            bim.Style(
+                material=paint @ "door",
+                behavior=behavior.hidden @ "wall",
+                environment=environment.studio,
+            ),
+        ),
     )
     assert view.resolve("wall")["visible"] is False
     assert view.resolve("door")["color"] == "#112233"
