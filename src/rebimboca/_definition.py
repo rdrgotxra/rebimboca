@@ -32,7 +32,7 @@ class Setting:
     them without invoking them. ``default`` and ``doc`` are optional
     read-only metadata for consumers; an absent declaration is never
     filled with ``default`` by resolve(). Set scene=True for global
-    properties that ignore content restrictions.
+    properties contributed only by unrestricted styles.
     """
 
     def __init__(
@@ -396,8 +396,6 @@ class _Restriction(_Content):
         return tuple(s for s in self.selections if isinstance(s, _Expression))
 
     def _match(self, matches, possible, evaluation):
-        if matches is None:
-            return False
         result = True
         for scope in self.selections:
             if isinstance(scope, _Query):
@@ -455,14 +453,14 @@ def _walk(
     trace=None,
     feedback=None,
     possible=None,
-    domain="content",
     evaluation=None,
 ):
     """Visit local declarations before their sources, last layer first.
 
-    For content without a target, skip restricted subtrees. Inspection
-    preserves each path through a shared definition. Before tessellation
-    a surface may still satisfy a condition that the element missed.
+    Without a target, skip restricted subtrees, including their scene
+    declarations. Inspection keeps every path to a shared definition.
+    Before tessellation a surface may still satisfy a condition that
+    the element missed.
     """
     paths = trace is not None or feedback is not None
     pending = [(s, i, (), False) for i, s in enumerate(sources)]
@@ -470,9 +468,8 @@ def _walk(
     while pending:
         item, index, parent, conditional = pending.pop()
         path = parent + (item,) if paths else ()
-        # Restrictions only filter content, including inherited styles.
-        if domain == "content" and isinstance(item, _Restriction):
-            if not item.source._has_content:
+        if isinstance(item, _Restriction):
+            if matches is None or not item.source._has_content:
                 continue
             guarded = conditional and possible is not None
             match = item._match(
@@ -557,7 +554,6 @@ def _values(
         trace=trace,
         feedback=feedback,
         possible=possible,
-        domain=domain,
         evaluation=evaluation,
     ):
         declarations = node._scene if domain == "scene" else node._declared

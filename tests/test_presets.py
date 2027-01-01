@@ -49,10 +49,10 @@ def test_calling_a_style_places_new_sources_before_local_settings():
     assert view.resolve("wall") == {"color": "red", "opacity": 0.6}
     assert view.resolve() == {"background": "ivory"}
     del study.background
-    assert view.resolve() == {"background": "black"}
+    assert view.resolve() == {"background": "white"}
     assert view.explain()["decisions"]["background"][0]["path"] == (
         study,
-        accent,
+        tint,
     )
 
 
@@ -92,7 +92,7 @@ def test_restricted_style_can_gain_and_lose_content_after_binding():
     del base.visible
     assert view.resolve("wall") == {}
     assert calls == ["wall"]
-    assert view.resolve() == style.night.resolve()
+    assert view.resolve() == style.default.resolve()
 
 
 def test_local_variations_preserve_shared_presets():

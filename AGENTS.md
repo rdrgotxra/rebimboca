@@ -9,8 +9,8 @@ CONTEXT.md. Keep shared declaration logic in _definition.py. View has two replac
 Style composes styles and restrictions positionally; local Settings follow
 all sources. Camera composes cameras only. Calling either object derives a
 new instance with the original as its first shared source. Style holds
-content and scene declarations directly. Restrictions apply only to content;
-scene Settings always apply globally. Within each domain, the last applicable
+content and scene declarations directly. Restricted styles contribute only
+content. Skip restricted subtrees for scene Settings. The last applicable
 value wins per property. Each @ must match the element, surface or IFC alias
 (including the exact IfcSurfaceStyle name).
 Resolve content per element and optional surface without selection feedback.

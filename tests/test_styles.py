@@ -715,11 +715,14 @@ def test_reading_a_setting_returns_the_local_value():
     assert paper.declared == {"background": "ivory"}
 
 
-def test_global_declarations_survive_content_restriction():
-    paper = bim.Style(background="ivory", color="blue") @ "wall"
-    assert paper.resolve("door") == {"background": "ivory"}
-    assert paper.resolve("wall") == {"background": "ivory", "color": "blue"}
-    assert paper.explain("door")["resolved"] == paper.resolve("door")
+def test_restriction_projects_only_content_without_editing_the_source():
+    original = bim.Style(background="ivory", color="blue")
+    paper = original @ "wall"
+    assert paper.resolve() == paper.resolve("door") == {}
+    assert paper.resolve("wall") == {"color": "blue"}
+    assert paper.explain("wall")["resolved"] == paper.resolve("wall")
+    assert "background" not in paper.explain("wall")["decisions"]
+    assert original.resolve() == {"background": "ivory", "color": "blue"}
 
 
 def test_restricted_composition_keeps_live_behavior_and_independent_scene():

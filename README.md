@@ -48,11 +48,15 @@ vista.style = s.maquette, s.ghost @ paredes, s.hidden @ "IfcRoof", s.night
 vista.camera = c.isometric
 noturna = bim.Style(s.maquette, s.night)
 vista.style = noturna @ paredes
+assert vista.resolve() == s.default.resolve()
+vista.style = noturna @ paredes, s.night
+assert vista.resolve() == s.night.resolve()
 vista.camera = c.top
 ```
 
-Em `noturna @ paredes`, a maquete se aplica às paredes e a iluminação
-noturna vale para toda a vista, mesmo se o conjunto de paredes estiver vazio.
+`noturna @ paredes` aplica apenas os acabamentos da maquete às paredes.
+Para iluminar a vista inteira, acrescente `s.night` sem restrição.
+`s.night @ paredes` sozinho não contribui com nenhuma propriedade.
 A última declaração aplicável vence **por propriedade**. A câmera é independente.
 
 | Catálogo | Objetos |
@@ -336,7 +340,7 @@ ou o nome exato de um `IfcSurfaceStyle`. Em `azul @ janelas @ "Vidro"`,
 a janela pode satisfazer o primeiro alvo e o acabamento o segundo.
 `regra.selections` conserva todos os vínculos na ordem escrita.
 `regra.selection` só existe com um alvo. `fachada @ edificio` distribui a
-restrição pelas fontes de conteúdo. O ambiente, inclusive herdado, é global.
+restrição pelas fontes de conteúdo. O recorte exclui o ambiente, inclusive herdado.
 
 Em `@`, uma string pode corresponder à classe IFC (incluindo subclasses,
 sem distinguir maiúsculas), ao `GlobalId`, `Tag`, número STEP (`"#42"` ou
@@ -845,7 +849,7 @@ estudo.resolve()  # {"line_width": 2.5, "hatch": "diagonal"}
 Por padrão, `Setting` atua no conteúdo. Consulte as propriedades com
 `vista.resolve(elemento, surface=superficie)`. Use `bim.Setting(float, scene=True)`
 para uma condição global consultada com `vista.resolve()`. Propriedades globais
-ignoram `@` e recusam consultas por elemento ou superfície.
+só participam por caminhos sem `@` e recusam consultas por elemento ou superfície.
 A apresentação padrão interpreta as propriedades nativas. Cabe ao host
 interpretar extensões como `hatch`.
 

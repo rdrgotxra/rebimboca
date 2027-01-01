@@ -170,7 +170,8 @@ um descritor adicional por si só não inclui a família na resolução.
 ### Resolução de conteúdo e ambiente
 
 `_walk` percorre o conteúdo e o ambiente separadamente. No domínio global,
-segue as bases inclusive através de restrições, sem testar os predicados.
+descarta cada subárvore restrita antes de consultar predicados ou marcar
+fontes como visitadas. A mesma base ainda pode contribuir por outro caminho.
 `explain()` preserva os caminhos. A câmera é resolvida só em `view.camera`.
 
 ```python
@@ -197,11 +198,11 @@ Este trecho continua o exemplo anterior, depois de `del red.color`.
 | `style.resolve(element, surface=s)` | Resultado transitório | Conteúdo conjunto de estilos e materiais para o par |
 | `rule = style @ elements` | `rule.source`, `rule.selection` | Par imutável com referências vivas |
 | `rule @ other` | Nova restrição | Mesma definição e todos os vínculos em `selections` |
-| `rule.resolve(element)` | Mesmo resolvedor | Fora do alcance, mantém apenas a cena |
+| `rule.resolve(element)` | Mesmo resolvedor | Apenas conteúdo aplicável; fora do alcance, `{}` |
 
 O alcance de `@` importa. Em `Style(base @ walls_set, Style(opacity=0.4))`, a
 opacidade vale para todos. Em `Style(base, opacity=0.4) @ walls_set`,
-toda a intervenção fica restrita. As propriedades globais ignoram o alcance de `@`.
+toda a intervenção fica restrita. Propriedades globais só entram por caminhos sem `@`.
 
 **Como ler um descriptor.** Em `Style.opacity`, Python chama
 `Setting.__get__` sem instância e devolve o descriptor. Em `base.opacity`,
@@ -815,7 +816,8 @@ Os catálogos `style` e `camera` expõem objetos compartilhados, disponíveis
 como `s` e `c` no console. `presets` reexporta os sete estilos originais.
 
 `style.maquette` combina `style.cardboard` e `style.acrylic` com uma
-consulta de superfície. A restrição da maquete afeta os dois acabamentos. Qualquer ambiente acrescentado ao estilo se aplica à vista inteira.
+consulta de superfície. A restrição da maquete afeta os dois acabamentos e
+exclui qualquer ambiente acrescentado ao estilo.
 
 `presets.default` compõe um ambiente com `selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra

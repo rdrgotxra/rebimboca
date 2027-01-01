@@ -243,7 +243,7 @@ objeto compartilhado.
 - `vista.style` e `vista.camera` leem tuplas homogêneas. `bim.Style(*estilos)`
   aceita bases restritas. Declare acabamento, comportamento e ambiente por
   nome. `s.ghost(opacity=0.4)` especializa sem editar o preset. `del m.opacity`
-  restaura a herança. O ambiente permanece global sob `@`. `vista.resolve()`
+  restaura a herança. `@` exclui o ambiente do estilo. `vista.resolve()`
   consulta o ambiente; `vista.resolve(elemento)` consulta o conteúdo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.source is estilo` é verdadeiro. Editar as fontes de `estilo` afeta todos os
@@ -271,7 +271,7 @@ objeto compartilhado.
   Cada `@` deve encontrar o elemento, a superfície
   ou o nome exato de um `IfcSurfaceStyle`. `visible`, `selectable` e
   `opacity` também podem variar por superfície. `background` vale para a vista
-  inteira, inclusive quando o estilo recebe `@`.
+  inteira somente quando o estilo é aplicado sem `@`.
 - Passe fontes posicionais antes das declarações nomeadas.
   Para uma sequência de regras, use `bim.Style(*regras)`.
 - `bim.Style(color="...") @ modelo.by_type(...)` congela o conjunto.

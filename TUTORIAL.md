@@ -71,8 +71,9 @@ noite = bim.Style(s.maquette, s.night)
 vista.style = noite @ paredes
 ```
 
-O recorte se aplica ao conteúdo. O ambiente continua global mesmo quando
-nenhuma parede corresponde. Para editar as propriedades, guarde as fontes:
+O recorte mantém apenas o conteúdo. Para usar também a iluminação noturna,
+escreva `vista.style = noite @ paredes, s.night`. Para editar as propriedades,
+guarde as fontes:
 
 ```python
 acabamento = s.concrete(color="ivory", roughness=0.8, selectable=False)

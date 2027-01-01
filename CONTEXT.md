@@ -40,7 +40,8 @@ A câmera também pode ser especializada por chamada. Ambos preservam referênci
 
 `view.resolve(element, surface=...)` consulta o conteúdo sem realce.
 `view.resolve()` consulta o ambiente. `style.resolve()` reúne o ambiente e o
-conteúdo irrestrito. Uma restrição nunca limita as condições globais.
+conteúdo irrestrito. `estilo @ alvo` exclui todas as condições globais,
+inclusive as herdadas, e preserva a definição original.
 Valores inativos continuam declarados. A intensidade de emissão Phong
 vale 1 por padrão; preto ou intensidade zero desativam a emissão.
 Sombras solares usam o mapa nativo do pygfx. Só superfícies opacas projetam

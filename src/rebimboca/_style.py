@@ -25,8 +25,8 @@ def _direction(value):
 class Style(_Content, _Definition):
     """Compose styles in order, then apply local declarations.
 
-    Restrictions filter content. Background, lights and shadows apply
-    to the whole view. Call a style to derive a live specialization.
+    Restricted styles contribute only content. Apply a style without
+    @ to include its scene. Call it to derive a live specialization.
     """
 
     __slots__ = ()

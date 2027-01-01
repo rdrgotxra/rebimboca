@@ -10,31 +10,41 @@ from rebimboca._definition import Composition
 from .models import _wall
 
 
-def test_restricted_scene_is_global_through_nested_styles_and_empty_scopes():
+def test_scene_skips_restricted_subtrees_even_when_the_target_matches():
     paper = bim.Style(background="ivory", shadows=True)
     sun = bim.Style(background="gray", sun_intensity=2)
     mixed = bim.Style(bim.style.hidden, sun)
     restricted = mixed @ "wall" @ "wall"
     study = bim.Style(restricted)
-    view = bim.View("wall", "door", style=(bim.Style(paper), study @ []))
+    view = bim.View("wall", "door", style=(paper, mixed @ []))
     assert view.resolve("wall") == {}
-    assert view.resolve() == {
-        "background": "gray",
-        "shadows": True,
-        "sun_intensity": 2,
-    }
-    report = view.explain()
-    assert report["resolved"] == view.resolve()
-    assert report["decisions"]["background"][0]["path"] == (
-        view.style[-1],
-        restricted,
-        sun,
-    )
-    view.style = view.style[0], study
+    assert view.resolve() == paper.declared
+    view.style = paper, study
     assert view.resolve("wall") == {"visible": False}
     assert view.resolve("door") == {}
-    del sun.background
-    assert view.resolve()["background"] == "ivory"
+    report = view.explain()
+    assert report["resolved"] == view.resolve() == paper.declared
+    assert "sun_intensity" not in report["decisions"]
+    assert report["decisions"]["background"][0]["path"] == (paper,)
+    assert all(
+        d["definition"] is not sun for d in report["decisions"]["background"]
+    )
+
+
+def test_later_scene_edits_affect_only_unrestricted_uses():
+    finish = bim.Style(color="red")
+    local = bim.View("wall", style=finish @ "wall")
+    full = bim.View("wall", style=finish)
+    before = local.resolve()
+    finish.background = "black"
+    finish.shadows = True
+    finish.color = "blue"
+    assert local.resolve() == before
+    assert full.resolve() == {"background": "black", "shadows": True}
+    assert local.resolve("wall") == full.resolve("wall") == {"color": "blue"}
+    local.style = finish, finish @ "wall"
+    assert local.resolve() == full.resolve()
+    assert local.explain()["decisions"]["background"][0]["path"] == (finish,)
 
 
 def test_environment_only_style_ignores_content_predicates():
@@ -42,7 +52,7 @@ def test_environment_only_style_ignores_content_predicates():
         pytest.fail("A global setting must not read an element")
 
     view = bim.View("wall", style=bim.style.night @ bim.element(unexpected))
-    assert view.resolve() == bim.style.night.resolve()
+    assert view.resolve() == bim.style.default.resolve()
     assert view.resolve("wall") == {}
     assert view.explain("wall")["resolved"] == {}
     assert "wall" in view._visible()
@@ -248,7 +258,7 @@ def test_style_layers_preserve_priority_and_retain_paths():
     assert study.resolve() == {"color": "ivory", **sun.declared}
     view.style = study @ "other" @ "w"
     assert view.resolve("w") == {}
-    assert view.resolve()["sun_intensity"] == 3
+    assert "sun_intensity" not in view.resolve()
     del view.style
     assert "sun_intensity" not in view.resolve()
 
