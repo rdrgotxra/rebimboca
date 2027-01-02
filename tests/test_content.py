@@ -10,7 +10,7 @@ import rebimboca as bim
 
 
 def test_membership_is_independent_of_visibility():
-    view = bim.View(source="wall", style=bim.Style(bim.presets.hidden))
+    view = bim.View(source="wall", style=bim.Style(bim.style.hidden))
     assert "wall" in view
     assert "door" not in view
     assert view.resolve("wall") == {"visible": False}
@@ -49,12 +49,12 @@ def test_content_snapshots_the_selection():
 def test_content_rejects_styles_and_keeps_previous_value():
     view = bim.View(source={"w1", "w2"})
     previous = view.source()
-    mixed = ["w3", bim.presets.ghost]
+    mixed = ["w3", bim.style.ghost]
     generated = (item for item in mixed)
     for value in (
         bim.Style(),
-        bim.presets.ghost,
-        bim.presets.hidden,
+        bim.style.ghost,
+        bim.style.hidden,
         mixed,
         generated,
     ):
@@ -79,21 +79,21 @@ def test_python_selections_do_not_import_ifcopenshell():
         view = bim.View()
         assert "ifcopenshell" not in sys.modules
         view.source = ["w1", "w2"]
-        view.style = bim.presets.ghost @ (key for key in view.source)
-        assert view.resolve("w1") == bim.presets.ghost.resolve("w1")
+        view.style = bim.style.ghost @ (key for key in view.source)
+        assert view.resolve("w1") == bim.style.ghost.resolve("w1")
         assert "ifcopenshell" not in sys.modules
     """)
     subprocess.run([sys.executable, "-c", script], check=True, timeout=10)
 
 
 def test_empty_source_represents_nothing():
-    view = bim.View(style=bim.Style(bim.presets.visible))
+    view = bim.View(style=bim.Style(bim.style.visible))
     assert view.resolve("w1") == {"visible": False}
 
 
 def test_source_limits_the_universe():
-    view = bim.View(source={"w1"}, style=bim.presets.ghost)
-    assert view.resolve("w1") == bim.presets.ghost.resolve("w1")
+    view = bim.View(source={"w1"}, style=bim.style.ghost)
+    assert view.resolve("w1") == bim.style.ghost.resolve("w1")
     assert view.resolve("w2") == {"visible": False}
     assert bim.View(source={"w1"}).resolve("w1") == {}
 
@@ -137,7 +137,7 @@ def test_invalid_nested_selection_preserves_previous_value():
     view = bim.View(source="wall")
     before = view.source()
     with pytest.raises(TypeError, match="not Styles"):
-        view.source = (["w1"], [("d1", bim.presets.hidden)])
+        view.source = (["w1"], [("d1", bim.style.hidden)])
     assert view.source() == before
 
 
@@ -158,8 +158,8 @@ def test_equal_step_ids_in_independent_ifc_files_remain_distinct():
     assert wall.id() == column.id()
     view = bim.View(source=([wall], column))
     assert wall in view and column in view
-    view.style = bim.presets.ghost @ wall
-    assert view.resolve(wall) == bim.presets.ghost.resolve(wall)
+    view.style = bim.style.ghost @ wall
+    assert view.resolve(wall) == bim.style.ghost.resolve(wall)
     assert view.resolve(column) == {}
 
 

@@ -39,7 +39,7 @@ def test_defaults_and_validation():
     assert bim.Style.shadows.default is False
     assert not bim.Style.cast_shadow.has_default
     assert bim.Style.receive_shadow.default is True
-    assert bim.presets.ghost.resolve()["cast_shadow"] is False
+    assert bim.style.ghost.resolve()["cast_shadow"] is False
     for name in ("cast_shadow", "receive_shadow"):
         with pytest.raises(TypeError, match=name):
             bim.Style(**{name: 1})
@@ -242,7 +242,7 @@ def test_bounds_follow_occurrences_not_materials(monkeypatch, shadows):
         view.style = bim.Style(*base, bim.Style(cast_shadow=False) @ caster)
         _image(panel)
         assert measured == [2]
-        view.style = bim.Style(*base, bim.presets.hidden @ caster)
+        view.style = bim.Style(*base, bim.style.hidden @ caster)
         _image(panel)
         assert measured == [2, 1]
         view.style = base

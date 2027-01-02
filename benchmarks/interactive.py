@@ -10,7 +10,7 @@ import ifcopenshell as ifc
 from rendercanvas.offscreen import RenderCanvas
 
 import rebimboca as bim
-from rebimboca import _viewport, presets
+from rebimboca import _viewport, style
 from rebimboca._meshes import by_material, by_surface
 
 
@@ -41,7 +41,7 @@ def measure(model, layout):
                 bim.selection.set()
                 canvas.draw()
                 start = perf_counter()
-                view.style = base, presets.ghost @ members[i::10]
+                view.style = base, style.ghost @ members[i::10]
                 canvas.draw()
                 ghosts.append(round(1000 * (perf_counter() - start), 2))
                 view.style = base

@@ -49,9 +49,9 @@ def test_distant_sites_keep_thickness_when_zoomed_and_isolated(
         info = port._renderer.get_pick_info((w / 2, h / 2))
         assert info["world_object"] is remote
         if mode == "hide_all":
-            view.style = bim.Style(bim.presets.hidden)
+            view.style = bim.Style(bim.style.hidden)
             port._canvas.draw()
-        view.style = bim.presets.hidden @ wall
+        view.style = bim.style.hidden @ wall
         isolated = np.asarray(port._canvas.draw())
         np.testing.assert_allclose(camera.local.rotation, rotation)
         assert camera.zoom == 1.25
@@ -153,11 +153,10 @@ def test_membership_is_independent_of_visual_properties():
     plan = bim.View(source="w", style=bim.Style(paper) @ "w")
     assert "w" in plan
     assert plan.resolve("w") == {"color": "blue"}
-    plan.style = bim.Style(bim.presets.hidden)
+    plan.style = bim.Style(bim.style.hidden)
     assert "w" in plan
     assert "d" not in plan.source
     assert plan.resolve("w") == plan.resolve("d") == {"visible": False}
-    assert bim.presets.alert is bim.presets.alert
 
 
 @pytest.mark.parametrize("layout", [by_material, by_surface])
@@ -186,30 +185,31 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         after = np.asarray(b._canvas.draw()).copy()
         assert not np.array_equal(before, after)
         assert right.resolve(wall) == {}
-        original = bim.presets.selected.color
-        try:
-            bim.presets.selected.color = "cyan"
-            for viewport in (a, b):
-                viewport.canvas.draw()
-                (mesh,) = viewport._layout.group.children
-                assert tuple(mesh.material.color) == (0, 1, 1, 1)
-            right.style = bim.Style(color="red", opacity=0.4)
-            assert right.resolve(wall) == {"color": "red", "opacity": 0.4}
-            (mesh,) = b._layout.group.children
-            b.canvas.draw()
+        feedback = bim.Style()
+        left.style = right.style = feedback @ bim.selection
+        feedback.color = "cyan"
+        for viewport in (a, b):
+            viewport.canvas.draw()
+            (mesh,) = viewport._layout.group.children
             assert tuple(mesh.material.color) == (0, 1, 1, 1)
-            assert mesh.material.opacity == 1
-            left.style = bim.Style(color="red") @ bim.selection
-            assert left.resolve(wall) == {"color": "red"}
-            (mesh,) = a._layout.group.children
-            a.canvas.draw()
-            assert tuple(mesh.material.color) == (1, 0, 0, 1)
-            assert left.explain(wall)["presented"] == {
-                "color": "red",
-                "opacity": 1,
-            }
-        finally:
-            bim.presets.selected.color = original
+        right.style = (
+            bim.Style(color="red", opacity=0.4),
+            feedback @ bim.selection,
+        )
+        assert right.resolve(wall) == {"color": "cyan", "opacity": 0.4}
+        (mesh,) = b._layout.group.children
+        b.canvas.draw()
+        assert tuple(mesh.material.color) == (0, 1, 1, 1)
+        assert mesh.material.opacity == 1
+        left.style = bim.Style(color="red") @ bim.selection
+        assert left.resolve(wall) == {"color": "red"}
+        (mesh,) = a._layout.group.children
+        a.canvas.draw()
+        assert tuple(mesh.material.color) == (1, 0, 0, 1)
+        assert left.explain(wall)["presented"] == {
+            "color": "red",
+            "opacity": 1,
+        }
         click_at(("Shift",))
         assert not bim.selection()
         b.canvas.draw()
@@ -218,11 +218,11 @@ def test_real_offscreen_click_and_shared_geometry(monkeypatch, layout):
         assert mesh.material.opacity == pytest.approx(0.4)
         assert left.resolve(wall) == {}
         del right.style
-        right.style = bim.presets.ghost
+        right.style = bim.style.ghost
         b.canvas.draw()
         (mesh,) = b._layout.group.children
         assert mesh.material.opacity == pytest.approx(0.25)
-        right.style = bim.Style(bim.presets.hidden)
+        right.style = bim.Style(bim.style.hidden)
         b.canvas.draw()
         assert not b._layout.group.children
         del right.style
@@ -350,7 +350,7 @@ def test_equal_source_can_change_its_origin():
 
     view.source = model, wall
     with pytest.raises(TypeError):
-        view.source = (extra, bim.presets.hidden)
+        view.source = (extra, bim.style.hidden)
     wall.Representation = None
     bim.update(model)
     assert view.source() == {wall, extra}
@@ -372,7 +372,7 @@ def test_resolution_visits_shared_sources_once():
     child = bim.Style(parent, opacity=0.7) @ "wall"
     view = bim.View(
         source="wall",
-        style=bim.Style(parent, child, bim.presets.hidden),
+        style=bim.Style(parent, child, bim.style.hidden),
     )
     assert view.resolve("wall") == {"visible": False, "opacity": 0.7}
     del child.source.opacity

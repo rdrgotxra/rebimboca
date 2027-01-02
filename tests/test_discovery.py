@@ -153,7 +153,7 @@ def test_name_is_local_metadata_and_can_be_reassigned():
     view = bim.View(style=derived, source="wall")
     assert derived.name is None
     assert paper.declared == view.resolve("wall") == {"opacity": 0.5}
-    assert view.resolve() == {"background": bim.presets.default.background}
+    assert view.resolve() == {"background": bim.style.default.background}
     for obj in (paper, view):
         obj.name = "Other"
         assert obj.name == "Other"
@@ -168,7 +168,7 @@ def test_description_is_optional_free_form_text():
     assert text not in repr(paper)
     assert paper.declared == {}
     assert paper.resolve() == {}
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.style.default.resolve()
     paper.description = "Outra descrição."
     view.description = None
     assert paper.description == "Outra descrição."

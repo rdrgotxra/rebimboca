@@ -212,7 +212,7 @@ abaixo usam o cursor da vista.
 - **Ajustar localmente** — `vista.style = bim.Style(*vista.style, tinta @ grupo)` ou `vista.style = bim.Style(*vista.style, regra)`.
 - **Remover o ajuste** — `del vista.style`.
 
-Clique seleciona. Shift + clique alterna um elemento. `presets.default` compõe um ambiente com `selected @ bim.selection`.
+Clique seleciona. Shift + clique alterna um elemento. `style.default` compõe um ambiente com `selected @ bim.selection`.
 Cada vista usa seu próprio cursor para o realce automático. Quando a regra
 vencedora de uma propriedade depende desse cursor, a declaração explícita
 prevalece. Por exemplo, `bim.Style(color="red") @ vista.selection`
@@ -243,16 +243,15 @@ objeto compartilhado.
 
 - `vista.style` e `vista.camera` leem tuplas homogêneas. `bim.Style(*estilos)`
   aceita bases restritas. Declare acabamento, comportamento e ambiente por
-  nome. `s.ghost(opacity=0.4)` especializa sem editar o preset. `del m.opacity`
-  restaura a herança. `@` exclui o ambiente do estilo. `vista.resolve()`
+  nome. Os presets são somente leitura. Use `local = s.ghost(opacity=0.4)` e
+  `del local.opacity` para restaurar a herança. `vista.style += scene.night`
+  acrescenta iluminação. `@` exclui o ambiente do estilo. `vista.resolve()`
   consulta o ambiente; `vista.resolve(elemento)` consulta o conteúdo.
 - `regra = estilo @ grupo` vincula o estilo à seleção. A restrição é imutável.
   `regra.source is estilo` é verdadeiro. Editar as fontes de `estilo` afeta todos os
-  usos, inclusive outras vistas. Isso também vale para
-  `bim.presets.ghost`, `bim.presets.hidden`, `bim.presets.visible` e os
-  padrões globais.
-- Use `bim.presets.ghost` para contexto claro com cobertura de 25% e
-  clique atravessável. Use `bim.Style(bim.presets.ghost, bim.Style(selectable=True))`
+  usos, inclusive outras vistas.
+- Use `bim.style.ghost` para contexto claro com cobertura de 25% e
+  clique atravessável. Use `bim.style.ghost(selectable=True)`
   para selecioná-lo. Para manter os acabamentos e permitir a acumulação
   das superfícies, use `bim.Style(opacity=0.25)`.
 - Para mudar apenas uma aplicação com um alvo, substitua essa contribuição por

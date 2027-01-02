@@ -74,7 +74,7 @@ def test_broken_notebook_query_cannot_interrupt_console_or_another_view():
 
 def test_detached_study_participates_in_general_update_only():
     query = Mock(return_value=["w"])
-    study = core.presets.hidden @ query
+    study = core.style.hidden @ query
     view = core.View(style=core.Style(study))
     del view.style
     query.return_value = ["door"]
@@ -105,7 +105,7 @@ def test_update_uses_the_file_returned_by_the_new_query():
 
 def test_shared_inputs_propagate_without_running_unrelated_queries():
     query = Mock(return_value=["wall"])
-    shared = (core.presets.ghost @ query).selection
+    shared = (core.style.ghost @ query).selection
     independent = Mock(return_value=["floor"])
     combined = (shared, independent)
     paper = core.Style()

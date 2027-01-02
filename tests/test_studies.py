@@ -20,7 +20,7 @@ def test_environment_changes_reuse_prepared_content():
     assert view.explain()["decisions"]["background"][0]["definition"] is scene
     view.style = study
     assert view._representation() is frame
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.style.default.resolve()
     assert view.style == (study,)
     behavior.selectable = True
     assert view._representation() is not frame
@@ -108,7 +108,7 @@ def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():
     def level():
         return floor
 
-    rule = bim.presets.ghost @ walls @ level
+    rule = bim.style.ghost @ walls @ level
     intersection = rule.selections[0] & rule.selections[1]
     live = bim.View(source=intersection)
     fixed = bim.View(source=intersection())
@@ -116,5 +116,5 @@ def test_reuse_an_intersection_as_a_view_source_or_a_snapshot():
     live.update()
     assert live.source() == {"other"}
     assert fixed.source() == {"wall"}
-    assert rule.resolve("other") == bim.presets.ghost.resolve("other")
+    assert rule.resolve("other") == bim.style.ghost.resolve("other")
     assert rule.resolve("wall") == {}

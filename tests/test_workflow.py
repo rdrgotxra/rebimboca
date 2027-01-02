@@ -65,20 +65,19 @@ def test_ifc_strings_are_shared_by_point_and_frame_resolution():
 
 def test_preset_styles_and_live_feedback_precedence():
     assert all(
-        isinstance(getattr(bim.presets, k), bim.Style)
-        for k in bim.presets.__all__
+        isinstance(getattr(bim.style, k), bim.Style) for k in bim.style.__all__
     )
-    assert bim.presets.default.composition[-1].selection is bim.selection
+    assert bim.style.default.composition[-1].selection is bim.selection
     cursor = bim.Selection()
     cursor.set("a")
     view = bim.View(
-        "a", selection=cursor, style=bim.presets.alert @ (cursor & {"a"})
+        "a", selection=cursor, style=bim.style.alert @ (cursor & {"a"})
     )
     expected = {"color": "#ff6347", "opacity": 1}
     assert view.explain("a")["presented"] == expected
     assert view._visible()["a"].base[1] == expected
     view.style = bim.Style(color="pink") @ cursor()
-    assert view.explain("a")["presented"] == bim.presets.selected.resolve()
+    assert view.explain("a")["presented"] == bim.style.selected.resolve()
     view.style += (bim.Style(bim.Style(highlightable=False)),)
     assert view.explain("a")["presented"]["color"] == "pink"
 

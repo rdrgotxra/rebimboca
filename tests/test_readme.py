@@ -13,7 +13,7 @@ def test_readme_examples_in_order():
         r"^```python\n(.*?)^```$", text, re.MULTILINE | re.DOTALL
     )
     assert blocks
-    # Isolate the shared cursor and editable presets from other tests.
+    # Isolate the shared cursor from other tests.
     setup = """
 import runpy
 from rendercanvas.offscreen import RenderCanvas

@@ -123,9 +123,7 @@ def test_unused_expressions_are_lazy_and_diamonds_share_one_evaluation(
 
     study = bim.View(
         source=["wall", "door"],
-        style=bim.Style(
-            bim.presets.alert @ shared, bim.presets.hidden @ diamond
-        ),
+        style=bim.Style(bim.style.alert @ shared, bim.style.hidden @ diamond),
         selection=bim.Selection(),
     )
     cursor.set("door")
@@ -176,7 +174,7 @@ def test_source_and_callback_observe_published_expression_once(monkeypatch):
 
 def test_replacing_nested_scope_detaches_its_cursor():
     cursor = bim.Selection()
-    rule = bim.presets.hidden @ (cursor & {"wall"})
+    rule = bim.style.hidden @ (cursor & {"wall"})
     study = bim.View(
         source="wall",
         selection=bim.Selection(),
@@ -196,7 +194,7 @@ def test_background_reads_skip_element_operations(monkeypatch):
     scope = focus & {"wall"}
     view = bim.View(
         source="wall",
-        style=bim.presets.hidden @ scope,
+        style=bim.style.hidden @ scope,
     )
 
     def unexpected(*args):
@@ -208,12 +206,12 @@ def test_background_reads_skip_element_operations(monkeypatch):
 
 def test_point_reads_agree_with_full_algebra_and_style_resolution():
     cursor = bim.Selection()
-    mixed = (bim.presets.alert @ (cursor, "fixed")).selection
+    mixed = (bim.style.alert @ (cursor, "fixed")).selection
     source = ("fixed", "wall", "door", "beam")
     group = ((mixed | {"door"}) & source) - (cursor & {"beam"})
     study = bim.View(
         source=source,
-        style=bim.presets.hidden @ group,
+        style=bim.style.hidden @ group,
     )
     for members in ((), ("beam", "wall"), ("door",), ("outside",)):
         cursor.set(members)
@@ -239,7 +237,7 @@ def test_material_scope_checks_each_target_before_combining_matches():
 def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
     cursor = bim.Selection()
     scope = (cursor | {"fixed"}) & {"wall", "door", "fixed"}
-    rule = bim.presets.hidden @ (scope - {"fixed"})
+    rule = bim.style.hidden @ (scope - {"fixed"})
     views = [
         bim.View(source=["wall", "door", "roof"], style=bim.Style(rule))
         for _ in range(3)
@@ -258,7 +256,7 @@ def test_shared_scope_skips_unchanged_frames_but_tracks_member_swaps():
 
 def test_feedback_survives_unchanged_scope():
     cursor = bim.Selection()
-    rule = bim.presets.hidden @ (cursor & {"wall"})
+    rule = bim.style.hidden @ (cursor & {"wall"})
     view = bim.View(source="door", selection=cursor, style=bim.Style(rule))
     frame = view._representation()
     cursor.set("door")
@@ -282,7 +280,7 @@ def test_deep_restriction_matches_full_membership_after_edit():
         scope = scope - {"door"}
     view = bim.View(
         source=["wall", "door"],
-        style=bim.presets.hidden @ scope,
+        style=bim.style.hidden @ scope,
     )
     view._representation()
     cursor.set("wall", "door")
@@ -319,7 +317,7 @@ def test_snapshots_compose_across_consumers_without_releasing_members():
     cursor = bim.Selection(on_change=changes.append)
     cursor.set("wall", "terrain")
     source = bim.View(source=cursor).source
-    rule = bim.presets.hidden @ (cursor & ["wall", "terrain"])
+    rule = bim.style.hidden @ (cursor & ["wall", "terrain"])
     snapshots = [cursor(), source(), rule.selection(), changes[0]]
     cursor.set("other")
     for fixed in snapshots:

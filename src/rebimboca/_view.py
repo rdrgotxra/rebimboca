@@ -2,7 +2,8 @@
 
 from weakref import WeakSet, ref
 
-from . import _runtime, _validate, presets
+from . import _runtime, _validate
+from . import style as catalog
 from ._camera import Camera
 from ._definition import (
     Composition,
@@ -89,7 +90,7 @@ class View:
         if not isinstance(selection, Selection):
             raise TypeError("Expected a Selection")
         self._selection = selection
-        self._selection_rule = presets._selection_rule(selection)
+        self._selection_rule = catalog.selected @ selection
         self._presentations = WeakSet()
         self._source = _ViewSource(self, source)
         self._source_inputs = inputs((self._source,))
@@ -183,7 +184,7 @@ class View:
         return self.style
 
     def _environments(self):
-        return (presets.default, *self.style)
+        return (catalog.default, *self.style)
 
     def _camera_settings(self):
         return resolve(self.camera, domain="camera")
@@ -297,16 +298,7 @@ class View:
 
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
-        roots = [
-            *self._layers(),
-            self._selection_rule.source,
-            *self.camera,
-        ]
-        self._dependencies = dependencies(roots)
-        # The implicit scene must not subscribe to the default cursor.
-        self._dependencies.definitions.update(
-            dependencies((presets.default,)).definitions
-        )
+        self._dependencies = dependencies((*self._layers(), *self.camera))
         self._bind_target()
         self._style_inputs = inputs(self._dependencies.scopes)
 

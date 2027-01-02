@@ -161,7 +161,7 @@ def test_promoting_a_view_preserves_precedence_and_sharing():
         source=("wall", "door"),
         style=(
             *(base, accent),
-            bim.Style(tint @ "door", bim.presets.hidden @ "wall", scene),
+            bim.Style(tint @ "door", bim.style.hidden @ "wall", scene),
         ),
     )
     study = bim.Style(*view.style)
@@ -210,7 +210,9 @@ def test_channel_normalization_and_atomic_replacement(key, family, wrong):
     assert getattr(view, key) == (a,)
     items = (a, b)
     setattr(view, key, items)
-    assert getattr(view, key) is items
+    current = getattr(view, key)
+    assert isinstance(current, tuple)
+    assert current == items
     if key == "style":
         assert bim.Style(*items).composition == items
         with pytest.raises(TypeError, match="positionally"):
@@ -222,7 +224,7 @@ def test_channel_normalization_and_atomic_replacement(key, family, wrong):
             setattr(view, key, invalid)
         with pytest.raises(TypeError):
             bim.Style(**{key: invalid})
-        assert getattr(view, key) is items
+        assert getattr(view, key) is current
     delattr(view, key)
     assert getattr(view, key) == ()
     setattr(view, key, a)

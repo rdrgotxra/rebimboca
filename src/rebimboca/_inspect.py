@@ -23,14 +23,23 @@ def describe_style(item, depth=4):
             count = len(group._snapshot())
             noun = "element" if count == 1 else "elements"
             label += f" @ {count} {noun}"
+        if not item.source._has_content:
+            label += " [no content settings]"
         return label
+    if item._preset:
+        return item._preset
     if depth <= 0:
         return "..."
-    values = [describe_style(source, depth - 1) for source in item.composition]
+    constructor = type(item).__name__
+    sources = item.composition
+    if sources and type(sources[0]) is type(item) and sources[0]._preset:
+        constructor = sources[0]._preset
+        sources = sources[1:]
+    values = [describe_style(source, depth - 1) for source in sources]
     if item.name is not None:
         values.append(f"name={item.name!r}")
     values.extend(f"{k}={v!r}" for k, v in item.declared.items())
-    return f"{type(item).__name__}({', '.join(values)})"
+    return f"{constructor}({', '.join(values)})"
 
 
 def describe_view(view):
@@ -115,9 +124,9 @@ def explain(view, element, surface):
     global_view = element is None and surface is None
     layers = [("style", item) for item in view.style]
     if global_view:
-        from . import presets
+        from . import style
 
-        layers.insert(0, ("default", presets.default))
+        layers.insert(0, ("default", style.default))
 
     protected = set()
     selected = not global_view and element in view.selection()

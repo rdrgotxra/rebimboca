@@ -11,8 +11,8 @@ import rebimboca as bim
 from rebimboca import Setting, _runtime
 
 hidden, visible = (
-    bim.presets.hidden,
-    bim.presets.visible,
+    bim.style.hidden,
+    bim.style.visible,
 )
 
 
@@ -352,12 +352,12 @@ def test_composition_is_a_plain_style_for_subclasses():
 
 def test_composition_repr_preserves_explicit_groups():
     base = bim.Style(name="Base", color="red")
-    rule = bim.presets.highlight @ {"w1", "w2"}
+    rule = bim.style.highlight @ {"w1", "w2"}
     study = bim.Style(bim.Style(base, bim.Style(opacity=0.3)), rule)
     assert repr(study) == (
         "Style(Style(Style(name='Base', color='red'), "
         "Style(opacity=0.3)), "
-        "Style(color='#ffb000') @ 2 elements)"
+        "style.highlight @ 2 elements)"
     )
 
 
@@ -442,7 +442,7 @@ def test_only_explicit_restrictions_limit_local_declarations():
 def test_composed_reads_are_local_and_resolution_follows_sources():
     base = bim.Style(bim.Style(color="red", opacity=0.7))
     top = bim.Style(color="blue")
-    study = bim.Style(base, top, bim.presets.hidden @ "wall")
+    study = bim.Style(base, top, bim.style.hidden @ "wall")
     assert study.background is None
     assert study.resolve("wall")["color"] == "blue"
     assert study.resolve() == {"color": "blue", "opacity": 0.7}
@@ -472,11 +472,11 @@ def test_repeated_restrictions_share_one_style():
 def test_existing_selections_remain_linked_on_both_sides_of_intersection():
     walls = ["wall"]
     floor = []
-    detail = bim.presets.ghost @ (lambda: walls) @ (lambda: floor)
+    detail = bim.style.ghost @ (lambda: walls) @ (lambda: floor)
     assert detail.selections[1]() == frozenset()
     floor.append("wall")
     bim.update()
-    assert detail.resolve("wall") == bim.presets.ghost.resolve("wall")
+    assert detail.resolve("wall") == bim.style.ghost.resolve("wall")
     walls.clear()
     bim.update()
     assert detail.resolve("wall") == {}
@@ -562,22 +562,22 @@ def test_nested_selections_unite_before_scopes_intersect():
     assert detail.selections[0] is scoped.selection
     assert detail.selections[1]() == {"w1", "d2", "slab"}
     with pytest.raises(TypeError, match="not Styles"):
-        hidden @ (doors, [bim.presets.ghost])
+        hidden @ (doors, [bim.style.ghost])
 
 
 def test_styles_are_not_selection_targets():
-    mixed = ["wall", bim.presets.hidden]
+    mixed = ["wall", bim.style.hidden]
     generated = (item for item in mixed)
     for target in (
         bim.Style(),
-        bim.presets.ghost,
-        bim.presets.hidden,
+        bim.style.ghost,
+        bim.style.hidden,
         mixed,
         generated,
         [hidden @ "wall"],
     ):
         with pytest.raises(TypeError, match="not Styles"):
-            bim.presets.ghost @ target
+            bim.style.ghost @ target
 
 
 def test_ifc_entity_is_a_single_selection_element():
@@ -600,31 +600,20 @@ def test_ifc_entity_is_a_single_selection_element():
         ("alert", "color", "#ff6347", "red"),
     ],
 )
-def test_presets_share_local_edits_and_deletions(
+def test_variations_share_local_edits_and_deletions(
     name, setting, original, custom
 ):
-    preset = getattr(bim.presets, name)
-    assert isinstance(preset, bim.Style)
-    assert not hasattr(bim, name)
-    a, b = type(preset)(preset), type(preset)(preset)
-    assert a is not b
-    assert getattr(preset, setting) == original
-    remaining = preset.resolve("wall")
-    assert remaining.pop(setting) == original
-    assert preset.resolve("wall") == {**remaining, setting: original}
-    try:
-        setattr(a, setting, original)
-        setattr(preset, setting, custom)
-        assert a.resolve("wall") == {**remaining, setting: original}
-        assert b.resolve("wall") == {**remaining, setting: custom}
-        delattr(a, setting)
-        assert a.resolve("wall") == {**remaining, setting: custom}
-        delattr(preset, setting)
-        assert getattr(preset, setting) is None
-        assert preset.resolve("wall") == remaining
-        assert a.resolve("wall") == b.resolve("wall") == remaining
-    finally:
-        setattr(preset, setting, original)
+    preset = getattr(bim.style, name)
+    shared = preset()
+    a, b = shared(), shared()
+    setattr(a, setting, original)
+    setattr(shared, setting, custom)
+    assert a.resolve()[setting] == original
+    assert b.resolve()[setting] == custom
+    delattr(a, setting)
+    assert a.resolve()[setting] == custom
+    delattr(shared, setting)
+    assert a.resolve() == b.resolve() == preset.resolve()
 
 
 def test_opacity_is_a_local_declaration_and_accepts_endpoints():
@@ -743,7 +732,7 @@ def test_restricted_composition_keeps_live_behavior_and_independent_scene():
 
 
 def test_ghost_specializes_appearance_and_behavior_independently():
-    ghost = bim.presets.ghost
+    ghost = bim.style.ghost
     assert isinstance(ghost, bim.Style)
     variant = bim.Style(
         ghost, bim.Style(opacity=0.6), bim.Style(selectable=True)

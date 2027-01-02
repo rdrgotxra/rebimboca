@@ -53,7 +53,7 @@ def test_style_and_view_trace_only_the_requested_domain():
     base = bim.Style(color="red", opacity=0.5)
     finish = bim.Style(base, color="blue")
     paper = bim.Style(background="ivory")
-    study = bim.Style(finish, bim.presets.hidden @ "door")
+    study = bim.Style(finish, bim.style.hidden @ "door")
     view = bim.View(source=["wall", "door"], style=(study, bim.Style(paper)))
     assert finish.resolve() == {"color": "blue", "opacity": 0.5}
     assert finish.explain()["resolved"] == finish.resolve()
@@ -182,7 +182,7 @@ def test_mixed_layers_transfer_to_style_without_changing_the_render():
     study = bim.Style(*layers)
     assert study.composition == layers
     assert study.declared == {}
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.style.default.resolve()
     assert view.resolve(wall) == clay.declared
     assert view.resolve(wall, surface=blue) == glass.declared
     palette = Palette()
@@ -217,7 +217,7 @@ def test_material_order_under_style_scopes_and_repeated_finishes():
     def color(element, surface):
         return view.explain(element, surface=surface)["appearance"]["resolved"]
 
-    assert view.resolve() == bim.presets.default.resolve()
+    assert view.resolve() == bim.style.default.resolve()
     assert color("window", "glazing") == glass.declared
     assert color("window", "frame") == clay.declared
     assert color("door", "glazing") == clay.declared
@@ -608,7 +608,7 @@ def test_explain_uses_the_same_finish_as_the_palette():
     assert gfx.Color(effective["color"]) == mesh.color
     assert effective["opacity"] == pytest.approx(mesh.opacity)
     assert effective["blend"] == mesh.alpha_mode
-    view.style = bim.presets.ghost
+    view.style = bim.style.ghost
     ghost = view.explain(wall, surface=red)["appearance"]["effective"]
     assert ghost["model"] == "unlit"
     assert ghost["shading"] is None

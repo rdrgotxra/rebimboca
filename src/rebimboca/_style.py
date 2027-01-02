@@ -139,7 +139,7 @@ class Style(_Content, _Definition):
         _validate.color,
         scene=True,
         default="white",
-        doc="Background color. A view inherits presets.default (#e3e9ee).",
+        doc="Background color. A view inherits style.default (#e3e9ee).",
     )
     ambient_color = Setting(
         _validate.color,

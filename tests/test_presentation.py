@@ -57,7 +57,7 @@ def test_replacing_a_layer_after_host_collection_releases_old_selection():
     group = bim.Selection()
     group.set("w")
     ref = weakref.ref(group)
-    view = bim.View(style=bim.presets.ghost @ group)
+    view = bim.View(style=bim.style.ghost @ group)
     port = Mock()
     view._presentations.add(port)
     del port, group
@@ -111,23 +111,23 @@ def test_independent_cursors_and_cross_cursor_intersection():
     first = bim.Selection(on_change=changed)
     second = bim.Selection()
     query = Mock(return_value=["w"])
-    rule = bim.presets.ghost @ first @ second @ query
+    rule = bim.style.ghost @ first @ second @ query
     a = bim.View(source="w", selection=first)
     b = bim.View(source="w", selection=second)
     c = bim.View(source="w", style=rule)
     first.set("w")
     first.set("w")
     changed.assert_called_once_with(frozenset({"w"}))
-    assert a.explain("w")["presented"] == bim.presets.selected.resolve("w")
+    assert a.explain("w")["presented"] == bim.style.selected.resolve("w")
     assert b.explain("w")["presented"] == {}
     assert not c.resolve("w")
     second.set("w")
-    assert c.resolve("w") == bim.presets.ghost.resolve("w")
+    assert c.resolve("w") == bim.style.ghost.resolve("w")
     first.set()
     assert not c.resolve("w") and second() == {"w"}
     query.assert_called_once_with()
     with pytest.raises(TypeError):
-        bim.View(selection=(bim.presets.ghost @ "w").selection)
+        bim.View(selection=(bim.style.ghost @ "w").selection)
 
 
 def test_presentations_share_geometry_but_keep_cameras_and_lifetimes():
@@ -336,7 +336,7 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
         geometry.edit_object_placement(model, product=wall, matrix=matrix)
         walls.append(wall)
 
-    ghost = bim.presets.ghost
+    ghost = bim.style.ghost
     ink = bim.Style(color="red")
     cursor = bim.Selection()
     view = bim.View(source=model, selection=cursor)
@@ -350,13 +350,13 @@ def test_ghost_limits_coverage_and_respects_depth_and_selection(layout):
             view.style = bim.Style(*styles, background="black")
             return np.asarray(port.canvas.draw()).copy()
 
-        one = draw(ghost, bim.presets.hidden @ walls[1:])
+        one = draw(ghost, bim.style.hidden @ walls[1:])
         many = draw(ghost)
         assert many[80:120, 80:120, 0].mean() > 10
         np.testing.assert_array_equal(one, many)
         assert not port._layout.pick_group.children
 
-        solid = draw(ink, bim.presets.hidden @ walls[1:])
+        solid = draw(ink, bim.style.hidden @ walls[1:])
         behind = draw(bim.Style(ink), ghost @ walls[1:])
         np.testing.assert_array_equal(behind, solid)
         context = ghost @ walls[:-1]

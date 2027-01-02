@@ -293,7 +293,7 @@ def test_surface_paths_pending_and_rendered_appearance():
     view.style = bim.Style(visible=transparency == 0)
     assert set(Palette().resolve(*view._representation())) == {(wall, frame)}
     assert not np.array_equal(before, view.render(size=(160, 120)))
-    view.style = bim.presets.hidden, bim.presets.visible @ (transparency > 0)
+    view.style = bim.style.hidden, bim.style.visible @ (transparency > 0)
     assert set(Palette().resolve(*view._representation())) == {(wall, glass)}
     view.style = bim.Style(visible=False)
     assert not view._visible()

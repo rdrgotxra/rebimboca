@@ -14,7 +14,7 @@ def measure(size):
     scope = cursor & range(size)
     view = bim.View(
         source=range(size),
-        style=bim.Style(bim.presets.hidden @ scope),
+        style=bim.Style(bim.style.hidden @ scope),
     )
     times = []
     for i in range(8):

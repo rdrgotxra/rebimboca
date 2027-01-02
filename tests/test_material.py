@@ -139,15 +139,10 @@ def test_material_is_a_scoped_live_declaration():
     assert view.resolve(wall, surface=red) == {}
 
 
-def test_selection_material_and_visibility(monkeypatch):
+def test_selection_material_and_visibility():
     model, wall = _wall(0)
-    material = bim.Style(color="lime")
-    monkeypatch.setattr(
-        bim.presets,
-        "default",
-        bim.Style(bim.Style(material) @ bim.selection, bim.Style()),
-    )
-    view = bim.View(source=model)
+    material = bim.style.selected(color="lime")
+    view = bim.View(source=model, style=material @ bim.selection)
     shapes = view._geometry.shapes()
     palette = Palette()
     try:
@@ -155,7 +150,7 @@ def test_selection_material_and_visibility(monkeypatch):
         parts = palette.resolve(view._visible(), shapes)
         assert parts[wall, None].material.color == gfx.Color("lime")
         for style in (
-            bim.Style(bim.presets.hidden),
+            bim.Style(bim.style.hidden),
             bim.Style(bim.Style(opacity=0)),
         ):
             view.style = style
@@ -295,7 +290,7 @@ def test_surface_swaps_and_picking(monkeypatch, layout):
         if layout is not by_material:
             assert {m.geometry for m in group.children} == geometries
         del view.style
-        view.style = bim.presets.ghost @ wall
+        view.style = bim.style.ghost @ wall
         port.canvas.draw()
         assert all(
             m.material.opacity == pytest.approx(0.25) for m in group.children

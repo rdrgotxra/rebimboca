@@ -48,8 +48,10 @@ vista.camera = c.isometric(zoom=1.2)
 | `camera` | `c` | `isometric`, `top` |
 
 Os acabamentos e as ambientações também estão no catálogo principal.
-`m.wood` e `s.wood`, por exemplo, são o mesmo objeto. Chame um preset
-para criar uma variação sem alterar os outros usos.
+`m.wood` e `s.wood`, por exemplo, são o mesmo objeto. Os presets são
+somente leitura. Chame `m.wood()` para criar uma variação editável ou
+informe os ajustes na chamada. Em scripts antigos, troque `bim.presets`
+por `bim.style`.
 
 ```python
 madeira = m.wood(roughness=0.8)
@@ -80,9 +82,13 @@ e sombras só entram na composição por estilos sem restrição.
 noturna = s.maquette(scene.night)
 vista.style = noturna @ paredes
 assert vista.resolve() == s.default.resolve()
-vista.style = noturna @ paredes, scene.night
+vista.style += scene.night
 assert vista.resolve() == scene.night.resolve()
 ```
+
+`=` substitui a composição. `+=` acrescenta uma contribuição ou uma tupla
+ao final de `vista.style` ou `vista.camera`. No console, `scene.night @ paredes`
+mostra `[no content settings]`: a iluminação precisa entrar sem `@`.
 
 ## Consultar o modelo
 

@@ -46,7 +46,7 @@ def run():
         modes = ("auto", "solid", "blend", "weighted_blend", "dither", "bayer")
         cases = {mode: bim.Style(blend=mode, opacity=0.25) for mode in modes}
         cases["opacity"] = bim.Style(opacity=0.25)
-        cases["ghost"] = bim.presets.ghost
+        cases["ghost"] = bim.style.ghost
         for name, rule in cases.items():
             one = sample(rule, bim.style.hidden @ others)
             many = sample(rule)

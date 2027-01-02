@@ -154,7 +154,7 @@ def test_visibility_picking_and_selection_follow_each_surface(layout):
     cursor.set(wall)
     parts = palette.resolve(*view._representation())
     assert parts.keys() == {(wall, red)}
-    selected = gfx.Color(bim.presets.selected.color)
+    selected = gfx.Color(bim.style.selected.color)
     assert parts[wall, red].material.color == selected
     restore.opacity = 0
     assert not palette.resolve(*view._representation())

@@ -35,9 +35,34 @@ def test_collections_share_styles_and_keep_their_editorial_scope(library):
             assert getattr(bim.Style, key).scene is (library is bim.scene)
 
 
-def test_original_presets_share_the_same_objects():
-    for name in bim.presets.__all__:
-        assert getattr(style, name) is getattr(bim.presets, name)
+@pytest.mark.parametrize("library", [style, bim.material, bim.scene, camera])
+def test_official_presets_are_read_only_but_variations_are_editable(library):
+    for name in library.__all__:
+        preset = getattr(library, name)
+        key = "zoom" if library is camera else "opacity"
+        with pytest.raises(AttributeError, match=rf"{name}\(\)"):
+            setattr(preset, key, 0.5)
+        with pytest.raises(AttributeError, match="read-only"):
+            delattr(preset, key)
+        with pytest.raises(AttributeError, match="read-only"):
+            preset.name = "Local"
+        local = preset()
+        setattr(local, key, 0.5)
+        assert local.resolve()[key] == 0.5
+        delattr(local, key)
+        assert local.resolve() == preset.resolve()
+
+
+def test_catalog_names_and_restrictions_are_visible_in_the_console():
+    assert repr(style.wood) == "material.wood"
+    assert repr(camera.top(zoom=2)) == "camera.top(zoom=2.0)"
+    assert repr(style.ghost(opacity=0.4)) == "style.ghost(opacity=0.4)"
+    assert repr(style.maquette) == "style.maquette"
+    local = bim.scene.night()
+    rule = local @ "wall"
+    assert repr(rule) == "scene.night() @ 1 element [no content settings]"
+    local.color = "blue"
+    assert repr(rule) == "scene.night(color='blue') @ 1 element"
 
 
 def test_calling_a_preset_keeps_shared_sources_and_local_overrides():
@@ -50,6 +75,33 @@ def test_calling_a_preset_keeps_shared_sources_and_local_overrides():
     assert other.resolve()["opacity"] == 0.25
     context.opacity = None
     assert context.resolve()["opacity"] == 0.25
+
+
+def test_append_keeps_previous_sources_and_validates_before_replacement():
+    view = bim.View("wall", "door")
+    view.style += style.maquette
+    previous = view.style
+    view.style += bim.scene.night
+    paint = style.alert(color="red")
+    view.style += paint @ "wall"
+    assert previous == (style.maquette,)
+    assert view.resolve() == bim.scene.night.resolve()
+    assert view.resolve("wall")["color"] == "red"
+    paint.color = "blue"
+    assert view.resolve("wall")["color"] == "blue"
+    view.style += (style.hidden @ "door", style.visible @ "wall")
+    assert view.resolve("door")["visible"] is False
+    view.camera += camera.top
+    view.camera += bim.Camera(zoom=2)
+    assert view.explain()["camera"]["resolved"]["zoom"] == 2
+    current = view.style
+    for invalid in (camera.top, None, (style.hidden, camera.top)):
+        with pytest.raises(TypeError, match="view.style"):
+            view.style += invalid
+        assert view.style is current
+    with pytest.raises(TypeError, match="view.camera"):
+        view.camera += style.maquette
+    assert len(view.camera) == 2
 
 
 def test_calling_a_style_places_new_sources_before_local_settings():

@@ -140,6 +140,7 @@ class Setting:
         return previous is _MISSING or not _same_value(previous, value)
 
     def __set__(self, instance, value):
+        instance._check_edit()
         if self._store(instance, value):
             from ._runtime import notify
 
@@ -180,6 +181,17 @@ def _setting_hint(cls, name):
     return None
 
 
+class _Channel(tuple):
+    """Append sources before the view validates the result."""
+
+    __slots__ = ()
+
+    def __iadd__(self, value):
+        return _Channel(
+            self + (value if isinstance(value, tuple) else (value,))
+        )
+
+
 class Composition:
     """Declare a homogeneous tuple of shared sources.
 
@@ -211,6 +223,8 @@ class Composition:
             source = source_of(item) if self.restrictions else item
             if not isinstance(source, self.family):
                 raise TypeError(_composition_error(self, item))
+        if self.replaceable and not isinstance(items, _Channel):
+            return _Channel(items)
         return items
 
     def __get__(self, instance, owner=None):
@@ -270,10 +284,12 @@ class _Definition:
         "_declared",
         "_description",
         "_name",
+        "_preset",
         "_scene",
     )
 
     def __init__(self, sources, name, description, **settings):
+        self._preset = None
         self._name = _validate.name(name)
         self._description = _validate.description(description)
         self._composition = type(self).composition.validate(sources)
@@ -310,6 +326,13 @@ class _Definition:
             f"argument {key!r}"
         )
 
+    def _check_edit(self):
+        if self._preset:
+            raise AttributeError(
+                f"{self._preset} is read-only. "
+                f"Call {self._preset}() for an editable variation."
+            )
+
     def __setattr__(self, name, value):
         try:
             super().__setattr__(name, value)
@@ -327,6 +350,7 @@ class _Definition:
 
     @name.setter
     def name(self, value):
+        self._check_edit()
         self._name = _validate.name(value)
 
     @property
@@ -336,6 +360,7 @@ class _Definition:
 
     @description.setter
     def description(self, value):
+        self._check_edit()
         self._description = _validate.description(value)
 
     def __repr__(self):

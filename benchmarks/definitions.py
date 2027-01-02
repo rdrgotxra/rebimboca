@@ -56,7 +56,7 @@ def run():
         )
         cases["highlight_100"] = (
             *cases["surfaces_100"],
-            bim.presets.highlight @ range(50),
+            bim.style.highlight @ range(50),
         )
     return {
         "python": platform.python_version(),
