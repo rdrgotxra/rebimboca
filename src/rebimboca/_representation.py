@@ -2,7 +2,7 @@
 
 from functools import cached_property
 
-from . import _ifc
+from . import _ifc, style
 from ._definition import _Restriction, _values
 from ._query import Evaluation
 from ._style import Style
@@ -35,15 +35,15 @@ def _is_visible(props):
     )
 
 
-def _can_highlight(props):
-    return _is_visible(props) and props.get(
+def selection_feedback(props, protected):
+    """Keep explicit cursor declarations ahead of automatic feedback."""
+    if not _is_visible(props) or not props.get(
         "highlightable", Style.highlightable.default
-    )
-
-
-def _feedback_values(overlay, protected):
-    """Preserve explicit declarations tied to the live cursor."""
-    return {k: v for k, v in overlay.items() if k not in protected}
+    ):
+        return {}
+    return {
+        k: v for k, v in style.selected._declared.items() if k not in protected
+    }
 
 
 class _Scopes:
@@ -106,16 +106,15 @@ class _ResolutionGroup:
         layers,
         matched,
         scopes,
-        selected,
-        rule,
+        cursor,
         evaluation=None,
         by_surface=False,
     ):
         self.layers = layers
         self.matched = matched
         self.scopes = scopes
-        self.selected = selected
-        self.rule = rule
+        self.cursor = cursor
+        self.unselected = None
         self.evaluation = evaluation
         self.by_surface = by_surface
         self.cache = {}
@@ -157,19 +156,15 @@ class _ResolutionGroup:
             self.layers,
             matched.__contains__,
             evaluation=evaluation,
-            feedback=(self.rule.selection, protected)
-            if self.selected
+            feedback=(self.cursor, protected)
+            if self.cursor is not None
             else None,
         )
-        if not self.selected or not _can_highlight(props):
-            return props, props if _is_visible(props) else None
-        overlay = _values(
-            (self.rule,),
-            (matched | {self.rule.selection}).__contains__,
-            evaluation=evaluation,
-        )
-        presented = props | _feedback_values(overlay, protected)
-        return props, presented if _is_visible(presented) else None
+        if not _is_visible(props):
+            return props, None
+        if self.cursor is None:
+            return props, props
+        return props, props | selection_feedback(props, protected)
 
     def for_surface(self, surface=None):
         """Keep selection feedback separate from the shadow caster."""
@@ -186,10 +181,34 @@ class _ResolutionGroup:
         return self.cache[key]
 
 
+def reselect(visible, cursor, delta):
+    """Replace only groups whose automatic feedback changed."""
+    selected = cursor()
+    groups = {}
+    result = visible.copy()
+    for element in delta:
+        group = visible.get(element)
+        if group is None:
+            continue
+        if group.unselected is not None:
+            result[element] = group.unselected
+            continue
+        active = cursor if element in selected else None
+        key = group.matched, active
+        if key not in groups:
+            groups[key] = _ResolutionGroup(
+                group.layers, group.matched, group.scopes, active
+            )
+            if active is not None:
+                groups[key].unselected = group
+        result[element] = groups[key]
+    return result
+
+
 def visible_groups(view):
     """Discard only elements known to be hidden before meshing."""
     visible = {}
-    layers = view._layers()
+    layers = view.style
     selected = view.selection()
     dependencies = view._dependencies
     scopes = (
@@ -222,8 +241,7 @@ def visible_groups(view):
                 layers,
                 frozenset(matched),
                 scopes,
-                is_selected,
-                view._selection_rule,
+                view.selection if is_selected else None,
                 evaluation,
                 by_surface,
             )

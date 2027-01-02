@@ -1,5 +1,6 @@
 """Validate values shared by several public classes."""
 
+from functools import lru_cache
 from math import isfinite
 from numbers import Real
 from re import fullmatch
@@ -50,15 +51,25 @@ def choice(name, *options):
     return validate
 
 
+@lru_cache(maxsize=128)
+def _color_string(value):
+    """Parse recurring palette names once across element queries."""
+    # Built-in RGB presets should not load pygfx in headless sessions.
+    if not fullmatch(r"#[0-9a-fA-F]{6}", value):
+        from pygfx import Color
+
+        Color(value)
+
+
 def color(value):
     """Check a color declaration using pygfx's parser."""
-    # Built-in RGB presets should not load pygfx in headless sessions.
-    if isinstance(value, str) and fullmatch(r"#[0-9a-fA-F]{6}", value):
+    if isinstance(value, str):
+        _color_string(value)
         return value
 
     from pygfx import Color
 
-    if not isinstance(value, (str, tuple, Color)):
+    if not isinstance(value, (tuple, Color)):
         raise TypeError("Expected a color string, tuple or Color")
     Color(value)
     return value

@@ -199,22 +199,15 @@ class Composition:
     Only named channels with an explicit family may be replaced.
     """
 
-    def __init__(self, family=None, *, restrictions=False, replaceable=False):
-        if replaceable and family is None:
-            raise TypeError(
-                "replaceable=True requires an explicit family. "
-                "Positional composition is read-only."
-            )
+    def __init__(self, family=None):
         self.family = family
-        self.restrictions = restrictions
-        self.replaceable = replaceable
+        self.replaceable = family is not None
 
     def __set_name__(self, owner, name):
         self.name = name
-        self.owner = owner
-        self.positional = self.family is None
-        if self.positional:
+        if self.family is None:
             self.family = owner
+        self.restrictions = issubclass(self.family, _Content)
         self.__doc__ = f"Ordered tuple of {self.family.__name__} sources."
 
     def validate(self, value):
@@ -230,9 +223,9 @@ class Composition:
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
-        if self.positional:
-            return instance._composition
-        return instance._channels[self.name]
+        if self.replaceable:
+            return instance._channels[self.name]
+        return instance._composition
 
     def __set__(self, instance, value):
         if not self.replaceable:
@@ -254,7 +247,7 @@ class Composition:
 def _composition_error(channel, item):
     """Explain how to move a misplaced contribution to its channel."""
     name = channel.family.__name__
-    if not channel.positional:
+    if channel.replaceable:
         return (
             f"Expected {name} or a flat tuple of {name} "
             f"in view.{channel.name}."
@@ -265,14 +258,6 @@ def _composition_error(channel, item):
             f"Use {name}(*sources) to unpack a tuple."
         )
     return f"Expected {name} in composition"
-
-
-def channels(owner, **values):
-    """Validate initial channels before attaching observers."""
-    return {
-        key: getattr(owner, key).validate(value)
-        for key, value in values.items()
-    }
 
 
 class _Definition:

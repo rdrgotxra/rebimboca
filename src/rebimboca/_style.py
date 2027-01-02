@@ -30,7 +30,7 @@ class Style(_Content, _Definition):
     """
 
     __slots__ = ()
-    composition = Composition(restrictions=True)
+    composition = Composition()
 
     opacity = Setting(
         _validate.unit("opacity"),

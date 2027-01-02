@@ -7,13 +7,12 @@ from . import style as catalog
 from ._camera import Camera
 from ._definition import (
     Composition,
-    channels,
     dependencies,
     resolve,
     source_of,
 )
 from ._ifc import GeometrySource
-from ._representation import visible_groups
+from ._representation import reselect, visible_groups
 from ._selection import (
     Selection,
     _Expression,
@@ -43,7 +42,7 @@ class _ViewSource(_Source):
 
 
 class View:
-    """Link content to a style, environment, camera and cursor."""
+    """Link content to styles, cameras and a selection cursor."""
 
     __slots__ = (
         "__weakref__",
@@ -57,7 +56,6 @@ class View:
         "_name",
         "_presentations",
         "_selection",
-        "_selection_rule",
         "_source",
         "_source_inputs",
         "_style_inputs",
@@ -80,17 +78,15 @@ class View:
         self._frame = None
         self._name = _validate.name(name)
         self._description = _validate.description(description)
-        self._channels = channels(
-            type(self),
-            style=style,
-            camera=camera,
-        )
+        self._channels = {
+            "style": type(self).style.validate(style),
+            "camera": type(self).camera.validate(camera),
+        }
         if selection is None:
             selection = default_selection
         if not isinstance(selection, Selection):
             raise TypeError("Expected a Selection")
         self._selection = selection
-        self._selection_rule = catalog.selected @ selection
         self._presentations = WeakSet()
         self._source = _ViewSource(self, source)
         self._source_inputs = inputs((self._source,))
@@ -99,8 +95,8 @@ class View:
         self._bind_layers()
         _runtime._live_views.add(self)
 
-    style = Composition(Style, restrictions=True, replaceable=True)
-    camera = Composition(Camera, replaceable=True)
+    style = Composition(Style)
+    camera = Composition(Camera)
 
     def _composition_changed(self, channel, previous, items):
         self._bind_layers()
@@ -180,14 +176,8 @@ class View:
         for port in tuple(self._presentations):
             port.reset_framing()
 
-    def _layers(self):
-        return self.style
-
-    def _environments(self):
-        return (catalog.default, *self.style)
-
     def _camera_settings(self):
-        return resolve(self.camera, domain="camera")
+        return resolve(self.camera)
 
     def _bind_target(self):
         target = self._camera_settings().get("target")
@@ -250,11 +240,18 @@ class View:
 
     def resolve(self, element=None, *, surface=None):
         """Resolve view or content settings without cursor feedback."""
-        if element is None and surface is None:
-            return resolve(self._environments(), domain="scene")
         if element is not None and element not in self:
             return {"visible": False}
-        return resolve(self._layers(), element, surface)
+        return self._resolve(element, surface)
+
+    def _resolve(self, element, surface, *, trace=None, feedback=None):
+        if element is None and surface is None:
+            return resolve(
+                (catalog.default, *self.style), domain="scene", trace=trace
+            )
+        return resolve(
+            self.style, element, surface, trace=trace, feedback=feedback
+        )
 
     def explain(self, element=None, *, surface=None):
         """Trace applicable declarations, including cursor feedback."""
@@ -267,8 +264,20 @@ class View:
         if not self._presentations:
             self._invalidate()
 
-    def _invalidate(self, view_only=False):
-        if not view_only:
+    def _invalidate(self, view_only=False, cursor=None, delta=None):
+        if view_only or self._frame is None:
+            return
+        # Arbitrary query functions can read the cursor indirectly.
+        if (
+            cursor is self.selection
+            and cursor not in self._source_inputs
+            and cursor not in self._style_inputs
+            and not self._dependencies.predicates
+            and not self._dependencies.value_domains()
+        ):
+            visible, shapes = self._frame
+            self._frame = reselect(visible, cursor, delta), shapes
+        else:
             self._frame = None
 
     def _representation(self):
@@ -298,7 +307,7 @@ class View:
 
     def _bind_layers(self):
         """Collect composition dependencies, even when closed."""
-        self._dependencies = dependencies((*self._layers(), *self.camera))
+        self._dependencies = dependencies((*self.style, *self.camera))
         self._bind_target()
         self._style_inputs = inputs(self._dependencies.scopes)
 

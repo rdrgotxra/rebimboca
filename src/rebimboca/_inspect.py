@@ -1,6 +1,6 @@
 """Describe definitions and trace individual display decisions."""
 
-from . import _ifc
+from . import _ifc, style
 from ._definition import (
     _Restriction,
     depends_on_cursor,
@@ -9,7 +9,7 @@ from ._definition import (
 )
 from ._material import appearance
 from ._query import _Query
-from ._representation import _can_highlight, _feedback_values
+from ._representation import selection_feedback
 
 
 def describe_style(item, depth=4):
@@ -57,13 +57,14 @@ def describe_view(view):
 class _Trace:
     """Record every path, including shadowed declarations."""
 
-    def __init__(self, layers):
-        self.layers = layers
+    def __init__(self, layer, *, default=False):
+        self.layer = layer
+        self.default = default
         self.decisions = {}
 
     def skipped(self, index, path, node, key, pending):
         """Record skipped declarations without reading queries."""
-        value = node.declared[key]
+        value = getattr(node, key)
         if isinstance(value, _Query):
             self(index, path, node, key, None, "unevaluated")
         else:
@@ -72,43 +73,38 @@ class _Trace:
 
     def __call__(self, index, path, node, key, value, status):
         decision = {
-            "layer": self.layers[index][0],
+            "layer": "default" if self.default and index == 0 else self.layer,
             "definition": node,
             "path": path,
             "value": value,
             "status": status,
         }
-        if isinstance(node.declared[key], _Query):
-            decision["query"] = node.declared[key]
+        declaration = getattr(node, key)
+        if isinstance(declaration, _Query):
+            decision["query"] = declaration
         self.decisions.setdefault(key, []).append(decision)
 
 
-def _trace(layers, element, surface, *, domain="content", feedback=None):
-    trace = _Trace(layers)
-    settings = resolve(
-        [root for _, root in layers],
-        element,
-        surface,
-        trace=trace,
-        feedback=feedback,
-        domain=domain,
-    )
-    report = {"resolved": settings, "decisions": trace.decisions}
-    details = report.copy()
+def _appearance(settings, decisions, surface):
+    details = {"resolved": settings, "decisions": decisions}
     if _ifc.is_entity(surface) and surface.is_a("IfcSurfaceStyle"):
         original = _ifc.surface_appearance(surface)
         details["original"] = dict(
             zip(("color", "opacity"), original, strict=True)
         )
         details["effective"] = appearance(settings, original)._asdict()
-    report["appearance"] = details
-    return report
+    return details
 
 
 def explain_definition(item, element, surface):
     family = type(source_of(item)).composition.family
-    layer = family.__name__.lower()
-    return _trace(((layer, item),), element, surface, domain="all")
+    trace = _Trace(family.__name__.lower())
+    settings = resolve((item,), element, surface, trace=trace, domain="all")
+    return {
+        "resolved": settings,
+        "decisions": trace.decisions,
+        "appearance": _appearance(settings, trace.decisions, surface),
+    }
 
 
 def explain(view, element, surface):
@@ -122,61 +118,50 @@ def explain(view, element, surface):
         }
 
     global_view = element is None and surface is None
-    layers = [("style", item) for item in view.style]
-    if global_view:
-        from . import style
-
-        layers.insert(0, ("default", style.default))
-
+    trace = _Trace("style", default=global_view)
     protected = set()
     selected = not global_view and element in view.selection()
-    report = _trace(
-        layers,
+    resolved = view._resolve(
         element,
         surface,
-        domain="scene" if global_view else "content",
+        trace=trace,
         feedback=(view.selection, protected) if selected else None,
     )
-    resolved = report["resolved"]
+    presented = resolved
+    report = {}
     if global_view:
-        cameras = [("camera", item) for item in view.camera]
-        camera_trace = _Trace(cameras)
-        settings = resolve(
-            [root for _, root in cameras], domain="camera", trace=camera_trace
-        )
+        camera_trace = _Trace("camera")
         report["camera"] = {
-            "resolved": settings,
+            "resolved": resolve(view.camera, trace=camera_trace),
             "decisions": camera_trace.decisions,
         }
-    if selected and _can_highlight(resolved):
-        feedback = _trace(
-            (("selection", view._selection_rule),), element, surface
-        )
-        overlay = _feedback_values(feedback["resolved"], protected)
+    if selected and (overlay := selection_feedback(resolved, protected)):
+        rule = style.selected @ view.selection
+        feedback = _Trace("selection")
         presented = resolved | overlay
-        for key in overlay:
-            entries = report["decisions"].setdefault(key, [])
-            waiting = _feedback_pending(
-                report["decisions"], key, view.selection
-            )
+        for key, value in overlay.items():
+            entries = trace.decisions.setdefault(key, [])
+            waiting = _feedback_pending(trace.decisions, key, view.selection)
             if waiting:
                 presented.pop(key)
-                feedback["decisions"][key][0]["status"] = "waiting"
+            feedback(
+                0,
+                (rule,),
+                style.selected,
+                key,
+                value,
+                "waiting" if waiting else "winner",
+            )
             for entry in entries:
                 if entry["status"] == "winner":
                     entry["status"] = "waiting" if waiting else "overridden"
-            entries[:0] = feedback["decisions"][key]
-        report["resolved"] = presented
-        details = report["appearance"]
-        details["resolved"] = presented
-        if "original" in details:
-            details["effective"] = appearance(
-                presented, _ifc.surface_appearance(surface)
-            )._asdict()
+            entries[:0] = feedback.decisions[key]
     return {
         "content": "view" if global_view else "included",
         "resolved": resolved,
-        "presented": report.pop("resolved"),
+        "presented": presented,
+        "decisions": trace.decisions,
+        "appearance": _appearance(presented, trace.decisions, surface),
         **report,
     }
 

@@ -84,7 +84,7 @@ def select(selection, elements):
     affected = _affected_views(
         {selection}, delta=delta, scope_changed=scope_changed
     )
-    refresh(affected, cursor=selection)
+    refresh(affected, cursor=selection, delta=delta)
 
 
 def update(*models):
@@ -176,12 +176,12 @@ def _affected_views(
     ]
 
 
-def refresh(affected, *, view_only=False, cursor=None):
+def refresh(affected, *, view_only=False, cursor=None, delta=None):
     """Try every presentation before reporting errors."""
     errors = []
     views = tuple(affected)
     for view in views:
-        view._invalidate(view_only)
+        view._invalidate(view_only, cursor, delta)
     for view in views:
         for port in tuple(view._presentations):
             try:

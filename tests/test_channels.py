@@ -68,11 +68,6 @@ def test_replacing_the_representation_preserves_the_camera():
     assert view.camera == (bim.camera.top,)
 
 
-def test_positional_composition_rejects_replacement_at_declaration():
-    with pytest.raises(TypeError, match="replaceable=True.*explicit family"):
-        Composition(replaceable=True)
-
-
 @pytest.mark.parametrize(
     "key, family",
     [
@@ -81,25 +76,20 @@ def test_positional_composition_rejects_replacement_at_declaration():
     ],
 )
 def test_descriptors_share_rules_but_only_views_allow_replacement(key, family):
-    local = getattr(bim.View, key, None)
-    fixed_key = "composition" if key == "style" else key
-    fixed = getattr(bim.Style, fixed_key, None)
-    assert (local is not None) == (key in ("style", "camera"))
-    assert (fixed is not None) == (key != "camera")
+    local = getattr(bim.View, key)
+    fixed = family.composition
     for descriptor in (local, fixed):
-        if descriptor is None:
-            continue
         assert isinstance(descriptor, Composition)
         assert descriptor.family is family
         assert descriptor.restrictions is (family is bim.Style)
         assert family.__name__ in descriptor.__doc__
-    if local:
-        assert local.replaceable
-    if not fixed:
-        return
+    assert local.replaceable
     assert not fixed.replaceable
+    child = family(family())
     with pytest.raises(AttributeError, match="read-only"):
-        delattr(bim.Style(), fixed_key)
+        child.composition = ()
+    with pytest.raises(AttributeError, match="read-only"):
+        del child.composition
 
 
 def test_replacement_rebinds_before_notifying_once(monkeypatch):

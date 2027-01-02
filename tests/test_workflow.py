@@ -63,6 +63,62 @@ def test_ifc_strings_are_shared_by_point_and_frame_resolution():
     assert view.resolve(wall) == {}
 
 
+def test_feedback_reuses_fixed_matches_and_restores_surface_groups(
+    monkeypatch,
+):
+    model, wall, red, blue = _two_parts()
+    red.Name = "Finish"
+    cursor = bim.Selection()
+    paint = bim.Style(color="lime")
+    view = bim.View(
+        model, style=paint @ "IfcWall" @ "Finish", selection=cursor
+    )
+    original, shapes = view._representation()
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "rebimboca._ifc.aliases",
+            lambda *_: pytest.fail("A click repeated the IFC lookup"),
+        )
+        cursor.set(wall)
+        visible, reused = view._representation()
+        assert reused is shapes
+        for surface in (red, blue):
+            base, presented = visible[wall].for_surface(surface)
+            assert base == original[wall].for_surface(surface)[0]
+            assert presented == base | bim.style.selected.declared
+        cursor.set()
+        assert view._representation()[0][wall] is original[wall]
+    paint.color = "blue"
+    assert (
+        view._representation()[0][wall].for_surface(red)[0]["color"] == "blue"
+    )
+
+
+def test_feedback_tracks_multiple_hits_without_changing_previous_frames():
+    cursor = bim.Selection()
+    cursor.set("a")
+    view = bim.View("a", "b", "c", selection=cursor)
+    before, _ = view._representation()
+    for members in (("b", "c"), ("a", "b"), (), ("c",)):
+        cursor.set(*members)
+        groups, _ = view._representation()
+        for item, group in groups.items():
+            assert group.base[1] == view.explain(item)["presented"]
+    assert before["a"].base[1] == bim.style.selected.declared
+    assert before["b"].base[1] == {}
+
+
+def test_feedback_reevaluates_queries_that_read_the_cursor_indirectly():
+    cursor = bim.Selection()
+    opacity = bim.element(lambda _: 0.5 if cursor() else 1)
+    view = bim.View(
+        "a", "b", selection=cursor, style=bim.Style(opacity=opacity)
+    )
+    assert view._representation()[0]["b"].base[0]["opacity"] == 1
+    cursor.set("a")
+    assert view._representation()[0]["b"].base[0]["opacity"] == 0.5
+
+
 def test_preset_styles_and_live_feedback_precedence():
     assert all(
         isinstance(getattr(bim.style, k), bim.Style) for k in bim.style.__all__
